@@ -37,6 +37,19 @@ are silent in this excerpt.
 See the [fixture's license and provenance notice](./fixtures/issue-773/LICENSE.txt)
 for the original export.
 
+The [Trevi Fountain low-brass fixture](./fixtures/notation/trevi-low-brass.mnx)
+is transcribed from the public-domain score and orchestral parts for Ottorino
+Respighi's _Fontane di Roma_ ([Ricordi, 1918, plate 117463][fontane-di-roma];
+IMSLP scans #23703 and #19279), movement III, “La fontana di Trevi al meriggio.”
+It starts on the last beat before rehearsal 11 and ends after the first beat
+of rehearsal 14. The final bar is editorially shortened to 1/4: the three
+trombone attacks are clipped to a quarter note, while the tuba keeps its eighth
+note and eighth rest. The full score preserves tenor clef for Trombones 1 and 2
+and bass clef for Trombone 3 and Tuba. The condensed score pairs 1 + 2 and
+3 + Tuba without duplicating or rewriting the four source parts.
+
+[fontane-di-roma]: https://imslp.org/wiki/Fontane_di_Roma_(Respighi,_Ottorino)
+
 The native schema and generated parser types remain owned by
 `packages/format/schemas/`. The matching upstream schema under `upstream/` is
 the diagnostics schema shipped with the public playground.

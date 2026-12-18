@@ -1,0 +1,4114 @@
+{
+  "mnx": { "version": 1 },
+  "_x": {
+    "viritura": {
+      "metadata": {
+        "title": "La fontana di Trevi al meriggio",
+        "subtitle": "Fontane di Roma — Low brass excerpt",
+        "composer": "Ottorino Respighi",
+        "workTitle": "Fontane di Roma",
+        "movementNumber": "3",
+        "movementTitle": "La fontana di Trevi al meriggio"
+      }
+    }
+  },
+  "global": {
+    "measures": [
+      {
+        "id": "m5",
+        "number": 0,
+        "time": { "count": 3, "unit": 4 },
+        "key": { "fifths": 0 },
+        "barline": { "type": "double" }
+      },
+      {
+        "id": "m6",
+        "number": 6,
+        "key": { "fifths": 4 },
+        "_x": {
+          "viritura": {
+            "rehearsalMark": { "text": [{ "text": "11" }] },
+            "systemText": [
+              {
+                "id": "tempo-6",
+                "text": [{ "text": "Allegro vivace" }],
+                "position": { "fraction": [0, 1] },
+                "placement": "above",
+                "tempo": { "value": { "base": "quarter" }, "bpm": 168 }
+              }
+            ]
+          }
+        }
+      },
+      { "id": "m7", "number": 7 },
+      { "id": "m8", "number": 8 },
+      { "id": "m9", "number": 9 },
+      { "id": "m10", "number": 10 },
+      { "id": "m11", "number": 11 },
+      { "id": "m12", "number": 12 },
+      { "id": "m13", "number": 13 },
+      { "id": "m14", "number": 14 },
+      { "id": "m15", "number": 15 },
+      { "id": "m16", "number": 16 },
+      { "id": "m17", "number": 17 },
+      { "id": "m18", "number": 18 },
+      { "id": "m19", "number": 19 },
+      { "id": "m20", "number": 20, "_x": { "viritura": { "rehearsalMark": { "text": [{ "text": "12" }] } } } },
+      { "id": "m21", "number": 21 },
+      { "id": "m22", "number": 22 },
+      { "id": "m23", "number": 23 },
+      { "id": "m24", "number": 24 },
+      { "id": "m25", "number": 25 },
+      { "id": "m26", "number": 26 },
+      { "id": "m27", "number": 27 },
+      { "id": "m28", "number": 28 },
+      { "id": "m29", "number": 29 },
+      { "id": "m30", "number": 30 },
+      { "id": "m31", "number": 31 },
+      { "id": "m32", "number": 32, "_x": { "viritura": { "rehearsalMark": { "text": [{ "text": "13" }] } } } },
+      { "id": "m33", "number": 33 },
+      { "id": "m34", "number": 34 },
+      { "id": "m35", "number": 35 },
+      { "id": "m36", "number": 36 },
+      { "id": "m37", "number": 37 },
+      { "id": "m38", "number": 38 },
+      { "id": "m39", "number": 39 },
+      { "id": "m40", "number": 40 },
+      { "id": "m41", "number": 41 },
+      { "id": "m42", "number": 42 },
+      { "id": "m43", "number": 43, "barline": { "type": "double" } },
+      {
+        "id": "m44",
+        "number": 44,
+        "time": { "count": 1, "unit": 4 },
+        "key": { "fifths": -2 },
+        "barline": { "type": "final" },
+        "_x": {
+          "viritura": {
+            "rehearsalMark": { "text": [{ "text": "14" }] },
+            "systemText": [
+              {
+                "id": "tempo-44",
+                "text": [{ "text": "Più vivace (Ritmo di 3 misure, in uno)" }],
+                "position": { "fraction": [0, 1] },
+                "placement": "above"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "parts": [
+    {
+      "id": "trombone-1",
+      "name": "Trombone 1",
+      "shortName": "Tbn. 1",
+      "measures": [
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 4 } }]
+                }
+              ]
+            }
+          ],
+          "clefs": [{ "clef": { "sign": "C", "staffPosition": 2 } }],
+          "dynamics": [{ "type": "immediate", "value": "fff", "position": { "fraction": [0, 1] } }]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [
+                    {
+                      "pitch": { "step": "G", "octave": 4, "alter": 1 },
+                      "accidentalDisplay": { "show": true, "force": true }
+                    }
+                  ],
+                  "markings": { "strongAccent": {} }
+                },
+                { "type": "event", "duration": { "base": "quarter" }, "rest": {} }
+              ]
+            }
+          ],
+          "dynamics": [{ "type": "immediate", "value": "fff", "position": { "fraction": [0, 1] } }]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 3 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                },
+                { "type": "event", "duration": { "base": "quarter" }, "rest": {} }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                { "type": "event", "duration": { "base": "quarter" }, "rest": {} },
+                { "type": "event", "duration": { "base": "quarter" }, "rest": {} },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "F", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 3 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                }
+              ]
+            }
+          ],
+          "dynamics": [
+            {
+              "type": "gradual",
+              "wedgeType": "increasing",
+              "position": { "fraction": [0, 1] },
+              "end": { "measure": "m10", "position": { "fraction": [0, 1] } }
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 4, "alter": 1 } }],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "E", "octave": 4 }, "ties": [{ "target": "trombone-1-10-3" }] }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [
+                    {
+                      "pitch": { "step": "E", "octave": 4 },
+                      "id": "trombone-1-10-3",
+                      "ties": [{ "target": "trombone-1-11-1" }]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "dynamics": [{ "type": "immediate", "value": "fff", "position": { "fraction": [0, 1] } }]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "E", "octave": 4 }, "id": "trombone-1-11-1" }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "B", "octave": 3 }, "ties": [{ "target": "trombone-1-12-3" }] }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [
+                    {
+                      "pitch": { "step": "B", "octave": 3 },
+                      "id": "trombone-1-12-3",
+                      "ties": [{ "target": "trombone-1-13-1" }]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 3 }, "id": "trombone-1-13-1" }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 3 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 4 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 4 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 4, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 4, "alter": 1 } }],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 4 } }],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 4 }, "ties": [{ "target": "trombone-1-17-5" }] }],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 4 }, "id": "trombone-1-17-5" }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }],
+                  "markings": { "accent": {} }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half", "dots": 1 },
+                  "notes": [
+                    { "pitch": { "step": "G", "octave": 3, "alter": 1 }, "ties": [{ "target": "trombone-1-19-1" }] }
+                  ],
+                  "markings": { "strongAccent": {} }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 }, "id": "trombone-1-19-1" }],
+                  "slurs": [{ "target": "trombone-1-20-1" }]
+                }
+              ]
+            }
+          ],
+          "dynamics": [
+            {
+              "type": "gradual",
+              "wedgeType": "increasing",
+              "position": { "fraction": [0, 1] },
+              "end": { "measure": "m20", "position": { "fraction": [0, 1] } }
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    { "pitch": { "step": "G", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "staccato": {} },
+                  "id": "trombone-1-20-1"
+                },
+                { "type": "event", "duration": { "base": "eighth" }, "rest": {} },
+                { "type": "event", "duration": { "base": "quarter" }, "rest": {} },
+                { "type": "event", "duration": { "base": "quarter" }, "rest": {} }
+              ]
+            }
+          ]
+        },
+        { "sequences": [{ "content": [], "fullMeasure": {} }] },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter", "dots": 1 },
+                  "notes": [
+                    { "pitch": { "step": "G", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 3 } }],
+                  "markings": { "staccato": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 4 }, "ties": [{ "target": "trombone-1-23-1" }] }],
+                  "markings": { "strongAccent": {} }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 4 }, "id": "trombone-1-23-1" }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    { "pitch": { "step": "D", "octave": 4 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    { "pitch": { "step": "C", "octave": 4 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 3 } }],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    { "pitch": { "step": "G", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                { "type": "event", "duration": { "base": "eighth" }, "rest": {} }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 3, "alter": -1 } }],
+                  "markings": { "strongAccent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [
+                    { "pitch": { "step": "F", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "D", "octave": 4, "alter": -1 } }],
+                  "markings": { "strongAccent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [
+                    { "pitch": { "step": "C", "octave": 4 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "B", "octave": 3, "alter": -1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [
+                    { "pitch": { "step": "F", "octave": 4 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "strongAccent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "D", "octave": 4, "alter": -1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [
+                    { "pitch": { "step": "C", "octave": 4 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 3, "alter": -1 } }],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [
+                    { "pitch": { "step": "F", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [
+                    { "pitch": { "step": "B", "octave": 3, "alter": -1 }, "ties": [{ "target": "trombone-1-27-5" }] }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 3, "alter": -1 }, "id": "trombone-1-27-5" }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 3 } }],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "D", "octave": 3, "alter": -1 } }],
+                  "markings": { "accent": {} }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half", "dots": 1 },
+                  "notes": [
+                    {
+                      "pitch": { "step": "C", "octave": 4, "alter": 1 },
+                      "accidentalDisplay": { "show": true, "force": true }
+                    }
+                  ],
+                  "markings": { "strongAccent": {} }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                { "type": "event", "duration": { "base": "eighth", "dots": 1 }, "rest": {} },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [
+                    {
+                      "pitch": { "step": "D", "octave": 3, "alter": 1 },
+                      "accidentalDisplay": { "show": true, "force": true }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "A", "octave": 3 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    { "pitch": { "step": "C", "octave": 4 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [
+                    {
+                      "pitch": { "step": "F", "octave": 4 },
+                      "accidentalDisplay": { "show": true, "force": true },
+                      "ties": [{ "target": "trombone-1-31-1" }]
+                    }
+                  ],
+                  "markings": { "strongAccent": {} }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    {
+                      "pitch": { "step": "F", "octave": 4 },
+                      "accidentalDisplay": { "show": true, "force": true },
+                      "id": "trombone-1-31-1"
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    { "pitch": { "step": "D", "octave": 4 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "tuplet",
+                  "inner": { "duration": { "base": "eighth" }, "multiple": 3 },
+                  "outer": { "duration": { "base": "eighth" }, "multiple": 2 },
+                  "content": [
+                    {
+                      "type": "event",
+                      "duration": { "base": "eighth" },
+                      "notes": [
+                        { "pitch": { "step": "C", "octave": 4 }, "accidentalDisplay": { "show": true, "force": true } }
+                      ],
+                      "markings": { "accent": {} }
+                    },
+                    {
+                      "type": "event",
+                      "duration": { "base": "eighth" },
+                      "notes": [{ "pitch": { "step": "A", "octave": 3 } }],
+                      "markings": { "accent": {} }
+                    },
+                    {
+                      "type": "event",
+                      "duration": { "base": "eighth" },
+                      "notes": [
+                        { "pitch": { "step": "F", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                      ],
+                      "markings": { "accent": {} }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    { "pitch": { "step": "D", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                { "type": "event", "duration": { "base": "eighth" }, "rest": {} }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "B", "octave": 3 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 3 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 4, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "B", "octave": 3 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 3 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 4, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 3 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 3 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 3 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 3 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 3, "alter": -1 } }]
+                }
+              ]
+            }
+          ],
+          "dynamics": [{ "type": "immediate", "value": "ff", "position": { "fraction": [0, 1] } }]
+        }
+      ]
+    },
+    {
+      "id": "trombone-2",
+      "name": "Trombone 2",
+      "shortName": "Tbn. 2",
+      "measures": [
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [
+                    { "pitch": { "step": "A", "octave": 2 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                }
+              ]
+            }
+          ],
+          "clefs": [{ "clef": { "sign": "C", "staffPosition": 2 } }],
+          "dynamics": [{ "type": "immediate", "value": "fff", "position": { "fraction": [0, 1] } }]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3 } }],
+                  "markings": { "strongAccent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 3, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 3 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "F", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 3 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                }
+              ]
+            }
+          ],
+          "dynamics": [
+            {
+              "type": "gradual",
+              "wedgeType": "increasing",
+              "position": { "fraction": [0, 1] },
+              "end": { "measure": "m10", "position": { "fraction": [0, 1] } }
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half", "dots": 1 },
+                  "notes": [
+                    { "pitch": { "step": "G", "octave": 3, "alter": 1 }, "ties": [{ "target": "trombone-2-11-1" }] }
+                  ]
+                }
+              ]
+            }
+          ],
+          "dynamics": [{ "type": "immediate", "value": "fff", "position": { "fraction": [0, 1] } }]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 }, "id": "trombone-2-11-1" }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half", "dots": 1 },
+                  "notes": [
+                    { "pitch": { "step": "G", "octave": 3, "alter": 1 }, "ties": [{ "target": "trombone-2-13-1" }] }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 }, "id": "trombone-2-13-1" }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 3 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 4 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }],
+                  "markings": { "accent": {} }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3 }, "ties": [{ "target": "trombone-2-19-1" }] }],
+                  "markings": { "strongAccent": {} }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half", "dots": 1 },
+                  "notes": [
+                    {
+                      "pitch": { "step": "E", "octave": 3 },
+                      "id": "trombone-2-19-1",
+                      "ties": [{ "target": "trombone-2-20-1" }]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "dynamics": [
+            {
+              "type": "gradual",
+              "wedgeType": "increasing",
+              "position": { "fraction": [0, 1] },
+              "end": { "measure": "m20", "position": { "fraction": [0, 1] } }
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3 }, "id": "trombone-2-20-1" }],
+                  "markings": { "staccato": {} }
+                },
+                { "type": "event", "duration": { "base": "eighth" }, "rest": {} },
+                { "type": "event", "duration": { "base": "quarter" }, "rest": {} },
+                { "type": "event", "duration": { "base": "quarter" }, "rest": {} }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                { "type": "event", "duration": { "base": "quarter" }, "rest": {} },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [
+                    { "pitch": { "step": "C", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3 } }],
+                  "markings": { "accent": {} }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter", "dots": 1 },
+                  "notes": [
+                    { "pitch": { "step": "G", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    { "pitch": { "step": "A", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "staccato": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 4 }, "ties": [{ "target": "trombone-2-23-1" }] }],
+                  "markings": { "strongAccent": {} }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 4 }, "id": "trombone-2-23-1" }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    { "pitch": { "step": "D", "octave": 4 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    { "pitch": { "step": "C", "octave": 4 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 3 } }],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    { "pitch": { "step": "G", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                { "type": "event", "duration": { "base": "eighth" }, "rest": {} }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [
+                    { "pitch": { "step": "F", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "strongAccent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [
+                    { "pitch": { "step": "F", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "D", "octave": 4, "alter": -1 } }],
+                  "markings": { "strongAccent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [
+                    { "pitch": { "step": "C", "octave": 4 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "B", "octave": 3, "alter": -1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [
+                    { "pitch": { "step": "F", "octave": 4 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "strongAccent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "D", "octave": 4, "alter": -1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [
+                    { "pitch": { "step": "C", "octave": 4 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 3, "alter": -1 } }],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [
+                    { "pitch": { "step": "F", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [
+                    { "pitch": { "step": "B", "octave": 3, "alter": -1 }, "ties": [{ "target": "trombone-2-27-5" }] }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 3, "alter": -1 }, "id": "trombone-2-27-5" }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 3 } }],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "D", "octave": 3, "alter": -1 } }],
+                  "markings": { "accent": {} }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half", "dots": 1 },
+                  "notes": [
+                    {
+                      "pitch": { "step": "F", "octave": 3, "alter": 1 },
+                      "accidentalDisplay": { "show": true, "force": true }
+                    }
+                  ],
+                  "markings": { "strongAccent": {} }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                { "type": "event", "duration": { "base": "eighth", "dots": 1 }, "rest": {} },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [
+                    {
+                      "pitch": { "step": "D", "octave": 3, "alter": 1 },
+                      "accidentalDisplay": { "show": true, "force": true }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "A", "octave": 3 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    { "pitch": { "step": "C", "octave": 4 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [
+                    {
+                      "pitch": { "step": "F", "octave": 4 },
+                      "accidentalDisplay": { "show": true, "force": true },
+                      "ties": [{ "target": "trombone-2-31-1" }]
+                    }
+                  ],
+                  "markings": { "strongAccent": {} }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    {
+                      "pitch": { "step": "F", "octave": 4 },
+                      "accidentalDisplay": { "show": true, "force": true },
+                      "id": "trombone-2-31-1"
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    { "pitch": { "step": "D", "octave": 4 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "tuplet",
+                  "inner": { "duration": { "base": "eighth" }, "multiple": 3 },
+                  "outer": { "duration": { "base": "eighth" }, "multiple": 2 },
+                  "content": [
+                    {
+                      "type": "event",
+                      "duration": { "base": "eighth" },
+                      "notes": [
+                        { "pitch": { "step": "C", "octave": 4 }, "accidentalDisplay": { "show": true, "force": true } }
+                      ],
+                      "markings": { "accent": {} }
+                    },
+                    {
+                      "type": "event",
+                      "duration": { "base": "eighth" },
+                      "notes": [{ "pitch": { "step": "A", "octave": 3 } }],
+                      "markings": { "accent": {} }
+                    },
+                    {
+                      "type": "event",
+                      "duration": { "base": "eighth" },
+                      "notes": [
+                        { "pitch": { "step": "F", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                      ],
+                      "markings": { "accent": {} }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [
+                    { "pitch": { "step": "D", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [
+                    { "pitch": { "step": "C", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 2, "alter": 1 } }]
+                },
+                { "type": "event", "duration": { "base": "16th" }, "rest": {} }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "A", "octave": 3 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 3 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "A", "octave": 3 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 4, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 3 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 3 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 3 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 3 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 3 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 3 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 3 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3 } }]
+                }
+              ]
+            }
+          ],
+          "dynamics": [{ "type": "immediate", "value": "ff", "position": { "fraction": [0, 1] } }]
+        }
+      ]
+    },
+    {
+      "id": "trombone-3",
+      "name": "Trombone 3",
+      "shortName": "Tbn. 3",
+      "measures": [
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 2 } }],
+                  "markings": { "strongAccent": {} }
+                }
+              ]
+            }
+          ],
+          "clefs": [{ "clef": { "sign": "F", "staffPosition": 2 } }],
+          "dynamics": [{ "type": "immediate", "value": "fff", "position": { "fraction": [0, 1] } }]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3 } }],
+                  "markings": { "strongAccent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 3, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 2 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 3, "alter": 1 } }]
+                },
+                { "type": "event", "duration": { "base": "quarter" }, "rest": {} }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                { "type": "event", "duration": { "base": "quarter" }, "rest": {} },
+                { "type": "event", "duration": { "base": "quarter" }, "rest": {} },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 2 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 2 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 2 } }]
+                }
+              ]
+            }
+          ],
+          "dynamics": [{ "type": "immediate", "value": "fff", "position": { "fraction": [0, 1] } }]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 2 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 2 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 2 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 2 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 3 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 2, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 2 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 2 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 2 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 2 } }],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 2, "alter": 1 } }],
+                  "markings": { "accent": {} }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [
+                    { "pitch": { "step": "G", "octave": 2 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 2 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [
+                    { "pitch": { "step": "C", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3 } }],
+                  "markings": { "accent": {} }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter", "dots": 1 },
+                  "notes": [
+                    { "pitch": { "step": "G", "octave": 2 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 2 } }],
+                  "markings": { "staccato": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3 }, "ties": [{ "target": "trombone-3-23-1" }] }],
+                  "markings": { "strongAccent": {} }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3 }, "id": "trombone-3-23-1" }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    { "pitch": { "step": "D", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    { "pitch": { "step": "C", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 2 } }],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "tuplet",
+                  "inner": { "duration": { "base": "eighth" }, "multiple": 3 },
+                  "outer": { "duration": { "base": "eighth" }, "multiple": 2 },
+                  "content": [
+                    {
+                      "type": "event",
+                      "duration": { "base": "eighth" },
+                      "notes": [
+                        { "pitch": { "step": "G", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                      ],
+                      "markings": { "accent": {} }
+                    },
+                    {
+                      "type": "event",
+                      "duration": { "base": "eighth" },
+                      "notes": [{ "pitch": { "step": "E", "octave": 3 } }],
+                      "markings": { "accent": {} }
+                    },
+                    {
+                      "type": "event",
+                      "duration": { "base": "eighth" },
+                      "notes": [{ "pitch": { "step": "D", "octave": 3 } }],
+                      "markings": { "accent": {} }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "D", "octave": 3, "alter": -1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3, "alter": -1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "D", "octave": 3, "alter": -1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [
+                    { "pitch": { "step": "F", "octave": 2 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "D", "octave": 3, "alter": -1 } }],
+                  "markings": { "strongAccent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [
+                    { "pitch": { "step": "C", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "B", "octave": 2, "alter": -1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [
+                    { "pitch": { "step": "F", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "strongAccent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "D", "octave": 3, "alter": -1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [
+                    { "pitch": { "step": "C", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 2, "alter": -1 } }],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [
+                    { "pitch": { "step": "F", "octave": 2 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [
+                    { "pitch": { "step": "B", "octave": 2, "alter": -1 }, "ties": [{ "target": "trombone-3-27-5" }] }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 2, "alter": -1 }, "id": "trombone-3-27-5" }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 2 } }],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "D", "octave": 3, "alter": -1 } }],
+                  "markings": { "accent": {} }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [
+                    { "pitch": { "step": "A", "octave": 2 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [
+                    { "pitch": { "step": "B", "octave": 2 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [
+                    {
+                      "pitch": { "step": "C", "octave": 3, "alter": 1 },
+                      "accidentalDisplay": { "show": true, "force": true }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [
+                    {
+                      "pitch": { "step": "D", "octave": 3, "alter": 1 },
+                      "accidentalDisplay": { "show": true, "force": true }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 2, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "A", "octave": 2 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    { "pitch": { "step": "C", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [
+                    {
+                      "pitch": { "step": "F", "octave": 3 },
+                      "accidentalDisplay": { "show": true, "force": true },
+                      "ties": [{ "target": "trombone-3-31-1" }]
+                    }
+                  ],
+                  "markings": { "strongAccent": {} }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    {
+                      "pitch": { "step": "F", "octave": 3 },
+                      "accidentalDisplay": { "show": true, "force": true },
+                      "id": "trombone-3-31-1"
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    { "pitch": { "step": "D", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "tuplet",
+                  "inner": { "duration": { "base": "eighth" }, "multiple": 3 },
+                  "outer": { "duration": { "base": "eighth" }, "multiple": 2 },
+                  "content": [
+                    {
+                      "type": "event",
+                      "duration": { "base": "eighth" },
+                      "notes": [
+                        { "pitch": { "step": "C", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                      ],
+                      "markings": { "accent": {} }
+                    },
+                    {
+                      "type": "event",
+                      "duration": { "base": "eighth" },
+                      "notes": [{ "pitch": { "step": "A", "octave": 2 } }],
+                      "markings": { "accent": {} }
+                    },
+                    {
+                      "type": "event",
+                      "duration": { "base": "eighth" },
+                      "notes": [
+                        { "pitch": { "step": "F", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                      ],
+                      "markings": { "accent": {} }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [
+                    { "pitch": { "step": "D", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 3 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 2 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [
+                    { "pitch": { "step": "F", "octave": 2 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 2 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [
+                    {
+                      "pitch": { "step": "F", "octave": 2, "alter": 1 },
+                      "accidentalDisplay": { "show": true, "force": true }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "G", "octave": 2, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 2 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "D", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "F", "octave": 2, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 2, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 2, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 3, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 3 } }],
+                  "markings": { "strongAccent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "F", "octave": 3, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 2 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 2, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "G", "octave": 2, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 2 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "D", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "F", "octave": 2, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 2, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 2, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 3, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 3 } }],
+                  "markings": { "strongAccent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "F", "octave": 3, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 2 } }]
+                },
+                { "type": "event", "duration": { "base": "eighth" }, "rest": {} },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 2, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                { "type": "event", "duration": { "base": "quarter" }, "rest": {} },
+                { "type": "event", "duration": { "base": "quarter" }, "rest": {} },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "F", "octave": 3, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "E", "octave": 2 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 2, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 2, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 2, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 2 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 3, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "F", "octave": 3, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3, "alter": -1 } }]
+                }
+              ]
+            }
+          ],
+          "dynamics": [{ "type": "immediate", "value": "ff", "position": { "fraction": [0, 1] } }]
+        }
+      ]
+    },
+    {
+      "id": "tuba",
+      "name": "Tuba",
+      "shortName": "Tba.",
+      "measures": [
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 1 } }],
+                  "markings": { "strongAccent": { "placement": "below", "pointing": "down" } }
+                }
+              ]
+            }
+          ],
+          "clefs": [{ "clef": { "sign": "F", "staffPosition": 2 } }],
+          "dynamics": [{ "type": "immediate", "value": "fff", "position": { "fraction": [0, 1] } }]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 2 } }],
+                  "markings": { "strongAccent": { "placement": "below", "pointing": "down" } }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 2, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "G", "octave": 2, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 2 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 3, "alter": 1 } }]
+                },
+                { "type": "event", "duration": { "base": "quarter" }, "rest": {} }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                { "type": "event", "duration": { "base": "quarter" }, "rest": {} },
+                { "type": "event", "duration": { "base": "quarter" }, "rest": {} },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 2 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 1 } }]
+                }
+              ]
+            }
+          ],
+          "dynamics": [{ "type": "immediate", "value": "fff", "position": { "fraction": [0, 1] } }]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 2 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 2 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 1, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 2 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 1, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 2 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 1, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 2 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 1 } }],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 1, "alter": 1 } }],
+                  "markings": { "accent": {} }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [
+                    { "pitch": { "step": "G", "octave": 1 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [
+                    { "pitch": { "step": "C", "octave": 2 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 2 } }],
+                  "markings": { "accent": {} }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter", "dots": 1 },
+                  "notes": [
+                    { "pitch": { "step": "G", "octave": 2 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 2 } }],
+                  "markings": { "staccato": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3 }, "ties": [{ "target": "tuba-23-1" }] }],
+                  "markings": { "strongAccent": {} }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 3 }, "id": "tuba-23-1" }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    { "pitch": { "step": "D", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    { "pitch": { "step": "C", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 2 } }],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "tuplet",
+                  "inner": { "duration": { "base": "eighth" }, "multiple": 3 },
+                  "outer": { "duration": { "base": "eighth" }, "multiple": 2 },
+                  "content": [
+                    {
+                      "type": "event",
+                      "duration": { "base": "eighth" },
+                      "notes": [
+                        { "pitch": { "step": "G", "octave": 2 }, "accidentalDisplay": { "show": true, "force": true } }
+                      ],
+                      "markings": { "accent": {} }
+                    },
+                    {
+                      "type": "event",
+                      "duration": { "base": "eighth" },
+                      "notes": [{ "pitch": { "step": "E", "octave": 2 } }],
+                      "markings": { "accent": {} }
+                    },
+                    {
+                      "type": "event",
+                      "duration": { "base": "eighth" },
+                      "notes": [
+                        { "pitch": { "step": "D", "octave": 2 }, "accidentalDisplay": { "show": true, "force": true } }
+                      ],
+                      "markings": { "accent": {} }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "D", "octave": 2, "alter": -1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 2, "alter": -1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "D", "octave": 2, "alter": -1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [
+                    { "pitch": { "step": "F", "octave": 2 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "D", "octave": 3, "alter": -1 } }],
+                  "markings": { "strongAccent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [
+                    { "pitch": { "step": "C", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "B", "octave": 2, "alter": -1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [
+                    { "pitch": { "step": "F", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "strongAccent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "D", "octave": 3, "alter": -1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [
+                    { "pitch": { "step": "C", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 2, "alter": -1 } }],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [
+                    { "pitch": { "step": "F", "octave": 2 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [
+                    { "pitch": { "step": "B", "octave": 2, "alter": -1 }, "ties": [{ "target": "tuba-27-5" }] }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 2, "alter": -1 }, "id": "tuba-27-5" }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 2 } }],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "D", "octave": 2, "alter": -1 } }],
+                  "markings": { "accent": {} }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [
+                    { "pitch": { "step": "A", "octave": 1 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [
+                    { "pitch": { "step": "B", "octave": 1 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [
+                    {
+                      "pitch": { "step": "C", "octave": 2, "alter": 1 },
+                      "accidentalDisplay": { "show": true, "force": true }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [
+                    {
+                      "pitch": { "step": "D", "octave": 2, "alter": 1 },
+                      "accidentalDisplay": { "show": true, "force": true }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 2, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 2, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "A", "octave": 2 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    { "pitch": { "step": "C", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [
+                    {
+                      "pitch": { "step": "F", "octave": 3 },
+                      "accidentalDisplay": { "show": true, "force": true },
+                      "ties": [{ "target": "tuba-31-1" }]
+                    }
+                  ],
+                  "markings": { "strongAccent": {} }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    {
+                      "pitch": { "step": "F", "octave": 3 },
+                      "accidentalDisplay": { "show": true, "force": true },
+                      "id": "tuba-31-1"
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    { "pitch": { "step": "D", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "tuplet",
+                  "inner": { "duration": { "base": "eighth" }, "multiple": 3 },
+                  "outer": { "duration": { "base": "eighth" }, "multiple": 2 },
+                  "content": [
+                    {
+                      "type": "event",
+                      "duration": { "base": "eighth" },
+                      "notes": [
+                        { "pitch": { "step": "C", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
+                      ],
+                      "markings": { "accent": {} }
+                    },
+                    {
+                      "type": "event",
+                      "duration": { "base": "eighth" },
+                      "notes": [{ "pitch": { "step": "A", "octave": 2 } }],
+                      "markings": { "accent": {} }
+                    },
+                    {
+                      "type": "event",
+                      "duration": { "base": "eighth" },
+                      "notes": [
+                        { "pitch": { "step": "F", "octave": 2 }, "accidentalDisplay": { "show": true, "force": true } }
+                      ],
+                      "markings": { "accent": {} }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    { "pitch": { "step": "D", "octave": 2 }, "accidentalDisplay": { "show": true, "force": true } }
+                  ],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 2 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 2 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [
+                    {
+                      "pitch": { "step": "F", "octave": 1, "alter": 1 },
+                      "accidentalDisplay": { "show": true, "force": true }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "G", "octave": 1, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "D", "octave": 2, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 2 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 1, "alter": 1 } }]
+                },
+                { "type": "event", "duration": { "base": "eighth" }, "rest": {} },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 1, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 2, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 2 } }],
+                  "markings": { "strongAccent": { "placement": "below", "pointing": "down" } }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 2, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "F", "octave": 2, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 1, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "G", "octave": 1, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "B", "octave": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "D", "octave": 2, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 2 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 1, "alter": 1 } }]
+                },
+                { "type": "event", "duration": { "base": "eighth" }, "rest": {} },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 1, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "C", "octave": 2, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "half" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 2 } }],
+                  "markings": { "strongAccent": { "placement": "below", "pointing": "down" } }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 2, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "F", "octave": 2, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "E", "octave": 2 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 2, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 2, "alter": 1 } }]
+                },
+                { "type": "event", "duration": { "base": "quarter" }, "rest": {} }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 2, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 2 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 2, "alter": 1 } }],
+                  "markings": { "accent": {} }
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "F", "octave": 2, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "E", "octave": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 1, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 1, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "E", "octave": 2 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "F", "octave": 1, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "quarter" },
+                  "notes": [{ "pitch": { "step": "A", "octave": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "16th" },
+                  "notes": [{ "pitch": { "step": "G", "octave": 2, "alter": 1 } }]
+                },
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth", "dots": 1 },
+                  "notes": [{ "pitch": { "step": "F", "octave": 2, "alter": 1 } }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": { "base": "eighth" },
+                  "notes": [
+                    {
+                      "pitch": { "step": "E", "octave": 2, "alter": -1 },
+                      "accidentalDisplay": { "show": true, "force": true, "enclosure": { "symbol": "parentheses" } }
+                    }
+                  ]
+                },
+                { "type": "event", "duration": { "base": "eighth" }, "rest": {} }
+              ]
+            }
+          ],
+          "dynamics": [{ "type": "immediate", "value": "fff", "position": { "fraction": [0, 1] } }]
+        }
+      ]
+    }
+  ],
+  "layouts": [
+    {
+      "id": "full-score",
+      "content": [
+        {
+          "type": "group",
+          "symbol": "bracket",
+          "content": [
+            { "type": "staff", "sources": [{ "part": "trombone-1" }] },
+            { "type": "staff", "sources": [{ "part": "trombone-2" }] },
+            { "type": "staff", "sources": [{ "part": "trombone-3" }] },
+            { "type": "staff", "sources": [{ "part": "tuba" }] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "condensed-score",
+      "content": [
+        {
+          "type": "group",
+          "symbol": "bracket",
+          "content": [
+            { "type": "staff", "sources": [{ "part": "trombone-1" }, { "part": "trombone-2" }], "label": "Tbn. 1, 2" },
+            { "type": "staff", "sources": [{ "part": "trombone-3" }, { "part": "tuba" }], "label": "Tbn. 3, Tba." }
+          ]
+        }
+      ]
+    }
+  ],
+  "scores": [
+    { "name": "Full Score", "layout": "full-score" },
+    { "name": "Condensed Score", "layout": "condensed-score" }
+  ]
+}
