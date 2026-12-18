@@ -20,6 +20,10 @@
   min-height: 0;
 }
 
+.embedded {
+  container: percussion-workbench / inline-size;
+}
+
 .empty {
   color: var(--text-muted);
   font-size: var(--type-small-size);

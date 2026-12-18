@@ -2,7 +2,12 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { relative, resolve } from "node:path";
 
-const wasmRoutes = new Set(["mnx/index.html", "mnx/mxl-converter/index.html", "mnx/playground/index.html"]);
+const wasmRoutes = new Set([
+  "docs/percussion-maps/index.html",
+  "mnx/index.html",
+  "mnx/mxl-converter/index.html",
+  "mnx/playground/index.html",
+]);
 const monacoRoutes = new Set(["mnx/mxl-converter/index.html", "mnx/playground/index.html"]);
 
 /** Developer docs upgrade code samples to Monaco, which injects runtime styles. */

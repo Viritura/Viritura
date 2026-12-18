@@ -19,6 +19,7 @@
     "@viritura/format": "workspace:*",
     "@viritura/monaco-react": "workspace:*",
     "@viritura/musicxml": "workspace:*",
+    "@viritura/percussion-workbench": "workspace:*",
     "@viritura/playback": "workspace:*",
     "@viritura/score-engine": "0.2.6",
     "@viritura/score-viewer-react": "0.1.1",

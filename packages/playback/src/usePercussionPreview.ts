@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, type RefObject } from "react";
-import { Sf2Sampler, Sf2Synth } from "@viritura/audio";
+import { createPercussionVoice } from "./percussionVoice";
+
+type PercussionVoice = Awaited<ReturnType<typeof createPercussionVoice>>;
 
 interface UsePercussionPreviewArgs {
   ensureEngine: () => unknown;
@@ -17,9 +19,9 @@ export function usePercussionPreview({
   sf2BufferRef,
   sf2FetchPromiseRef,
 }: UsePercussionPreviewArgs) {
-  const previewRef = useRef<{ program: number; synth: Sf2Synth; sampler: Sf2Sampler } | null>(null);
+  const previewRef = useRef<{ program: number; context: AudioContext; voice: PercussionVoice } | null>(null);
 
-  useEffect(() => () => previewRef.current?.synth.destroy(), []);
+  useEffect(() => () => previewRef.current?.voice.dispose(), []);
 
   return useCallback(
     async (midiNote: number, drumKitProgram = 0, velocity = 100, durationMs = 500) => {
@@ -33,20 +35,16 @@ export function usePercussionPreview({
       if (!buffer) return;
 
       let preview = previewRef.current;
-      if (!preview || preview.program !== drumKitProgram || preview.synth.context !== context) {
-        preview?.synth.destroy();
-        const synth = await Sf2Synth.create(context, buffer);
-        synth.outputNode.connect(output);
+      if (!preview || preview.program !== drumKitProgram || preview.context !== context) {
+        preview?.voice.dispose();
         preview = {
           program: drumKitProgram,
-          synth,
-          sampler: new Sf2Sampler(synth, 9, 0, { isDrum: true, drumKitProgram }),
+          context,
+          voice: await createPercussionVoice(context, output, buffer, drumKitProgram),
         };
         previewRef.current = preview;
       }
-      const now = context.currentTime;
-      preview.sampler.noteOn(midiNote, velocity, now);
-      preview.sampler.noteOff(midiNote, now + durationMs / 1000);
+      preview.voice.play(midiNote, velocity, durationMs);
     },
     [ensureEngine, audioContextRef, masterOutputRef, sf2BufferRef, sf2FetchPromiseRef],
   );

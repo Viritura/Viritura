@@ -1,6 +1,6 @@
 import type { SelectOption } from "@viritura/ui";
 import type { NoteheadShape } from "@viritura/core";
-import { PERCUSSION_PRESETS, type DrumKitPreset } from "../../score/percussionPresets";
+import { PERCUSSION_PRESETS, type DrumKitPreset } from "./percussionPresets";
 import type { KitComponentEdit } from "./types";
 
 /** Notehead-shape options with a compact glyph hint in the label. */

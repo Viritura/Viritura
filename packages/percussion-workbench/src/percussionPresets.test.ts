@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { PERCUSSION_PRESETS, getPercussionPreset, FULL_DRUM_KIT_COMPONENTS } from "../score/percussionPresets";
-import { getCatalogInstrument } from "../score/InstrumentCatalog";
+import { PERCUSSION_PRESETS, getPercussionPreset } from "./percussionPresets";
 
 describe("percussionPresets", () => {
   it("ships the expected presets", () => {
@@ -23,17 +22,5 @@ describe("percussionPresets", () => {
     expect(preset.components.map((c) => c.id).sort()).toEqual(
       ["bass-drum", "crash", "snare", "tambourine", "triangle"].sort(),
     );
-  });
-
-  it("the catalog Drum Kit reuses the shared full-kit components", () => {
-    const drumKit = getCatalogInstrument("drum.group.set");
-    expect(drumKit?.kit).toEqual([...FULL_DRUM_KIT_COMPONENTS]);
-  });
-
-  it("the catalog exposes an Orchestral Percussion preset instrument", () => {
-    const orch = getCatalogInstrument("drum.group");
-    expect(orch).toBeDefined();
-    expect(orch?.family).toBe("percussion");
-    expect(orch?.kit?.length).toBe(5);
   });
 });

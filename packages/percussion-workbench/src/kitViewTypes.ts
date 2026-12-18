@@ -6,6 +6,7 @@ import type { KitComponentEdit } from "./types";
  * passes the same handler set down, so every surface stays in sync.
  */
 export interface KitViewProps {
+  readonly assetBaseUrl?: string;
   /** Components in staff order (top of staff first). */
   readonly rows: readonly KitComponentEdit[];
   readonly selectedId: string | null;

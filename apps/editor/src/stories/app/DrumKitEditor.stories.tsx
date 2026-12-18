@@ -7,7 +7,7 @@ import {
   type KitComponentEdit,
   type DrumKitTarget,
 } from "../../components/DrumKitDialog";
-import { FULL_DRUM_KIT_COMPONENTS } from "../../score/percussionPresets";
+import { FULL_DRUM_KIT_COMPONENTS } from "@viritura/percussion-workbench";
 
 const PAGE_STYLE: CSSProperties = { padding: "1rem", color: "var(--text)", minHeight: "100vh" };
 const OPEN_BUTTON_STYLE: CSSProperties = {

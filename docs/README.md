@@ -85,9 +85,8 @@ Guide pages can mount a live React snippet instead of embedding a screenshot:
 ```
 
 The ID resolves through the website's snippet registry. Snippets are lazy-loaded
-and can include their own state, keyboard handling, and demonstration animation.
-The first proof-of-concept snippet shows a simulated cursor and Space key; the
-animation stops as soon as a reader focuses or interacts with the control.
+and can include their own state and keyboard handling. The percussion example
+uses the same workbench as the editor, with sample edits kept in the guide.
 
 ## Rendered score samples
 

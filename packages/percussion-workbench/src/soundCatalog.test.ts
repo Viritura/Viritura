@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { soundCatalog, groupedSounds, findSoundEntry, drumKitForEntry } from "../components/DrumKitDialog/soundCatalog";
+import { soundCatalog, groupedSounds, findSoundEntry, drumKitForEntry } from "./soundCatalog";
 
 describe("soundCatalog", () => {
   it("builds a non-empty catalog from the active SoundFont", () => {

@@ -11,7 +11,18 @@
  * below the middle, kick & pedal below.
  */
 
-import type { KitComponentDef } from "./InstrumentCatalog";
+import type { NoteheadShape } from "@viritura/core";
+
+/** Minimal kit-component descriptor used to generate Part.kit and global sounds. */
+export interface KitComponentDef {
+  id: string;
+  name: string;
+  midiNumber: number;
+  /** Staff position in half-spaces from the middle line. */
+  staffPosition: number;
+  notehead?: NoteheadShape;
+  drumKit?: number;
+}
 
 export interface DrumKitPreset {
   /** Stable preset id. */

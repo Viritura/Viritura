@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { DURATION_BEATS, type TempoNoteValue, type TimeSignatureRenderStyle } from "@viritura/core";
 import { standardClefGlyphKey } from "../clefGlyph";
-import { StaffLines } from "../StaffLines";
+import { StaffLines } from "@viritura/percussion-workbench";
 import { SMUFL } from "./smuflGlyphs";
 
 const BLOCK_STYLE: CSSProperties = { display: "block" };

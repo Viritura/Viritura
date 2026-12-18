@@ -45,6 +45,19 @@
     grid-template-columns: 1fr;
   }
 
+  @container percussion-workbench (max-width: 560px) {
+    .columns {
+      grid-template-columns: 1fr;
+    }
+
+    .inspectorCol {
+      border-left: none;
+      border-top: 1px solid var(--border-hairline);
+      padding-left: 0;
+      padding-top: var(--space-3);
+    }
+  }
+
   .inspectorCol {
     border-left: none;
     border-top: 1px solid var(--border-hairline);

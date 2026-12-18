@@ -25,7 +25,7 @@
  */
 
 import type { CatalogInstrument, ClefDef } from "./InstrumentCatalog";
-import { FULL_DRUM_KIT_COMPONENTS, ORCHESTRAL_PERCUSSION_COMPONENTS } from "./percussionPresets";
+import { FULL_DRUM_KIT_COMPONENTS, ORCHESTRAL_PERCUSSION_COMPONENTS } from "@viritura/percussion-workbench";
 
 // ─── Clef shorthands ───────────────────────────────────────────────
 const TREBLE: ClefDef = { sign: "G", staffPosition: -2 };
