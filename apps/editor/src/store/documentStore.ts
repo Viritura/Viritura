@@ -24,7 +24,7 @@ import { getGlobalPerfTracker } from "@viritura/renderer";
 // Disables Immer auto-freeze: updateScore repairs the produced score's parts.
 import "../score/scoreClone";
 import { LayoutCoalescer } from "./layoutCoalescer";
-import { useNoteInputStore, type CursorPosition } from "./noteInputStore";
+import { noteInputActions, useNoteInputStore, type CursorPosition } from "./noteInputStore";
 import { reconcileScoreMixer } from "./mixerRoster";
 import { invalidateLyricPresence } from "../lyrics";
 
@@ -207,6 +207,7 @@ export function createDocumentStore() {
         // diff (see loadScore for the full rationale).
         deltaSerializer.invalidate();
         deltaSerializer.serialize(parsed);
+        noteInputActions.setRhythmSource(null);
         set({
           score: parsed,
           workingScore: parsed,
@@ -281,6 +282,7 @@ export function createDocumentStore() {
             restoreDelta.changedPartMeasures.size > 0 ||
             restoreDelta.timeSignatureSettingsChange);
 
+        if (!preserveDocumentGeneration) noteInputActions.setRhythmSource(null);
         if (perf.fastLayoutCallback) {
           // Dispatch against the loaded model, just as updateScore dispatches
           // against workingScore before publishing its React-visible snapshot.
@@ -519,6 +521,7 @@ export function createDocumentStore() {
       },
 
       newScore: () => {
+        noteInputActions.setRhythmSource(null);
         publishSequence += 1;
         deltaSerializer.invalidate();
         set({

@@ -26,6 +26,11 @@
   background: rgba(var(--accent-rgb, 33, 94, 78), 0.16);
 }
 
+.row:focus-visible {
+  box-shadow: var(--focus-ring-inset);
+  outline: none;
+}
+
 .row:disabled {
   cursor: not-allowed;
   opacity: 0.5;

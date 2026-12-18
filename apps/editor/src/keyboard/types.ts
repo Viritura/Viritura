@@ -11,7 +11,7 @@ import type { NoteValueBase } from "@viritura/core";
 import type { EditorKeyboardConfig } from "./useEditorKeyboard";
 import type { NavigationIndex } from "../navigation/NavigationIndex";
 import type { PlaybackPreviewPosition } from "@viritura/playback";
-import type { GraceType, RhythmSource } from "../store/noteInputStore";
+import type { GraceType, NoteInputState, RhythmSource } from "../store/noteInputStore";
 import type { RadialMenuCategory } from "../radialMenu/types";
 import type { MeasureSelectionPoint, Selection } from "../store/selectionStore";
 import type { LaneRef } from "../voiceLanes";
@@ -54,6 +54,7 @@ interface NoteInputSnapshot {
   /** Active condensing-staff routing override (Alt+C popover). null = no override. */
   condensingRouting?: import("../components/CondensingPopover").CondensingMode | null;
   rhythmSource: RhythmSource | null;
+  rhythmCopyOptions?: NoteInputState["rhythmCopyOptions"];
 }
 
 export interface KeyboardHandlerContext {

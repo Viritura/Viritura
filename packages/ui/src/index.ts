@@ -141,6 +141,18 @@ export {
   type MultiSelectPopoverOption,
   type MultiSelectPopoverProps,
 } from "./MultiSelectPopover";
+export {
+  PickerEmpty,
+  PickerGroup,
+  PickerOption,
+  PickerPopover,
+  PickerSection,
+  type PickerGroupProps,
+  type PickerOptionProps,
+  type PickerPopoverProps,
+  type PickerSearch,
+  type PickerSectionProps,
+} from "./PickerPopover";
 export { ButtonGroup, type ButtonGroupProps, type ButtonGroupOption } from "./ButtonGroup/ButtonGroup";
 export { GlyphButtonGroup, type GlyphButtonGroupOption, type GlyphButtonGroupProps } from "./GlyphButtonGroup";
 export { Tooltip, TooltipPrimitives, type TooltipProps } from "./Tooltip/Tooltip";

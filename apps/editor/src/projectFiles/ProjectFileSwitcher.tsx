@@ -4,9 +4,8 @@
  * contains scores and parts rather than the other way round.
  */
 import { useMemo, useState, type CSSProperties } from "react";
-import * as Popover from "@radix-ui/react-popover";
-import { Check, FileMusic } from "lucide-react";
-import { ListRow, SearchInput, SelectTrigger } from "@viritura/ui";
+import { FileMusic } from "lucide-react";
+import { PickerEmpty, PickerOption, PickerPopover, SelectTrigger } from "@viritura/ui";
 import { toast } from "sonner";
 import { useProjectStore } from "../store/projectStore";
 import { useDocumentStore } from "../store/DocumentContext";
@@ -61,6 +60,7 @@ export function ProjectFileSwitcher({ disabled, className }: ProjectFileSwitcher
   const current = scores.find((score) => score.relativePath === activeScorePath);
   const currentLabel = current ? displayScoreName(current.name) : "Project file";
   const locked = disabled || switching || livePinned;
+  const listLabel = gistActive ? "Setlist files" : "Project files";
 
   const select = (relativePath: string) => {
     setOpen(false);
@@ -74,7 +74,7 @@ export function ProjectFileSwitcher({ disabled, className }: ProjectFileSwitcher
 
   return (
     <div className={className ? `${styles.root} ${className}` : styles.root}>
-      <Popover.Root
+      <PickerPopover
         open={open}
         onOpenChange={(next) => {
           setOpen(next);
@@ -90,8 +90,10 @@ export function ProjectFileSwitcher({ disabled, className }: ProjectFileSwitcher
             setQuery("");
           }
         }}
-      >
-        <Popover.Trigger asChild>
+        ariaLabel={listLabel}
+        listLabel={listLabel}
+        search={{ value: query, onValueChange: setQuery, placeholder: "Search files…", itemCount: scores.length }}
+        trigger={
           <SelectTrigger
             className={styles.trigger}
             disabled={locked}
@@ -102,37 +104,23 @@ export function ProjectFileSwitcher({ disabled, className }: ProjectFileSwitcher
           >
             <span className={styles.triggerLabel}>{currentLabel}</span>
           </SelectTrigger>
-        </Popover.Trigger>
-        <Popover.Portal>
-          <Popover.Content className={styles.popover} side="bottom" align="start" sideOffset={6} collisionPadding={12}>
-            {scores.length > 8 && (
-              <div className={styles.searchWrap}>
-                <SearchInput value={query} onValueChange={setQuery} placeholder="Search files…" size="sm" autoFocus />
-              </div>
-            )}
-            <div className={styles.list} role="listbox" aria-label={gistActive ? "Setlist files" : "Project files"}>
-              {visible.map((score) => {
-                const selected = score.relativePath === activeScorePath;
-                const folder = score.relativePath.slice(0, -score.name.length).replace(/\/$/, "");
-                return (
-                  <ListRow
-                    key={score.relativePath}
-                    role="option"
-                    aria-selected={selected}
-                    density="compact"
-                    onClick={() => select(score.relativePath)}
-                    trailing={selected ? <Check size={13} className={styles.check} /> : undefined}
-                  >
-                    <span className={styles.name}>{displayScoreName(score.name)}</span>
-                    {folder && <span className={styles.folder}>{folder}</span>}
-                  </ListRow>
-                );
-              })}
-              {visible.length === 0 && <div className={styles.empty}>No matching files.</div>}
-            </div>
-          </Popover.Content>
-        </Popover.Portal>
-      </Popover.Root>
+        }
+      >
+        {visible.map((score) => {
+          const folder = score.relativePath.slice(0, -score.name.length).replace(/\/$/, "");
+          return (
+            <PickerOption
+              key={score.relativePath}
+              selected={score.relativePath === activeScorePath}
+              onSelect={() => select(score.relativePath)}
+              detail={folder || undefined}
+            >
+              {displayScoreName(score.name)}
+            </PickerOption>
+          );
+        })}
+        {visible.length === 0 && <PickerEmpty>No matching files.</PickerEmpty>}
+      </PickerPopover>
     </div>
   );
 }

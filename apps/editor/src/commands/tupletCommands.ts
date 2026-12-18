@@ -83,12 +83,15 @@ export function tupletTotalBeats(outer: TupletDuration): number {
 // Create tuplet — note input mode
 // ═══════════════════════════════════════════
 
-export interface CreateTupletParams {
+interface TupletPlacement {
   measureIndex: number;
   partIndex: number;
   voice: number;
   /** Beat position in the measure where the tuplet starts */
   beatPosition: number;
+}
+
+export interface CreateTupletParams extends TupletPlacement {
   /** N: how many events inside the tuplet */
   tupletNumber: number;
   /** M in N:M. Defaults to the conventional value for N. */
@@ -195,27 +198,29 @@ function spliceTupletReplacingRests(
  * Mutates the score in place and returns it.
  */
 export function createTuplet(score: Score, params: CreateTupletParams): Score {
-  const { measureIndex, partIndex, voice, beatPosition, tupletNumber, baseDuration } = params;
+  const { tupletNumber, baseDuration } = params;
   const outerMultiple = params.outerMultiple ?? getTupletOuterMultiple(tupletNumber);
 
   if (tupletNumber < 2 || tupletNumber > 32 || outerMultiple < 1 || outerMultiple > 32) {
     throw new Error(`Invalid tuplet number: ${tupletNumber}`);
   }
+  return insertTupletAt(score, params, buildTuplet(tupletNumber, outerMultiple, baseDuration));
+}
+
+/** Place a prepared tuplet using its actual metrical duration. */
+export function insertTupletAt(score: Score, placement: TupletPlacement, tuplet: Tuplet): Score {
+  const { measureIndex, partIndex, voice, beatPosition } = placement;
   if (!Number.isFinite(beatPosition) || beatPosition < 0) {
     throw new Error(`Invalid tuplet beat position: ${beatPosition}`);
   }
 
-  const sequence = ensureVoiceSequence(requirePartMeasure(score, partIndex, measureIndex), voice);
-  const tuplet = buildTuplet(tupletNumber, outerMultiple, baseDuration);
-  const totalTupletBeats = outerMultiple * durationToBeats(baseDuration);
-  let time = { count: 4, unit: 4 };
-  for (let index = 0; index <= measureIndex; index++) {
-    if (score.global.measures[index]?.time) time = score.global.measures[index]!.time!;
-  }
+  const totalTupletBeats = sequenceContentBeats(tuplet);
+  const time = getEffectiveTimeSignature(score, measureIndex);
   if (beatPosition + totalTupletBeats > measureBeats(time) + 1e-9) {
     throw new Error("Tuplet does not fit before the end of the measure");
   }
 
+  const sequence = ensureVoiceSequence(requirePartMeasure(score, partIndex, measureIndex), voice);
   const target = findTargetByBeat(sequence.content, beatPosition);
   if (!target) {
     appendTupletAtEnd(sequence, beatPosition, tuplet);

@@ -37,7 +37,7 @@ import { resolveEntryPitch } from "../../commands/transposeCommands";
 import { resolveDisplayKeyFifths, resolveDisplayTransposition } from "../../pitchContext";
 import { beatPositionToFraction } from "../../app/timedAnnotationPosition";
 import { prevailingAlterationAtPosition } from "../../commands/accidentalCommands";
-import { advanceCursorAfterEntry } from "../../commands/cursorCommands";
+import { advanceCursor, advanceCursorAfterEntry } from "../../commands/cursorCommands";
 import {
   findCondensingStaff,
   getActiveLayoutId,
@@ -45,7 +45,12 @@ import {
   detectCondensingMode,
 } from "../../score/condensingRouter";
 import { cloneScore, produce } from "../../score/scoreClone";
-import { resolveRhythmSlot } from "../../score/rhythmLock";
+import {
+  createRhythmMarkingCopy,
+  resolveRhythmEntry,
+  writeRhythmNotes,
+  type PositionedRhythmSlot,
+} from "../../score/rhythmLock";
 import { prepareLaneSequence, resolveVoiceTarget, type LaneRef } from "../../voiceLanes";
 
 export interface AddNoteAtClickArgs {
@@ -240,6 +245,45 @@ export function addNoteAtClick(args: AddNoteAtClickArgs): void {
     }
   }
 
+  const isRestEntry = noteInputState.isRest;
+  const pitchedEntry = !info.shiftKey && !isRestEntry && !noteInputState.currentGraceType;
+  const markingCopy =
+    pitchedEntry && noteInputState.rhythmSource
+      ? createRhythmMarkingCopy(score, noteInputState.rhythmSource, noteInputState.rhythmCopyOptions)
+      : undefined;
+  let rhythmNote: PositionedRhythmSlot | undefined;
+  let rhythmNotes: PositionedRhythmSlot[] = [];
+  if (noteInputState.rhythmSource) {
+    const resolved = resolveRhythmEntry(score, noteInputState.rhythmSource, measureIndex, beatPosition, pitchedEntry);
+    if (
+      resolved.kind !== "slot" &&
+      (resolved.measureIndex !== measureIndex || resolved.beatPosition !== beatPosition)
+    ) {
+      setCursor({
+        measureIndex: resolved.measureIndex,
+        beatPosition: resolved.beatPosition,
+        partIndex,
+        staffIndex: clickedStaffNumber - 1,
+      });
+    }
+    if (resolved.kind === "exhausted") {
+      setRhythmSource(null);
+      toast.info("Rhythm source ended; switched to manual entry");
+      return;
+    }
+    if (resolved.kind === "not-at-boundary") {
+      toast.info("Move the input cursor to a source rhythm boundary");
+      return;
+    }
+    ({ measureIndex, beatPosition } = resolved);
+    duration = { ...resolved.slot.duration };
+    noteBeats = durationToBeats(duration);
+    rhythmNote = { measureIndex, beatPosition, slot: resolved.slot };
+    if (pitchedEntry && (resolved.slot.tuplet || resolved.continuations.length)) {
+      rhythmNotes = [rhythmNote, ...resolved.continuations];
+    }
+  }
+
   const clickedSequences = part?.measures[measureIndex]?.sequences ?? [];
   const seqIndex = resolveVoiceTarget(clickedSequences, lane) ?? clickedSequences.length;
   /** `score` with the lane's sequence created (named and hinted) if the bar lacks it. */
@@ -249,24 +293,6 @@ export function addNoteAtClick(args: AddNoteAtClickArgs): void {
       : produceScoreMutation(base, (draft) => {
           prepareLaneSequence(draft, partIndex, measureIndex, lane);
         });
-
-  let sourceRest = false;
-  if (noteInputState.rhythmSource) {
-    const resolved = resolveRhythmSlot(score, noteInputState.rhythmSource, measureIndex, beatPosition);
-    if (resolved.kind === "exhausted") {
-      setRhythmSource(null);
-      toast.info("Rhythm source ended; switched to manual duration");
-      return;
-    }
-    if (resolved.kind === "not-at-boundary") {
-      toast.info("Move the input cursor to a source rhythm boundary");
-      return;
-    }
-    duration = { ...resolved.slot.duration };
-    noteBeats = durationToBeats(duration);
-    sourceRest = resolved.slot.isRest;
-  }
-  const isRestEntry = noteInputState.isRest || sourceRest;
 
   // Resolve active clef for this measure and staff (walk backwards)
   let activeClef: Clef =
@@ -416,9 +442,47 @@ export function addNoteAtClick(args: AddNoteAtClickArgs): void {
       setLastPitch(writtenPitch);
       clearExplicitAccidental();
     };
+    const lastRhythmNote = rhythmNotes.at(-1);
+    if (lastRhythmNote && !percussionPart) {
+      const newScore = produceScoreMutation(score, (draft) => {
+        const effectiveMode = condensingStaff
+          ? (noteInputState.condensingRouting ??
+            detectCondensingMode(score, condensingStaff, measureIndex) ??
+            undefined)
+          : undefined;
+        const targets = condensingStaff ? resolveEditTargets(effectiveMode, condensingStaff, voice) : null;
+        for (const target of targets ?? [{ partIndex, voice: seqIndex }]) {
+          writeRhythmNotes(
+            draft,
+            rhythmNotes,
+            { pitch, partIndex: target.partIndex, staffNumber: clickedStaffNumber },
+            (bar) => (targets ? target.voice : prepareLaneSequence(draft, partIndex, bar, lane)),
+            targets ? target.voice : lane,
+            markingCopy,
+          );
+        }
+      });
+      updateScore(newScore);
+      markingCopy?.commit();
+      setCursor(
+        advanceCursor(
+          score,
+          {
+            measureIndex: lastRhythmNote.measureIndex,
+            beatPosition: lastRhythmNote.beatPosition,
+            partIndex,
+            staffIndex: clickedStaffNumber - 1,
+          },
+          lastRhythmNote.slot.realBeats,
+        ),
+      );
+      rememberPitch();
+      return;
+    }
     // Commit the entry and move the cursor past it; `remember` also keeps the pitch for the next entry.
     const commitAndAdvance = (nextScore: Score, remember: boolean): void => {
       updateScore(nextScore);
+      markingCopy?.commit();
       setCursor(
         advanceCursorAfterEntry(
           nextScore,
@@ -495,7 +559,7 @@ export function addNoteAtClick(args: AddNoteAtClickArgs): void {
         rememberPitch();
         return;
       } else {
-        const resultScore = addNotesWithAutoTieImmutable(
+        let resultScore = addNotesWithAutoTieImmutable(
           score,
           targets.map((target) => ({
             pitch,
@@ -508,6 +572,12 @@ export function addNoteAtClick(args: AddNoteAtClickArgs): void {
             kitComponent: kitComponentId ?? undefined,
           })),
         );
+        if (markingCopy && rhythmNote) {
+          const note = rhythmNote;
+          resultScore = produceScoreMutation(resultScore, (draft) => {
+            for (const target of targets) markingCopy.apply(draft, note, { ...target, lane: target.voice });
+          });
+        }
         commitAndAdvance(resultScore, true);
         return;
       }
@@ -733,6 +803,13 @@ export function addNoteAtClick(args: AddNoteAtClickArgs): void {
             setSlurStart(newEventId);
           }
         }
+      }
+
+      if (markingCopy && rhythmNote) {
+        const note = rhythmNote;
+        resultScore = produceScoreMutation(resultScore, (draft) => {
+          markingCopy.apply(draft, note, { partIndex, voice: seqIndex, lane });
+        });
       }
 
       commitAndAdvance(resultScore, true);

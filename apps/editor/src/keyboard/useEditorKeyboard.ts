@@ -271,6 +271,7 @@ export function useEditorKeyboard(config: EditorKeyboardConfig): EditorKeyboardA
           chordLock: s.chordLock,
           condensingRouting: s.condensingRouting,
           rhythmSource: s.rhythmSource,
+          rhythmCopyOptions: s.rhythmCopyOptions,
         };
       },
       getConfig: () => configRef.current,

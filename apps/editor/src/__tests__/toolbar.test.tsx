@@ -125,13 +125,95 @@ describe("Toolbar", () => {
     const c = renderToolbar();
     const rhythmSource = getByTestId(c, "toolbar-rhythm-source");
     const durationGroup = c.querySelector('[role="group"][aria-label="Duration"]');
-    expect(rhythmSource.getAttribute("aria-label")).toBe("Rhythm reading off; using manual duration");
+    expect(rhythmSource.getAttribute("aria-label")).toBe("Follow source: Manual entry");
     expect(rhythmSource.getAttribute("data-active")).toBeNull();
     expect(rhythmSource.querySelector("svg")).not.toBeNull();
     expect(rhythmSource.querySelector("[data-select-corner]")).not.toBeNull();
     expect(rhythmSource.querySelectorAll("svg")).toHaveLength(1);
     expect(rhythmSource.textContent).not.toContain("Manual");
     expect(rhythmSource.compareDocumentPosition(durationGroup!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it("offers opt-in markings without changing the selected rhythm source", () => {
+    const c = renderToolbar();
+    const trigger = getByTestId(c, "toolbar-rhythm-source");
+    act(() => noteInputActions.setRhythmSource({ partIndex: 0, staffIndex: 0, voice: 1 }));
+    click(trigger);
+    const dialog = document.querySelector('[role="dialog"]')!;
+    expect(dialog.querySelector("details")).toBeNull();
+    const switches = Array.from(dialog.querySelectorAll<HTMLInputElement>('[role="switch"]'));
+    expect(switches.map((control) => control.labels?.[1]?.textContent)).toEqual([
+      "Rhythm",
+      "Articulations",
+      "Written dynamics",
+      "Slurs",
+    ]);
+    expect(switches[0]?.checked && switches[0].disabled).toBe(true);
+    expect(switches.slice(1).every((control) => !control.checked)).toBe(true);
+    click(switches[3]!);
+    expect(switches[3]?.checked).toBe(true);
+    expect(trigger.getAttribute("data-active")).toBe("true");
+    expect(trigger.getAttribute("aria-label")).toContain("also copying slurs");
+  });
+
+  it("filters long source lists and selects the first match with Enter", () => {
+    const { container, harness } = renderToolbarWithHarness();
+    const names = [
+      "Flute",
+      "Oboe",
+      "Clarinet",
+      "Bassoon",
+      "Horn",
+      "Trumpet",
+      "Timpani",
+      "Violin I",
+      "Violin II",
+      "Cello",
+    ];
+    const score: Score = {
+      mnx: { version: 1 },
+      global: { measures: [{ time: { count: 4, unit: 4 } }] },
+      parts: names.map((name, index) => ({
+        name,
+        measures: [
+          {
+            sequences: [
+              {
+                content: [
+                  {
+                    type: "event",
+                    id: `e${index}`,
+                    duration: { base: "whole" },
+                    notes: [{ id: `n${index}`, pitch: { step: "C", octave: 4 } }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      })),
+    };
+    act(() => harness.loadScore(score));
+    click(getByTestId(container, "toolbar-rhythm-source"));
+    const dialog = document.querySelector('[role="dialog"]')!;
+    const search = dialog.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const type = (value: string) =>
+      act(() => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+        setter.call(search, value);
+        search.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    type("violin");
+    const rows = () =>
+      Array.from(dialog.querySelectorAll('[aria-label="Rhythm source"] button')).map((row) => row.textContent);
+    expect(rows()).toEqual(["Violin I", "Violin II"]);
+    type("piccolo");
+    expect(dialog.textContent).toContain("No matching instruments.");
+    type("cello");
+    act(() => {
+      search.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    expect(getByTestId(container, "toolbar-rhythm-source").getAttribute("aria-label")).toBe("Follow source: Cello");
   });
 
   it("makes rhythm reading and manual durations mutually exclusive", () => {
