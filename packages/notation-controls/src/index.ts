@@ -1,6 +1,7 @@
 export { labelStyle, legendStyle, sectionStyle } from "./inspectorSection";
 export { useDebouncedInput } from "./useDebouncedInput";
 export { SMUFL } from "./smuflGlyphs";
+export { HIDDEN_ITEM_COLOR } from "./hiddenItemColor";
 export {
   TextContentEditor,
   TextStyleToolbar,
@@ -9,7 +10,39 @@ export {
 } from "./textContent";
 export { DirectionTextSection, ManualOffsetFields, type ManualOffsetControl } from "./directionText";
 export { TempoSection, type TempoSectionProps } from "./tempo";
-export { ChordSymbolSection, chordSymbolEdits, type CommitChordSymbol } from "./chordDiagram";
+export {
+  ChordSymbolSection,
+  chordSymbolEdits,
+  preserveChordSymbolDisplay,
+  type CommitChordSymbol,
+} from "./chordDiagram";
+export {
+  CHORD_TRACK_INSET,
+  ChordTrack,
+  ChordTrackScore,
+  MIN_CHORD_TRACK_INSET_PX,
+  chordTrackScale,
+  editChordTrackText,
+  moveChordTrackChord,
+  pointChord,
+  removeChordTrackChord,
+  scoreTrackChords,
+  useChordTrackEditor,
+  type ChordTrackActions,
+  type ChordTrackEditing,
+  type ChordTrackGrid,
+  type ChordTrackLayout,
+  type ChordTrackMeasure,
+  type ChordTrackPaper,
+  type ChordTrackPlayhead,
+  type ChordTrackPosition,
+  type ChordTrackProps,
+  type ChordTrackScoreProps,
+  type ChordTrackViewport,
+  type TimedChord,
+  type TrackEditorTarget,
+  type TrackPoint,
+} from "./chordTrack";
 export { ChordSymbolEntryPopover, type ChordSymbolEntryPopoverProps } from "./chordSymbolEntry";
 export {
   MAX_STRING_MIDI,

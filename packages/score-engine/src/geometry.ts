@@ -86,6 +86,7 @@ export function measureGeometry(displayList: RendererDisplayList): MeasureGeomet
       height: bounds.height,
       contentX: bounds.x + bounds.prefixWidth,
       totalBeats: bounds.totalBeats,
+      beatAnchors: bounds.beatAnchors.map(([beat, x]) => [beat, x] as const),
     };
   });
 }

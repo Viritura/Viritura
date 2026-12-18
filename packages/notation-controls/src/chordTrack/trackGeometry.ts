@@ -1,17 +1,14 @@
-import type { DisplayList, MeasureBounds } from "@viritura/renderer";
 import { compareChordSymbolPositions } from "@viritura/core";
-import type { TimedChord, TrackPoint, TrackSystem } from "./types";
+import type { ChordTrackLayout, ChordTrackMeasure, TimedChord, TrackPoint, TrackSystem } from "./types";
 
 export const LANE_HEIGHT = 50;
 export const LANE_ENTRY_TOP = 19;
 export const LANE_ENTRY_BASELINE = 40;
 const MUSIC_PADDING = 60;
 
-export function buildTrackSystems(
-  displayList: DisplayList | Pick<DisplayList, "width" | "measureBounds">,
-): TrackSystem[] {
-  const groups = new Map<number, MeasureBounds[]>();
-  for (const bounds of displayList.measureBounds ?? []) {
+export function buildTrackSystems(layout: ChordTrackLayout): TrackSystem[] {
+  const groups = new Map<number, ChordTrackMeasure[]>();
+  for (const bounds of layout.measureBounds ?? []) {
     if (bounds.ghostStaff || bounds.isExpansion || bounds.isHidden) continue;
     const id = bounds.systemIndex ?? 0;
     const group = groups.get(id) ?? [];
@@ -21,7 +18,7 @@ export function buildTrackSystems(
   return [...groups]
     .sort(([a], [b]) => a - b)
     .map(([id, bounds]) => {
-      const byMeasure = new Map<number, MeasureBounds[]>();
+      const byMeasure = new Map<number, ChordTrackMeasure[]>();
       let sourceTop = Infinity;
       let sourceBottom = -Infinity;
       for (const bound of bounds) {
@@ -38,13 +35,13 @@ export function buildTrackSystems(
         measures: [...byMeasure.values()].map(mergeBeatAnchors).sort((a, b) => a.index - b.index),
         sourceTop,
         musicHeight: sourceBottom - sourceTop,
-        width: displayList.width,
+        width: layout.width,
       };
     });
 }
 
 /** A silent upper staff must not discard rhythmic columns supplied by lower staffs. */
-function mergeBeatAnchors(staffs: MeasureBounds[]): MeasureBounds {
+function mergeBeatAnchors(staffs: ChordTrackMeasure[]): ChordTrackMeasure {
   const first = staffs[0]!;
   const rhythmic = staffs.filter((bound) => bound.totalBeats > 0);
   const base = rhythmic[0];
@@ -67,7 +64,7 @@ function mergeBeatAnchors(staffs: MeasureBounds[]): MeasureBounds {
 }
 
 /** Unsmoothened anchors: insertion positions must not inherit playhead barline smoothing. */
-export function trackBeatToX(bounds: MeasureBounds, beat: number): number {
+export function trackBeatToX(bounds: ChordTrackMeasure, beat: number): number {
   const anchors = bounds.beatAnchors;
   if (anchors.length === 0) {
     if (bounds.totalBeats <= 0) return bounds.x + bounds.prefixWidth;
@@ -116,6 +113,12 @@ export function sameTrackPoint(a: TrackPoint | null, b: TrackPoint | null): bool
     Math.abs(a.beat - b.beat) < 1e-9 &&
     a.position?.graceIndex === b.position?.graceIndex
   );
+}
+
+export function trackPositionEqual(a: TrackPoint, b: TrackPoint): boolean {
+  if (a.measureIndex !== b.measureIndex) return false;
+  if (a.position && b.position) return compareChordSymbolPositions(a.position, b.position) === 0;
+  return Math.abs(a.beat - b.beat) < 1e-9 && a.position?.graceIndex === b.position?.graceIndex;
 }
 
 export function pointChord(chords: readonly TimedChord[], point: TrackPoint) {

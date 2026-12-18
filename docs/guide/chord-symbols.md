@@ -60,6 +60,12 @@ the lane.
   Committed edits and deletions participate in ordinary undo/redo; canceling
   an entry does not change the document.
 
+Try it below. Click a beat, type a chord, and press `Enter`. Drag a chord to
+move it, or select it and press `Delete`. Changes aren't saved.
+
+:::interactive id="editor.chord-symbol-entry"
+:::
+
 The lane always displays and accepts **concert pitch**, including in a
 written-pitch view. Editing it does not change any instrument's chord-symbol
 visibility. Staff chord symbols are temporarily hidden while the lane is
@@ -86,13 +92,6 @@ that instrument's chord visibility to **Show**, even if it was previously
 **Hide**. This shows the entire progression above its first displayed staff,
 not just the new symbol. Entering another chord at the same position replaces
 the existing symbol rather than creating a duplicate.
-
-Try it on two sample bars below: click a beat, type a chord, and use the
-navigation keys from [Enter a progression](#enter-a-progression) to continue.
-Unsupported symbols show the same message as in the editor.
-
-:::interactive id="editor.chord-symbol-entry"
-:::
 
 Enter roots and slash bass notes as written for the instrument in the current
 view. In a transposed view, Viritura converts both to concert pitch for storage
@@ -190,8 +189,8 @@ higher-numbered string and **Stop** on its lower-numbered string at the same fre
 Choose **Apply diagram** to save all fields together, or **Remove diagram** to
 remove only that instrument's diagram.
 
-The example below is the chord section of **Properties** for a sample guitar
-chord. Change the chord or its diagram; nothing is saved.
+This is the chord section of **Properties** for a sample guitar chord. Changes
+aren't saved.
 
 :::interactive id="editor.chord-diagram"
 :::

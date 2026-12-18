@@ -4,7 +4,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Score } from "@viritura/core";
 import { useChordTrackNavigation } from "./useChordTrackNavigation";
-import type { TrackEditorTarget } from "./useChordTrackEditing";
+import type { TrackEditorTarget } from "./useChordTrackEditor";
 
 afterEach(cleanup);
 
@@ -16,7 +16,7 @@ describe("musical beat navigation with note-value grids", () => {
       parts: [],
     };
     const open = vi.fn();
-    const commit = vi.fn(() => score);
+    const commit = vi.fn(() => true);
     const quarterPoints = [0, 1, 2].map((beat) => ({ measureIndex: 0, beat, x: 100 + beat * 100 }));
     const beatPoints = [0, 1.5].map((beat) => ({ measureIndex: 0, beat, x: 100 + beat * 100 }));
     const { result } = renderHook(() => {

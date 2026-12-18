@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { paintBeatRuler, paintCommand } from "@viritura/renderer";
-import { HIDDEN_ITEM_COLOR } from "../../score/hiddenItems";
+import { HIDDEN_ITEM_COLOR } from "../hiddenItemColor";
 import { paintChordLane } from "./trackLanePainter";
 import type { TimedChord, TrackSystem } from "./types";
 

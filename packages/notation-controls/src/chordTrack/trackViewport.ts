@@ -1,6 +1,5 @@
-import type { DisplayList } from "@viritura/renderer";
 import { LANE_HEIGHT } from "./trackGeometry";
-import type { TrackSystem } from "./types";
+import type { ChordTrackLayout, TrackSystem } from "./types";
 
 /** Base dimensions at a 12px spatium; staff size and canvas zoom scale the lane together. */
 export const CHORD_TRACK_GAP = 12;
@@ -30,8 +29,8 @@ export function trackLaneY(
   return Math.max(top, Math.min(naturalY, Math.max(top, viewportHeight - bottom - laneHeight)));
 }
 
-export function chordTrackScale(displayList: DisplayList): number {
-  const staff = displayList.measureBounds?.find(
+export function chordTrackScale(layout: Pick<ChordTrackLayout, "measureBounds">): number {
+  const staff = layout.measureBounds?.find(
     (measure) => !measure.ghostStaff && !measure.isExpansion && !measure.isHidden,
   );
   return staff ? staff.height / 48 : 1;

@@ -386,13 +386,12 @@ diagram completes the setting.
 
 ### String tuning
 
-Guitars, basses, and other fretted instruments use a string tuning for
-tablature and for placing notes on strings. In **Setup → Instruments**,
-right-click the instrument or open its **Instrument actions** menu, then choose
-**Edit string tuning**. Pick a preset or step each string up or down a
-semitone, add or remove strings, and choose **Apply**. Click a pitch to hear the
-open string, or press and drag across the strings to strum. Choose **Remove
-string tuning** in the same menu to clear a tuning you have set.
+Fretted instruments use their string tuning for tablature and for choosing
+which string plays each note. In **Setup → Instruments**, right-click the
+instrument or open **Instrument actions**, then choose **Edit string tuning**.
+Pick a preset or step each string by a semitone, add or remove strings, and
+choose **Apply**. Click a pitch to hear the open string, or drag across the
+strings to strum. **Remove string tuning** in the same menu clears it.
 
 :::interactive id="editor.string-tuning"
 :::

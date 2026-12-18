@@ -1,18 +1,18 @@
 import { useEffect, type KeyboardEvent, type RefObject } from "react";
 import type { TextPopoverNavigationCommand } from "@viritura/ui";
-import type { ChordTrackProps, TrackPoint } from "./types";
-import { trackPositionEqual, type useChordTrackEditing } from "./useChordTrackEditing";
-import { LANE_HEIGHT } from "./trackGeometry";
+import type { ChordTrackViewport, TrackPoint } from "./types";
+import type { ChordTrackEditing } from "./useChordTrackEditor";
+import { LANE_HEIGHT, trackPositionEqual } from "./trackGeometry";
 
 interface NavigationArgs {
   root: RefObject<HTMLDivElement | null>;
-  viewport: ChordTrackProps["viewport"];
+  viewport: ChordTrackViewport;
   railY: number;
   laneZoom: number;
   points: TrackPoint[];
   beatPoints: TrackPoint[];
-  editing: ReturnType<typeof useChordTrackEditing>;
-  onRevealPoint: ChordTrackProps["onRevealPoint"];
+  editing: ChordTrackEditing;
+  onRevealPoint: (point: TrackPoint) => void;
 }
 
 export function useChordTrackNavigation({

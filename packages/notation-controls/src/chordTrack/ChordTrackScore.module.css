@@ -1,0 +1,15 @@
+.root {
+  position: relative;
+  width: 100%;
+}
+
+.track {
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+.loading {
+  color: var(--text-muted, #5f6f69);
+  font-size: 0.875rem;
+}

@@ -1,7 +1,5 @@
 import { useCallback, useMemo, type CSSProperties } from "react";
 import type { Score } from "@viritura/core";
-import { computeHorizonPaperGeometry } from "@viritura/renderer";
-import type { SelectionState } from "../../store/selectionStore";
 import { buildTrackPoints, buildTrackSystems, LANE_HEIGHT, positionTrackChords } from "./trackGeometry";
 import {
   CHORD_TRACK_GAP,
@@ -12,8 +10,17 @@ import {
   trackLaneY,
   trackBottomInset,
 } from "./trackViewport";
-import { trackPositionEqual } from "./useChordTrackEditing";
-import type { ChordTrackProps, TimedChord, TrackPoint, TrackSystem } from "./types";
+import { trackPositionEqual } from "./trackGeometry";
+import type {
+  ChordTrackGrid,
+  ChordTrackLayout,
+  ChordTrackPaper,
+  ChordTrackPosition,
+  ChordTrackViewport,
+  TimedChord,
+  TrackPoint,
+  TrackSystem,
+} from "./types";
 
 function buildBeatPoints(system: TrackSystem, measures: Score["global"]["measures"]): TrackPoint[] {
   let time = { count: 4, unit: 4 };
@@ -29,24 +36,27 @@ function buildBeatPoints(system: TrackSystem, measures: Score["global"]["measure
 }
 
 interface GeometryArgs {
-  displayList: ChordTrackProps["displayList"];
-  viewport: ChordTrackProps["viewport"];
+  layout: ChordTrackLayout;
+  paper: ChordTrackPaper;
+  viewport: ChordTrackViewport;
   /** Absent when no score is loaded. */
   globalMeasures: Score["global"]["measures"] | undefined;
   chords: readonly TimedChord[];
-  grid: "quarter" | "eighth" | "sixteenth";
+  grid: ChordTrackGrid;
   sticky: boolean;
-  position: "above" | "below";
+  position: ChordTrackPosition;
   safeAreaLeft: number;
   safeAreaTop?: number;
   safeAreaBottom?: number;
-  selection: SelectionState;
+  /** Element ID of the selected chord, if any. */
+  selectedElementId: string | null;
   hover: TrackPoint | null;
   size: { width: number; height: number; bottomOverlay?: number };
 }
 
 export function useChordTrackGeometry({
-  displayList,
+  layout,
+  paper,
   viewport,
   globalMeasures,
   chords,
@@ -56,20 +66,19 @@ export function useChordTrackGeometry({
   safeAreaLeft,
   safeAreaTop = 0,
   safeAreaBottom = 0,
-  selection,
+  selectedElementId,
   hover,
   size,
 }: GeometryArgs) {
-  const measureBounds = displayList.measureBounds;
-  const width = displayList.width;
+  const measureBounds = layout.measureBounds;
+  const width = layout.width;
   const system = useMemo(
     () => buildTrackSystems({ width, ...(measureBounds ? { measureBounds } : {}) })[0],
     [measureBounds, width],
   );
-  const staffScale = useMemo(() => chordTrackScale(displayList), [displayList]);
+  const staffScale = useMemo(() => chordTrackScale({ measureBounds }), [measureBounds]);
   const scale = chordTrackPaintScale(staffScale, viewport.zoom);
   const paintSystem = useMemo(() => (system ? scaleTrackSystem(system, 1 / scale) : null), [system, scale]);
-  const paper = useMemo(() => computeHorizonPaperGeometry(displayList), [displayList]);
   const laneZoom = viewport.zoom * scale;
   const bottomInset = trackBottomInset(safeAreaBottom, sticky, size.bottomOverlay);
   const naturalRailScoreY =
@@ -109,10 +118,9 @@ export function useChordTrackGeometry({
         : [],
     [paintSystem, chords, scale],
   );
-  const selected =
-    selection.kind === "single"
-      ? positioned.find((entry) => entry.chord.elementId === selection.elementId)?.point
-      : null;
+  const selected = selectedElementId
+    ? positioned.find((entry) => entry.chord.elementId === selectedElementId)?.point
+    : null;
   const candidate = hover ?? selected ?? null;
   const active = candidate
     ? (allPoints.find((point) => trackPositionEqual(point, candidate)) ??

@@ -21,3 +21,22 @@ export function reduceFraction(numerator: number, denominator: number): [number,
   const divisor = greatestCommonDivisor(n, d);
   return [n / divisor, d / divisor];
 }
+
+/** Closest whole-note fraction (denominator at most 4096) to a quarter-note beat offset. */
+export function beatPositionToFraction(beat: number): [number, number] {
+  const wholeNotes = beat / 4;
+  let bestNumerator = 0;
+  let bestDenominator = 1;
+  let bestError = Math.abs(wholeNotes);
+  for (let denominator = 1; denominator <= 4096; denominator++) {
+    const numerator = Math.round(wholeNotes * denominator);
+    const error = Math.abs(wholeNotes - numerator / denominator);
+    if (error < bestError) {
+      bestNumerator = numerator;
+      bestDenominator = denominator;
+      bestError = error;
+      if (error < 1e-9) break;
+    }
+  }
+  return [bestNumerator, bestDenominator];
+}

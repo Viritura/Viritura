@@ -44,7 +44,8 @@ describe("chord entry and drag grid geometry", () => {
     const { result, rerender } = renderHook(
       ({ currentScore, frame }) =>
         useChordTrackGeometry({
-          displayList: frame,
+          layout: frame,
+          paper: computeHorizonPaperGeometry(frame),
           globalMeasures: currentScore.global.measures,
           chords,
           grid: "quarter",
@@ -52,7 +53,7 @@ describe("chord entry and drag grid geometry", () => {
           position: "below",
           viewport: { zoom: 1, scrollX: 0, scrollY: 0 },
           safeAreaLeft: 0,
-          selection: { kind: "none" },
+          selectedElementId: null,
           hover: null,
           size: { width: 500, height: 400 },
         }),
@@ -76,7 +77,8 @@ describe("chord entry and drag grid geometry", () => {
     const { result, rerender } = renderHook(
       ({ safeAreaBottom }) =>
         useChordTrackGeometry({
-          displayList,
+          layout: displayList,
+          paper: computeHorizonPaperGeometry(displayList),
           globalMeasures: score.global.measures,
           chords: [],
           grid: "quarter",
@@ -86,7 +88,7 @@ describe("chord entry and drag grid geometry", () => {
           safeAreaLeft: 0,
           safeAreaTop: 12,
           safeAreaBottom,
-          selection: { kind: "none" },
+          selectedElementId: null,
           hover: null,
           size: { width: 500, height: 200, bottomOverlay: 56 },
         }),
@@ -106,7 +108,8 @@ describe("chord entry and drag grid geometry", () => {
       const { result, rerender } = renderHook(
         ({ scrollY, zoom, sticky }) =>
           useChordTrackGeometry({
-            displayList,
+            layout: displayList,
+            paper: computeHorizonPaperGeometry(displayList),
             globalMeasures: score.global.measures,
             chords: [],
             grid: "quarter",
@@ -116,7 +119,7 @@ describe("chord entry and drag grid geometry", () => {
             safeAreaLeft: 0,
             safeAreaTop: 12,
             safeAreaBottom: 24,
-            selection: { kind: "none" },
+            selectedElementId: null,
             hover: null,
             size: { width: 500, height: 200 },
           }),
@@ -146,7 +149,8 @@ describe("chord entry and drag grid geometry", () => {
   it("does not mark a naturally visible lane as pinned", () => {
     const { result } = renderHook(() =>
       useChordTrackGeometry({
-        displayList,
+        layout: displayList,
+        paper: computeHorizonPaperGeometry(displayList),
         globalMeasures: score.global.measures,
         chords: [],
         grid: "quarter",
@@ -154,7 +158,7 @@ describe("chord entry and drag grid geometry", () => {
         position: "below",
         viewport: { zoom: 1, scrollX: 0, scrollY: 100 },
         safeAreaLeft: 0,
-        selection: { kind: "none" },
+        selectedElementId: null,
         hover: null,
         size: { width: 500, height: 400 },
       }),
@@ -167,7 +171,8 @@ describe("chord entry and drag grid geometry", () => {
     const zoom = 0.2;
     const { result } = renderHook(() =>
       useChordTrackGeometry({
-        displayList,
+        layout: displayList,
+        paper: computeHorizonPaperGeometry(displayList),
         globalMeasures: score.global.measures,
         chords: [],
         grid: "quarter",
@@ -175,7 +180,7 @@ describe("chord entry and drag grid geometry", () => {
         position: "above",
         viewport: { zoom, scrollX: 10, scrollY: 0 },
         safeAreaLeft: 0,
-        selection: { kind: "none" },
+        selectedElementId: null,
         hover: null,
         size: { width: 500, height: 400 },
       }),
@@ -190,7 +195,8 @@ describe("chord entry and drag grid geometry", () => {
   it("uses quarter notes rather than compound beats and supplies sixteenth anchors for Alt", () => {
     const { result } = renderHook(() =>
       useChordTrackGeometry({
-        displayList,
+        layout: displayList,
+        paper: computeHorizonPaperGeometry(displayList),
         globalMeasures: score.global.measures,
         chords: [],
         grid: "quarter",
@@ -198,7 +204,7 @@ describe("chord entry and drag grid geometry", () => {
         position: "below",
         viewport: { zoom: 1, scrollX: 0, scrollY: 0 },
         safeAreaLeft: 0,
-        selection: { kind: "none" },
+        selectedElementId: null,
         hover: null,
         size: { width: 500, height: 400 },
       }),

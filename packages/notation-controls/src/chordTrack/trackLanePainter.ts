@@ -9,7 +9,7 @@ import {
   sameTrackPoint,
 } from "./trackGeometry";
 import type { ChordDragPreview, TimedChord, TrackPoint, TrackSystem } from "./types";
-import { HIDDEN_ITEM_COLOR } from "../../score/hiddenItems";
+import { HIDDEN_ITEM_COLOR } from "../hiddenItemColor";
 
 interface PaintLaneArgs {
   system: TrackSystem;

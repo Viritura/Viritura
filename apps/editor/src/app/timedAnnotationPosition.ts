@@ -61,20 +61,4 @@ export function eventEndBeatPosition(sequence: Sequence, target: TimedAnnotation
   return start + sequenceContentBeats(event) * tupletTimeScale(container);
 }
 
-export function beatPositionToFraction(beat: number): [number, number] {
-  const wholeNotes = beat / 4;
-  let bestNumerator = 0;
-  let bestDenominator = 1;
-  let bestError = Math.abs(wholeNotes);
-  for (let denominator = 1; denominator <= 4096; denominator++) {
-    const numerator = Math.round(wholeNotes * denominator);
-    const error = Math.abs(wholeNotes - numerator / denominator);
-    if (error < bestError) {
-      bestNumerator = numerator;
-      bestDenominator = denominator;
-      bestError = error;
-      if (error < 1e-9) break;
-    }
-  }
-  return [bestNumerator, bestDenominator];
-}
+export { beatPositionToFraction } from "@viritura/core";

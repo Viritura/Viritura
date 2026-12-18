@@ -735,9 +735,21 @@ importers:
       '@viritura/core':
         specifier: workspace:*
         version: link:../core
+      '@viritura/format':
+        specifier: workspace:*
+        version: link:../format
+      '@viritura/renderer':
+        specifier: workspace:*
+        version: link:../renderer
+      '@viritura/score-viewer-react':
+        specifier: workspace:*
+        version: link:../score-viewer-react
       '@viritura/ui':
         specifier: workspace:*
         version: link:../ui
+      immer:
+        specifier: ^11.2.14
+        version: 11.2.14
       lucide-react:
         specifier: ^1.89.0
         version: 1.94.0(@types/react@19.3.4)(react@19.3.1)

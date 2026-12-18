@@ -1,8 +1,13 @@
-import { compareChordSymbolPositions, parseChordSymbolText, upsertGlobalChordSymbol, type Score } from "@viritura/core";
-import { beatPositionToFraction } from "../../app/timedAnnotationPosition";
-import { produce } from "../scoreClone";
-import type { TimedChord, TrackPoint } from "../../components/ChordTrack";
-import { preserveChordSymbolDisplay } from "../chordSymbolEdit";
+import {
+  beatPositionToFraction,
+  compareChordSymbolPositions,
+  parseChordSymbolText,
+  upsertGlobalChordSymbol,
+  type Score,
+} from "@viritura/core";
+import { produce } from "immer";
+import { preserveChordSymbolDisplay } from "../chordDiagram/preserveChordSymbolDisplay";
+import type { TimedChord, TrackPoint } from "./types";
 
 export function scoreTrackChords(score: Pick<Score, "global">): TimedChord[] {
   return score.global.measures.flatMap((measure, measureIndex) =>

@@ -1,7 +1,14 @@
 import { useEffect, type RefObject } from "react";
 import { trackBeatToX } from "./trackGeometry";
 import { paintChordLane } from "./trackLanePainter";
-import type { ChordDragPreview, ChordTrackProps, TimedChord, TrackPoint, TrackSystem } from "./types";
+import type {
+  ChordDragPreview,
+  ChordTrackViewport,
+  ChordTrackPlayhead,
+  TimedChord,
+  TrackPoint,
+  TrackSystem,
+} from "./types";
 
 interface PaintArgs {
   canvas: RefObject<HTMLCanvasElement | null>;
@@ -12,10 +19,10 @@ interface PaintArgs {
   points: TrackPoint[];
   active: TrackPoint | null;
   railScoreY: number;
-  playhead: ChordTrackProps["playhead"];
+  playhead: ChordTrackPlayhead | null;
   theme: string;
   scale: number;
-  viewport: ChordTrackProps["viewport"];
+  viewport: ChordTrackViewport;
   laneLeft: number;
   dragPreview: ChordDragPreview | null;
 }

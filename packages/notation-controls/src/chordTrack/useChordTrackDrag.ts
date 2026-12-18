@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
-import type { ChordDragPreview, ChordTrackProps, TimedChord, TrackPoint } from "./types";
-import { trackPositionEqual } from "./useChordTrackEditing";
+import type { ChordDragPreview, ChordTrackViewport, TimedChord, TrackPoint } from "./types";
+import { trackPositionEqual } from "./trackGeometry";
 
 interface DragArgs {
   root: RefObject<HTMLDivElement | null>;
   viewportElement?: RefObject<HTMLDivElement | null>;
   points: TrackPoint[];
   finePoints: TrackPoint[];
-  viewport: ChordTrackProps["viewport"];
+  viewport: ChordTrackViewport;
   railY: number;
   height: number;
   minX: number;
