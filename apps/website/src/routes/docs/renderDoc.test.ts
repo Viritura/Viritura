@@ -52,6 +52,20 @@ Internal.
     expect(rendered.html).not.toContain(":::interactive");
   });
 
+  it("extracts score blocks into captioned figures", () => {
+    const rendered = renderDoc(
+      ':::score src="fixtures/notation/ties.mnx"\r\nTwo tied <half> notes\r\nacross a barline.\r\n:::\r\n\r\nAfter.',
+    );
+
+    expect(rendered.scores).toEqual([
+      { src: "fixtures/notation/ties.mnx", description: "Two tied <half> notes across a barline." },
+    ]);
+    expect(rendered.html).toContain('<figure class="docs-score" data-doc-score="fixtures/notation/ties.mnx">');
+    expect(rendered.html).toContain("<figcaption>Two tied &lt;half&gt; notes across a barline.</figcaption>");
+    expect(rendered.html).toContain("<p>After.</p>");
+    expect(rendered.html).not.toContain(":::");
+  });
+
   it("localizes the primary modifier key without changing the source markdown", () => {
     const markdown = "Use Ctrl/Cmd-click or Mod+A to select multiple items.";
 

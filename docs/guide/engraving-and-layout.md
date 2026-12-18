@@ -32,6 +32,12 @@ and reserved space. Bar-number ranges for multi-measure rests remain centered on
 the rest. For an individual bar's numbering, use the measure number override in
 Write.
 
+:::score src="fixtures/notation/multimeasure-rests.mnx" score="Part A"
+An instrumental part in which two empty bars are combined into one multi-measure
+rest. The number 2 above the rest gives its length, and the range 3–4 below it is
+centered on the rest.
+:::
+
 ### Chord symbols
 
 Choose a chord-symbol preset for conventional notation, jazz symbols, plain
@@ -109,7 +115,8 @@ in page views; manual staff hiding takes precedence.
 
 To force a break, select a barline and choose **System break** or **Page
 break** in the Engrave toolbar. Alternatively, `Ctrl/Cmd`-click a barline for
-a system break or `Shift`-click it for a page break. The music after that
+a system break or `Shift`-click it for a page break (see
+[Keyboard & Mouse](/docs/keyboard-shortcuts#engrave)). The music after that
 barline then starts a new system or page. The **Forced breaks** panel lists the
 breaks in the current layout; remove a selected break there, or clear all of
 them at once.
@@ -137,6 +144,16 @@ instrument's music remains separate and is used in its own instrumental part.
 
 Always review condensed passages at entrances, divisi changes, unisons, and
 rhythmically independent writing.
+
+:::score src="fixtures/notation/condensing-test.mnx" score="Full Score"
+Uncondensed: Flute 1 and Flute 2 on separate staves for four bars.
+:::
+
+:::score src="fixtures/notation/condensing-test.mnx" score="Condensed (auto)"
+The same four bars condensed onto one "Fl. 1, 2" staff. The shared opening is
+marked a 2, independent lines take opposite stem directions, matching rhythms share
+stems as chords, and the closing rest is shared.
+:::
 
 The two staves of a piano or other multi-staff instrument are never merged with
 each other. When a player doubles on another instrument, condensing splits and

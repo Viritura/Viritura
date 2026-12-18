@@ -1,0 +1,44 @@
+.docs-score {
+  margin: 1.75rem 0;
+}
+
+.docs-score-stage {
+  background: #fff;
+  border: 1px solid var(--site-keyline);
+  border-radius: 4px;
+  padding: 0.75rem 1rem;
+}
+
+.docs-score-render img {
+  display: block;
+  height: auto;
+  max-width: 100%;
+}
+
+.docs-score-placeholder,
+.docs-score-error {
+  align-items: center;
+  color: var(--site-text-muted);
+  display: flex;
+  font-size: 0.85rem;
+  justify-content: center;
+  margin: 0;
+  min-height: 7rem;
+}
+
+.docs-score-error {
+  color: #8a3026;
+}
+
+.docs-score figcaption {
+  color: var(--site-text-muted);
+  font-size: 0.88rem;
+  line-height: 1.55;
+  margin-top: 0.6rem;
+}
+
+@media (max-width: 760px) {
+  .docs-score-stage {
+    padding: 0.5rem;
+  }
+}

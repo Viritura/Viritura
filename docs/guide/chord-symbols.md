@@ -140,7 +140,8 @@ Use these keys while the chord-symbol field is open:
 Beat stepping follows the active meter. In compound meter, for example, it
 moves by the compound beat rather than by each notated beat unit. Navigation
 continues across barlines and can land in measures represented by a
-full-measure rest.
+full-measure rest. The same keys are listed in
+[Keyboard & Mouse](/docs/keyboard-shortcuts#chord-symbol-input).
 
 ## Edit a chord symbol
 

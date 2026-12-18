@@ -6,6 +6,7 @@ import { getModifierKeyLabels, renderDoc, type TocEntry } from "./renderDoc";
 import { useActiveTocHeading } from "./tocScrollSpy";
 import { DocSnippetHost } from "./interactiveSnippets";
 import { DocsCodeHost } from "./DocsCodeHost";
+import { DocScoreHost } from "./DocScoreHost";
 
 interface DocsPageProps {
   slug: string;
@@ -66,14 +67,29 @@ interface CodeMount {
   readonly fence: string;
 }
 
+interface ScoreMount {
+  readonly key: string;
+  readonly element: HTMLElement;
+  readonly src: string;
+  readonly score: string | undefined;
+}
+
 function DocsProse({ html }: { html: string }) {
   const contentRef = useRef<HTMLDivElement>(null);
   const [mounts, setMounts] = useState<readonly { id: string; element: HTMLElement }[]>([]);
   const [codeMounts, setCodeMounts] = useState<readonly CodeMount[]>([]);
+  const [scoreMounts, setScoreMounts] = useState<readonly ScoreMount[]>([]);
 
   useLayoutEffect(() => {
     const content = contentRef.current;
     if (!content) return;
+    setScoreMounts(
+      [...content.querySelectorAll<HTMLElement>("[data-doc-score]")].flatMap((figure, index) => {
+        const element = figure.querySelector<HTMLElement>(".docs-score-stage");
+        const src = figure.dataset.docScore;
+        return element && src ? [{ key: `score-${index}`, element, src, score: figure.dataset.docScoreName }] : [];
+      }),
+    );
     const nextMounts = [...content.querySelectorAll<HTMLElement>("[data-doc-embed]")]
       .map((element) => ({ id: element.dataset.docEmbed, element }))
       .filter((mount): mount is { id: string; element: HTMLElement } => Boolean(mount.id));
@@ -94,6 +110,9 @@ function DocsProse({ html }: { html: string }) {
       {mounts.map(({ id, element }) => createPortal(<DocSnippetHost key={id} id={id} />, element, id))}
       {codeMounts.map(({ key, element, source, fence }) =>
         createPortal(<DocsCodeHost host={element} source={source} fence={fence} />, element, key),
+      )}
+      {scoreMounts.map(({ key, element, src, score }) =>
+        createPortal(<DocScoreHost src={src} score={score} />, element, key),
       )}
     </>
   );
