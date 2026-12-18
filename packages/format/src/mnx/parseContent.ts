@@ -5,7 +5,7 @@
 // note-value, lyrics, slur, event-markings, rest, written, accidental-
 // display) now consume the generated Raw* types. Vendor-extension
 // blocks under `_x.viritura` (glissandos, slur shape overrides, trill,
-// ornaments, arpeggio direction, fingerings, staccatissimo wedge) keep
+// ornaments, fingerings, staccatissimo wedge) keep
 // narrow VendorObj casts because the MNX schema deliberately leaves vendor
 // dicts opaque. Caesura is native as of MNX schema version 36; the legacy
 // `_x.viritura.caesura` vendor form is no longer read (MNX has not yet
@@ -33,7 +33,6 @@ import type {
   Slur,
   Glissando,
   GlissandoStyle,
-  ArpeggioDirection,
   CaesuraStyle,
   Lyrics,
   LyricLine,
@@ -340,9 +339,9 @@ function parseStandardMarkings(raw: RawEventMarkings, m: Markings): void {
 }
 
 // Parse the `_x.viritura` vendor extensions on a marking container.
-// NOTE: schema does NOT define `arpeggio` on event-markings-extensions, but
-// existing fixtures use it (legacy shape). Read it through a narrow cast.
 function parseVirituraMarkings(viritura: RawEventMarkingsExt, m: Markings): void {
+  if ("arpeggio" in viritura)
+    throw new Error("Legacy event arpeggio is unsupported; use native part-measure arpeggios.");
   if (viritura.staccatissimoWedge !== undefined) {
     m.staccatissimoWedge = parsePlacement(viritura.staccatissimoWedge);
   }
@@ -361,11 +360,6 @@ function parseVirituraMarkings(viritura: RawEventMarkingsExt, m: Markings): void
   }
   if (viritura.ornaments !== undefined) {
     m.ornaments = viritura.ornaments.map((o) => o as OrnamentType);
-  }
-  const arpeggio = (viritura as { arpeggio?: { direction?: string } }).arpeggio;
-  if (arpeggio !== undefined) {
-    m.arpeggio = {};
-    if (arpeggio.direction) m.arpeggio.direction = arpeggio.direction as ArpeggioDirection;
   }
   if (viritura.fingerings !== undefined) {
     m.fingerings = viritura.fingerings.map((f) => ({ finger: f.finger }));

@@ -440,14 +440,6 @@ pub enum ArpeggioDirection {
     Auto,
 }
 
-/// Arpeggio marking on a chord (wavy vertical line to the left).
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct Arpeggio {
-    /// Direction: "up" (default, low to high) or "down" (high to low).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub direction: Option<ArpeggioDirection>,
-}
-
 /// Breath mark symbol type.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum BreathMarkSymbol {
@@ -506,7 +498,6 @@ pub struct Markings {
     pub bow_direction: Option<BowDirection>,
     pub trill: Option<Trill>,
     pub ornaments: Option<Vec<OrnamentType>>,
-    pub arpeggio: Option<Arpeggio>,
     /// Caesura (break) marking (native MNX schema v36+).
     pub caesura: Option<Caesura>,
     /// Fingering annotations (digits placed near noteheads).
@@ -563,8 +554,6 @@ struct MarkingsVirituraExt {
     #[serde(skip_serializing_if = "Option::is_none")]
     ornaments: Option<Vec<OrnamentType>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    arpeggio: Option<Arpeggio>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     fingerings: Option<Vec<Fingering>>,
 }
 
@@ -582,18 +571,10 @@ impl From<MarkingsRaw> for Markings {
             style: c.shape,
             marks: c.marks,
         });
-        let (staccatissimo_wedge, trill, ornaments, arpeggio, fingerings) = raw
+        let (staccatissimo_wedge, trill, ornaments, fingerings) = raw
             .vendor_ext
             .and_then(|v| v.viritura)
-            .map(|h| {
-                (
-                    h.staccatissimo_wedge,
-                    h.trill,
-                    h.ornaments,
-                    h.arpeggio,
-                    h.fingerings,
-                )
-            })
+            .map(|h| (h.staccatissimo_wedge, h.trill, h.ornaments, h.fingerings))
             .unwrap_or_default();
         Markings {
             staccato: raw.staccato,
@@ -611,7 +592,6 @@ impl From<MarkingsRaw> for Markings {
             bow_direction: raw.bow_direction,
             trill,
             ornaments,
-            arpeggio,
             caesura,
             fingerings,
         }
@@ -623,7 +603,6 @@ impl From<Markings> for MarkingsRaw {
         let has_ext = m.trill.is_some()
             || m.staccatissimo_wedge.is_some()
             || m.ornaments.is_some()
-            || m.arpeggio.is_some()
             || m.fingerings.is_some();
         MarkingsRaw {
             staccato: m.staccato,
@@ -648,7 +627,6 @@ impl From<Markings> for MarkingsRaw {
                         staccatissimo_wedge: m.staccatissimo_wedge,
                         trill: m.trill,
                         ornaments: m.ornaments,
-                        arpeggio: m.arpeggio,
                         fingerings: m.fingerings,
                     }),
                 })

@@ -4,10 +4,16 @@ import { mkdtempSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { isCorpusPath } from "./mnx-upgrade/corpus";
+import { compactScoreReplacement, isCorpusPath } from "./mnx-upgrade/corpus";
 import { extensionRows, extensionUsage } from "./mnx-upgrade/extensions";
 import { diffSchemas } from "./mnx-upgrade/schema";
 import { gitBlob, parseCatalog, repoRoot } from "./mnx-upgrade/upstream";
+
+test("keeps a compact corpus score compact and preserves its trailing newline", () => {
+  assert.equal(compactScoreReplacement('{"mnx":{}}', '{"mnx":{"version":1}}'), '{"mnx":{"version":1}}');
+  assert.equal(compactScoreReplacement('{"mnx":{}}\n', '{"mnx":{"version":1}}'), '{"mnx":{"version":1}}\n');
+  assert.equal(compactScoreReplacement('{\n  "mnx": {}\n}\n', '{"mnx":{"version":1}}'), undefined);
+});
 
 test("reports schema changes with nested pointers and suggests structurally similar definitions", () => {
   const shape = { properties: { notes: { type: "array" }, staff: { type: "integer" } } };

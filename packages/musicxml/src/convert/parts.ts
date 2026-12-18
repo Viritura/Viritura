@@ -352,6 +352,9 @@ export function buildParts(
         }
       }
 
+      if (result.arpeggios.length > 0) {
+        mnxMeasure.arpeggios = result.arpeggios;
+      }
       if (result.nonArpeggios.length > 0) {
         mnxMeasure.nonArpeggios = result.nonArpeggios;
       }

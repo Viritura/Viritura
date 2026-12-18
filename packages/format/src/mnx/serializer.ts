@@ -724,11 +724,6 @@ function serializeVendorMarkings(m: Markings): Obj {
   if (m.ornaments !== undefined && m.ornaments.length > 0) {
     ext["ornaments"] = m.ornaments;
   }
-  if (m.arpeggio !== undefined) {
-    const a: Obj = {};
-    if (m.arpeggio.direction) a["direction"] = m.arpeggio.direction;
-    ext["arpeggio"] = a;
-  }
   if (m.fingerings !== undefined && m.fingerings.length > 0) {
     ext["fingerings"] = m.fingerings.map((f) => ({ finger: f.finger }));
   }

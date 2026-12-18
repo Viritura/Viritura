@@ -1282,20 +1282,6 @@
           "type": "array",
           "items": { "$ref": "#/$defs/fingering" },
           "description": "Fingering annotations."
-        },
-        "arpeggio": { "$ref": "#/$defs/arpeggio" }
-      },
-      "additionalProperties": false
-    },
-
-    "arpeggio": {
-      "type": "object",
-      "description": "A rolled-chord (arpeggio) indication on a chord event: a wavy vertical line to the left of the chord. Created on MusicXML `<arpeggiate>` import and authored natively.",
-      "properties": {
-        "direction": {
-          "type": "string",
-          "enum": ["up", "down", "auto"],
-          "description": "Roll direction. Omitted means the renderer's default (upward) arpeggio."
         }
       },
       "additionalProperties": false

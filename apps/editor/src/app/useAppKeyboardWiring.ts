@@ -199,7 +199,9 @@ export function resolveChordSymbolSource(
         !candidates ||
         candidates.includes(candidate) ||
         (!staves.length &&
-          candidates.some((source) => source.part === candidate.part && source.staff === candidate.staff)),
+          candidates.some(
+            (source) => source.part === candidate.part && (source.staff ?? 1) === (candidate.staff ?? 1),
+          )),
     );
   }
   if (!source) return undefined;

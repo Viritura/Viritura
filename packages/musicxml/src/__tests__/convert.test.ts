@@ -957,10 +957,7 @@ describe("convertMusicXmlToMnx — fermata & ornaments", () => {
     expect(event.markings._x.viritura["fingerings"]).toEqual([{ finger: 2 }]);
   });
 
-  it("converts MusicXML <arpeggiate> to the consumed _x.viritura.arpeggio marking", () => {
-    // The marking must be keyed "arpeggio" (read by the format parser and the
-    // engine), NOT the dead "arpeggiate" field. Regression for arpeggios
-    // silently dropped on import (e.g. Rhapsody in Blue m27 LH chord).
+  it("imports a chord arpeggio as a native note span without vendor extensions", () => {
     const xml = wrapScore(`
       <note>
         <pitch><step>C</step><octave>4</octave></pitch>
@@ -976,10 +973,13 @@ describe("convertMusicXmlToMnx — fermata & ornaments", () => {
         <notations><arpeggiate/></notations>
       </note>
     `);
-    const event = convertMusicXmlToMnx(xml, { includeVendorExtensions: true }).parts[0]!.measures[0]!.sequences![0]!
-      .content[0]! as { markings: { _x: { viritura: Record<string, unknown> } } };
-    expect(event.markings._x.viritura["arpeggio"]).toEqual({});
-    expect(event.markings._x.viritura["arpeggiate"]).toBeUndefined();
+    const measure = convertMusicXmlToMnx(xml, { includeVendorExtensions: false }).parts[0]!.measures[0]!;
+    const event = measure.sequences![0]!.content[0]!;
+    expect(event).toHaveProperty("notes");
+    if (!("notes" in event)) throw new Error("Missing chord notes");
+    expect(measure.arpeggios).toEqual([
+      { position: { fraction: [0, 1] }, span: { start: event.notes![0]!.id, end: event.notes![1]!.id } },
+    ]);
   });
 
   it("carries the <arpeggiate> direction into the arpeggio marking", () => {
@@ -988,18 +988,17 @@ describe("convertMusicXmlToMnx — fermata & ornaments", () => {
         <pitch><step>C</step><octave>4</octave></pitch>
         <duration>4</duration>
         <type>whole</type>
-        <notations><arpeggiate direction="down"/></notations>
       </note>
       <note>
         <chord/>
         <pitch><step>E</step><octave>4</octave></pitch>
         <duration>4</duration>
         <type>whole</type>
+        <notations><arpeggiate direction="down"/></notations>
       </note>
     `);
-    const event = convertMusicXmlToMnx(xml, { includeVendorExtensions: true }).parts[0]!.measures[0]!.sequences![0]!
-      .content[0]! as { markings: { _x: { viritura: Record<string, unknown> } } };
-    expect(event.markings._x.viritura["arpeggio"]).toEqual({ direction: "down" });
+    const measure = convertMusicXmlToMnx(xml).parts[0]!.measures[0]!;
+    expect(measure.arpeggios).toMatchObject([{ direction: "down", arrow: true }]);
   });
 
   it("converts non-arpeggiate to a standard MNX span on the chord event", () => {

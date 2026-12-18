@@ -295,7 +295,7 @@
                     "position": { "fraction": [3, 8] }
                   },
                   "sources": [
-                    { "part": "019e62f6-e631-7012-b211-2309e715db8c", "voice": "Hauptwerk" }
+                    { "part": "019e62f6-e631-7012-b211-2309e715db8c", "staff": 2, "voice": "Hauptwerk" }
                   ]
                 }
               ],

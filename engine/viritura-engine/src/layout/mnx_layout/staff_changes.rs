@@ -83,17 +83,18 @@ fn replacement_sources(
             let part_index = *part_ids
                 .get(&source.part)
                 .expect("validated staff-change source exists");
+            let staff_number = source.staff.unwrap_or(1);
             let visible_part_staves = std::iter::once(base)
                 .chain(slots.iter().copied())
                 .flat_map(|staff| &staff.sources)
                 .find(|existing| existing.part_index == part_index)
                 .map_or_else(
-                    || source.staff.into_iter().collect(),
+                    || vec![staff_number],
                     |existing| existing.visible_part_staves.clone(),
                 );
             FlatSource {
                 part_index,
-                staff_number: source.staff,
+                staff_number: Some(staff_number),
                 voice_filter: source.voice.clone(),
                 stem_direction: source.stem.clone(),
                 visible_part_staves,
@@ -103,24 +104,6 @@ fn replacement_sources(
     let Some(slot) = base.layout_staff_slot else {
         return resolved;
     };
-    let staff_numbers: Vec<_> = slots
-        .iter()
-        .filter_map(|staff| staff.sources.first()?.staff_number)
-        .collect();
-    if resolved.len() == 1
-        && resolved[0].staff_number.is_none()
-        && staff_numbers.len() == slots.len()
-        && staff_numbers
-            .iter()
-            .copied()
-            .collect::<std::collections::HashSet<_>>()
-            .len()
-            == slots.len()
-    {
-        let mut source = resolved[0].clone();
-        source.staff_number = base.sources.first().and_then(|source| source.staff_number);
-        return vec![source];
-    }
     let mut mapped = vec![Vec::new(); slots.len()];
     let mut unmatched = Vec::new();
     for source in resolved {

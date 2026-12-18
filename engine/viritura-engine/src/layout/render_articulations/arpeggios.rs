@@ -79,17 +79,6 @@ pub(crate) fn render_arpeggios(
                 );
             }
         }
-    } else {
-        render_legacy_event_arpeggios(
-            dl,
-            ml,
-            staff_y,
-            sp,
-            config,
-            font_size,
-            rotation,
-            &acc_extents,
-        );
     }
 
     if let Some(non_arpeggios) = &ml.resolved.part.non_arpeggios {
@@ -181,84 +170,6 @@ fn arpeggio_accidental_clearance(extent_sp: Option<f64>, sp: f64) -> f64 {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(super) fn render_legacy_event_arpeggios(
-    dl: &mut DisplayList,
-    ml: &MeasureLayout,
-    staff_y: f64,
-    sp: f64,
-    config: &LayoutConfig,
-    font_size: f64,
-    rotation: f64,
-    acc_extents: &HashMap<(usize, usize), f64>,
-) {
-    for (vi, vl) in ml.voice_layouts.iter().enumerate() {
-        for ei in 0..vl.events.len() {
-            let el = vl.events.to_event_layout(ei);
-            let arpeggio = match &el.event.markings {
-                Some(m) => match &m.arpeggio {
-                    Some(a) => a,
-                    None => continue,
-                },
-                None => continue,
-            };
-
-            if el.note_positions.len() < 2 {
-                continue;
-            }
-
-            let (top_pos, bottom_pos) = el.staff_position_span();
-            let min_x = notehead_x_range(&el, sp).map(|(x, _)| x).unwrap_or(el.x);
-            let span = RenderedNoteSpan {
-                min_x,
-                top_pos,
-                bottom_pos,
-            };
-            let arrow = !matches!(
-                arpeggio.direction,
-                None | Some(crate::model::ArpeggioDirection::Auto)
-            );
-            let extra_left = arpeggio_accidental_clearance(acc_extents.get(&(vi, ei)).copied(), sp);
-            let command_start = dl.commands.len();
-            render_arpeggio_span(
-                dl,
-                span,
-                arpeggio.direction.clone(),
-                arrow,
-                staff_y,
-                sp,
-                config,
-                font_size,
-                rotation,
-                extra_left,
-            );
-            let event_id = el
-                .event
-                .id
-                .as_deref()
-                .map(str::to_owned)
-                .unwrap_or_else(|| format!("e{}", ei));
-            let base_id = element_id::event(
-                vl.part_index_override.unwrap_or(ml.part_index),
-                ml.resolved.index,
-                vl.seq_index_override.unwrap_or(vl.voice_index),
-                &event_id,
-            );
-            tag_arpeggio_with_id(
-                dl,
-                element_id::arpeggio(&base_id),
-                span,
-                staff_y,
-                sp,
-                config,
-                extra_left,
-                command_start,
-                false,
-            );
-        }
-    }
-}
-
 #[allow(clippy::too_many_arguments)] // Rendering geometry and selection identity are all required at this boundary.
 fn tag_arpeggio(
     dl: &mut DisplayList,
@@ -336,21 +247,6 @@ pub(super) struct RenderedNoteSpan {
     pub(super) min_x: f64,
     pub(super) top_pos: f64,
     pub(super) bottom_pos: f64,
-}
-
-pub(super) fn notehead_x_range(el: &EventLayout, sp: f64) -> Option<(f64, f64)> {
-    if el.event.notes().is_empty() {
-        return None;
-    }
-    let notehead_w = smufl::notehead_width(smufl::NOTEHEAD_BLACK) * sp;
-    let mut min_x = f64::INFINITY;
-    let mut max_x = f64::NEG_INFINITY;
-    for i in 0..el.event.notes().len() {
-        let x = el.x + el.note_x_offsets.get(i).copied().unwrap_or(0.0) * notehead_w;
-        min_x = min_x.min(x);
-        max_x = max_x.max(x);
-    }
-    Some((min_x, max_x))
 }
 
 pub(super) fn resolve_note_endpoint(

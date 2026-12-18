@@ -1,8 +1,9 @@
 import { TYPE_MAP } from "../constants";
 import { createDynamicGroup, resolveChordSymbol, type DiagnosticCollector, type Interval } from "@viritura/core";
 import { Fraction } from "../fraction";
-import { childElements, childText, findChild, findChildren, notationChildren } from "../xmlHelpers";
+import { childElements, childText, findChild, findChildren, notationChild, notationChildren } from "../xmlHelpers";
 import type {
+  MnxArpeggio,
   MnxDuration,
   MnxClef,
   MnxDynamic,
@@ -93,6 +94,7 @@ export interface MeasureResult {
   hairpinEvents: HairpinEvent[];
   pedalEvents: PedalEvent[];
   harpPedalEvents: HarpPedalEvent[];
+  arpeggios: MnxArpeggio[];
   nonArpeggios: MnxNonArpeggio[];
   chordSymbols: ImportedHarmony[];
 }
@@ -314,6 +316,18 @@ export function processMeasureNotes(
   const pedalEvents: MeasureResult["pedalEvents"] = [];
   const harpPedalEvents: HarpPedalEvent[] = [];
   const nonArpeggios: MnxNonArpeggio[] = [];
+  const arpeggiated = new Map<MnxEvent, { position: MnxRhythmicPosition; direction?: "up" | "down" }>();
+  const chordOnsets = new Map<string, Fraction>();
+  const recordArpeggio = (element: Element, event: MnxEvent, onset: Fraction) => {
+    const mark = notationChild(element, "arpeggiate");
+    if (!mark) return;
+    const direction = mark.getAttribute("direction");
+    if (!arpeggiated.has(event) || direction === "up" || direction === "down")
+      arpeggiated.set(event, {
+        position: makePosition(onset),
+        ...(direction === "up" || direction === "down" ? { direction } : {}),
+      });
+  };
   const chordSymbols: ImportedHarmony[] = [];
   const harmonyTranspositions = flags.harmonyTranspositions ?? new Map<number, Interval>();
 
@@ -416,6 +430,8 @@ export function processMeasureNotes(
         if (lastEvent?.notes) {
           const noteObj = noteFor(el, voiceNum);
           lastEvent.notes.push(noteObj);
+          const onset = chordOnsets.get(voiceNum);
+          if (onset) recordArpeggio(el, lastEvent, onset);
           processGlissandoBoundaries(el, lastEvent, openGlissandos, vendorExt);
         }
         i++;
@@ -615,6 +631,8 @@ export function processMeasureNotes(
       } else {
         const noteObj = noteFor(el, voiceNum);
         event.notes = [noteObj];
+        chordOnsets.set(voiceNum, currentPos);
+        recordArpeggio(el, event, currentPos);
       }
 
       // Markings (articulations, ornaments)
@@ -983,6 +1001,24 @@ export function processMeasureNotes(
     return true;
   });
 
+  const arpeggios: MnxArpeggio[] = [];
+  for (const [event, mark] of arpeggiated) {
+    const notes = event.notes;
+    if (!notes || notes.length < 2) {
+      flags.diagnostics?.warn(
+        `/measures/${_globalMeasureIndex}`,
+        "An arpeggio without a chord on the same staff could not be imported.",
+        "musicxml-arpeggio-span",
+      );
+      continue;
+    }
+    const height = ({ pitch }: (typeof notes)[number]) =>
+      pitch ? pitch.octave * 7 + "CDEFGAB".indexOf(pitch.step) : 0;
+    const ordered = [...notes].sort((a, b) => height(a) - height(b));
+    const start = (ordered[0]!.id ??= ids.next("n"));
+    const end = (ordered[ordered.length - 1]!.id ??= ids.next("n"));
+    arpeggios.push({ ...mark, span: { start, end }, ...(mark.direction ? { arrow: true } : {}) });
+  }
   return {
     voices,
     voiceStaves,
@@ -996,6 +1032,7 @@ export function processMeasureNotes(
     hairpinEvents,
     pedalEvents,
     harpPedalEvents,
+    arpeggios,
     nonArpeggios,
     chordSymbols,
   };

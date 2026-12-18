@@ -2,7 +2,7 @@
 //!
 //! - Standard MNX articulations (staccato/accent/etc.) are pulled from
 //!   `raw::EventMarkings` top-level fields.
-//! - Viritura-only markings (trill, ornaments, arpeggio, fingerings,
+//! - Viritura-only markings (trill, ornaments, fingerings,
 //!   staccatissimoWedge) come from
 //!   `raw::EventMarkings._x.viritura`, deserialized into
 //!   [`crate::raw_viritura::EventMarkingsExtensions`].
@@ -13,15 +13,15 @@
 use crate::model::direction::Caesura as ModelCaesura;
 use crate::model::event::{
     Accent as ModelAccent, AccidentalDisplay as ModelAccidentalDisplay,
-    AccidentalEnclosure as ModelAccidentalEnclosure, Arpeggio as ModelArpeggio,
-    BowDirection as ModelBowDirection, BreathMark as ModelBreathMark,
-    BreathMarkSymbol as ModelBreathMarkSymbol, Fermata as ModelFermata,
-    FermataDuration as ModelFermataDuration, FermataSymbol as ModelFermataSymbol,
-    Fingering as ModelFingering, Markings as ModelMarkings, OrnamentType as ModelOrnamentType,
-    Placement as ModelPlacement, SoftAccent as ModelSoftAccent, Spiccato as ModelSpiccato,
-    Staccatissimo as ModelStaccatissimo, StaccatissimoWedge as ModelStaccatissimoWedge,
-    Staccato as ModelStaccato, Stress as ModelStress, StrongAccent as ModelStrongAccent,
-    Tenuto as ModelTenuto, Tie as ModelTie, Tremolo as ModelTremolo, Trill as ModelTrill,
+    AccidentalEnclosure as ModelAccidentalEnclosure, BowDirection as ModelBowDirection,
+    BreathMark as ModelBreathMark, BreathMarkSymbol as ModelBreathMarkSymbol,
+    Fermata as ModelFermata, FermataDuration as ModelFermataDuration,
+    FermataSymbol as ModelFermataSymbol, Fingering as ModelFingering, Markings as ModelMarkings,
+    OrnamentType as ModelOrnamentType, Placement as ModelPlacement, SoftAccent as ModelSoftAccent,
+    Spiccato as ModelSpiccato, Staccatissimo as ModelStaccatissimo,
+    StaccatissimoWedge as ModelStaccatissimoWedge, Staccato as ModelStaccato,
+    Stress as ModelStress, StrongAccent as ModelStrongAccent, Tenuto as ModelTenuto,
+    Tie as ModelTie, Tremolo as ModelTremolo, Trill as ModelTrill,
     TrillExtension as ModelTrillExtension,
     TrillExtensionTargetEdge as ModelTrillExtensionTargetEdge, Unstress as ModelUnstress,
     UpDown as ModelUpDown, UpDownAuto as ModelUpDownAuto,
@@ -300,14 +300,6 @@ pub(crate) fn promote_markings(r: raw::EventMarkings) -> ModelMarkings {
     // native `raw::CaesuraShape` enum, so no per-variant mapping is needed.
     let caesura = r.caesura.map(|c| promote_caesura(c.shape, c.marks));
 
-    // Arpeggio is a Viritura-only marking not yet expressed in the
-    // viritura-extensions schema. Pull it straight off the raw JSON map
-    // when present.
-    let arpeggio = viritura_json
-        .as_ref()
-        .and_then(|json| json.get("arpeggio").cloned())
-        .and_then(|v| serde_json::from_value::<ModelArpeggio>(v).ok());
-
     ModelMarkings {
         staccato: r.staccato.map(promote_staccato),
         accent: r.accent.map(promote_accent),
@@ -324,7 +316,6 @@ pub(crate) fn promote_markings(r: raw::EventMarkings) -> ModelMarkings {
         bow_direction: r.bow_direction.map(promote_bow_direction),
         trill,
         ornaments,
-        arpeggio,
         caesura,
         fingerings,
     }

@@ -487,6 +487,21 @@ describe("MusicXML export", () => {
     expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: "musicxml-layout-reflow" }));
   });
 
+  it("uses only staff 1 for an omitted source staff, even when both staves share a voice name", () => {
+    const source = score();
+    const clarinet = source.parts.find(({ id }) => id === "clarinet")!;
+    delete clarinet.transposition;
+    clarinet.staves = 2;
+    clarinet.measures[0]!.sequences = [
+      { voice: "shared", content: [whole("upper", "D")] },
+      { staff: 2, voice: "shared", content: [whole("lower", "G")] },
+    ];
+    source.layouts![1]!.content = [{ type: "staff", sources: [{ part: "clarinet", voice: "shared" }] }];
+
+    expect(texts(convertScoreToMusicXml(source, { scoreIndex: 1 }).xml, "step")).toEqual(["D"]);
+    expect(texts(convertScoreToMusicXml(source).xml, "step")).toContain("G");
+  });
+
   it("retains authored enharmonic key flips and concert spelling across key changes", () => {
     const source = score();
     source.parts = [source.parts[0]!];

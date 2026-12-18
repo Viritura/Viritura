@@ -141,12 +141,6 @@ export interface BreathMark {
   placement?: Placement;
 }
 
-/** Arpeggio marking — wavy line to the left of a chord.
- *  Derived from MNX raw `arpeggio` (note-level marking). The decoded
- *  model only uses `direction`; `arrow`, `position`, `span` live on the
- *  measure-level {@link PartMeasureArpeggio} instead. */
-export type Arpeggio = Pick<RawArpeggio, "direction">;
-
 /** Arpeggio direction. */
 export type ArpeggioDirection = RawArpeggio["direction"];
 
@@ -233,7 +227,6 @@ export interface Markings {
   bowDirection?: BowDirection;
   trill?: Trill;
   ornaments?: OrnamentType[];
-  arpeggio?: Arpeggio;
   /** Caesura (break) marking (native MNX since schema v36). */
   caesura?: Caesura;
   /** Fingering annotations (digits placed near noteheads). */

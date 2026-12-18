@@ -199,8 +199,6 @@ function notationElements(
     elements.push(...technicalElements(context.xml, timed.event));
     for (const boundary of timed.tuplets) elements.push(tupletElement(context.xml, boundary));
   }
-  if (timed.event.markings?.arpeggio)
-    elements.push(node(context.xml, "arpeggiate", undefined, { direction: timed.event.markings.arpeggio.direction }));
   if (ornaments.length) elements.push(node(context.xml, "ornaments", ornaments));
   return elements.length ? [node(context.xml, "notations", elements)] : [];
 }

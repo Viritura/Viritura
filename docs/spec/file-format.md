@@ -22,7 +22,7 @@ through skipped measures. MIDI and native performance retain a sustain at a
 navigation boundary only when its explicit cross-jump target is at the actual
 route-entry beat in the correct voice; other pending ties and slurs release.
 
-The vendored schema is revision **64**. This is not the document's
+The vendored schema is revision **66**. This is not the document's
 `mnx.version`: Viritura-created documents use `1`, while external producers may
 declare another document version. Compatibility is established by validating
 the actual document, not by comparing that number to the schema revision.
@@ -33,6 +33,13 @@ Lyrics require a global line order; noteheads and layout label references use
 native MNX objects. See [lyric extenders](./lyric-extenders.md) and
 [note-scoped slide markings](./note-slide-markings.md).
 Old-draft field aliases are not accepted or repaired.
+
+Each layout staff source selects exactly one staff of its part. An omitted
+`staff` selects staff 1, and an omitted `voice` selects all voices on that staff.
+This also applies to replacement sources in `staffChanges`.
+
+Rolled chords are native part-measure `arpeggios`, with a rhythmic position and
+note IDs for the ends of the span. The former event extension is not accepted.
 
 Positioned text in a part measure applies to that part's staves when `staff`
 is omitted, not to the whole score. A staff association remains explicit when
@@ -60,8 +67,8 @@ extenders and native navigation glyphs. Its browser gate also checks engine,
 worker and viewer rendering, navigation tempo restoration, intra-measure
 tempo automation and SVG export.
 The published engine deliberately keeps lightweight native parsing rather
-than bundling full schema validators. Native-format import validation uses
-the v65 schema; the playground's upstream diagnostics schema is separate.
+than bundling full schema validators. Native-format import validation and
+playground diagnostics use the pinned v66 schema.
 This preserves the existing bundle-size and input-policy contract.
 
 The public playground mirrors all 61 official MNX documentation examples,
@@ -69,16 +76,16 @@ including D.C. al Fine, D.S. al Coda, square brackets, notehead shapes,
 key-signature flips, note enclosures, tablature and drum kits. Its
 [upstream snapshot](../../mnx/upstream/upstream.json) pins the source
 commit and byte checksums for the unmodified documents and their matching
-revision 65 schema. Website assets come from this snapshot, not the independently
+revision 66 schema. Website assets come from this snapshot, not the independently
 maintained parser fixtures. The featured "The Lick" starter remains local.
 The matching schema powers playground editor diagnostics; preview support
 still depends on the installed published score-engine release.
 
 To refresh the mirror, run `pnpm mnx:sync --ref <commit>` from the repository
 root. It fetches the exact commit from GitHub by default. Update the playground
-catalog if upstream adds or removes examples; the playground tests check exact catalog coverage and snapshot
-checksums. Refreshing this website snapshot does not change Viritura's native
-format schema or parser fixtures.
+catalog if upstream adds or removes examples; the playground tests check exact
+catalog coverage and snapshot checksums. The sync also regenerates Viritura's
+native schema artifacts; it does not migrate the independently maintained fixtures.
 
 Native `toCoda` instructions are inactive until a D.C./D.S. al Coda replay
 arms them. Landing at the coda resumes the repeat-expanded itinerary, so repeat

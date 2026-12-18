@@ -23,7 +23,7 @@
 
 import type { Score, Markings, PartMeasure, GlobalMeasure } from "@viritura/core";
 import { cycleSibling } from "./directionalCycle";
-import { projectGlobalFermata } from "@viritura/core";
+import { arpeggioStartsAtEvent, projectGlobalFermata } from "@viritura/core";
 import {
   extractPartIndex,
   extractMeasureIndex,
@@ -167,6 +167,14 @@ export function findAnnotationsForEvent(score: Score, eventId: string): Annotati
   // 2. Measure-level part annotations (dynamics, hairpins, pedals, expressions)
   const partMeasure = score.parts[partIndex]?.measures[measureIndex];
   if (partMeasure) {
+    if (
+      event &&
+      [partMeasure.arpeggios, partMeasure.nonArpeggios].some((marks) =>
+        marks?.some((mark) => arpeggioStartsAtEvent(mark, event)),
+      )
+    ) {
+      annotations.push({ elementId: `${eventId}/arp`, type: "arpeggio", position: "above", parentEventId: eventId });
+    }
     annotations.push(...extractPartMeasureAnnotations(partMeasure, partIndex, measureIndex, eventId));
   }
 
@@ -207,15 +215,6 @@ function extractMarkingAnnotations(markings: Markings, eventId: string): Annotat
     annotations.push({
       elementId: `${eventId}/breath`,
       type: "breath",
-      position: "above",
-      parentEventId: eventId,
-    });
-  }
-
-  if (markings.arpeggio) {
-    annotations.push({
-      elementId: `${eventId}/arp`,
-      type: "arpeggio",
       position: "above",
       parentEventId: eventId,
     });

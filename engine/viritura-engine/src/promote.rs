@@ -84,6 +84,7 @@ pub enum PromoteError {
     UnsupportedDynamicGroup(String),
     /// Retired Viritura navigation data must be written with native MNX fields.
     UnsupportedNavigationExtension(String),
+    UnsupportedEventArpeggio,
     /// Provisional instrument change cannot be engraved or decoded safely.
     UnsupportedInstrumentChange(String),
     InvalidHarpPedals(String),
@@ -122,6 +123,12 @@ impl std::fmt::Display for PromoteError {
             }
             Self::UnsupportedNavigationExtension(s) => {
                 write!(f, "Retired Viritura navigation extension: {s}")
+            }
+            Self::UnsupportedEventArpeggio => {
+                write!(
+                    f,
+                    "Legacy event arpeggio is unsupported; use native part-measure arpeggios."
+                )
             }
             Self::UnsupportedInstrumentChange(s) => {
                 write!(f, "MNX instrument change is not supported: {s}")

@@ -1,11 +1,11 @@
 {
   "upstreamRepository": "https://github.com/w3c-cg/mnx",
-  "upstreamCommit": "f2f764985aabf663f5f384b47a34b791c41ad972",
+  "upstreamCommit": "345a0a14e30c553d2c89f914ed5836b69d80f2e1",
   "catalogPath": "doctools/mnx-examples.json",
   "schema": {
     "upstreamPath": "docs/mnx-schema.json",
-    "schemaId": "https://w3c-cg.github.io/mnx/docs/mnx-schema.json/version/65",
-    "sha256": "22ca8cd79da8a70242cb96b37f8b1c0591e96ef257b0457a096b2ae3559556b9"
+    "schemaId": "https://w3c-cg.github.io/mnx/docs/mnx-schema.json/version/66",
+    "sha256": "fbc92b670b352334e1d6adca28e2a8404362705592049713d05873672c84d86b"
   },
   "examples": [
     {
@@ -228,7 +228,7 @@
       "id": "organ-layout",
       "filename": "organ-layout.mnx",
       "upstreamPath": "doctools/media/examples/json/organ-layout.json",
-      "sha256": "d95a5545240a2653ff3619211c471c08b8d27a10a7f61ec4622bf4b6184ace51"
+      "sha256": "92a41c4da2e4f4b7deb2b62ec8016a4b577c0df003ff9336a80898541336f151"
     },
     {
       "id": "multimeasure-rests",

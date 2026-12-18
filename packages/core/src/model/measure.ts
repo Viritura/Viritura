@@ -17,7 +17,7 @@ import type {
   WedgeType as RawWedgeType,
 } from "../raw";
 import type { PositionedClef } from "./clef";
-import type { Caesura, Sequence } from "./event";
+import { getEventNoteheads, type Caesura, type NoteEvent, type Sequence } from "./event";
 import type { KeySignature } from "./key";
 import type { GroupingDisplay, TimeSignature } from "./time";
 import type { StaffMeterChange } from "./staffMeter";
@@ -680,6 +680,10 @@ export interface NonArpeggio {
   position: RhythmicPosition;
   span: IdPair;
   id?: string;
+}
+
+export function arpeggioStartsAtEvent(mark: PartMeasureArpeggio | NonArpeggio, event: NoteEvent): boolean {
+  return getEventNoteheads(event).some(({ id }) => id === mark.span.start);
 }
 
 /**

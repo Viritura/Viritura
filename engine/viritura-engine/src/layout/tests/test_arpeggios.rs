@@ -15,52 +15,27 @@ fn test_arpeggio_model_serialization() {
     let json = r#"{
         "mnx": {"version": 1},
         "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
-        "parts": [{"measures": [{"clefs": [{"clef": {"sign": "G", "staffPosition": -2}}], "sequences": [{"content": [
-            {"duration": {"base": "half"}, "markings": {"_x": {"viritura": {"arpeggio": {}}}}, "notes": [
-                {"pitch": {"step": "C", "octave": 4}},
+        "parts": [{"measures": [{"clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
+           "arpeggios": [
+             {"position": {"fraction": [0,1]}, "span": {"start": "c", "end": "g"}},
+             {"position": {"fraction": [1,2]}, "span": {"start": "f", "end": "a"}, "direction": "down", "arrow": true}
+           ], "sequences": [{"content": [
+            {"duration": {"base": "half"}, "notes": [
+                {"id": "c", "pitch": {"step": "C", "octave": 4}},
                 {"pitch": {"step": "E", "octave": 4}},
-                {"pitch": {"step": "G", "octave": 4}}
+                {"id": "g", "pitch": {"step": "G", "octave": 4}}
             ]},
-            {"duration": {"base": "half"}, "markings": {"_x": {"viritura": {"arpeggio": {"direction": "down"}}}}, "notes": [
-                {"pitch": {"step": "F", "octave": 4}},
-                {"pitch": {"step": "A", "octave": 4}}
+            {"duration": {"base": "half"}, "notes": [
+                {"id": "f", "pitch": {"step": "F", "octave": 4}},
+                {"id": "a", "pitch": {"step": "A", "octave": 4}}
             ]}
         ]}]}]}]
     }"#;
 
     let score = parse_mnx(json).unwrap();
-    let part = &score.parts[0];
-    let seq = &part.measures[0].sequences[0];
-
-    // First event: arpeggio with no direction
-    if let SequenceContent::Event(e) = &seq.content[0] {
-        let m = e.markings.as_ref().unwrap();
-        assert!(
-            m.arpeggio.is_some(),
-            "First event should have arpeggio marking"
-        );
-        assert!(
-            m.arpeggio.as_ref().unwrap().direction.is_none(),
-            "No direction = default up"
-        );
-    } else {
-        panic!("Expected Event");
-    }
-
-    // Second event: arpeggio with direction "down"
-    if let SequenceContent::Event(e) = &seq.content[1] {
-        let m = e.markings.as_ref().unwrap();
-        assert!(
-            m.arpeggio.is_some(),
-            "Second event should have arpeggio marking"
-        );
-        assert_eq!(
-            m.arpeggio.as_ref().unwrap().direction,
-            Some(ArpeggioDirection::Down)
-        );
-    } else {
-        panic!("Expected Event");
-    }
+    let marks = score.parts[0].measures[0].arpeggios.as_ref().unwrap();
+    assert_eq!(marks[0].direction, None);
+    assert_eq!(marks[1].direction, Some(ArpeggioDirection::Down));
 }
 
 #[test]
@@ -69,11 +44,13 @@ fn test_arpeggio_renders_glyph_on_chord() {
     let json = r#"{
         "mnx": {"version": 1},
         "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
-        "parts": [{"measures": [{"clefs": [{"clef": {"sign": "G", "staffPosition": -2}}], "sequences": [{"content": [
-            {"duration": {"base": "whole"}, "markings": {"_x": {"viritura": {"arpeggio": {}}}}, "notes": [
-                {"pitch": {"step": "C", "octave": 4}},
+        "parts": [{"measures": [{"clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
+          "arpeggios": [{"position": {"fraction": [0,1]}, "span": {"start": "c", "end": "g"}}],
+          "sequences": [{"content": [
+            {"duration": {"base": "whole"}, "notes": [
+                {"id": "c", "pitch": {"step": "C", "octave": 4}},
                 {"pitch": {"step": "E", "octave": 4}},
-                {"pitch": {"step": "G", "octave": 4}}
+                {"id": "g", "pitch": {"step": "G", "octave": 4}}
             ]}
         ]}]}]}]
     }"#;
@@ -131,14 +108,18 @@ fn test_arpeggio_direction_glyphs() {
     let json = r#"{
         "mnx": {"version": 1},
         "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
-        "parts": [{"measures": [{"clefs": [{"clef": {"sign": "G", "staffPosition": -2}}], "sequences": [{"content": [
-            {"duration": {"base": "half"}, "markings": {"_x": {"viritura": {"arpeggio": {"direction": "up"}}}}, "notes": [
-                {"pitch": {"step": "C", "octave": 4}},
-                {"pitch": {"step": "G", "octave": 4}}
+        "parts": [{"measures": [{"clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
+          "arpeggios": [
+            {"position": {"fraction": [0,1]}, "span": {"start": "c", "end": "g"}, "direction": "up", "arrow": true},
+            {"position": {"fraction": [1,2]}, "span": {"start": "d", "end": "a"}, "direction": "down", "arrow": true}
+          ], "sequences": [{"content": [
+            {"duration": {"base": "half"}, "notes": [
+                {"id": "c", "pitch": {"step": "C", "octave": 4}},
+                {"id": "g", "pitch": {"step": "G", "octave": 4}}
             ]},
-            {"duration": {"base": "half"}, "markings": {"_x": {"viritura": {"arpeggio": {"direction": "down"}}}}, "notes": [
-                {"pitch": {"step": "D", "octave": 4}},
-                {"pitch": {"step": "A", "octave": 4}}
+            {"duration": {"base": "half"}, "notes": [
+                {"id": "d", "pitch": {"step": "D", "octave": 4}},
+                {"id": "a", "pitch": {"step": "A", "octave": 4}}
             ]}
         ]}]}]}]
     }"#;
@@ -284,11 +265,13 @@ fn test_arpeggio_positioned_left_of_notehead() {
     let json = r#"{
         "mnx": {"version": 1},
         "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
-        "parts": [{"measures": [{"clefs": [{"clef": {"sign": "G", "staffPosition": -2}}], "sequences": [{"content": [
-            {"duration": {"base": "whole"}, "markings": {"_x": {"viritura": {"arpeggio": {}}}}, "notes": [
-                {"pitch": {"step": "C", "octave": 4}},
+        "parts": [{"measures": [{"clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
+          "arpeggios": [{"position": {"fraction": [0,1]}, "span": {"start": "c", "end": "g"}}],
+          "sequences": [{"content": [
+            {"duration": {"base": "whole"}, "notes": [
+                {"id": "c", "pitch": {"step": "C", "octave": 4}},
                 {"pitch": {"step": "E", "octave": 4}},
-                {"pitch": {"step": "G", "octave": 4}}
+                {"id": "g", "pitch": {"step": "G", "octave": 4}}
             ]}
         ]}]}]}]
     }"#;
@@ -331,14 +314,15 @@ fn test_arpeggio_positioned_left_of_notehead() {
 }
 
 #[test]
-fn test_arpeggio_skipped_on_single_note() {
-    // Arpeggio marking on a single note should be skipped (arpeggios only make sense on chords)
+fn test_arpeggio_skipped_when_span_endpoint_is_missing() {
     let json = r#"{
         "mnx": {"version": 1},
         "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
-        "parts": [{"measures": [{"clefs": [{"clef": {"sign": "G", "staffPosition": -2}}], "sequences": [{"content": [
-            {"duration": {"base": "whole"}, "markings": {"_x": {"viritura": {"arpeggio": {}}}}, "notes": [
-                {"pitch": {"step": "C", "octave": 4}}
+        "parts": [{"measures": [{"clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
+          "arpeggios": [{"position": {"fraction": [0,1]}, "span": {"start": "present", "end": "absent"}}],
+          "sequences": [{"content": [
+            {"duration": {"base": "whole"}, "notes": [
+                {"id": "present", "pitch": {"step": "C", "octave": 4}}
             ]}
         ]}]}]}]
     }"#;
@@ -350,7 +334,7 @@ fn test_arpeggio_skipped_on_single_note() {
     let arpeggio_count = dl.commands.iter().filter(|c| is_arpeggio_glyph(c)).count();
     assert_eq!(
         arpeggio_count, 0,
-        "Arpeggio on single note should not render, got {} glyphs",
+        "Arpeggio with a missing endpoint should not render, got {} glyphs",
         arpeggio_count
     );
 }
@@ -534,11 +518,13 @@ fn test_arpeggio_clears_accidental_column() {
     let json = r#"{
         "mnx": {"version": 1},
         "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
-        "parts": [{"measures": [{"clefs": [{"clef": {"sign": "G", "staffPosition": -2}}], "sequences": [{"content": [
-            {"duration": {"base": "whole"}, "markings": {"_x": {"viritura": {"arpeggio": {}}}}, "notes": [
-                {"pitch": {"step": "E", "octave": 4, "alter": -1}},
+        "parts": [{"measures": [{"clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
+          "arpeggios": [{"position": {"fraction": [0,1]}, "span": {"start": "e", "end": "b"}}],
+          "sequences": [{"content": [
+            {"duration": {"base": "whole"}, "notes": [
+                {"id": "e", "pitch": {"step": "E", "octave": 4, "alter": -1}},
                 {"pitch": {"step": "G", "octave": 4, "alter": -1}},
-                {"pitch": {"step": "B", "octave": 4, "alter": -1}}
+                {"id": "b", "pitch": {"step": "B", "octave": 4, "alter": -1}}
             ]}
         ]}]}]}]
     }"#;

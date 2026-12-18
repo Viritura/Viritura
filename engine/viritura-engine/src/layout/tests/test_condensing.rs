@@ -761,7 +761,7 @@ fn staff_changes_keep_flattened_staff_slots_when_sources_are_reordered() {
         "global": {"measures": [{"id": "m0", "time": {"count": 4, "unit": 4}}, {"id": "m1"}, {"id": "m2"}]},
         "parts": parts,
         "layouts": [{"id": "L", "content": [{
-            "type": "staff", "id": "combined", "sources": [{"part": "p", "staff": 1}, {"part": "p", "staff": 2}]
+            "type": "staff", "id": "combined", "sources": [{"part": "p"}, {"part": "p", "staff": 2}]
         }]}],
         "scores": [{"name": "Score", "layout": "L", "pages": [{"systems": [{
             "measure": "m0", "staffChanges": [{
@@ -772,19 +772,20 @@ fn staff_changes_keep_flattened_staff_slots_when_sources_are_reordered() {
             }]
         }]}]}]
     });
-    for sources in [
-        json!([{"part": "q", "staff": 2}, {"part": "q", "staff": 1}]),
-        json!([{"part": "q"}]),
+    for (sources, includes_lower_staff) in [
+        (
+            json!([{"part": "q", "staff": 2}, {"part": "q", "staff": 1}]),
+            true,
+        ),
+        (json!([{"part": "q"}]), false),
     ] {
         document["scores"][0]["pages"][0]["systems"][0]["staffChanges"][0]["sources"] = sources;
         let score = parse_mnx(&document.to_string()).unwrap();
         let dl = layout_with_mnx_scores(&score, &default_config(), 0);
         assert_eq!(dl.measure_bounds.len(), 6);
         let note_y = |id: &str| {
-            dl.commands
-                .iter()
-                .zip(&dl.element_ids)
-                .find_map(|(command, element_id)| match command {
+            dl.commands.iter().zip(&dl.element_ids).find_map(
+                |(command, element_id)| match command {
                     RenderCommand::DrawGlyph { codepoint, y, .. }
                         if *codepoint == smufl::NOTEHEAD_WHOLE
                             && element_id.as_deref() == Some(id) =>
@@ -792,11 +793,17 @@ fn staff_changes_keep_flattened_staff_slots_when_sources_are_reordered() {
                         Some(*y)
                     }
                     _ => None,
-                })
-                .unwrap_or_else(|| panic!("missing notehead {id}"))
+                },
+            )
         };
-        assert!(note_y("p1/m1/s0/__auto_m1_v0_e0/n0") < note_y("p1/m1/s1/__auto_m1_v1_e0/n0"));
-        assert!(note_y("p0/m2/s0/__auto_m2_v0_e0/n0") < note_y("p0/m2/s1/__auto_m2_v1_e0/n0"));
+        let upper = note_y("p1/m1/s0/__auto_m1_v0_e0/n0").expect("missing upper staff note");
+        let lower = note_y("p1/m1/s1/__auto_m1_v1_e0/n0");
+        assert_eq!(lower.is_some(), includes_lower_staff);
+        assert!(lower.is_none_or(|lower| upper < lower));
+        assert!(
+            note_y("p0/m2/s0/__auto_m2_v0_e0/n0").unwrap()
+                < note_y("p0/m2/s1/__auto_m2_v1_e0/n0").unwrap()
+        );
     }
 }
 

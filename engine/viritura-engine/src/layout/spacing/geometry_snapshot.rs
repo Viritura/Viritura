@@ -17,7 +17,6 @@ pub(super) struct SpacingSnapshot<'a> {
     pub fermata_widths: HashMap<BeatKey, f64>,
     pub caesura_widths: HashMap<BeatKey, f64>,
     pub cross_staff_onsets: HashSet<BeatKey>,
-    pub arpeggio_onsets: HashSet<BeatKey>,
     pub note_slide_left: HashMap<BeatKey, f64>,
     pub note_slide_right: HashMap<BeatKey, f64>,
     pub right_ink_extents: HashMap<BeatKey, f64>,
@@ -75,7 +74,6 @@ pub(super) fn build_spacing_snapshot<'a>(
         fermata_widths: HashMap::new(),
         caesura_widths: HashMap::new(),
         cross_staff_onsets: HashSet::new(),
-        arpeggio_onsets: HashSet::new(),
         note_slide_left: HashMap::new(),
         note_slide_right: HashMap::new(),
         right_ink_extents: HashMap::new(),
@@ -262,15 +260,6 @@ fn collect_event_facts(
         .is_some_and(|staff| staff != source.sequence_staff)
     {
         snapshot.cross_staff_onsets.insert(source.key);
-    }
-    if event
-        .markings
-        .as_ref()
-        .and_then(|markings| markings.arpeggio.as_ref())
-        .is_some()
-        && event.notes().len() >= 2
-    {
-        snapshot.arpeggio_onsets.insert(source.key);
     }
     if let Some(fermata) = &event.fermata {
         let symbol = fermata

@@ -102,22 +102,6 @@ pub(super) fn filter_sequences_for_source(
         s.source_seq_index = Some(seq_idx);
         result.push(s);
     }
-    // If no sequences matched and source has no filters, include all
-    if result.is_empty() && source.staff_number.is_none() && source.voice_filter.is_none() {
-        result = part_measure
-            .sequences
-            .iter()
-            .enumerate()
-            .map(|(seq_idx, seq)| {
-                let mut s = seq.clone();
-                if forced_stem.is_some() {
-                    s.forced_stem_up = forced_stem;
-                }
-                s.source_seq_index = Some(seq_idx);
-                s
-            })
-            .collect();
-    }
     let _ = voice_index_offset;
     result
 }

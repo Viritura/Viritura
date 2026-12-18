@@ -142,6 +142,7 @@ export interface MnxPartMeasure {
   sequences?: MnxSequence[];
   beams?: MnxBeam[];
   ottavas?: MnxOttava[];
+  arpeggios?: MnxArpeggio[];
   nonArpeggios?: MnxNonArpeggio[];
   stringConfigs?: Array<{ config: MnxStringConfig }>;
   staffConfigs?: Array<{
@@ -168,6 +169,11 @@ export type MnxFormattedTextChunk = ({ text: string; type?: "text" } | { type: "
 export interface MnxNonArpeggio {
   position: MnxRhythmicPosition;
   span: { start: string; end: string };
+}
+
+export interface MnxArpeggio extends MnxNonArpeggio {
+  direction?: "up" | "down";
+  arrow?: boolean;
 }
 
 export interface MnxPositionedClef {
