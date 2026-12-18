@@ -94,9 +94,16 @@ test("dry-run reports valid changes and schema failures without writing", () => 
       cwd: repoRoot,
       encoding: "utf8",
     });
-  const change = `if (path === ${JSON.stringify(scorePath)}) return { ...score, _x: { test: { migrated: true } } };`;
   try {
-    writeFileSync(modulePath, `export function transform(score, path) { ${change} return score; }`);
+    writeFileSync(
+      modulePath,
+      `export function transform(score, path) {
+         if (path === "examples/score-viewer-react-minimal/public/sample.mnx") {
+           return { ...score, _x: { test: { migrated: true } } };
+         }
+         return score;
+       }`,
+    );
     const dryRun = run("--dry-run");
     assert.equal(dryRun.status, 0, dryRun.stderr);
     assert.ok(dryRun.stdout.includes(`Would change: ${scorePath}`));
@@ -105,7 +112,9 @@ test("dry-run reports valid changes and schema failures without writing", () => 
     writeFileSync(
       modulePath,
       `export function transform(score, path) {
-         ${change}
+         if (path === "examples/score-viewer-react-minimal/public/sample.mnx") {
+           return { ...score, _x: { test: { migrated: true } } };
+         }
          return path === "mnx/upstream/examples/hello-world.mnx" ? {} : score;
        }`,
     );
