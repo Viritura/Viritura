@@ -164,10 +164,10 @@ export function InputSection({ links }: { links: SiteLinks }) {
           </div>
           <img
             className="input-image"
-            src="/fast-workflow-preview.png"
-            alt="A radial command wheel over a score, with clef and instrument options close to the selected music."
-            width={792}
-            height={527}
+            src="/fast-workflow-preview.webp"
+            alt="The dynamics wheel offers markings from pianississimo to fortississimo around the selected note."
+            width={1600}
+            height={900}
             loading="lazy"
             decoding="async"
           />
@@ -226,10 +226,10 @@ export function PartsSection({ links }: { links: SiteLinks }) {
           </div>
           <img
             className="condensing-image"
-            src="/condensing-preview.png"
+            src="/condensing-preview.webp"
             alt="A condensed horn staff above expanded Horn 1 and Horn 2 parts in the score editor."
-            width={982}
-            height={473}
+            width={1600}
+            height={900}
             loading="lazy"
             decoding="async"
           />
@@ -254,13 +254,13 @@ export function CollaborationSection() {
         <div className="preview-toolbar">
           <span className="preview-dot" />
           <span className="preview-title">Revision review</span>
-          <span className="preview-pill">Version 12</span>
+          <span className="preview-pill">Before &amp; after</span>
         </div>
         <img
-          src="/diff-viewer-preview.png"
-          alt="Two versions of a score compared visually with notation changes highlighted."
-          width={602}
-          height={282}
+          src="/diff-viewer-preview.webp"
+          alt="Before and after scores highlight an accent added to the clarinet part."
+          width={1600}
+          height={900}
           loading="lazy"
           decoding="async"
         />

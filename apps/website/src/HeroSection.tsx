@@ -9,13 +9,12 @@ interface HeroSlide {
   title: string;
   desc: string;
   image: string;
+  webpImage: string;
   imageClass: string;
   alt: string;
   toolbar: string;
   pill: string;
   cta: string;
-  width: number;
-  height: number;
 }
 
 const heroSlides: HeroSlide[] = [
@@ -25,13 +24,12 @@ const heroSlides: HeroSlide[] = [
     title: "Every change stays in musical context.",
     desc: "Compare versions in the score itself, down to the measure and notation element.",
     image: "/diff-viewer-preview.png",
+    webpImage: "/diff-viewer-preview.webp",
     imageClass: "hero-slide-diff",
-    alt: "Visual score diff comparing an original score with a modified score and highlighted notation changes.",
+    alt: "Before and after scores highlight an accent added to the clarinet part.",
     toolbar: "Visual score diff",
     pill: "Visual diff",
     cta: "Review together",
-    width: 602,
-    height: 282,
   },
   {
     id: "input",
@@ -39,13 +37,12 @@ const heroSlides: HeroSlide[] = [
     title: "Reach the next marking without breaking focus.",
     desc: "Radial commands, filtering, and shortcuts keep repeated choices close to the music.",
     image: "/fast-workflow-preview.png",
+    webpImage: "/fast-workflow-preview.webp",
     imageClass: "hero-slide-input",
-    alt: "A radial command wheel over a score, with clef and instrument options close to the selected music.",
+    alt: "The dynamics wheel offers markings from pianississimo to fortississimo around the selected note.",
     toolbar: "Fast note entry",
     pill: "Fast input",
     cta: "See the writing flow",
-    width: 792,
-    height: 527,
   },
   {
     id: "parts",
@@ -53,13 +50,12 @@ const heroSlides: HeroSlide[] = [
     title: "Full score, condensed score, and parts stay connected.",
     desc: "Change the music once, then carry that truth into every working view and export.",
     image: "/condensing-preview.png",
+    webpImage: "/condensing-preview.webp",
     imageClass: "hero-slide-condensing",
     alt: "A condensed horn staff above expanded Horn 1 and Horn 2 parts in the score editor.",
     toolbar: "Condensing workflow",
     pill: "Condensing",
     cta: "See score and parts",
-    width: 982,
-    height: 473,
   },
 ];
 
@@ -110,16 +106,18 @@ export function HeroSection({ links }: { links: SiteLinks }) {
           <span className="preview-title">{activeSlide.toolbar}</span>
           <span className="preview-pill">{activeSlide.pill}</span>
         </div>
-        <img
-          key={activeSlide.image}
-          className={`hero-slide-image ${activeSlide.imageClass}`}
-          src={activeSlide.image}
-          alt={activeSlide.alt}
-          width={activeSlide.width}
-          height={activeSlide.height}
-          fetchPriority="high"
-          decoding="async"
-        />
+        <picture key={activeSlide.image}>
+          <source srcSet={activeSlide.webpImage} type="image/webp" />
+          <img
+            className={`hero-slide-image ${activeSlide.imageClass}`}
+            src={activeSlide.image}
+            alt={activeSlide.alt}
+            width={1600}
+            height={900}
+            fetchPriority="high"
+            decoding="async"
+          />
+        </picture>
         <div
           key={`${activeSlide.id}-caption`}
           id="hero-slide-panel"

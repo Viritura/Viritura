@@ -233,11 +233,6 @@
   box-shadow: none;
 }
 
-.marketing-home .hero-slide-image {
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-}
-
 .marketing-home .hero-slide-caption {
   align-items: end;
   background: #fff;
@@ -452,10 +447,6 @@
   box-shadow: 0 18px 46px rgba(20, 20, 28, 0.1);
 }
 
-.marketing-home .input-image {
-  aspect-ratio: 4 / 3;
-}
-
 .marketing-home .input-highlight {
   color: #34423d;
   font-weight: 600;
@@ -519,9 +510,7 @@
 
 .collaboration-visual img {
   display: block;
-  height: clamp(320px, 27vw, 390px);
-  object-fit: cover;
-  object-position: center;
+  height: auto;
   width: 100%;
 }
 
@@ -710,10 +699,6 @@
 
   .marketing-home .hero-preview {
     transform: none;
-  }
-
-  .marketing-home .hero-slide-image {
-    aspect-ratio: 4 / 3;
   }
 
   .marketing-home .section-heading h2,

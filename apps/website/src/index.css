@@ -506,13 +506,15 @@ main {
   padding: var(--site-space-1) var(--site-space-3);
 }
 
+.hero-preview > picture {
+  display: block;
+}
+
 .hero-slide-image {
   animation: hero-image-swap var(--motion-base) var(--ease-enter);
-  aspect-ratio: 2 / 1;
   background: #fff;
   display: block;
-  object-fit: contain;
-  object-position: center;
+  height: auto;
   width: 100%;
 }
 
@@ -606,10 +608,9 @@ main {
 }
 
 .condensing-image {
-  aspect-ratio: 982 / 473;
   background: #fbf8ef;
   display: block;
-  object-fit: cover;
+  height: auto;
   width: 100%;
 }
 
@@ -730,10 +731,9 @@ main {
 }
 
 .input-image {
-  aspect-ratio: 792 / 527;
   background: #f7f3e8;
   display: block;
-  object-fit: cover;
+  height: auto;
   width: 100%;
 }
 
