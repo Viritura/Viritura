@@ -48,15 +48,14 @@ import {
 } from "../score/kitInput";
 import { cloneScore, produce } from "../score/scoreClone";
 import type { KeyboardHandlerContext, NoteEntryContext as EntryContext } from "./types";
+import { buildEntryContext } from "./entryContext";
 import type { CursorPosition } from "../store/noteInputStore";
 import {
   resolveActiveClefForStaff,
-  normalizePartLocalStaffIndex,
   resolveOttavaShift,
   staffPositionForPitch,
+  resolveStaffPitchAnchor,
   emitOptimisticNoteInput,
-  resolveSeqIndex,
-  currentLaneRef,
 } from "./noteInputShared";
 import { prepareLaneSequence, type LaneRef, type VoiceTarget } from "../voiceLanes";
 import { findHighestPitchAtLoc, findNoteAtCursorLoc, resolveChordTarget, type ChordTargetLoc } from "./chordTarget";
@@ -68,19 +67,6 @@ function clearExplicitAccidentalAfterPitchedEntry(ctx: KeyboardHandlerContext): 
   if (!noteInput.isRest && noteInput.currentAccidental !== null) {
     ctx.setAccidental(null);
   }
-}
-
-function buildEntryContext(ctx: KeyboardHandlerContext, currentScore: Score): EntryContext {
-  const ni = ctx.getNoteInput();
-  const partIndex = ni.cursorPosition?.partIndex ?? 0;
-  const staffIdx = normalizePartLocalStaffIndex(currentScore, partIndex, ni.cursorPosition?.staffIndex ?? 0);
-  const cursorMeasure = ni.cursorPosition?.measureIndex ?? 0;
-  const cursorBeat = ni.cursorPosition?.beatPosition ?? 0;
-  const voice = resolveSeqIndex(currentScore, ctx);
-  const lane = currentLaneRef(currentScore, ctx);
-  const activeClef = resolveActiveClefForStaff(currentScore, partIndex, staffIdx, cursorMeasure);
-  const ottavaShift = resolveOttavaShift(currentScore, partIndex, staffIdx, cursorMeasure, cursorBeat);
-  return { partIndex, staffIdx, cursorMeasure, cursorBeat, voice, lane, activeClef, ottavaShift };
 }
 
 function applyAccidentalToPitch(
@@ -122,7 +108,17 @@ function buildEntryPitch(
 ): { pitch: Pitch; writtenPitch: Pitch } {
   const ni = ctx.getNoteInput();
   const typedStep = step as Pitch["step"];
-  const refPitch = ni.lastPitch ?? defaultPitchForClef(entryCtx.activeClef, entryCtx.ottavaShift);
+  const refPitch = isPercussionPart(currentScore.parts[entryCtx.partIndex])
+    ? (ni.lastPitch ?? defaultPitchForClef(entryCtx.activeClef, entryCtx.ottavaShift))
+    : resolveStaffPitchAnchor(
+        currentScore,
+        entryCtx.partIndex,
+        entryCtx.staffIdx,
+        entryCtx.cursorMeasure,
+        entryCtx.cursorBeat,
+        entryCtx.lane,
+        entryCtx.ottavaShift,
+      );
   const octave = closestOctave(typedStep, refPitch);
   const written: Pitch = { step: typedStep, octave };
   applyAccidentalToPitch(written, ctx, currentScore, entryCtx);
@@ -708,7 +704,13 @@ export function handleNoteEntry(step: string, isChord: boolean, ctx: KeyboardHan
     ...entryCtx,
     cursorMeasure: plan.measureIdx,
     cursorBeat: plan.beatPos,
-    activeClef: resolveActiveClefForStaff(currentScore, entryCtx.partIndex, entryCtx.staffIdx, plan.measureIdx),
+    activeClef: resolveActiveClefForStaff(
+      currentScore,
+      entryCtx.partIndex,
+      entryCtx.staffIdx,
+      plan.measureIdx,
+      plan.beatPos,
+    ),
     ottavaShift: resolveOttavaShift(currentScore, entryCtx.partIndex, entryCtx.staffIdx, plan.measureIdx, plan.beatPos),
   };
   const { pitch, writtenPitch } = buildEntryPitch(step, ctx, currentScore, plannedEntryCtx);

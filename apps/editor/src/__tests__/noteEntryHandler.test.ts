@@ -77,6 +77,58 @@ describe("handleNoteEntry", () => {
     });
   });
 
+  it("uses the previous note on the active staff instead of stale cross-staff octave memory", () => {
+    let score = makeScore();
+    score.parts[0]!.staves = 2;
+    score.parts[0]!.measures[0]!.clefs = [
+      { staff: 1, clef: { sign: "G", staffPosition: -2 } },
+      { staff: 2, clef: { sign: "F", staffPosition: 2 } },
+    ];
+    score.parts[0]!.measures[0]!.sequences = [
+      {
+        staff: 1,
+        content: [{ type: "event", duration: { base: "quarter" }, notes: [{ pitch: { step: "B", octave: 4 } }] }],
+      },
+      {
+        staff: 2,
+        content: [{ type: "event", duration: { base: "quarter" }, notes: [{ pitch: { step: "E", octave: 2 } }] }],
+      },
+    ];
+    const context = {
+      getScore: () => score,
+      getNoteInput: () => ({
+        active: true,
+        currentVoice: 1,
+        currentDuration: "quarter",
+        dotCount: 0,
+        currentAccidental: null,
+        isRest: false,
+        currentGraceType: null,
+        lastPitch: { step: "B", octave: 4 },
+        cursorPosition: { measureIndex: 0, beatPosition: 1, partIndex: 0, staffIndex: 1 },
+        slurActive: false,
+        slurStartEventId: null,
+        chordLock: false,
+        condensingRouting: null,
+      }),
+      getConfig: () => ({ selectedScoreIndex: 0 }),
+      updateScore: (next: Score) => {
+        score = next;
+      },
+      setCursor: vi.fn(),
+      setLastPitch: vi.fn(),
+      setAccidental: vi.fn(),
+      previewPitch: vi.fn(),
+    } as unknown as KeyboardHandlerContext;
+
+    handleNoteEntry("F", false, context);
+
+    expect(score.parts[0]!.measures[0]!.sequences[1]!.content[1]!.notes![0]!.pitch).toEqual({
+      step: "F",
+      octave: 2,
+    });
+  });
+
   it("spells black-key MIDI input with flats in a flat key signature", () => {
     let score = makeScore();
     score.global.measures[0]!.key = { fifths: -2 };
@@ -361,6 +413,10 @@ describe("handleNoteEntry", () => {
     expect(h.chord(0)).toEqual(["C5", "B5", "A6", "G7"]);
     expect(h.input.lastPitch).toMatchObject({ step: "G", octave: 7 });
     expect(h.input.cursorPosition.beatPosition).toBe(0);
+
+    moveNoteInputCursor("right", h.context);
+    handleNoteEntry("F", true, h.context);
+    expect(h.chord(1)).toEqual(["F5"]);
   });
 
   it("advances past the held chord by its written duration, then starts a new chord", () => {
