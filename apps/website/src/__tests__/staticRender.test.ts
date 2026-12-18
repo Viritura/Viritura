@@ -7,10 +7,18 @@ describe("static route rendering", () => {
     const result = await renderRoute("/");
 
     expect(result.html).toContain("<h1");
-    expect(result.html).toContain('src="/page-turns-explainer.svg"');
-    expect(result.html).toContain("whole-part page-turn planning");
     expect(result.html).toContain("<script");
     expect(result.html).toContain("$R");
     expect(result.injectedHtml).toBe("");
+  });
+
+  it("renders the page-turn explanation as searchable HTML alongside its diagrams", async () => {
+    const { html } = await renderRoute("/");
+
+    expect(html).toMatch(/<h2 id="page-turns-heading">Automatic page turns that <em>actually<\/em> make sense\.<\/h2>/);
+    expect(html).toContain("<h3>04 / Balance facing pages</h3>");
+    expect(html).toContain("Turn while playing");
+    expect(html).toContain("Turn: 13 seconds");
+    expect(html).toContain('src="/page-turns/planner.svg"');
   });
 });

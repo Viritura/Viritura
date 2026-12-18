@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import { FeaturePreview } from "./FeaturePreview";
+import pageTurnExample from "./pageTurnExample.json";
 import type { SiteLinks } from "./siteLinks";
 import { VirituraLogo } from "./siteShared";
 
@@ -228,20 +229,132 @@ export function PartsSection({ links }: { links: SiteLinks }) {
   );
 }
 
-export function PageTurnsSection() {
+function PageTurnScore({ src }: { src: string }) {
+  return <img className="page-turn-score" src={src} alt="" width={816} height={1056} loading="lazy" decoding="async" />;
+}
+
+function PageTurnLayout({ layout, planned = false }: { layout: typeof pageTurnExample.baseline; planned?: boolean }) {
   return (
-    <section className="page-turns-explainer" aria-label="Automatic page turns that make sense">
-      <img
-        src="/page-turns-explainer.svg"
-        alt="Infographic using Beethoven’s Horn in E-flat part to compare ordinary page filling with Viritura’s whole-part page-turn planning and balanced spreads."
-        width={1200}
-        height={1690}
-        loading="lazy"
-        decoding="async"
-      />
-      <a href="/page-turns-explainer.svg" target="_blank" rel="noopener noreferrer">
-        Open the full-size infographic
-      </a>
+    <ol className="page-turn-pages" role="list">
+      {layout.pages.map((src, index) => {
+        const page = index + 1;
+        const turn = layout.turns.find((entry) => entry.page === page);
+        return (
+          <li key={src}>
+            <PageTurnScore src={src} />
+            <p>{planned && page === 1 ? "Page 1 (title)" : `Page ${page}`}</p>
+            {turn && (
+              <p className={turn.seconds === 0 ? "page-turn-tight" : "page-turn-window"}>
+                {turn.seconds === 0 ? "Turn while playing" : `Turn: ${turn.seconds} seconds`}
+              </p>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+export function PageTurnsSection() {
+  const { baseline, planned, candidates, comfortableSeconds, planner, manualSpread, plannedSpread } = pageTurnExample;
+  const chosenPath = candidates
+    .filter(({ chosen }) => chosen)
+    .map(({ label }) => label)
+    .join(" and ");
+
+  return (
+    <section className="page-turns-explainer" id="page-turns" aria-labelledby="page-turns-heading">
+      <header className="section-heading">
+        <h2 id="page-turns-heading">
+          Automatic page turns that <em>actually</em> make sense.
+        </h2>
+        <p>
+          Viritura plans turns across the whole part, so a good turn early on doesn&rsquo;t cost you a bad one later.
+        </p>
+      </header>
+
+      <div className="page-turn-step">
+        <h3>01 / Start with the whole part</h3>
+        <p>Filling pages in order leaves the first turn in the middle of a passage.</p>
+        <p>The lettered markers show rests of {comfortableSeconds} seconds or more at the marked tempo.</p>
+        <PageTurnLayout layout={baseline} />
+      </div>
+
+      <div className="page-turn-step page-turn-planner">
+        <h3>02 / Compare possible layouts</h3>
+        <p>
+          One turn changes what&rsquo;s possible at the next. Viritura weighs sequences of turns, not just nearby rests.
+        </p>
+        <figure>
+          <img src={planner} alt="" width={776} height={124} loading="lazy" decoding="async" />
+          <figcaption>The highlighted route uses rests {chosenPath}.</figcaption>
+        </figure>
+        <ul className="page-turn-candidates" aria-label="Candidate rest lengths" role="list">
+          {candidates.map(({ label, seconds, chosen }) => (
+            <li key={label}>
+              {chosen ? (
+                <strong>
+                  {label}: {seconds} seconds
+                </strong>
+              ) : (
+                <span>
+                  {label}: {seconds} seconds
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+        <dl>
+          <div>
+            <dt>Time to turn</dt>
+            <dd>How much rest the player gets at tempo, on every pass through a repeat.</dd>
+          </div>
+          <div>
+            <dt>Facing pages</dt>
+            <dd>Which breaks require the player to turn the sheet.</dd>
+          </div>
+          <div>
+            <dt>Room on the page</dt>
+            <dd>Whether each page has enough music without crowding the staves.</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div className="page-turn-step">
+        <h3>03 / Give the player time to turn</h3>
+        <p>
+          Same music, new breaks. A title page shifts which pages face each other, and both turns land in long rests.
+        </p>
+        <PageTurnLayout layout={planned} planned />
+      </div>
+
+      <div className="page-turn-step">
+        <h3>04 / Balance facing pages</h3>
+        <p>
+          The same turn can leave one page nearly empty. Planning ahead lets Viritura share the music across the spread.
+        </p>
+        <div className="page-turn-spreads">
+          <figure>
+            <div className="page-turn-spread">
+              {manualSpread.map((src) => (
+                <PageTurnScore key={src} src={src} />
+              ))}
+            </div>
+            <figcaption>Manual break: one full page and two widely spaced lines on the other.</figcaption>
+          </figure>
+          <figure>
+            <div className="page-turn-spread">
+              {plannedSpread.map((page) => (
+                <PageTurnScore key={page} src={planned.pages[page - 1]} />
+              ))}
+            </div>
+            <figcaption>Viritura: a comfortably filled spread at the same turn.</figcaption>
+          </figure>
+        </div>
+      </div>
+      <p className="page-turn-credit">
+        Beethoven, <cite>Symphony No. 5</cite>, first movement, Horn in E-flat 1. Engraved by Viritura.
+      </p>
     </section>
   );
 }

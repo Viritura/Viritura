@@ -6,7 +6,7 @@
   "scripts": {
     "check-design-tokens": "tsx scripts/check-design-tokens.ts",
     "copy-assets": "tsx scripts/copy-assets.ts",
-    "generate:page-turn-explainer": "tsx scripts/generate-page-turn-explainer.ts",
+    "generate:page-turn-explainer": "tsx scripts/generate-page-turn-explainer.ts && prettier --write src/pageTurnExample.json",
     "predev": "pnpm run check-design-tokens && pnpm run copy-assets",
     "prebuild": "pnpm run check-design-tokens && pnpm run copy-assets",
     "dev": "astro dev",

@@ -1,0 +1,77 @@
+{
+  "comfortableSeconds": 5,
+  "candidates": [
+    {
+      "label": "A",
+      "seconds": 8,
+      "chosen": false
+    },
+    {
+      "label": "B",
+      "seconds": 8,
+      "chosen": false
+    },
+    {
+      "label": "C",
+      "seconds": 13,
+      "chosen": true
+    },
+    {
+      "label": "D",
+      "seconds": 12,
+      "chosen": false
+    },
+    {
+      "label": "E",
+      "seconds": 11,
+      "chosen": false
+    },
+    {
+      "label": "F",
+      "seconds": 5,
+      "chosen": true
+    }
+  ],
+  "baseline": {
+    "pages": [
+      "/page-turns/baseline-1.svg",
+      "/page-turns/baseline-2.svg",
+      "/page-turns/baseline-3.svg",
+      "/page-turns/baseline-4.svg",
+      "/page-turns/baseline-5.svg"
+    ],
+    "turns": [
+      {
+        "page": 1,
+        "seconds": 0
+      },
+      {
+        "page": 3,
+        "seconds": 11
+      }
+    ]
+  },
+  "planned": {
+    "pages": [
+      "/page-turns/planned-1.svg",
+      "/page-turns/planned-2.svg",
+      "/page-turns/planned-3.svg",
+      "/page-turns/planned-4.svg",
+      "/page-turns/planned-5.svg",
+      "/page-turns/planned-6.svg"
+    ],
+    "turns": [
+      {
+        "page": 3,
+        "seconds": 13
+      },
+      {
+        "page": 5,
+        "seconds": 5
+      }
+    ]
+  },
+  "planner": "/page-turns/planner.svg",
+  "manualSpread": ["/page-turns/manual-1.svg", "/page-turns/manual-2.svg"],
+  "plannedSpread": [2, 3]
+}
