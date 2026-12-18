@@ -1,8 +1,7 @@
 # Settings & Import
 
-Open **Settings** from the bottom of the Activity Bar or through the jump bar.
-Categories are searchable and are grouped by general, audio, file, and advanced
-concerns.
+Open **Settings** from the Activity Bar or the jump bar. Type in **Search
+settings** to filter the categories, then select one. `Esc` clears the search.
 
 ## Account
 
@@ -15,6 +14,19 @@ management. Local files remain usable without signing in.
 Choose the editor theme and contrast treatment. Appearance settings affect the
 application chrome; score paper, notation, and publication styling are
 controlled separately in Engrave.
+
+Turn off **Keep status bar visible** to show the status bar only when you point
+near its edge. **Focus in fullscreen** hides workspace controls in fullscreen.
+**Display calibration** sets the screen scale so 100% matches print size.
+
+## Activity Bar and chord track
+
+**Activity Bar** reorders and pins activities. **Restore defaults** resets pins
+and order but doesn't move panels or bars; to move those, see
+[Arrange panels and windows](/docs#arrange-panels-and-windows).
+
+**Chord track** sets the track's placement, entry grid, and audition. See
+[Chord track](/docs/chord-symbols#chord-track).
 
 ## Playback & Output
 
@@ -100,6 +112,15 @@ and how to handle stem directions and metronome marks in MusicXML files. Finale
 import currently uses the converter's standard settings, including Tempo Tool
 data.
 
+MusicXML tablature keeps its string tuning and each note's string and fret.
+If a part has notation and a TAB staff, each TAB note attaches to the notation
+note at the same time and pitch, and the part shows notation with TAB below.
+Unmatched TAB notes are dropped with a warning. A TAB-only part gets
+treble-clef notation above its TAB. A part with more than one TAB staff
+imports as plain notation, with a warning. See
+[Tablature and string tuning](/docs/instruments-and-scores#tablature-and-string-tuning).
+MusicXML export does not yet write TAB staves or tunings.
+
 MusicXML import may request review when percussion sounds cannot be identified
 reliably. See
 [Percussion Maps — Review an imported map](/docs/percussion-maps#review-an-imported-map).
@@ -123,9 +144,9 @@ the file does not open, and the same dialog explains why.
 
 ## Rendering and layout diagnostics
 
-Rendering and Layout Debug are advanced diagnostic categories. They expose
-canvas, cache, hit-region, spacing, and placement overlays intended for
-development and engraving investigation.
+**Rendering**, **Layout Debug**, and **Page & System Debug** expose diagnostic
+overlays for the canvas, spacing, placement, and page flow. Page & System Debug
+shows page turns, rest windows, and system density.
 
 These settings can make the score canvas visually noisy and may affect performance.
 Leave them off for ordinary writing, playback, and publication work.

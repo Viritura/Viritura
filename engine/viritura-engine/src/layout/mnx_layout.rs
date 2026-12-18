@@ -55,6 +55,7 @@ mod inter_staff_barlines;
 mod shared;
 mod slur_list_reuse;
 mod slur_tie_collection;
+mod source_engraving;
 mod staff_changes;
 pub(super) use staff_changes::StaffSourceSpan;
 mod staff_content_retention;

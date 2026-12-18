@@ -23,6 +23,8 @@ const DOCS_URL = `${WEBSITE_BASE_URL}/docs`;
 
 const QUICK_GUIDES = [
   { slug: "getting-started", label: "Getting started" },
+  { slug: "#arrange-panels-and-windows", label: "Arrange panels and windows" },
+  { slug: "settings-and-import", label: "Find settings and import options" },
   { slug: "instruments-and-scores", label: "Scores, parts, and layouts" },
   { slug: "percussion-maps", label: "Edit percussion maps" },
   { slug: "note-entry", label: "Enter notes" },
@@ -31,6 +33,7 @@ const QUICK_GUIDES = [
   { slug: "notation-and-editing", label: "Edit notation" },
   { slug: "engraving-and-layout", label: "Engrave and lay out" },
   { slug: "playback-and-piano-roll", label: "Playback and mixer" },
+  { slug: "click", label: "Practice and record with a click" },
   { slug: "collaboration", label: "Collaborate live" },
   { slug: "mcp", label: "Connect MCP" },
   { slug: "publishing-and-export", label: "Publish PDFs" },
@@ -188,7 +191,7 @@ export function HelpDialog({ open, onClose }: HelpDialogProps) {
               {QUICK_GUIDES.map((guide) => (
                 <li key={guide.slug}>
                   <a
-                    href={`${DOCS_URL}/${guide.slug}`}
+                    href={`${DOCS_URL}${guide.slug.startsWith("#") ? "" : "/"}${guide.slug}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     style={MORE_LINK_STYLE}

@@ -18,7 +18,7 @@ Viritura extends the [MNX specification](https://mnx.formats.music/docs/) using 
 | [source part](#source-part-extensions)             | `parts[]._x.viritura`                           | instrumentId, midiProgram, solo, family, spatial, chordSymbolVisibility, transpositionInName, instruments, initialInstrument                                            |
 | [measure-global](#global-measure-extensions)       | `global.measures[]._x.viritura`                 | rehearsalMark, markerText, chordSymbols                                                                                                                                 |
 | [time signature](#time-signature-extensions)       | `global.measures[].time._x.viritura`            | beatStructure, groupingDisplay, display                                                                                                                                 |
-| [part-measure](#part-measure-extensions)           | `parts[].measures[]._x.viritura`                | pedals, harpPedals, condensingOverride, groupingDisplayOverrides, staffMeters, instrumentChanges                                                                        |
+| [part-measure](#part-measure-extensions)           | `parts[].measures[]._x.viritura`                | pedals, harpPedals, condensingOverride, condensingLabels, groupingDisplayOverrides, staffMeters, instrumentChanges                                                      |
 | positioned text                                    | `parts[].measures[].text[]._x.viritura`         | frame, pagePosition, manualOffset, avoidCollisions                                                                                                                      |
 | formatted-text chunk                               | `parts[].measures[].text[].text[]._x.viritura`  | style, smuflStyle                                                                                                                                                       |
 | positioned staff configuration                     | `parts[].measures[].staffConfigs[]._x.viritura` | staffLineRangeRestore                                                                                                                                                   |
@@ -1072,10 +1072,11 @@ the first bar and `both` on each of its new staves. Opened and imported scores
 are not changed. When the editor rebuilds score layouts, such as after adding
 an instrument, each existing staff keeps its previous choice.
 
-The editor sets it from the Project panel staff menu: **Tablature** →
+The editor sets it from the staff menu in **Setup → Scores**: **Tablature** →
 **Automatic**, **Notation only**, **TAB only**, or **Notation and TAB**. The
 menu appears only for staves whose sources have a tuning. Tunings are edited
-with **Edit String Tuning** in Setup or the Project panel. **Remove String
+with **Edit string tuning** in **Setup → Instruments** or **Edit String
+Tuning** in the **Setup → Scores** staff menu. **Remove String
 Tuning** in the same menus removes all tuning configurations for the
 instrument throughout the piece, including later tuning changes, in every
 score layout. Notes and their string assignments are retained.
@@ -2448,6 +2449,10 @@ Staff text expressions and performance directions use native MNX
 `part-measure.text[]` items. The retired `_x.viritura.expressions` array is no
 longer read; documents containing it fail validation.
 
+Staff-text selection addresses the item in its source part measure, even when
+the item has its own MNX `id` or is displayed on a projected staff. The authored
+`id` is preserved in the score.
+
 The native `type` defaults to `"general"` and may be `"expression"`. Expression
 text remains a separate object from dynamics; layout may place matching
 expression text inline with a dynamic at the same rhythmic position, but no
@@ -2544,6 +2549,49 @@ readable and retain their behavior during migration.
 | `solo2`      | Render only source 2 ("2." label)                                               |
 | `amalgamate` | Force chord amalgamation even if markings differ                                |
 | `divisi`     | Force split-stem divisi even if pitches/markings would amalgamate               |
+
+### `condensingLabels`
+
+Display overrides for labels the engraver generates on a shared staff, such as
+"a 2", "1.", "+2", "div." or the framed instrument name shown when one player
+of a mixed-instrument staff enters. The music and the condensing decision are
+unchanged; only the printed label is replaced or hidden.
+
+Each label belongs to one source part measure:
+
+- An entry label belongs to the measure whose condensing state it announces.
+  A solo label belongs to the soloing part; every other entry label belongs to
+  the staff's first source part. When an "a 2" is drawn early, at a unison
+  onset in the previous bar, it still belongs to the measure it announces.
+- A mid-measure unison label ("a 2" where players join) belongs to the first
+  source part.
+
+| Property | Type                | Required | Description                                         |
+| -------- | ------------------- | -------- | --------------------------------------------------- |
+| `slot`   | `entry` \| `unison` | **Yes**  | Which generated label the entry overrides.          |
+| `text`   | string              | No       | Literal text replacing the generated text.          |
+| `hidden` | boolean             | No       | `true` hides the label. Absent or `false` shows it. |
+
+At most one entry per slot is allowed in a part measure. Empty text keeps the
+generated text. An override that does not match a generated label has no
+effect, so it is harmless when later edits change the condensing decision.
+
+```json
+{
+  "_x": {
+    "viritura": {
+      "condensingLabels": [
+        { "slot": "entry", "text": "unis." },
+        { "slot": "unison", "hidden": true }
+      ]
+    }
+  }
+}
+```
+
+Rendered labels use the selection address
+`p{part}/m{measure}/expr-condlabel-{slot}`, so selecting a label edits its
+override in the Notation Properties panel and deleting it sets `hidden`.
 
 ### `groupingDisplayOverrides`
 
@@ -2682,7 +2730,8 @@ rather than `Picc. in C (sounds C5 for written C4)`. Unusual octave-distinct
 tunings of the same instrument remain distinguishable; their labels use
 sounding pitch for written C, not numeric MNX interval counts.
 Generated labels participate in the same text-expression collision rules as
-authored directions, including on multimeasure rests.
+authored directions, including on multimeasure rests. In-score instrument
+labels and advance reminders erase underlying ink, including barlines, by default.
 
 An enabled reminder automatically attaches **just after the last preceding
 sounding notehead**, so the player can use the following rest. It stays

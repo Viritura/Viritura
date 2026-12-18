@@ -1759,7 +1759,7 @@ fn instrument_changes_incompatible_sources_get_independent_written_staves() {
 }
 
 #[test]
-fn instrument_changes_separation_preserves_legacy_static_source_layout() {
+fn instrument_changes_separation_preserves_legacy_concert_pitch_source_layout() {
     let mut value = document();
     value["parts"][0].as_object_mut().unwrap().remove("_x");
     let mut second = value["parts"][0].clone();
@@ -1776,11 +1776,19 @@ fn instrument_changes_separation_preserves_legacy_static_source_layout() {
             .collect::<std::collections::HashSet<_>>()
             .len()
     };
+    value["scores"][0]["useWritten"] = json!(false);
     assert_eq!(
         staff_count(&value),
         1,
-        "static native intervals must preserve authored staff"
+        "compatible concert pitches must preserve the authored staff"
     );
+    value["scores"][0]["useWritten"] = json!(true);
+    assert_eq!(
+        staff_count(&value),
+        2,
+        "incompatible written pitches require separate staves"
+    );
+    value["scores"][0]["useWritten"] = json!(false);
     // A timeline declaration requires independent source engraving even when
     // it is not on the first source and its printed instruction is hidden.
     value["parts"][1]["measures"][1]["_x"] = json!({"viritura":{"instrumentChanges":[{
@@ -2201,6 +2209,24 @@ fn instrument_changes_labels_have_ids_distinct_from_authored_expressions() {
         assert_eq!(id_of("Flute").as_deref(), Some("p0/m1/expr-instchange0"));
         assert_eq!(id_of("To Fl.").as_deref(), Some("p0/m1/expr-instreminder0"));
         assert_eq!(id_of("dolce").as_deref(), Some("p0/m1/expr0"));
+        let mut masked_ids: Vec<_> = display
+            .commands
+            .iter()
+            .zip(&display.element_ids)
+            .filter_map(|(cmd, id)| match cmd {
+                RenderCommand::EraseRect { .. } => id.as_deref(),
+                _ => None,
+            })
+            .collect();
+        masked_ids.sort_unstable();
+        assert_eq!(
+            masked_ids,
+            [
+                "p0/m0/expr-instinitial",
+                "p0/m1/expr-instchange0",
+                "p0/m1/expr-instreminder0",
+            ]
+        );
     }
 }
 

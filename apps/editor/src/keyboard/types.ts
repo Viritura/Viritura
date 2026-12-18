@@ -49,7 +49,7 @@ interface NoteInputSnapshot {
   cursorPosition: CursorPosition | null;
   slurActive: boolean;
   slurStartEventId: string | null;
-  /** Chord-mode lock — when on, A-G adds to the current chord rather than advancing the cursor. */
+  /** Chord-mode lock (Q): A-G stack onto the chord at the cursor, which holds until Space/Right advances. */
   chordLock: boolean;
   /** Active condensing-staff routing override (Alt+C popover). null = no override. */
   condensingRouting?: import("../components/CondensingPopover").CondensingMode | null;

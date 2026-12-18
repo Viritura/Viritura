@@ -257,7 +257,7 @@ pub fn run() {
         // Marks the editor as running in Viritura Desktop. Tauri globals alone
         // also appear in other Tauri apps that embed a browser.
         .plugin(
-            tauri::plugin::Builder::new("viritura-host")
+            tauri::plugin::Builder::<_, ()>::new("viritura-host")
                 .js_init_script("window.__VIRITURA_DESKTOP__ = true;")
                 .build(),
         )

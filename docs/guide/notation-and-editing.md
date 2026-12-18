@@ -20,6 +20,10 @@ staff.
 
 ## Apply common edits
 
+In **Write**, right-click a selection for its editing commands. Right-clicking
+an unselected note selects it first. Menu-bar commands are under **Edit**;
+use [Properties](#inspector) to change an item's settings.
+
 To remove whole bars, click empty staff space to select a bar and Shift-click
 to extend the bar selection. Choose **Edit → Delete Selected Bars**, or
 right-click inside the selected bars and choose **Delete Selected Bars**.
@@ -205,10 +209,10 @@ a line, cut it, then paste it into another staff to move one voice by hand; use
 
 ## Palettes and radial menus
 
-The left panel contains notation palettes, undo and clipboard history, and
-Properties. Palettes are
-useful when you want to browse available symbols; radial menus are faster once
-you know the category shortcut.
+Browse symbols in the Write panel's **Palettes** tab, next to **History** and
+**Properties**. Radial menus are faster once you know the category shortcut.
+To move or reopen the panel, see
+[Arrange panels and windows](/docs#arrange-panels-and-windows).
 
 | Shortcut  | Category                  |
 | --------- | ------------------------- |
@@ -379,7 +383,7 @@ reminder (such as "To Flute") hides only that reminder and keeps the change.
 
 ## Inspector
 
-The **Properties** tab in the left panel changes properties of the selected
+The **Properties** tab in the Write panel changes properties of the selected
 item. The available controls depend on what is selected: notes expose pitch and
 notation properties, while lyrics, slurs, barlines, text, and other annotations
 expose their own specialized controls. Selecting a lyric syllable lets you

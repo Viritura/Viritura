@@ -2495,6 +2495,19 @@ main {
   margin-bottom: 0;
 }
 
+.docs-figure {
+  margin: 1.5rem 0 2rem;
+  overflow-x: auto;
+}
+
+/* Keep diagram labels legible on narrow screens by scrolling instead of shrinking. */
+.docs-figure img {
+  display: block;
+  height: auto;
+  min-width: 600px;
+  width: 100%;
+}
+
 .docs-prose table {
   border-collapse: collapse;
   border-top: 1px solid var(--site-green);

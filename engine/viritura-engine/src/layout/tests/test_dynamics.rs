@@ -209,6 +209,57 @@ fn unvoiced_hairpins_join_the_voice_on_their_side_of_a_two_voice_staff() {
 }
 
 #[test]
+fn test_dynamic_precomposed_glyph_sequence_uses_font_kerning() {
+    let score = parse_mnx(
+        r#"{
+            "mnx": {"version": 1},
+            "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
+            "parts": [{"measures": [{
+                "sequences": [{"content": [
+                    {"duration": {"base": "whole"}, "notes": [{"pitch": {"step": "C", "octave": 4}}]}
+                ]}],
+                "dynamics": [{
+                    "id": "ffz", "type": "accent", "accentPrefix": "",
+                    "value": "ff", "accentSuffix": "z",
+                    "glyphs": ["dynamicFF", "dynamicZ"],
+                    "position": {"fraction": [0, 1]}
+                }]
+            }]}]
+        }"#,
+    )
+    .unwrap();
+    let config = LayoutConfig::default();
+    let dl = layout_score(&score, 0, &config);
+    let glyphs: Vec<(f64, u32)> = dl
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawGlyph { x, codepoint, .. }
+                if matches!(*codepoint, smufl::DYNAMIC_FF | smufl::DYNAMIC_Z) =>
+            {
+                Some((*x, *codepoint))
+            }
+            _ => None,
+        })
+        .collect();
+
+    assert_eq!(
+        glyphs
+            .iter()
+            .map(|(_, codepoint)| *codepoint)
+            .collect::<Vec<_>>(),
+        [smufl::DYNAMIC_FF, smufl::DYNAMIC_Z]
+    );
+    let expected_offset =
+        (smufl::dynamics_glyph_width("ff") + smufl::dynamics_kern_pair('f', 'z')) * config.sp;
+    assert!(
+        (glyphs[1].0 - glyphs[0].0 - expected_offset).abs() < 0.01,
+        "dynamicZ should follow dynamicFF by the `ff` advance and `f-z` kerning: {:?}",
+        glyphs
+    );
+}
+
+#[test]
 fn unvoiced_hairpin_does_not_join_a_voice_absent_from_its_measure() {
     let config = LayoutConfig::default();
     let dl = layout_score(&two_voice_hairpin_score("v3"), 0, &config);
@@ -427,6 +478,76 @@ fn test_unoriented_dynamic_on_bottom_staff_matches_between() {
         "an unoriented dynamic on the bottom staff should match between, not below: \
          automatic={automatic_y:.1}, between={explicit_between_y:.1}, below={explicit_below_y:.1}"
     );
+}
+
+#[test]
+fn test_simultaneous_between_dynamics_split_the_shared_gap() {
+    // Mirrors a grand-staff export: an unscoped right-hand `p` and a left-hand
+    // `pp`, both authored `between` at the downbeat.
+    let json = r#"{
+        "mnx": {"version": 1},
+        "layouts": [{"id": "L1", "content": [
+            {"type": "staff", "sources": [{"part": "P1", "staff": 1}]},
+            {"type": "staff", "sources": [{"part": "P1", "staff": 2}]}
+        ]}],
+        "scores": [{"name": "S1", "layout": "L1"}],
+        "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
+        "parts": [
+            {"id": "P1", "staves": 2, "measures": [{
+                "dynamics": [
+                    {"id": "rh", "type": "immediate", "position": {"fraction": [0, 1]},
+                     "value": "p", "placement": "between"},
+                    {"id": "lh", "type": "immediate", "position": {"fraction": [0, 1]},
+                     "value": "pp", "staff": 2, "placement": "between"},
+                    {"id": "later", "type": "immediate", "position": {"fraction": [1, 2]},
+                     "value": "mf", "staff": 2, "placement": "between"}
+                ],
+                "sequences": [
+                    {"staff": 1, "content": [
+                        {"duration": {"base": "whole"}, "rest": {}}
+                    ]},
+                    {"staff": 2, "content": [
+                        {"duration": {"base": "whole"}, "rest": {}}
+                    ]}
+                ]
+            }]}
+        ]
+    }"#;
+    let score = parse_mnx(json).expect("parse grand-staff score");
+    let config = LayoutConfig::default();
+    for (path, dl) in [
+        ("legacy", layout_score(&score, 0, &config)),
+        (
+            "mnx",
+            crate::layout::layout_with_mnx_scores(&score, &config, 0),
+        ),
+    ] {
+        let ink = |id: &str| {
+            dl.commands
+                .iter()
+                .zip(dl.element_ids.iter())
+                .find_map(|(command, element_id)| {
+                    (element_id.as_deref() == Some(id))
+                        .then(|| command.bbox())
+                        .flatten()
+                })
+                .unwrap_or_else(|| panic!("{path}: dynamic glyph {id}"))
+        };
+        let (rh, lh, later) = (
+            ink("p0/m0/dynrh"),
+            ink("p0/m0/dynlh"),
+            ink("p0/m0/dynlater"),
+        );
+        assert!(
+            rh.y + rh.height < lh.y,
+            "{path}: the right-hand dynamic must sit above the left-hand one: rh={rh:?}, lh={lh:?}"
+        );
+        let center = |b: &crate::render::BoundingBox| b.y + b.height * 0.5;
+        assert!(
+            center(&rh) < center(&later) && center(&later) < center(&lh),
+            "{path}: a lone between dynamic keeps the gap center: rh={rh:?}, later={later:?}, lh={lh:?}"
+        );
+    }
 }
 
 #[test]

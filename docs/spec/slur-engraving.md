@@ -18,6 +18,12 @@ noteheads, both unpinned endpoints move outward enough to clear them. Grace,
 note-targeted, manually shaped, and tie- or articulation-pinned endpoints
 retain their attachment rules.
 
+Grace slurs respect the chosen side at their tips, even when the grace note
+is lower than the principal. A notehead attachment uses the endpoint's own
+scale and the outer note on that side of a chord unless a specific note is
+authored. Intervening grace noteheads contribute clearance without changing
+the automatic side of a principal-note phrase.
+
 For mixed stem directions, the stem-side tip moves from the stem end toward its
 notehead so the slur does not tilt against the pitch contour (Gould, _Behind
 Bars_ p.111). It starts just clear of the notehead and floats outward along the

@@ -28,7 +28,7 @@ use crate::model::{Event, Pitch};
 
 /// Struct-of-arrays storage for a sequence of [`EventLayout`]s (one voice's
 /// events). Scalar geometry fields live in flat parallel arrays indexed by event
-/// position; the four per-note arrays share one CSR offset table
+/// position; the five per-note arrays share one CSR offset table
 /// (`note_starts`); the model `Event` payload and grace notes stay as parallel
 /// vecs (AoS) until the model tree is flattened in a later step.
 ///
@@ -36,8 +36,9 @@ use crate::model::{Event, Pitch};
 ///   * every scalar array has length `len()`;
 ///   * `note_starts` has length `len() + 1`, is non-decreasing, starts at `0`,
 ///     and its last element equals the length of each per-note array;
-///   * the four per-note arrays (`note_positions`, `note_x_offsets`,
-///     `shared_noteheads`, `display_pitches`) have equal length.
+///   * the five per-note arrays (`note_positions`, `note_x_offsets`,
+///     `shared_noteheads`, `shared_accidentals`, `display_pitches`) have equal
+///     length.
 #[derive(Clone)]
 pub(crate) struct EventArena {
     // ── Per-event scalars (len == event count) ──
@@ -67,6 +68,9 @@ pub(crate) struct EventArena {
     note_positions: Vec<f64>,
     note_x_offsets: Vec<f64>,
     shared_noteheads: Vec<bool>,
+    /// Render-time hint to suppress duplicate accidentals on cross-staff
+    /// unisons whose noteheads cannot be shared (for example, differing dots).
+    shared_accidentals: Vec<bool>,
     display_pitches: Vec<Pitch>,
 
     // ── Model payload, parallel AoS (flattened in a later step) ──
@@ -97,6 +101,7 @@ impl EventArena {
             note_positions: Vec::new(),
             note_x_offsets: Vec::new(),
             shared_noteheads: Vec::new(),
+            shared_accidentals: Vec::new(),
             display_pitches: Vec::new(),
             event: Vec::new(),
             grace_notes: Vec::new(),
@@ -158,11 +163,14 @@ impl EventArena {
         self.id.push(id);
         self.artic_force_below.push(None);
 
+        let note_count = note_positions.len();
         self.note_positions.extend(note_positions);
         self.note_x_offsets.extend(note_x_offsets);
         self.shared_noteheads.extend(shared_noteheads);
+        self.shared_accidentals
+            .extend(std::iter::repeat_n(false, note_count));
         self.display_pitches.extend(display_pitches);
-        // CSR: record the new end-of-notes offset. All four per-note arrays
+        // CSR: record the new end-of-notes offset. All five per-note arrays
         // share it, so use note_positions' length as the canonical cursor.
         self.note_starts.push(self.note_positions.len() as u32);
 
@@ -243,6 +251,9 @@ impl EventArena {
     pub(crate) fn shared_noteheads(&self, i: usize) -> &[bool] {
         &self.shared_noteheads[self.note_range(i)]
     }
+    pub(crate) fn shared_accidentals(&self, i: usize) -> &[bool] {
+        &self.shared_accidentals[self.note_range(i)]
+    }
     pub(crate) fn display_pitches(&self, i: usize) -> &[Pitch] {
         &self.display_pitches[self.note_range(i)]
     }
@@ -282,6 +293,10 @@ impl EventArena {
     pub(crate) fn shared_noteheads_mut(&mut self, i: usize) -> &mut [bool] {
         let r = self.note_range(i);
         &mut self.shared_noteheads[r]
+    }
+    pub(crate) fn shared_accidentals_mut(&mut self, i: usize) -> &mut [bool] {
+        let r = self.note_range(i);
+        &mut self.shared_accidentals[r]
     }
 
     /// Move the event origin without accumulating rounding in local note positions.

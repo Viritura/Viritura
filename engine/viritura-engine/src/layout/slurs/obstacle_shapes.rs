@@ -1,5 +1,6 @@
 use super::super::element_id;
 use super::super::render_geometry::staff_obstacle_band;
+use super::global_endpoints::GlobalSlurEvent;
 use super::participation::{EventRenderInfo, SlurObstacle};
 use super::tie_lanes::TieTips;
 use super::tuning;
@@ -13,6 +14,49 @@ pub(super) struct TupletObstacle {
     pub(super) right: f64,
     pub(super) top: f64,
     pub(super) bottom: f64,
+}
+
+pub(super) fn include_beam_extents(event: &GlobalSlurEvent, y_top: &mut f64, y_bottom: &mut f64) {
+    if let Some(beam_top) = event.beam_top_y {
+        *y_top = y_top.min(beam_top);
+    }
+    if let Some(beam_bottom) = event.beam_bottom_y {
+        *y_bottom = y_bottom.max(beam_bottom);
+    }
+}
+
+pub(super) fn append_event_obstacles(
+    obstacles: &mut Vec<SlurObstacle>,
+    event: &GlobalSlurEvent,
+    y_top: f64,
+    y_bottom: f64,
+    notehead_y_top: f64,
+    notehead_y_bottom: f64,
+) {
+    obstacles.push(SlurObstacle {
+        event_id: Some(event.event_id.to_string()),
+        voice_idx: event.voice_idx,
+        x: event.x + event.notehead_w * 0.5,
+        y_top,
+        y_bottom,
+        notehead_y_top: Some(notehead_y_top),
+        notehead_y_bottom: Some(notehead_y_bottom),
+        is_tie: false,
+        is_articulation: false,
+    });
+    if let Some((y_top, y_bottom)) = event.articulation_extent {
+        obstacles.push(SlurObstacle {
+            event_id: Some(event.event_id.to_string()),
+            voice_idx: event.voice_idx,
+            x: event.x + event.notehead_w * 0.5,
+            y_top,
+            y_bottom,
+            notehead_y_top: None,
+            notehead_y_bottom: None,
+            is_tie: false,
+            is_articulation: true,
+        });
+    }
 }
 
 /// Merge exact event-owned substrate geometry from the score-global shape

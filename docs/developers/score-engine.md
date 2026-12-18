@@ -18,6 +18,10 @@ import { loadEngine } from "@viritura/score-engine";
 const engine = await loadEngine({ assetBaseUrl: "/score-engine/" });
 ```
 
+For this npm example, [stage the installed engine's runtime files](/developers#serving-the-files)
+at `/score-engine/` before loading it. Installing the package does not copy
+those files to your site's public directory.
+
 Without a bundler, import `score-engine.js` from the
 [release archive](/developers#release-archive) by URL instead, and omit
 `assetBaseUrl`.

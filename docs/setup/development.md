@@ -325,14 +325,15 @@ worktree checkouts — keep it when working from nested worktree directories.
 
 To develop several Git worktrees at once without port collisions, run each
 worktree's selected stack in containers behind a single shared Traefik proxy.
-Each worktree has isolated API data, dependency caches, internal service DNS,
-and `*.<slug>.localhost` routes with no per-worktree host ports:
+Each worktree has its own compiler output, internal service DNS, and
+`*.<slug>.viritura.localhost` routes, with no per-worktree host ports. The API
+runs once from the primary checkout at `api.viritura.localhost`.
 
 ```bash
-pnpm dev:stack up        # app: editor + hot-reload API
-pnpm dev:stack up backend
+pnpm dev:stack up backend # primary checkout only: shared API and server UI
+pnpm dev:stack up         # worktree: editor using the shared API
 pnpm dev:stack up storybook-mnx
-pnpm dev:stack up full   # website + API + editor + all Storybooks
+pnpm dev:stack up full    # primary checkout only: all UI surfaces and the shared backend
 pnpm dev:stack status
 pnpm dev:stack stop      # short pause; keep containers
 pnpm dev:stack down      # remove containers; keep compiler output
@@ -340,8 +341,10 @@ pnpm dev:stack down      # remove containers; keep compiler output
 
 Chromium browsers resolve `*.localhost` to `127.0.0.1` automatically, so no
 `hosts` edits are needed. VS Code ships matching tasks
-(`Viritura: Worktree App (Docker/Traefik)` and friends) so agents can start a
-worktree without a terminal. Browser-facing variables use routed public URLs;
+(`Viritura: Worktree App (Docker/Traefik)` and friends). In GitHub Copilot's
+desktop app, **Run** starts the default stack, streams its logs, and opens
+the editor URL when ready. Start Docker and the shared backend first.
+Browser-facing variables use routed public URLs;
 container-to-container variables use Compose DNS such as `http://api:8080`.
 Full profile, environment, persistence, and cleanup reference:
 [`infra/dev/README.md`](../../infra/dev/README.md).

@@ -30,6 +30,39 @@ pub(crate) fn dynamic_presentation_staff(
     }
 }
 
+/// Whether a between-staff dynamic shares its gap with a different dynamic
+/// owned by the neighbouring staff at the same moment, so each must sit in
+/// the half of the gap nearest its own staff.
+pub(crate) fn shares_between_gap(
+    pm: &PartMeasure,
+    group: &DynamicGroup,
+    staff_count: u32,
+    visible_staves: &[u32],
+    staff_num: u32,
+) -> bool {
+    let between_gap = |group: &DynamicGroup| {
+        (staff_count > 1 && group.has_printed_marking() && group.requests_between_lane()).then(
+            || {
+                // A bottom-staff between dynamic uses the gap above it.
+                dynamic_presentation_staff(pm, group, staff_count, visible_staves)
+                    .min(staff_count - 1)
+            },
+        )
+    };
+    let Some(gap) = between_gap(group) else {
+        return false;
+    };
+    pm.dynamics.iter().flatten().any(|other| {
+        other.position.fraction == group.position.fraction
+            && (other.display_value() != group.display_value()
+                || other.glyphs != group.glyphs
+                || other.prefix != group.prefix
+                || other.suffix != group.suffix)
+            && dynamic_presentation_staff(pm, other, staff_count, visible_staves) != staff_num
+            && between_gap(other) == Some(gap)
+    })
+}
+
 pub(crate) fn preferred_direction_staff(
     pm: &PartMeasure,
     voice: Option<&str>,
@@ -127,6 +160,8 @@ pub(super) fn split_part_measure_by_staff_count(
                 .cloned()
                 .map(|mut group| {
                     group.placement_above = group.resolved_placement_above(staff_count, staff_num);
+                    group.shares_between_gap =
+                        shares_between_gap(pm, &group, staff_count, &[], staff_num);
                     group
                 })
                 .collect()
@@ -212,6 +247,7 @@ pub(super) fn split_part_measure_by_staff_count(
             (!filtered.is_empty()).then_some(filtered)
         }),
         instrument_changes: pm.instrument_changes.clone(),
+        condensing_labels: pm.condensing_labels.clone(),
     }
 }
 

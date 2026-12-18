@@ -73,7 +73,7 @@
     "wasm:build:force": "tsx scripts/build-wasm.ts --force",
     "build:wasm": "pnpm wasm:build",
     "build:denigma-wasm": "tsx scripts/build-denigma-wasm.ts",
-    "wasm:watch": "cd engine && cargo watch -w viritura-engine/src -w viritura-wasm/src -w viritura-engine/Cargo.toml -w viritura-wasm/Cargo.toml -s \"corepack pnpm --dir .. wasm:build\"",
+    "wasm:watch": "cd engine && cargo watch -w viritura-engine/src -w viritura-wasm/src -w viritura-engine/Cargo.toml -w viritura-wasm/Cargo.toml -w viritura-engine/build.rs -w ../assets/fonts/glyphnames.json -w ../assets/fonts/bravura_metadata.json -s \"corepack pnpm --dir .. wasm:build\"",
     "build:denigma-wasm:source": "tsx scripts/build-denigma-wasm.ts --source",
     "wasm": "pnpm wasm:build",
     "wasm:profile": "cd engine/viritura-wasm && wasm-pack build --profiling --no-opt --target web --out-dir pkg-browser",

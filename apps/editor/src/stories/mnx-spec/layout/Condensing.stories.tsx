@@ -245,6 +245,49 @@ export const Divisi: StoryObj = {
   name: "Divisi — different rhythms, separate voices",
 };
 
+const alternatingNote = {
+  sequences: [{ content: [{ duration: { base: "whole" }, notes: [{ pitch: { step: "C", octave: 4 } }] }] }],
+};
+const alternatingRest = {
+  sequences: [{ content: [{ duration: { base: "whole" }, rest: {} }] }],
+};
+const alternatingMnx = JSON.stringify({
+  mnx: { version: 1 },
+  global: { measures: [{ id: "m1", time: { count: 4, unit: 4 }, key: { fifths: 0 } }, {}, {}, {}] },
+  parts: [
+    {
+      id: "fl",
+      name: "Flute",
+      shortName: "Fl.",
+      measures: [alternatingNote, alternatingRest, alternatingRest, alternatingNote],
+    },
+    {
+      id: "bcl",
+      name: "Bass Clarinet",
+      shortName: "B. Cl.",
+      transposition: { interval: { staffDistance: 8, halfSteps: 14 } },
+      measures: [
+        { ...alternatingRest, clefs: [{ clef: { sign: "F", staffPosition: 2 } }] },
+        alternatingNote,
+        alternatingNote,
+        alternatingRest,
+      ],
+    },
+  ],
+  layouts: [
+    {
+      id: "shared",
+      content: [{ type: "staff", label: "Winds", sources: [{ part: "fl" }, { part: "bcl" }] }],
+    },
+  ],
+  scores: [{ name: "Shared winds", layout: "shared", useWritten: true }],
+});
+
+export const AlternatingInstruments: StoryObj = {
+  render: () => <ScorePreview mnxJson={alternatingMnx} />,
+  name: "Alternating instruments with written key and clef changes",
+};
+
 const tripletHandoffMnx = JSON.stringify({
   mnx: { version: 1 },
   global: { measures: [{ id: "m1", time: { count: 4, unit: 4 }, key: { fifths: 0 } }] },

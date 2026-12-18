@@ -9,6 +9,7 @@
  */
 
 import { marked } from "marked";
+import { DOC_IMAGE_URLS } from "./docImages";
 
 export interface TocEntry {
   id: string;
@@ -41,6 +42,8 @@ const AVAILABILITY_ALERT_RE =
   /<blockquote>\s*<p>\[!(?:NOTE|IMPORTANT)\]\s*<strong>Availability:\s*([^<]+)<\/strong>\s*<\/p>\s*([\s\S]*?)<\/blockquote>/g;
 /** Fenced samples with a language; the client upgrades these to read-only Monaco views. */
 const CODE_SAMPLE_RE = /(<pre><code class="language-([\w-]+)">[\s\S]*?<\/code><\/pre>)/g;
+/** A standalone guide image (`![alt](images/name.svg)`), which marked wraps in a paragraph. */
+const DOC_IMAGE_RE = /<p><img src="(images\/[\w.-]+)" alt="([^"]*)"\s*\/?><\/p>/g;
 
 /** Slugify heading text into a stable anchor id. */
 function slugify(text: string): string {
@@ -73,7 +76,13 @@ export function renderDoc(markdown: string, modifierKeys: ModifierKeyLabels = DE
       AVAILABILITY_ALERT_RE,
       '<aside class="docs-availability"><div class="docs-availability-label"><span>Availability</span>$1</div><div class="docs-availability-body">$2</div></aside>',
     )
-    .replace(CODE_SAMPLE_RE, '<div class="docs-code" data-doc-code="$2">$1</div>');
+    .replace(CODE_SAMPLE_RE, '<div class="docs-code" data-doc-code="$2">$1</div>')
+    .replace(DOC_IMAGE_RE, (match: string, src: string, alt: string) => {
+      const url = DOC_IMAGE_URLS[src];
+      return url
+        ? `<figure class="docs-figure" tabindex="0"><img src="${url}" alt="${alt}" loading="lazy"></figure>`
+        : match;
+    });
   const toc: TocEntry[] = [];
   const usedIds = new Set<string>();
 

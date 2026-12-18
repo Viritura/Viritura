@@ -518,7 +518,10 @@ After:  |            8            |
 - Double barlines
 - Coda / segno markers
 
-Our engine handles this automatically — no manual intervention needed.
+The engine handles these breaks automatically. Jump Bar can also navigate to
+a bar inside a collapsed rest without expanding it. See the [display-list
+contract](../spec/page-layout.md#13-justification-to-page-width) for how the
+collapsed range is represented. Per-part multirest settings remain planned.
 
 ### 4.3 Cue Notes: Suggestions, Manual Insertion, and Page-Filling
 

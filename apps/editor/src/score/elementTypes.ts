@@ -51,6 +51,7 @@ export type SelectableElementType =
   | "accidental"
   | "text-frame"
   | "instrument-change"
+  | "condensing-label"
   | "unknown";
 
 /**
@@ -75,6 +76,8 @@ const PREFIX_MAP: ReadonlyArray<readonly [string, SelectableElementType]> = [
   ["ottava", "ottava"],
   // Engine-synthesized instrument-change labels (`expr-instchange0`, `expr-instreminder0`, `expr-instinitial`).
   ["expr-inst", "instrument-change"],
+  // Engine-synthesized shared-staff labels (`expr-condlabel-entry`, `expr-condlabel-unison`).
+  ["expr-cond", "condensing-label"],
   ["expr", "expression"],
   ["slur", "slur"],
   ["tie", "tie"],
@@ -173,6 +176,7 @@ const MEASURE_LEVEL: ReadonlySet<SelectableElementType> = new Set([
   "ottava",
   "expression",
   "instrument-change",
+  "condensing-label",
   "measure-number",
   "measure-repeat",
   "barline",

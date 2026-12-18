@@ -221,6 +221,15 @@ const cases: CoverageCase[] = [
     },
     present: (s) => s.parts[0]!.measures[1]!.instrumentChanges !== undefined,
   },
+  {
+    kind: "condensing-label",
+    id: "p0/m1/expr-condlabel-entry",
+    prepare: (s) => {
+      s.parts[0]!.measures[1]!.condensingLabels = [{ slot: "entry" }];
+    },
+    present: (s) =>
+      s.parts[0]!.measures[1]!.condensingLabels?.some((label) => label.slot === "entry" && !label.hidden) ?? false,
+  },
   { kind: "key-signature", id: "p0/m1/key", present: (s) => s.global.measures[1]!.key !== undefined },
   { kind: "time-signature", id: "m1/time", present: (s) => s.global.measures[1]!.time !== undefined },
   {

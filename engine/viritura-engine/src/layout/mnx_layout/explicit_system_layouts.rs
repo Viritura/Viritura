@@ -3,10 +3,7 @@
 pub(super) mod repeat_signatures;
 
 use super::super::cache::LayoutCache;
-use super::super::condensing::{
-    condensing_label_expression, first_sounding_position, label_for_mode_styled, LabelStyle,
-    MergeMode,
-};
+use super::super::condensing::{first_sounding_position, LabelStyle, MergeMode};
 use super::super::config::LayoutConfig;
 use super::super::full_score::{compute_system_object_staves, FlatStaff, GroupRange};
 use super::super::measure::{
@@ -499,6 +496,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
                 score,
                 !meter_state.compatible,
             );
+            crate::layout::resolve::drop_rest_beam_members(&mut virtual_part);
             meter_state.apply_authored_change(&mut virtual_part);
             crate::layout::resolve::project_global_fermatas_on_staff(
                 &mut virtual_part,
@@ -514,37 +512,49 @@ pub(super) fn build_explicit_system_layouts<'a>(
             let is_condensing_change = if let Some(mode) = &condensing_mode {
                 let changed = previous_condensing.as_ref() != Some(mode);
                 if changed {
-                    let label = label_for_mode_styled(
+                    if let Some(label) = super::source_engraving::entry_label(
                         mode,
-                        effective_staff.sources.len() as u32,
                         previous_condensing.as_ref(),
                         LabelStyle::Orchestral,
-                    );
-                    if let Some(text) = label.text() {
+                        effective_staff,
+                        score,
+                        measure_index,
+                    ) {
                         let ratio = meter_state
                             .effective
                             .as_ref()
                             .map_or(1.0, |meter| meter.ratio_to_global.as_f64());
                         let position = first_sounding_position(&virtual_part, ratio);
-                        virtual_part
-                            .expressions
-                            .get_or_insert_with(Vec::new)
-                            .push(condensing_label_expression(text, position));
+                        if let Some(expression) =
+                            label.into_expression(score, measure_index, position)
+                        {
+                            virtual_part
+                                .expressions
+                                .get_or_insert_with(Vec::new)
+                                .push(expression);
+                        }
                     }
                 }
                 changed && previous_condensing.is_some()
             } else {
                 false
             };
-            previous_condensing = condensing_mode;
             append_partial_unison_label(
                 &mut virtual_part,
-                previous_condensing.as_ref(),
+                condensing_mode.as_ref(),
                 effective_staff,
                 score,
                 measure_index,
                 &active_time,
             );
+            if !super::source_engraving::keeps_entry_label(
+                condensing_mode.as_ref(),
+                effective_staff,
+                score,
+                measure_index,
+            ) {
+                previous_condensing = condensing_mode;
+            }
 
             tuning.carry(effective_staff, score, measure_index, &mut virtual_part);
             let has_start_clef = virtual_part.clefs.as_ref().is_some_and(|clefs| {

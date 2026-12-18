@@ -12,6 +12,15 @@ describe("renderDoc", () => {
     expect(rendered.html.match(/data-doc-code=/g)).toHaveLength(1);
   });
 
+  it("bundles relative guide images in a scrollable figure", () => {
+    const rendered = renderDoc("![Workspace layout](images/workspace-layout.svg)");
+
+    expect(rendered.html).toMatch(
+      /<figure class="docs-figure" tabindex="0"><img src="[^"]*workspace-layout[^"]*\.svg" alt="Workspace layout" loading="lazy"><\/figure>/,
+    );
+    expect(rendered.html).not.toContain('src="images/');
+  });
+
   it("uses explicit heading ids without exposing the marker", () => {
     const rendered = renderDoc("## Picture Activity {#picture}");
 

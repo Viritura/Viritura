@@ -1577,6 +1577,224 @@ fn test_condensed_auto_produces_player_labels() {
         "Auto condensing should produce 'a 2' label, found: {:?}",
         labels
     );
+    assert!(!dl
+        .commands
+        .iter()
+        .any(|cmd| matches!(cmd, RenderCommand::EraseRect { .. })));
+}
+
+#[test]
+fn shared_staff_instrument_label_erases_the_barline_behind_it() {
+    use serde_json::json;
+
+    let note = json!({"duration":{"base":"whole"},"notes":[{"pitch":{"step":"C","octave":4}}]});
+    let whole = json!({"sequences":[{"content":[note]}]});
+    let rest = json!({"sequences":[]});
+    let late_entry = json!({"sequences":[{"content":[
+        {"duration":{"base":"half","dots":1},"rest":{}},
+        {"duration":{"base":"quarter"},"notes":[{"pitch":{"step":"C","octave":4}}]}
+    ]}]});
+    let mut document = json!({
+        "mnx":{"version":1},
+        "global":{"measures":[{"id":"m1","time":{"count":4,"unit":4}},{"id":"m2"}]},
+        "parts":[
+            {"id":"ob","name":"Oboe","measures":[whole,whole]},
+            {"id":"cl","name":"Clarinet in B♭","measures":[late_entry,rest],
+             "transposition":{"interval":{"staffDistance":1,"halfSteps":2}}},
+            {"id":"bcl","name":"Bass Clarinet","measures":[rest,whole],
+             "transposition":{"interval":{"staffDistance":8,"halfSteps":14}}}
+        ],
+        "layouts":[{"id":"grouped","content":[{"type":"group","symbol":"bracket","content":[
+            {"type":"staff","sources":[{"part":"ob"}]},
+            {"type":"staff","label":"Clarinets","sources":[{"part":"cl"},{"part":"bcl"}]}
+        ]}]}],
+        "scores":[{"name":"Score","layout":"grouped","useWritten":true}]
+    });
+    for page_width in [None, Some(300.0)] {
+        if page_width.is_some() {
+            document["scores"][0]["pages"] = json!([{"systems":[{"measure":"m1"}]}]);
+        }
+        let score = parse_mnx(&document.to_string()).unwrap();
+        let config = LayoutConfig {
+            sp: 5.0,
+            page_width,
+            ..LayoutConfig::default()
+        };
+        let dl = layout_with_mnx_scores(&score, &config, 0);
+        let text_index = dl.commands.iter().position(|cmd| {
+            matches!(cmd, RenderCommand::DrawText { text, .. } if text == "Clarinet in B♭")
+        }).expect("missing instrument label");
+        let (mask_index, bounds) = dl
+            .commands
+            .iter()
+            .enumerate()
+            .find_map(|(index, cmd)| match cmd {
+                RenderCommand::EraseRect { x, y, w, h }
+                    if dl.element_ids[index] == dl.element_ids[text_index] =>
+                {
+                    Some((index, BoundingBox::new(*x, *y, *w, *h)))
+                }
+                _ => None,
+            })
+            .expect("instrument label must erase its background");
+        assert!(mask_index < text_index, "the mask must not erase the label");
+        let barlines = dl
+            .commands
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| dl.element_ids[*index].as_deref() == Some("m1/barline"));
+        if page_width.is_none() {
+            assert!(
+                barlines.clone().any(|(_, cmd)| matches!(cmd,
+                    RenderCommand::DrawLine { x1, y1, y2, .. } if
+                        *x1 > bounds.x && *x1 < bounds.x + bounds.width
+                        && y1.min(*y2) < bounds.y + bounds.height && y1.max(*y2) > bounds.y
+                )),
+                "the Horizon fixture must actually cross the barline"
+            );
+        }
+        assert!(barlines.into_iter().all(|(index, _)| index < mask_index));
+    }
+}
+
+#[test]
+fn shared_staff_uses_the_sounding_instruments_written_context() {
+    use crate::model::ClefSign;
+    use serde_json::json;
+
+    let note = |id| {
+        json!({"sequences":[{"content":[
+            {"id":id,"duration":{"base":"whole"},"notes":[{"pitch":{"step":"C","octave":4}}]}
+        ]}]})
+    };
+    let rest = json!({"sequences":[{"content":[{"duration":{"base":"whole"},"rest":{}}]}]});
+    let mut bass_rest = rest.clone();
+    bass_rest["clefs"] = json!([{"clef":{"sign":"F","staffPosition":2}}]);
+    let mut annotated_rest = rest.clone();
+    annotated_rest["text"] = json!([{"placement":"above","text":[{"text":"Cue"}]}]);
+    let mut document = json!({
+        "mnx":{"version":1},
+        "global":{"measures":[{"id":"m1","key":{"fifths":0},"time":{"count":4,"unit":4}},
+            {"id":"m2"},{"id":"m3"},{"id":"m4"},{"id":"m5"}]},
+        "parts":[
+            {"id":"fl","name":"Flute","shortName":"Fl.","measures":[note("fl-in"),rest,rest,rest,note("fl-back")]},
+            {"id":"bcl","name":"Bass Clarinet",
+             "transposition":{"interval":{"staffDistance":8,"halfSteps":14}},
+             "measures":[bass_rest,note("bcl-in"),annotated_rest,note("bcl-back"),rest]}
+        ],
+        "layouts":[{"id":"shared","content":[{
+            "type":"staff","label":"Winds","sources":[{"part":"fl"},{"part":"bcl"}]
+        }]}],
+        "scores":[{"name":"Score","layout":"shared"}]
+    });
+    for (authored, width) in [(false, None), (false, Some(1200.0)), (true, Some(1200.0))] {
+        if authored {
+            document["scores"][0]["pages"] = json!([{"systems":[{"measure":"m1"}]}]);
+        } else {
+            document["scores"][0]
+                .as_object_mut()
+                .unwrap()
+                .remove("pages");
+        }
+        let config = LayoutConfig {
+            page_width: width,
+            ..LayoutConfig::default()
+        };
+        let mut render = |written| {
+            document["scores"][0]["useWritten"] = json!(written);
+            let score = parse_mnx(&document.to_string()).unwrap();
+            layout_with_mnx_scores(&score, &config, 0)
+        };
+        let concert = render(false);
+        let written = render(true);
+        let labels = find_text_labels(&written);
+        let entries = labels
+            .iter()
+            .filter(|label| matches!(label.as_str(), "Fl." | "Bass Clarinet"))
+            .map(String::as_str)
+            .collect::<Vec<_>>();
+        assert_eq!(entries, ["Fl.", "Bass Clarinet", "Fl."], "{labels:?}");
+        assert!(labels.iter().any(|label| label == "Cue"), "{labels:?}");
+        assert!(!labels.iter().any(|label| label == "1." || label == "2."));
+        let bounds = |dl: &DisplayList, index| {
+            let bounds = dl
+                .measure_bounds
+                .iter()
+                .filter(|b| b.index == index && !b.ghost_staff)
+                .collect::<Vec<_>>();
+            assert_eq!(bounds.len(), 1);
+            (bounds[0].y, bounds[0].height, bounds[0].clef_sign)
+        };
+        assert_eq!(bounds(&written, 1).2, Some(ClefSign::F));
+        assert_eq!(bounds(&written, 3).2, Some(ClefSign::F));
+        assert_eq!(bounds(&written, 4).2, Some(ClefSign::G));
+        let head = |dl: &DisplayList, measure, id: &str| {
+            let (top, height, _) = bounds(dl, measure);
+            dl.commands
+                .iter()
+                .zip(&dl.element_ids)
+                .find_map(|(command, tag)| match command {
+                    RenderCommand::DrawGlyph { y, codepoint, .. }
+                        if smufl::is_notehead(*codepoint)
+                            && tag.as_ref().is_some_and(|tag| tag.contains(id)) =>
+                    {
+                        Some((y - top) / (height / 8.0))
+                    }
+                    _ => None,
+                })
+                .unwrap()
+        };
+        for (index, id, shift) in [
+            (0, "fl-in", 0.0),
+            (1, "bcl-in", 8.0),
+            (3, "bcl-back", 8.0),
+            (4, "fl-back", 0.0),
+        ] {
+            assert!(
+                (head(&concert, index, id) - head(&written, index, id) - shift).abs() < 0.01,
+                "written note displacement for {id}, authored={authored}, width={width:?}"
+            );
+        }
+        let count = |codepoint| {
+            written.commands.iter().filter(|command| {
+            matches!(command, RenderCommand::DrawGlyph { codepoint: glyph, .. } if *glyph == codepoint)
+        }).count()
+        };
+        assert_eq!(count(smufl::ACCIDENTAL_SHARP), 2);
+        assert_eq!(count(smufl::ACCIDENTAL_NATURAL), 2);
+
+        // An overlapping edit cannot leave both parts on the first source's written staff.
+        let before = parse_mnx(&document.to_string()).unwrap();
+        let mut cache = LayoutCache::new();
+        layout_with_mnx_scores_cached(&before, &config, 0, Some(&mut cache));
+        let mut overlap = document.clone();
+        overlap["parts"][0]["measures"][1] = note("fl-overlap");
+        let overlap = parse_mnx(&overlap.to_string()).unwrap();
+        let mut changes = crate::layout::cache::ScorePatchChanges::default();
+        changes.include_part_measure(
+            &before.parts[0].measures[1],
+            &overlap.parts[0].measures[1],
+            1,
+            &overlap.global.measures,
+        );
+        cache.set_pending_classified_dirty_region(
+            crate::layout::cache::DirtyRegion::local_part_measures(1, 1, vec![true, false]),
+            changes,
+        );
+        let split = layout_with_mnx_scores_cached(&overlap, &config, 0, Some(&mut cache));
+        assert_eq!(
+            split.to_binary(),
+            layout_with_mnx_scores(&overlap, &config, 0).to_binary()
+        );
+        assert_eq!(
+            split
+                .measure_bounds
+                .iter()
+                .filter(|b| b.index == 1 && !b.ghost_staff)
+                .count(),
+            2
+        );
+    }
 }
 
 #[test]
@@ -1969,4 +2187,127 @@ fn test_condensed_transposing_number_column() {
         (numbers_center - name_center).abs() < 0.5 * sp,
         "number column is centred on the name block"
     );
+}
+
+fn condensing_label_texts(display: &DisplayList) -> Vec<(String, String)> {
+    display
+        .commands
+        .iter()
+        .zip(&display.element_ids)
+        .filter_map(|(command, id)| match (command, id.as_deref()) {
+            (RenderCommand::DrawText { text, .. }, Some(id)) if id.contains("/expr-condlabel-") => {
+                Some((id.to_string(), text.clone()))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn generated_condensing_labels_take_part_measure_overrides() {
+    use serde_json::json;
+
+    let whole =
+        |step| json!({"duration":{"base":"whole"},"notes":[{"pitch":{"step":step,"octave":5}}]});
+    let half =
+        |step| json!({"duration":{"base":"half"},"notes":[{"pitch":{"step":step,"octave":5}}]});
+    let whole_rest = json!({"duration":{"base":"whole"},"rest":{}});
+    let bar = |content: serde_json::Value| json!({"sequences":[{"content":content}]});
+    let document = |labels: serde_json::Value, authored: bool| {
+        let mut fl1 = vec![
+            bar(json!([whole("C")])),
+            bar(json!([whole_rest.clone()])),
+            bar(json!([half("C"), half("E")])),
+        ];
+        let fl2 = vec![
+            bar(json!([whole("C")])),
+            bar(json!([whole("D")])),
+            bar(json!([half("A"), half("E")])),
+        ];
+        for (measure, part, extension) in labels.as_array().unwrap().iter().map(|entry| {
+            (
+                entry[0].as_u64().unwrap() as usize,
+                entry[1].as_u64().unwrap(),
+                entry[2].clone(),
+            )
+        }) {
+            assert_eq!(part, 0, "fixture overrides target fl1 or fl2 by measure");
+            fl1[measure]["_x"] = json!({"viritura":{"condensingLabels":extension}});
+        }
+        let mut document = json!({
+            "mnx":{"version":1},
+            "global":{"measures":[{"id":"m1","time":{"count":4,"unit":4}},{"id":"m2"},{"id":"m3"}]},
+            "parts":[
+                {"id":"fl1","name":"Flute","measures":fl1},
+                {"id":"fl2","name":"Flute","measures":fl2}
+            ],
+            "layouts":[{"id":"condensed","content":[{
+                "type":"staff","sources":[{"part":"fl1"},{"part":"fl2"}]
+            }]}],
+            "scores":[{"name":"Condensed","layout":"condensed"}]
+        });
+        if authored {
+            document["scores"][0]["pages"] = json!([{"systems":[{"measure":"m1"}]}]);
+        }
+        parse_mnx(&document.to_string()).unwrap()
+    };
+    let config = default_config();
+
+    for authored in [false, true] {
+        let generated = condensing_label_texts(&layout_with_mnx_scores(
+            &document(json!([]), authored),
+            &config,
+            0,
+        ));
+        assert_eq!(
+            generated,
+            [
+                ("p0/m0/expr-condlabel-entry".to_string(), "a 2".to_string()),
+                ("p1/m1/expr-condlabel-entry".to_string(), "2.".to_string()),
+                ("p0/m2/expr-condlabel-entry".to_string(), "+2".to_string()),
+                ("p0/m2/expr-condlabel-unison".to_string(), "a 2".to_string()),
+            ],
+            "authored={authored}: labels carry stable owner-measure addresses"
+        );
+
+        let overridden = document(
+            json!([
+                [0, 0, [{"slot":"entry","text":"unis."}]],
+                [2, 0, [{"slot":"unison","hidden":true}]]
+            ]),
+            authored,
+        );
+        let mut cache = LayoutCache::new();
+        for display in [
+            layout_with_mnx_scores(&overridden, &config, 0),
+            layout_with_mnx_scores_cached(&overridden, &config, 0, Some(&mut cache)),
+        ] {
+            assert_eq!(
+                condensing_label_texts(&display),
+                [
+                    (
+                        "p0/m0/expr-condlabel-entry".to_string(),
+                        "unis.".to_string()
+                    ),
+                    ("p1/m1/expr-condlabel-entry".to_string(), "2.".to_string()),
+                    ("p0/m2/expr-condlabel-entry".to_string(), "+2".to_string()),
+                ],
+                "authored={authored}: text replaces and hidden removes the generated label"
+            );
+        }
+    }
+}
+
+#[test]
+fn condensing_label_overrides_reject_repeated_slots() {
+    let document = serde_json::json!({
+        "mnx":{"version":1},
+        "global":{"measures":[{"time":{"count":4,"unit":4}}]},
+        "parts":[{"measures":[{"sequences":[],"_x":{"viritura":{"condensingLabels":[
+            {"slot":"entry","text":"a 2"},
+            {"slot":"entry","hidden":true}
+        ]}}}]}]
+    });
+    let error = parse_mnx(&document.to_string()).unwrap_err().to_string();
+    assert!(error.contains("appears more than once"), "{error}");
 }

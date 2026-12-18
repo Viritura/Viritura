@@ -248,6 +248,23 @@ export function advanceCursorAfterEntry(
   return advanceCursorByNotatedDuration(score, cursor, fallbackNotatedBeats, voice, 1);
 }
 
+/**
+ * Step past the event that starts at the cursor, using its written duration.
+ * Falls back to `fallbackNotatedBeats` when no event starts there. Chord mode
+ * holds the cursor on the chord being built, so its advance must clear that
+ * chord even when the toolbar duration has changed since it was entered.
+ */
+export function advancePastEventAtCursor(
+  score: Score,
+  cursor: CursorPosition,
+  voice: VoiceTarget,
+  fallbackNotatedBeats: number,
+): CursorPosition {
+  const event = eventAtBeat(score, cursor.measureIndex, cursor.partIndex, voice, cursor.beatPosition);
+  if (event) return advanceCursor(score, cursor, event.realBeats);
+  return advanceCursorByNotatedDuration(score, cursor, fallbackNotatedBeats, voice, 1);
+}
+
 function eventStartBeats(score: Score, measureIndex: number, partIndex: number, voice: VoiceTarget): number[] {
   const seq = sequenceAt(score, partIndex, measureIndex, voice);
   if (!seq) return [];

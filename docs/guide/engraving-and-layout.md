@@ -92,6 +92,15 @@ the planner decide whether to use a title page, or choose **Always** or
 **Never**. This affects the selected layout when page-turn optimization is on
 and no system or page breaks are manually set.
 
+### Hide a staff on one system
+
+In Engrave, scores with more than one instrument show a visibility control in
+the left margin beside each staff. Click it to hide that instrument on that
+system only, such as a resting instrument on a crowded page. The hidden staff
+leaves a rail in the margin; click the rail to bring it back. The choice
+applies only to the current score or part. You can't yet hide or add a staff
+partway through a system.
+
 ### Hide empty staves
 
 In **Layout**, use **Auto-hide empty staves** to select instruments whose

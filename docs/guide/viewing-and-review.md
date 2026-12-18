@@ -6,7 +6,7 @@ This guide covers score display, canvas navigation, and revision comparison.
 
 Switch how the score flows with the **View mode** menu in the status bar.
 The status bar is visible at the bottom by default. See
-[Status bar and view options](./getting-started.md#status-bar-and-view-options)
+[Status bar, transport, and view options](/docs#status-bar-transport-and-view-options)
 to move it or reveal it only when needed.
 
 - **Page** — paginated pages exactly as they'll print. Best for final
@@ -17,6 +17,19 @@ to move it or reveal it only when needed.
   note entry and reading long passages without page breaks getting in the way.
   As you scroll, the clef and current key signature stay visible at the left
   of each staff. Available in Setup, Write, and Click.
+- **Responsive** in Write and Click fits the music to your screen instead of
+  the printed page. Open **Reader** in the status bar to set:
+  - **Columns**: one or two.
+  - **Navigation**: screen turns or vertical scroll. Two columns always use screen
+    turns.
+  - **Half-page preview** and, when offered, **Cover page**.
+  - **Staff size**: 3 to 12 mm. Follows the score until you change it.
+  - **Minimum system spacing**: 2 to 20 staff spaces, default 7.
+  - **Note spacing**: 2 to 7 staff spaces per quarter note, default 3.5.
+
+  These settings stay on this device and never change the printed or shared
+  score. **Reset to score** clears the size and spacing overrides. Switch to
+  **Page** to see how the score will print.
 
 The same score can look subtly different between view modes because each uses a
 layout strategy tuned to its job; page mode is the source of truth for print.
@@ -108,9 +121,17 @@ A few things to know:
 - **Scores only** keeps the visual comparison full-height. **Scores and MNX
   source** adds either changed snippets or the full file; full-file source can
   render side by side or inline.
-- When a GitHub remote is connected, the history footer can check for new
-  versions, push local commits, and open the repository. Projects without a
-  remote can create and connect one there after GitHub sign-in.
+- With a GitHub remote connected, the history footer links to the repository
+  and shows one sync button:
+  - **Pull N** brings newer GitHub versions into the score. Save local edits
+    first.
+  - **Push N** uploads saved versions.
+  - **Fetch** checks GitHub without changing the score.
+
+  If both sides have new versions, sync is disabled; resolve them with Git
+  outside Viritura. **Disconnect GitHub** in the overflow menu unlinks the
+  project and leaves the repository alone. Without a remote, sign in to GitHub
+  to create and connect one here.
 
 The semantic diff identifies musical changes such as a revised slur or dynamic.
 

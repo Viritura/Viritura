@@ -1740,7 +1740,44 @@ fn test_grace_slur_moves_above_ledger_lines_and_measured_accidentals() {
 }
 
 #[test]
-fn test_grace_slur_defaults_to_uppermost_resolving_note_of_chord() {
+fn test_rising_grace_slur_with_authored_below_stays_below_both_notes() {
+    let json = r#"{
+        "mnx": {"version": 1},
+        "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
+        "parts": [{"measures": [{
+            "clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
+            "sequences": [{"content": [
+                {"type": "grace", "content": [
+                    {"id": "g", "duration": {"base": "eighth"},
+                     "notes": [{"pitch": {"step": "G", "octave": 3}}],
+                     "slurs": [{"target": "m", "side": "down"}]}
+                ]},
+                {"id": "m", "duration": {"base": "eighth"}, "markings": {"staccato": {}},
+                 "notes": [{"pitch": {"step": "C", "octave": 4}}]}
+            ]}]
+        }]}]
+    }"#;
+    let config = LayoutConfig::default();
+    let dl = layout_score(&parse_mnx(json).unwrap(), 0, &config);
+    let slur = &dl.slur_geometries[0];
+    let grace_y = grace_glyph_positions(&dl, smufl::NOTEHEAD_BLACK, config.sp)[0].1;
+    let staccato = dl
+        .element_shapes
+        .iter()
+        .find(|shape| shape.kind == ElementKind::Articulation)
+        .and_then(|shape| shape.bbox(&dl.commands))
+        .expect("principal staccato");
+    let clearance = (slur.p0_y - grace_y) / config.sp;
+    assert!(
+        (0.4..=1.0).contains(&clearance),
+        "a below slur must start near and below the small notehead, got {clearance}sp"
+    );
+    assert!(slur.p3_y > staccato.y + staccato.height);
+    assert!(slur.p0_x < slur.p3_x && slur.curve_dir > 0.0);
+}
+
+#[test]
+fn test_grace_slur_ends_clear_of_the_outer_chord_note_on_its_side() {
     let json = r#"{
         "mnx": {"version": 1},
         "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
@@ -1763,30 +1800,127 @@ fn test_grace_slur_defaults_to_uppermost_resolving_note_of_chord() {
         }]
     }"#;
     let config = LayoutConfig::default();
-    let dl = layout_score(&parse_mnx(json).unwrap(), 0, &config);
-    let slur = dl
-        .commands
+    for (side, above) in [("up", true), ("down", false)] {
+        let json = json.replace(
+            r#""target": "m""#,
+            &format!(r#""target": "m", "side": "{side}""#),
+        );
+        let dl = layout_score(&parse_mnx(&json).unwrap(), 0, &config);
+        let y2 = dl.slur_geometries[0].p3_y;
+        let main_noteheads: Vec<_> = dl
+            .commands
+            .iter()
+            .filter(|command| {
+                matches!(command, RenderCommand::DrawGlyph { size, codepoint, .. }
+                    if (*size - 4.0 * config.sp).abs() < 0.01 && *codepoint == smufl::NOTEHEAD_BLACK)
+            })
+            .filter_map(RenderCommand::bbox)
+            .collect();
+        assert_eq!(main_noteheads.len(), 2);
+        assert!(
+            main_noteheads.iter().all(|head| if above {
+                y2 < head.y
+            } else {
+                y2 > head.y + head.height
+            }),
+            "{side} slur tip {y2} must clear chord ink {main_noteheads:?}"
+        );
+    }
+}
+
+#[test]
+fn test_grace_group_slur_clears_the_intervening_grace_notehead() {
+    let first = serde_json::json!({
+        "id": "g1", "duration": {"base": "eighth"},
+        "notes": [{"pitch": {"step": "E", "octave": 4}}],
+        "slurs": [{"target": "main", "side": "down"}]
+    });
+    let group = serde_json::json!({
+        "type": "grace", "content": [first, grace_regression_event("g2", "C", 0)]
+    });
+    let doc = grace_regression_document(
+        serde_json::json!([group, grace_regression_event("main", "E", 0)]),
+        0,
+    );
+    let config = LayoutConfig::default();
+    let dl = layout_score(&parse_mnx(&doc.to_string()).unwrap(), 0, &config);
+    let inner = dl
+        .element_shapes
         .iter()
-        .find(|command| is_draw_bezier(command))
-        .expect("slur");
-    let (_, y2) = super::test_helpers::bezier_endpoints_y(slur);
-    let mut main_noteheads: Vec<f64> = dl
-        .commands
-        .iter()
-        .filter_map(|command| match command {
-            RenderCommand::DrawGlyph {
-                y, size, codepoint, ..
-            } if (*size - 4.0 * config.sp).abs() < 0.01 && *codepoint == smufl::NOTEHEAD_BLACK => {
-                Some(*y)
-            }
-            _ => None,
+        .find(|shape| {
+            shape.kind == ElementKind::Notehead && shape.element_id.ends_with("/grace/g2/n0")
         })
-        .collect();
-    main_noteheads.sort_by(f64::total_cmp);
-    assert_eq!(main_noteheads.len(), 2);
+        .and_then(|shape| shape.bbox(&dl.commands))
+        .expect("intervening grace notehead");
+    let ShapeGeom::Band { samples } = &dl
+        .element_shapes
+        .iter()
+        .find(|shape| shape.element_id == "slur/g1/main")
+        .expect("grace-group slur band")
+        .geom
+    else {
+        panic!("slur must publish a sampled curve");
+    };
+    let min_y = samples
+        .iter()
+        .filter(|&&(x, _, _)| x >= inner.x && x <= inner.x + inner.width)
+        .map(|&(_, top, _)| top)
+        .min_by(f64::total_cmp)
+        .expect("slur samples near the inner notehead");
     assert!(
-        y2 < (main_noteheads[0] + main_noteheads[1]) * 0.5,
-        "grace slur should resolve toward upper chord note: endpoint={y2}, heads={main_noteheads:?}"
+        min_y >= inner.y + inner.height + 0.1 * config.sp,
+        "slur must clear the middle grace notehead: top={min_y}, head={inner:?}"
+    );
+}
+
+#[test]
+fn test_incoming_slur_at_system_break_centers_on_the_grace_notehead() {
+    let json = r#"{
+        "mnx": {"version": 1},
+        "global": {"measures": [{"id": "before", "time": {"count": 4, "unit": 4}}, {"id": "after"}]},
+        "parts": [{"id": "part", "measures": [{
+            "clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
+            "sequences": [{"content": [
+                {"id": "main", "duration": {"base": "whole"},
+                 "notes": [{"pitch": {"step": "E", "octave": 4}}],
+                 "slurs": [{"target": "g", "side": "down"}]}
+            ]}]
+        }, {
+            "sequences": [{"content": [
+                {"type": "grace", "content": [
+                    {"id": "g", "duration": {"base": "eighth"},
+                     "notes": [{"pitch": {"step": "E", "octave": 4}}]}
+                ]},
+                {"duration": {"base": "whole"}, "notes": [{"pitch": {"step": "E", "octave": 4}}]}
+            ]}]
+        }]}],
+        "layouts": [{"id": "L", "content": [{"type": "staff", "sources": [{"part": "part"}]}]}],
+        "scores": [{"name": "Part", "layout": "L", "_x": {"viritura": {
+            "layoutBreaks": [{"measure": "after", "kind": "system"}]
+        }}}]
+    }"#;
+    let config = LayoutConfig {
+        page_width: Some(600.0),
+        ..LayoutConfig::default()
+    };
+    let dl = crate::layout::layout_with_mnx_scores(&parse_mnx(json).unwrap(), &config, 0);
+    let slur = dl
+        .slur_geometries
+        .iter()
+        .find(|slur| slur.element_id == "slur/main/g/rh")
+        .expect("incoming slur fragment");
+    let head = dl
+        .element_shapes
+        .iter()
+        .find(|shape| {
+            shape.kind == ElementKind::Notehead && shape.element_id.ends_with("/grace/g/n0")
+        })
+        .and_then(|shape| shape.bbox(&dl.commands))
+        .expect("grace notehead");
+    let off_center = (slur.p3_x - (head.x + head.width * 0.5)).abs() / config.sp;
+    assert!(
+        off_center < 0.1 && slur.p3_y > head.y + head.height,
+        "fragment should land just below the small notehead center, offset={off_center}sp"
     );
 }
 
@@ -2901,4 +3035,86 @@ fn test_grace_before_tuplet_reserves_space_no_barline_overflow() {
         }
     }
     assert!(found, "Expected the grace note to be laid out");
+}
+
+fn beam_grace_score(stem_up: bool) -> crate::model::Score {
+    let (main_step, main_octave, grace_step, grace_octave) = if stem_up {
+        ("G", 4, "C", 5)
+    } else {
+        ("D", 5, "A", 4)
+    };
+    let main = |id: &str| {
+        serde_json::json!({
+            "id": id, "duration": {"base": "16th"},
+            "notes": [{"pitch": {"step": main_step, "octave": main_octave}}]
+        })
+    };
+    let grace = serde_json::json!({
+        "type": "grace", "slash": true,
+        "content": [{
+            "id": "g1", "duration": {"base": "eighth"},
+            "stemDirection": if stem_up { "up" } else { "down" },
+            "notes": [{"pitch": {"step": grace_step, "octave": grace_octave}}]
+        }]
+    });
+    let content = serde_json::json!([
+        main("n1"), main("n2"), grace, main("n3"), main("n4"),
+        {"duration": {"base": "quarter"}, "rest": {}},
+        {"duration": {"base": "half"}, "rest": {}}
+    ]);
+    let mut doc = grace_regression_document(content, 0);
+    doc["mnx"]["support"] = serde_json::json!({"useBeams": true});
+    doc["parts"][0]["measures"][0]["beams"] = serde_json::json!([{"events": ["n1", "n2", "n3", "n4"], "inner": [{"events": ["n1", "n2", "n3", "n4"]}]}]);
+    parse_mnx(&doc.to_string()).unwrap()
+}
+
+/// Vertical gap between grace ink and the closest beam polygon overlapping it.
+fn beam_grace_gap(dl: &DisplayList) -> f64 {
+    let ids = |index: usize| {
+        dl.element_ids
+            .get(index)
+            .cloned()
+            .flatten()
+            .unwrap_or_default()
+    };
+    let grace_ink: Vec<BoundingBox> = (0..dl.commands.len())
+        .filter(|&index| ids(index).contains("/grace/"))
+        .filter_map(|index| dl.commands[index].bbox())
+        .collect();
+    assert!(!grace_ink.is_empty());
+    let mut gap = f64::INFINITY;
+    for (index, command) in dl.commands.iter().enumerate() {
+        let RenderCommand::DrawPolygon { points, .. } = command else {
+            continue;
+        };
+        if ids(index).contains("grace") || points.len() != 4 {
+            continue;
+        }
+        let ((x1, y1), (x2, y2)) = (points[0], points[1]);
+        let thickness = points[3].1 - y1;
+        for ink in &grace_ink {
+            let (a, b) = (ink.x.max(x1), (ink.x + ink.width).min(x2));
+            if a >= b {
+                continue;
+            }
+            let y_at = |x: f64| y1 + (y2 - y1) * (x - x1) / (x2 - x1);
+            let (top, bottom) = (y_at(a).min(y_at(b)), y_at(a).max(y_at(b)) + thickness);
+            gap = gap.min((ink.y - bottom).max(top - (ink.y + ink.height)));
+        }
+    }
+    gap
+}
+
+#[test]
+fn test_beam_clears_grace_note_inside_its_span() {
+    let config = LayoutConfig::default();
+    for stem_up in [true, false] {
+        let dl = layout_score(&beam_grace_score(stem_up), 0, &config);
+        let gap = beam_grace_gap(&dl);
+        assert!(
+            gap.is_finite() && gap >= 0.249 * config.sp,
+            "beam must clear grace ink by a quarter space: gap={}sp, stem_up={stem_up}",
+            gap / config.sp
+        );
+    }
 }

@@ -1432,3 +1432,81 @@ fn test_tuplet_bracket_clears_articulations_on_bracket_side() {
          (bracket moves out past articulations on its side)"
     );
 }
+
+#[test]
+fn test_tuplet_bracket_and_number_clear_accidental_ink() {
+    use serde_json::json;
+
+    let config = LayoutConfig::default();
+    for (placement, stem, octave, alter, bracket, middle, accidental_index) in [
+        ("above", "down", 6, -1, "yes", "D", 1),
+        ("below", "up", 3, 1, "yes", "D", 1),
+        ("above", "down", 6, -1, "no", "C", 1),
+        ("below", "up", 3, 1, "no", "C", 2),
+    ] {
+        let content: Vec<_> = ["C", middle, "C"]
+            .into_iter()
+            .enumerate()
+            .map(|(i, step)| {
+                let mut pitch = json!({"step": step, "octave": octave});
+                if i == accidental_index {
+                    pitch["alter"] = json!(alter);
+                }
+                json!({"id": format!("event{i}"), "duration": {"base": "eighth"},
+                    "stemDirection": stem, "notes": [{"pitch": pitch}]})
+            })
+            .collect();
+        let score = parse_mnx(
+            &json!({
+                "mnx": {"version": 1},
+                "global": {"measures": [{"time": {"count": 1, "unit": 4}}]},
+                "parts": [{"measures": [{
+                    "clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
+                    "sequences": [{"content": [{
+                        "type": "tuplet", "bracket": bracket, "placement": placement,
+                        "inner": {"multiple": 3, "duration": {"base": "eighth"}},
+                        "outer": {"multiple": 2, "duration": {"base": "eighth"}},
+                        "content": content
+                    }]}]
+                }]}]
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let dl = layout_score(&score, 0, &config);
+        let accidental = dl
+            .commands
+            .iter()
+            .find(|cmd| {
+                matches!(cmd, RenderCommand::DrawGlyph { codepoint, .. }
+                if Some(*codepoint) == smufl::accidental_glyph(alter))
+            })
+            .and_then(RenderCommand::bbox)
+            .expect("written accidental");
+
+        let mut overlapping_number = false;
+        let mut overlapping_bracket = false;
+        for (command, id) in dl.commands.iter().zip(&dl.element_ids) {
+            if !id.as_ref().is_some_and(|id| id.contains("/tuplet")) {
+                continue;
+            }
+            let ink = command.bbox().expect("tuplet ink");
+            if ink.x >= accidental.x + accidental.width || ink.x + ink.width <= accidental.x {
+                continue;
+            }
+            overlapping_number |= is_tuplet_number_glyph(command);
+            overlapping_bracket |= matches!(command, RenderCommand::DrawLine { .. });
+            let gap = if placement == "above" {
+                accidental.y - (ink.y + ink.height)
+            } else {
+                ink.y - (accidental.y + accidental.height)
+            };
+            assert!(
+                gap >= 0.25 * config.sp - 1e-6,
+                "{placement}, bracket {bracket}: tuplet ink {ink:?} has a gap of {gap} from accidental {accidental:?}"
+            );
+        }
+        assert!(overlapping_number, "{placement}, bracket {bracket}");
+        assert_eq!(overlapping_bracket, bracket == "yes", "{placement}");
+    }
+}

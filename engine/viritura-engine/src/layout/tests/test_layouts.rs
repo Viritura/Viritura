@@ -224,12 +224,19 @@ fn horizon_uses_the_score_layout_without_authored_breaks() {
                      "sources": [{"part": "flute"}]}
                 ]},
                 {"id": "print", "content": [
-                    {"type": "staff", "labelRef": {"ref": "auto"},
+                    {"type": "staff", "id": "print-staff", "labelRef": {"ref": "auto"},
                      "sources": [{"part": "oboe"}]}
                 ]}
             ],
             "scores": [{"name": "Score", "layout": "scroll", "pages": [
-                {"layout": "print", "systems": [{"measure": "m1"}, {"measure": "m2"}]}
+                {"layout": "print", "systems": [
+                    {"measure": "m1"},
+                    {"measure": "m2", "staffChanges": [{
+                        "staff": "print-staff",
+                        "start": {"measure": "m2", "position": {"fraction": [0, 1]}},
+                        "sources": [{"part": "flute"}]
+                    }]}
+                ]}
             ]}]
         }"#,
     )
@@ -260,7 +267,7 @@ fn horizon_uses_the_score_layout_without_authored_breaks() {
             .filter(|b| b.part_id == "flute")
             .count(),
         2,
-        "the print layout must not hide the flute in Horizon"
+        "the print-only layout and staff change must not affect Horizon"
     );
     let labels: Vec<_> = horizon
         .commands
@@ -292,6 +299,8 @@ fn horizon_uses_the_score_layout_without_authored_breaks() {
     assert_eq!(horizon.slur_geometries.len(), 1);
     assert_eq!(horizon.slur_geometries[0].element_id, "slur/from/to");
     assert_eq!(page.measure_bounds.len(), 2);
+    assert_eq!(page.measure_bounds[0].part_id, "oboe");
+    assert_eq!(page.measure_bounds[1].part_id, "flute");
     assert_ne!(
         page.measure_bounds[0].system_index,
         page.measure_bounds[1].system_index
@@ -1942,6 +1951,7 @@ fn test_split_part_measure_default_clef_for_unassigned_staff() {
         grouping_display_overrides: None,
         staff_meters: None,
         instrument_changes: None,
+        condensing_labels: None,
     };
 
     // Staff 1 should get the G clef (matched via unwrap_or(1))
