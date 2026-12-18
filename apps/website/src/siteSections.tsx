@@ -273,24 +273,6 @@ export function CollaborationSection() {
   );
 }
 
-export function RecordingSection() {
-  return (
-    <section className="recording" id="recording">
-      <div className="recording-copy">
-        <h2>Start the take on cue.</h2>
-        <p>Jump to a rehearsal mark, set the tempo and count-in, and follow the score while you record.</p>
-      </div>
-      <FeaturePreview
-        image="click-session-preview"
-        alt="The click session shows rehearsal marks above the score and tempo and count-in controls below."
-        title="Click sessions"
-        caption="Explore click sessions"
-        href="/docs/click/"
-      />
-    </section>
-  );
-}
-
 export function OpenApproachSection() {
   return (
     <section className="open-approach" id="open-format">

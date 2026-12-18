@@ -28,7 +28,6 @@ import {
   InputSection,
   OpenApproachSection,
   PartsSection,
-  RecordingSection,
   SiteFooter,
   SiteNav,
   WorkflowSection,
@@ -151,7 +150,6 @@ const homeRoute = createRoute({
         <InputSection links={links} />
         <PartsSection links={links} />
         <CollaborationSection />
-        <RecordingSection />
         <OpenApproachSection />
         <FinalCtaSection links={links} />
       </main>
