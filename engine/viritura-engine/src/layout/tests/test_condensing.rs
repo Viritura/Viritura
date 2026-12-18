@@ -2518,6 +2518,54 @@ fn trevi_trombones_keep_the_unison_until_beat_three_before_rehearsal_13() {
     );
 }
 
+#[test]
+fn trevi_bass_trombone_and_tuba_share_beat_one_before_rehearsal_13() {
+    let score = parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/notation/trevi-low-brass.mnx"
+    ))
+    .unwrap();
+    let dl = layout_with_mnx_scores(&score, &LayoutConfig::default(), 1);
+    let on_beat_one = |part, group: &crate::render::SelectionGroup| {
+        group.member_ids.iter().any(|id| {
+            id == &format!("p{part}/m26/s0/__auto_m26_v0_e0")
+                || id == &format!("p{part}/m26/s0/__auto_m26_v0_e1")
+        })
+    };
+    let beams: Vec<_> = dl
+        .selection_groups
+        .iter()
+        .filter(|group| {
+            group.element_id.starts_with("p2/m26/beam")
+                && (on_beat_one(2, group) || on_beat_one(3, group))
+        })
+        .collect();
+    assert_eq!(beams.len(), 1, "both players use the same opening beam");
+    assert!(
+        dl.element_shapes.iter().any(|shape| {
+            shape.kind == ElementKind::Notehead
+                && shape.element_id == "p3/m26/s0/__auto_m26_v0_e4/n0"
+        }),
+        "the Tuba's diverging triplet still addresses its original note"
+    );
+    for (part, target) in [(0, "trombone-1-31-1"), (2, "trombone-3-31-1")] {
+        assert!(
+            dl.element_shapes.iter().any(|shape| {
+                shape.kind == ElementKind::Tie && shape.element_id.ends_with(target)
+            }),
+            "the shared opening retains its incoming tie"
+        );
+        assert!(
+            !dl.element_shapes.iter().any(|shape| {
+                shape.kind == ElementKind::Accidental
+                    && shape
+                        .element_id
+                        .starts_with(&format!("p{part}/m26/s0/__auto_m26_v0_e0/"))
+            }),
+            "the tied F does not repeat the natural sign"
+        );
+    }
+}
+
 /// The editor assigns an ID to every event and note when it opens a file.
 #[test]
 fn trevi_condensing_ignores_editor_assigned_ids() {

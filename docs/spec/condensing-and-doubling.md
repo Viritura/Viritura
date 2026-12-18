@@ -539,7 +539,10 @@ clef changes, and chord-symbol ownership follow the active sources.
 
 ### Beam-break-granularity merge analysis
 
-Merge mode is currently evaluated once per measure. Re-evaluate at automatic
+Merge mode is currently evaluated once per measure. An established two-player
+unison can keep its shared opening when the players split at a beat boundary,
+including at the start of a triplet that needs separate voices. Generalizing
+this to other passages would require re-evaluation at automatic
 beam-break boundaries so an identical opening beat group can render `a 2` before
 diverging into amalgamated or divisi voices later in the same measure. This
 requires segment-level merge analysis, mid-measure transition markers, and

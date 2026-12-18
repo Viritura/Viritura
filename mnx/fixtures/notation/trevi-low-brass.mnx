@@ -764,7 +764,6 @@
                   "notes": [
                     {
                       "pitch": { "step": "F", "octave": 4 },
-                      "accidentalDisplay": { "show": true, "force": true },
                       "id": "trombone-1-31-1"
                     }
                   ]
@@ -1687,7 +1686,6 @@
                   "notes": [
                     {
                       "pitch": { "step": "F", "octave": 4 },
-                      "accidentalDisplay": { "show": true, "force": true },
                       "id": "trombone-2-31-1"
                     }
                   ]
@@ -2642,7 +2640,6 @@
                   "notes": [
                     {
                       "pitch": { "step": "F", "octave": 3 },
-                      "accidentalDisplay": { "show": true, "force": true },
                       "id": "trombone-3-31-1"
                     }
                   ]
@@ -3689,7 +3686,6 @@
                   "notes": [
                     {
                       "pitch": { "step": "F", "octave": 3 },
-                      "accidentalDisplay": { "show": true, "force": true },
                       "id": "tuba-31-1"
                     }
                   ]

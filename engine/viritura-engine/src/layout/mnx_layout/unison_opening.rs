@@ -4,7 +4,7 @@ use super::incoming_connections::{has_incoming_slur, has_incoming_tie};
 use crate::model::*;
 
 /// Keep an established two-player unison through the shared opening of a bar
-/// whose rhythms diverge. Leave both sequences intact from the split onward.
+/// that later divides. Leave both sequences intact from the split onward.
 pub(super) fn preserve_unison_opening(
     part: &mut PartMeasure,
     staff: &FlatStaff,
@@ -85,46 +85,92 @@ pub(super) fn preserve_unison_opening(
         }));
     }
     let split = spaces.len();
-    let (Some(SequenceContent::Event(a_split)), Some(SequenceContent::Event(b_split))) =
-        (upper.content.get(split), lower.content.get(split))
-    else {
-        return;
-    };
-    // Split only at a shared beat boundary with an actual rhythmic divergence,
-    // not in the middle of a beam or solely because a marking differs.
     if split == 0
         || beat < 1.0
         || (beat - beat.round()).abs() > 1e-9
-        || (a_split.duration.base.flag_count() > 0
-            && matches!(&upper.content[split - 1], SequenceContent::Event(event)
-                if event.duration.base.flag_count() > 0))
-        || a_split.is_rest()
-        || b_split.is_rest()
-        || a_split.stem_direction.is_some()
-        || b_split.stem_direction.is_some()
-        || a_split.duration.total_beats() == b_split.duration.total_beats()
+        || !can_split(
+            &upper.content[split - 1],
+            upper.content.get(split),
+            lower.content.get(split),
+        )
         || !lower.content[split..]
             .iter()
-            .all(|item| matches!(item, SequenceContent::Event(_) | SequenceContent::Space(_)))
+            .all(can_preserve_event_indices)
     {
         return;
     }
     // The invisible opening must not renumber the second player's remaining
     // events: their selection paths still address the original source.
-    let mut event_index = prefix_event_count;
-    for item in &mut lower.content[split..] {
-        if let SequenceContent::Event(event) = item {
-            event.id.get_or_insert_with(|| {
-                let id = format!(
-                    "__auto_m{measure}_v{}_e{event_index}",
-                    lower.source_seq_index.unwrap_or(0)
-                );
-                super::super::element_id::source_auto_event_id(b.part_index, &id)
-            });
-            event_index += 1;
+    let sequence = lower.source_seq_index.unwrap_or(0);
+    preserve_event_indices(
+        &mut lower.content[split..],
+        &mut prefix_event_count,
+        &|index| {
+            let id = format!("__auto_m{measure}_v{sequence}_e{index}");
+            super::super::element_id::source_auto_event_id(b.part_index, &id)
+        },
+    );
+    lower.content.splice(..split, spaces);
+}
+
+fn can_split(
+    previous: &SequenceContent,
+    a: Option<&SequenceContent>,
+    b: Option<&SequenceContent>,
+) -> bool {
+    match (a, b) {
+        (Some(SequenceContent::Event(a)), Some(SequenceContent::Event(b))) => {
+            !a.is_rest()
+                && !b.is_rest()
+                && a.stem_direction.is_none()
+                && b.stem_direction.is_none()
+                && a.duration.total_beats() != b.duration.total_beats()
+                && !(a.duration.base.flag_count() > 0
+                    && matches!(previous, SequenceContent::Event(event)
+                        if event.duration.base.flag_count() > 0))
+        }
+        // Keep each tuplet intact if the players diverge within it.
+        (Some(SequenceContent::Tuplet(a)), Some(SequenceContent::Tuplet(b))) => {
+            a.span.is_none()
+                && b.span.is_none()
+                && a.content.iter().zip(&b.content).any(|(a, b)| {
+                    matches!((a, b), (SequenceContent::Event(a), SequenceContent::Event(b))
+                        if !a.is_rest() && !b.is_rest()
+                            && a.notes().iter().map(|note| &note.pitch)
+                                .ne(b.notes().iter().map(|note| &note.pitch)))
+                })
+        }
+        _ => false,
+    }
+}
+
+fn can_preserve_event_indices(item: &SequenceContent) -> bool {
+    match item {
+        SequenceContent::Event(_) | SequenceContent::Space(_) => true,
+        SequenceContent::Tuplet(tuplet) => {
+            tuplet.span.is_none() && tuplet.content.iter().all(can_preserve_event_indices)
+        }
+        _ => false,
+    }
+}
+
+fn preserve_event_indices(
+    content: &mut [SequenceContent],
+    index: &mut usize,
+    id: &impl Fn(usize) -> String,
+) {
+    for item in content {
+        match item {
+            SequenceContent::Event(event) => {
+                event.id.get_or_insert_with(|| id(*index));
+                *index += 1;
+            }
+            SequenceContent::Tuplet(tuplet) => {
+                preserve_event_indices(&mut tuplet.content, index, id);
+            }
+            _ => {}
         }
     }
-    lower.content.splice(..split, spaces);
 }
 
 fn shared_item(
