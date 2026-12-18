@@ -4,6 +4,7 @@ import {
   deleteNote,
   DURATIONS,
   INITIAL_SCORE,
+  noteEntryStaff,
   notesOnStaff,
   snapStep,
   writeNote,
@@ -23,6 +24,20 @@ describe("condensing demo editing", () => {
     expect(pitches(unison)).toEqual(["G", "G"]);
     expect(pitches(split)).toEqual(["G", "C"]);
     expect(pitches(editedFirst)).toEqual(["B", "C"]);
+  });
+
+  it.each([
+    [1, 2],
+    [2, 1],
+  ] as const)("routes a top-staff solo to flute %i without redirecting the other blue staff", (solo, other) => {
+    const afterSolo = writeNote(INITIAL_SCORE, noteEntryStaff(0, solo), secondBarNote);
+    expect(notesOnStaff(afterSolo, solo, 1).map(({ note }) => note)).toEqual([secondBarNote]);
+    expect(notesOnStaff(afterSolo, other, 1)).toEqual([]);
+
+    const otherNote = { ...secondBarNote, pitch: 35 };
+    const afterBlueEdit = writeNote(afterSolo, noteEntryStaff(other, solo), otherNote);
+    expect(notesOnStaff(afterBlueEdit, solo, 1).map(({ note }) => note)).toEqual([secondBarNote]);
+    expect(notesOnStaff(afterBlueEdit, other, 1).map(({ note }) => note)).toEqual([otherNote]);
   });
 
   it("replaces overlapping notes without touching another bar or leaving a rhythm gap", () => {

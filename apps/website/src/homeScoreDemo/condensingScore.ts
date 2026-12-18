@@ -11,6 +11,12 @@ export type DemoDuration = (typeof DURATIONS)[number];
 export const STAFF_LABELS = ["Condensed", "Flute 1", "Flute 2"] as const;
 export type DemoStaff = 0 | 1 | 2;
 
+export const CONDENSING_ROUTES = [
+  { staff: 0, label: "a 2", target: "both flutes" },
+  { staff: 1, label: "1.", target: STAFF_LABELS[1] },
+  { staff: 2, label: "2.", target: STAFF_LABELS[2] },
+] as const;
+
 const PART_IDS = ["flute-1", "flute-2"] as const;
 const PITCH_STEPS = ["C", "D", "E", "F", "G", "A", "B"] as const;
 export const STEPS_PER_BEAT = 4;
@@ -61,6 +67,10 @@ function toPitch(pitch: number) {
 export function pitchLabel(pitch: number): string {
   const { step, octave } = toPitch(pitch);
   return `${step}${octave}`;
+}
+
+export function noteEntryStaff(staff: DemoStaff, condensedRoute: DemoStaff): DemoStaff {
+  return staff === 0 ? condensedRoute : staff;
 }
 
 export function writeNote(score: DemoScore, staff: DemoStaff, note: DemoNote): DemoScore {

@@ -12,8 +12,8 @@ export function HomeScoreDemo() {
         <p className="score-demo-kicker">Try writing in the condensed score</p>
         <h2 id="score-demo-title">Three staves. One score.</h2>
         <p>
-          Pick a note length and use the ruler to place a note. The top staff writes to both flutes; either blue staff
-          changes just that part. To remove a note, select it and choose Delete note.
+          Pick a note length, then click or tap a staff to write. For the top staff, choose a 2 (both flutes), 1., or 2.
+          Either blue staff edits just its own part. Hover over a staff to see its beat grid.
         </p>
       </div>
       <div className="score-demo-card" data-ready={scoreSettled}>

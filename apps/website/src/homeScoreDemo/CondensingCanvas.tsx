@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { DisplayList, Engine, MeasureGeometry } from "@viritura/score-engine";
 import {
-  STEPS_PER_BEAT,
   condensingMnx,
   notesOnStaff,
   type DemoDuration,
@@ -126,45 +125,29 @@ export function CondensingCanvas({
   if (!result.ok) return null;
   const { measures, grids, width, height } = result.layout;
   return (
-    <div>
-      <div className="score-demo-ruler" aria-hidden="true">
-        {[...grids].map(([measure, grid]) =>
-          grid.map((x, step) => (
-            <span
-              key={`${measure}-${step}`}
-              className="score-demo-ruler-tick"
-              data-beat={step % STEPS_PER_BEAT === 0}
-              style={{ left: `${(x / width) * 100}%` }}
-            >
-              {step % STEPS_PER_BEAT === 0 ? 1 + step / STEPS_PER_BEAT : null}
-            </span>
-          )),
-        )}
-      </div>
-      <div className="score-demo-board" style={{ aspectRatio: `${width} / ${height}` }}>
-        <canvas ref={canvasRef} aria-hidden="true" />
-        {measures.map((bounds) => {
-          const staff = bounds.staffIndex;
-          if (staff !== 0 && staff !== 1 && staff !== 2) return null;
-          return (
-            <ScoreNoteTarget
-              key={`${staff}-${bounds.index}`}
-              grid={grids.get(bounds.index)!}
-              bounds={bounds}
-              staff={staff}
-              notes={notesOnStaff(score, staff, bounds.index)}
-              selection={selection?.staff === staff && selection.note.measure === bounds.index ? selection : null}
-              width={width}
-              height={height}
-              duration={duration}
-              onWrite={onWrite}
-              onSelect={onSelect}
-              onDelete={onDelete}
-              onMove={onMove}
-            />
-          );
-        })}
-      </div>
+    <div className="score-demo-board" style={{ aspectRatio: `${width} / ${height}` }}>
+      <canvas ref={canvasRef} aria-hidden="true" />
+      {measures.map((bounds) => {
+        const staff = bounds.staffIndex;
+        if (staff !== 0 && staff !== 1 && staff !== 2) return null;
+        return (
+          <ScoreNoteTarget
+            key={`${staff}-${bounds.index}`}
+            grid={grids.get(bounds.index)!}
+            bounds={bounds}
+            staff={staff}
+            notes={notesOnStaff(score, staff, bounds.index)}
+            selection={selection?.staff === staff && selection.note.measure === bounds.index ? selection : null}
+            width={width}
+            height={height}
+            duration={duration}
+            onWrite={onWrite}
+            onSelect={onSelect}
+            onDelete={onDelete}
+            onMove={onMove}
+          />
+        );
+      })}
     </div>
   );
 }

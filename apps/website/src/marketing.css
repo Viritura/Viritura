@@ -607,13 +607,21 @@
 }
 
 .score-demo-durations,
+.score-demo-routing,
 .score-demo-actions {
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
   gap: var(--site-space-1);
 }
 
-.score-demo-controls button {
+.score-demo-routing > span {
+  color: var(--site-text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.score-demo-actions button {
   background: transparent;
   border: 1px solid transparent;
   border-radius: 2px;
@@ -626,61 +634,52 @@
   padding: 0 var(--site-space-3);
 }
 
-.score-demo-durations button {
-  min-width: 40px;
-  padding: 0;
-}
-
-.score-demo-durations span {
-  display: inline-block;
-  font-family: Bravura, serif;
-  font-size: 1.65rem;
-  font-weight: normal;
-  line-height: 1;
-}
-
-.score-demo-controls button[aria-pressed="true"] {
-  background: var(--site-green);
-  color: #fff;
-}
-
-.score-demo-controls button:disabled,
-.score-demo-controls button[aria-disabled="true"] {
+.score-demo-actions button:disabled,
+.score-demo-actions button[aria-disabled="true"] {
   cursor: default;
   opacity: 0.6;
 }
 
 .score-demo-ruler {
-  background: #f0eee5;
-  border-bottom: 1px solid var(--site-keyline);
+  border-top: 1px solid var(--site-keyline);
   color: var(--site-text-muted);
-  height: 24px;
-  position: relative;
+  height: 13%;
+  inset-inline: 0;
+  min-height: 7px;
+  pointer-events: none;
+  position: absolute;
+  top: 100%;
 }
 
 .score-demo-ruler-tick {
-  bottom: 0;
-  font-size: 0.69rem;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  position: absolute;
-  text-align: center;
-  transform: translateX(-50%);
-}
-
-.score-demo-ruler-tick::after {
   background: currentColor;
-  content: "";
-  display: block;
-  height: 4px;
-  margin: 2px auto 0;
-  opacity: 0.5;
+  height: 38%;
+  opacity: 0.4;
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
   width: 1px;
 }
 
-.score-demo-ruler-tick[data-beat="true"]::after {
-  height: 7px;
+.score-demo-ruler-tick[data-level="half"] {
+  height: 60%;
+  opacity: 0.55;
+}
+
+.score-demo-ruler-tick[data-level="beat"] {
+  height: 85%;
+  opacity: 0.7;
+}
+
+.score-demo-ruler-tick:first-child,
+.score-demo-ruler-tick[data-active="true"] {
+  height: 100%;
+}
+
+.score-demo-ruler-tick[data-active="true"] {
+  background: var(--site-green);
   opacity: 1;
+  width: 2px;
 }
 
 .score-demo-board {

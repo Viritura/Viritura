@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { loadEngine, type Engine } from "@viritura/score-engine";
-import { Tooltip, TooltipPrimitives } from "@viritura/ui";
+import { Button, TooltipPrimitives } from "@viritura/ui";
 import { SCORE_ENGINE_ASSET_BASE_URL } from "../scoreEngineAssets";
 import { CondensingCanvas } from "./CondensingCanvas";
 import {
+  CONDENSING_ROUTES,
   DURATIONS,
   INITIAL_SCORE,
-  STAFF_LABELS,
   STEPS_PER_BEAT,
   deleteNote,
+  noteEntryStaff,
   pitchLabel,
   writeNote,
   type DemoDuration,
@@ -24,6 +25,7 @@ export function InteractiveScoreDemo({ onSettled }: { readonly onSettled: () => 
   const [error, setError] = useState<string | null>(null);
   const [score, setScore] = useState(INITIAL_SCORE);
   const [duration, setDuration] = useState<DemoDuration>(DURATIONS[2]);
+  const [condensedRoute, setCondensedRoute] = useState<DemoStaff>(0);
   const [selection, setSelection] = useState<DemoNoteSelection | null>(null);
   const [message, setMessage] = useState(INITIAL_MESSAGE);
 
@@ -54,9 +56,10 @@ export function InteractiveScoreDemo({ onSettled }: { readonly onSettled: () => 
   if (!engine) return <p className="score-demo-loading">Engraving score...</p>;
 
   function addNote(staff: DemoStaff, note: DemoNote): void {
+    const targetStaff = noteEntryStaff(staff, condensedRoute);
     setSelection(null);
-    setScore((previous) => writeNote(previous, staff, note));
-    const target = staff === 0 ? "both flutes" : STAFF_LABELS[staff];
+    setScore((previous) => writeNote(previous, targetStaff, note));
+    const { target } = CONDENSING_ROUTES[targetStaff];
     setMessage(
       `${note.duration.label} note ${pitchLabel(note.pitch)} in ${target}, bar ${note.measure + 1}, beat ${1 + note.step / STEPS_PER_BEAT}.`,
     );
@@ -84,39 +87,55 @@ export function InteractiveScoreDemo({ onSettled }: { readonly onSettled: () => 
 
   return (
     <div className="score-demo-interactive">
-      <div className="score-demo-controls">
-        <div className="score-demo-durations" role="group" aria-label="Note duration">
-          <TooltipPrimitives.Provider delayDuration={400} skipDelayDuration={100}>
+      <TooltipPrimitives.Provider delayDuration={400} skipDelayDuration={100}>
+        <div className="score-demo-controls">
+          <div className="score-demo-durations" role="group" aria-label="Note duration">
             {DURATIONS.map((option) => (
-              <Tooltip key={option.base} content={`${option.label} note`}>
-                <button
-                  type="button"
-                  aria-label={`${option.label} note`}
-                  aria-pressed={option === duration}
-                  onClick={() => setDuration(option)}
-                >
-                  <span aria-hidden="true">{option.glyph}</span>
-                </button>
-              </Tooltip>
+              <Button
+                key={option.base}
+                label={option.glyph}
+                active={option === duration}
+                useBravura
+                bravuraAlign={option.base === "whole" ? "baseline" : "center"}
+                tooltip={`${option.label} note`}
+                onClick={() => setDuration(option)}
+              />
             ))}
-          </TooltipPrimitives.Provider>
+          </div>
+          <div className="score-demo-routing" role="group" aria-label="Top staff note routing">
+            <span>Top staff</span>
+            {CONDENSING_ROUTES.map(({ staff, label, target }) => (
+              <Button
+                key={staff}
+                label={label}
+                ariaLabel={`${label} Write to ${target}`}
+                tooltip={`Write to ${target}`}
+                active={condensedRoute === staff}
+                size="sm"
+                onClick={() => {
+                  setCondensedRoute(staff);
+                  setMessage(`Notes added on the top staff will go to ${target}.`);
+                }}
+              />
+            ))}
+          </div>
+          <div className="score-demo-actions">
+            <button type="button" aria-disabled={!selection} onClick={deleteSelectedNote}>
+              Delete note
+            </button>
+            <button
+              type="button"
+              disabled={score === INITIAL_SCORE}
+              onClick={() => {
+                setScore(INITIAL_SCORE);
+                selectNote(null);
+              }}
+            >
+              Reset score
+            </button>
+          </div>
         </div>
-        <div className="score-demo-actions">
-          <button type="button" aria-disabled={!selection} onClick={deleteSelectedNote}>
-            Delete note
-          </button>
-          <button
-            type="button"
-            disabled={score === INITIAL_SCORE}
-            onClick={() => {
-              setScore(INITIAL_SCORE);
-              selectNote(null);
-            }}
-          >
-            Reset score
-          </button>
-        </div>
-      </div>
+      </TooltipPrimitives.Provider>
       <p className="vi-visually-hidden" id="score-demo-keyboard">
         Use left and right arrows to move in time and up and down arrows to change pitch. Press Enter or Space to select
         a note or add one at an empty position. New notes snap to the chosen duration. Press Delete or Backspace to

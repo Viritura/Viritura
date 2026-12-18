@@ -51,7 +51,7 @@ export function ScoreNoteTarget({
   const targetHeight = bounds.height + 3 * staffSpace;
   const contentWidth = bounds.x + bounds.width - bounds.contentX;
   const hoveredNote = pointer && noteNearPoint(bounds, grid, notes, pointer);
-  const guideStep = pointer && !hoveredNote ? stepAtX(grid, pointer.x, duration) : undefined;
+  const activeStep = pointer ? (hoveredNote?.note.step ?? stepAtX(grid, pointer.x, duration)) : undefined;
   const leftAt = (step: number, offset = 0) => `${((grid[step]! + offset - bounds.contentX) / contentWidth) * 100}%`;
   const position = ({ step, pitch }: { step: number; pitch: number }) => ({
     left: leftAt(step),
@@ -141,8 +141,21 @@ export function ScoreNoteTarget({
       }}
       onPointerLeave={() => setPointer(null)}
     >
-      {guideStep !== undefined && (
-        <span className="score-demo-note-guide" aria-hidden="true" style={{ left: leftAt(guideStep) }} />
+      {activeStep !== undefined && (
+        <span className="score-demo-ruler" aria-hidden="true">
+          {grid.map((_, step) => (
+            <span
+              key={step}
+              className="score-demo-ruler-tick"
+              data-active={step === activeStep}
+              data-level={step % STEPS_PER_BEAT === 0 ? "beat" : step % (STEPS_PER_BEAT / 2) === 0 ? "half" : "sub"}
+              style={{ left: leftAt(step) }}
+            />
+          ))}
+        </span>
+      )}
+      {!hoveredNote && activeStep !== undefined && (
+        <span className="score-demo-note-guide" aria-hidden="true" style={{ left: leftAt(activeStep) }} />
       )}
       {selection && (
         <span
