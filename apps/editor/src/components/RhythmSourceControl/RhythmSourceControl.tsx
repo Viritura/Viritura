@@ -13,6 +13,9 @@ const COPY_OPTIONS = [
   { key: "slurs", label: "Slurs" },
 ] as const satisfies readonly { key: keyof RhythmCopyOptions; label: string }[];
 
+// Rhythm is what following means, so its switch stays on and locked.
+const keepRhythm = () => {};
+
 // Match the score switcher: short source lists are scanned faster than searched.
 const SEARCH_THRESHOLD = 8;
 
@@ -72,11 +75,11 @@ export function RhythmSourceControl() {
           collisionPadding={12}
           onKeyDown={(event) => event.stopPropagation()}
         >
-          <Text variant="control" as="h2" id={titleId} className={styles.title}>
+          <Text variant="control" as="h2" id={titleId} className={`${styles.band} ${styles.title}`}>
             Follow source
           </Text>
           {sources.length > SEARCH_THRESHOLD && (
-            <div className={styles.searchWrap}>
+            <div className={`${styles.band} ${styles.searchWrap}`}>
               <SearchInput
                 value={query}
                 onValueChange={setQuery}
@@ -121,12 +124,10 @@ export function RhythmSourceControl() {
               </Text>
             )}
           </div>
-          <section className={styles.copy} aria-labelledby={`${titleId}-copy`}>
-            <SectionLabel label={<span id={`${titleId}-copy`}>Also copy</span>} className={styles.groupLabel} />
-            <Text variant="small" tone="muted" as="p" className={styles.hint}>
-              Rhythm always follows the source.
-            </Text>
+          <section className={`${styles.band} ${styles.copy}`} aria-labelledby={`${titleId}-copy`}>
+            <SectionLabel label={<span id={`${titleId}-copy`}>Copy from source</span>} className={styles.groupLabel} />
             <div className={styles.switches}>
+              <Switch size="sm" label="Rhythm" checked disabled onCheckedChange={keepRhythm} />
               {COPY_OPTIONS.map(({ key, label }) => (
                 <Switch
                   key={key}

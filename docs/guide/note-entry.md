@@ -192,9 +192,9 @@ source rests and writes at the next note. If that note is tied, one pitch entry
 copies the whole tie chain and advances past it. Use rest entry to write a rest
 at the current position. This is useful for doublings and homophonic writing.
 
-Use the **Also copy** switches to also follow articulations, written dynamics,
-or slurs. These are off by default. Written dynamics at the source note's position are
-copied without replacing existing markings; hairpins are not copied. A slur
+Under **Copy from source**, rhythm is always on. Turn on the other switches to
+also follow articulations, written dynamics, or slurs. These are off by default.
+Written dynamics at the source note's position are copied without replacing existing markings; hairpins are not copied. A slur
 appears when you enter its last note, and only if you entered its first note
 while following the same source with **Slurs** enabled.
 

@@ -1,4 +1,8 @@
 .popover {
+  /* Row labels sit inside ListRow's padding and 1px border; every other
+     band aligns its text to the same inset. */
+  --row-text-inset: calc(var(--space-2) + 1px);
+
   border-radius: var(--radius-lg);
   box-shadow: var(--elevation-2);
   composes: vi-glass-floating from global;
@@ -7,22 +11,32 @@
   z-index: 60;
 }
 
+/* Every band reserves the list's scrollbar gutter on both edges, as panels do,
+   so the search field, rows, and labels share edges whether or not the list
+   scrolls. */
+.band {
+  overflow: hidden;
+  scrollbar-gutter: stable both-edges;
+}
+
 .title {
   margin: 0;
-  padding: 4px 8px 6px;
+  padding: 4px var(--row-text-inset) 6px;
 }
 
 .searchWrap {
-  padding: 0 2px 6px;
+  padding-block-end: 6px;
 }
 
 .list {
   max-block-size: min(45vh, 20rem);
+  overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-gutter: stable both-edges;
 }
 
 .groupLabel {
-  padding: 8px 8px 2px;
+  padding: 8px var(--row-text-inset) 2px;
 }
 
 .check {
@@ -40,7 +54,7 @@
 
 .empty {
   margin: 0;
-  padding: 10px 8px;
+  padding: 10px var(--row-text-inset);
   text-align: center;
 }
 
@@ -49,13 +63,8 @@
   margin-block-start: 6px;
 }
 
-.hint {
-  margin: 0;
-  padding: 0 8px 6px;
-}
-
 .switches {
   display: grid;
   gap: 8px;
-  padding: 2px 8px 8px;
+  padding: 2px var(--row-text-inset) 8px;
 }

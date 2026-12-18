@@ -143,13 +143,15 @@ describe("Toolbar", () => {
     expect(dialog.querySelector("details")).toBeNull();
     const switches = Array.from(dialog.querySelectorAll<HTMLInputElement>('[role="switch"]'));
     expect(switches.map((control) => control.labels?.[1]?.textContent)).toEqual([
+      "Rhythm",
       "Articulations",
       "Written dynamics",
       "Slurs",
     ]);
-    expect(switches.every((control) => !control.checked)).toBe(true);
-    click(switches[2]!);
-    expect(switches[2]?.checked).toBe(true);
+    expect(switches[0]?.checked && switches[0].disabled).toBe(true);
+    expect(switches.slice(1).every((control) => !control.checked)).toBe(true);
+    click(switches[3]!);
+    expect(switches[3]?.checked).toBe(true);
     expect(trigger.getAttribute("data-active")).toBe("true");
     expect(trigger.getAttribute("aria-label")).toContain("also copying slurs");
   });
