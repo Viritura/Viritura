@@ -1,17 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="776" height="124" viewBox="0 0 776 124"><path d="M32 101Q127.7 4.2 223.5 101M32 101Q161.8 -21.6 291.6 101M32 101Q188.7 -42.1 345.5 101M32 101Q218.2 -64.5 404.3 101M32 101Q266.7 -73 501.5 101M32 101Q345.8 -73 659.6 101M32 101Q388 -73 744 101M223.5 101Q257.5 51.1 291.6 101M223.5 101Q284.5 30.6 345.5 101M223.5 101Q313.9 8.3 404.3 101M223.5 101Q362.5 -28.6 501.5 101M223.5 101Q441.5 -73 659.6 101M223.5 101Q483.7 -73 744 101M291.6 101Q318.5 56.5 345.5 101M291.6 101Q347.9 34.2 404.3 101M291.6 101Q396.5 -2.8 501.5 101M291.6 101Q475.6 -62.9 659.6 101M291.6 101Q517.8 -73 744 101M345.5 101Q374.9 54.6 404.3 101M345.5 101Q423.5 17.7 501.5 101M345.5 101Q502.5 -42.4 659.6 101M345.5 101Q544.7 -73 744 101M404.3 101Q452.9 40.1 501.5 101M404.3 101Q532 -20 659.6 101M404.3 101Q574.2 -52.1 744 101M501.5 101Q580.5 16.9 659.6 101M501.5 101Q622.7 -15.2 744 101M659.6 101Q701.8 44.9 744 101" fill="none" stroke="#bdd5c7" stroke-width="1.2" stroke-dasharray="3 5" opacity=".7"/>
-    <path d="M32 101H744" stroke="#759889"/>
-    <path d="M32 101Q188.7 -42.1 345.5 101M345.5 101Q502.5 -42.4 659.6 101M659.6 101Q701.8 44.9 744 101" fill="none" stroke="#c4edce" stroke-width="3.5"/>
-    <circle cx="32" cy="101" r="5" fill="#c4edce"/>
-    <path d="M735 95l9 6-9 6" fill="none" stroke="#c4edce" stroke-width="2.5"/>
-    <circle cx="223.5" cy="101" r="13" fill="#234f43" stroke="#bdd5c7"/>
-      <text x="223.5" y="106" text-anchor="middle" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="#fff">A</text>
-<circle cx="291.6" cy="101" r="13" fill="#234f43" stroke="#bdd5c7"/>
-      <text x="291.6" y="106" text-anchor="middle" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="#fff">B</text>
-<circle cx="345.5" cy="101" r="13" fill="#c4edce" stroke="#bdd5c7"/>
-      <text x="345.5" y="106" text-anchor="middle" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="#173f35">C</text>
-<circle cx="404.3" cy="101" r="13" fill="#234f43" stroke="#bdd5c7"/>
-      <text x="404.3" y="106" text-anchor="middle" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="#fff">D</text>
-<circle cx="501.5" cy="101" r="13" fill="#234f43" stroke="#bdd5c7"/>
-      <text x="501.5" y="106" text-anchor="middle" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="#fff">E</text>
-<circle cx="659.6" cy="101" r="13" fill="#c4edce" stroke="#bdd5c7"/>
-      <text x="659.6" y="106" text-anchor="middle" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="#173f35">F</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="220" viewBox="0 0 560 220"><defs>
+      <marker id="alternate" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 0 10Z" fill="#93b3a5"/></marker>
+      <marker id="selected" viewBox="0 0 14 14" refX="14" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L14 7 0 14Z" fill="#c4edce"/></marker>
+    </defs>
+    <g fill="none" stroke="#93b3a5" stroke-width="2.5" marker-end="url(#alternate)">
+      <path d="M107 96 C135 96 124 38 150 38"/>
+<path d="M257 38 H300"/>
+<path d="M407 38 C436 38 424 96 450 96"/>
+<path d="M107 124 C135 124 124 182 150 182"/>
+<path d="M257 182 H300"/>
+<path d="M407 182 C436 182 424 124 450 124"/>
+<path d="M257 168 C282 168 277 129 300 129"/>
+    </g>
+    <g fill="none" stroke="#c4edce" stroke-width="5" marker-end="url(#selected)">
+      <path d="M107 110 H150"/>
+<path d="M257 110 H300"/>
+<path d="M407 110 H450"/>
+    </g>
+    <g text-anchor="middle" font-family="system-ui, sans-serif" font-size="29">
+      <rect x="3" y="82" width="104" height="56" rx="10" fill="#c4edce" stroke="#c4edce"/>
+      <text x="55" y="119" font-weight="700" fill="#173f35">Start</text><rect x="153" y="10" width="104" height="56" rx="10" fill="#234f43" stroke="#759889"/>
+      <text x="205" y="36" font-weight="700" fill="#e2efe6">A</text>
+      <text x="205" y="60" font-size="22" fill="#e2efe6">8 sec</text>
+<rect x="153" y="154" width="104" height="56" rx="10" fill="#234f43" stroke="#759889"/>
+      <text x="205" y="180" font-weight="700" fill="#e2efe6">B</text>
+      <text x="205" y="204" font-size="22" fill="#e2efe6">8 sec</text>
+<rect x="153" y="82" width="104" height="56" rx="10" fill="#c4edce" stroke="#c4edce"/>
+      <text x="205" y="108" font-weight="700" fill="#173f35">C</text>
+      <text x="205" y="132" font-size="22" fill="#173f35">13 sec</text>
+<rect x="303" y="10" width="104" height="56" rx="10" fill="#234f43" stroke="#759889"/>
+      <text x="355" y="36" font-weight="700" fill="#e2efe6">D</text>
+      <text x="355" y="60" font-size="22" fill="#e2efe6">12 sec</text>
+<rect x="303" y="154" width="104" height="56" rx="10" fill="#234f43" stroke="#759889"/>
+      <text x="355" y="180" font-weight="700" fill="#e2efe6">E</text>
+      <text x="355" y="204" font-size="22" fill="#e2efe6">11 sec</text>
+<rect x="303" y="82" width="104" height="56" rx="10" fill="#c4edce" stroke="#c4edce"/>
+      <text x="355" y="108" font-weight="700" fill="#173f35">F</text>
+      <text x="355" y="132" font-size="22" fill="#173f35">5 sec</text><rect x="453" y="82" width="104" height="56" rx="10" fill="#c4edce" stroke="#c4edce"/>
+      <text x="505" y="119" font-weight="700" fill="#173f35">End</text>
+    </g></svg>

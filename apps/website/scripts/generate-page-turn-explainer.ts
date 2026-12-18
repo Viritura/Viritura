@@ -78,7 +78,7 @@ const metadata = {
     turns: turnWindows(typical),
   },
   planned: { pages: optimized.map((svg, index) => writeSvg(`planned-${index + 1}`, svg)), turns: turnWindows(planned) },
-  planner: writeSvg("planner", plannerGraph(candidates, chosen, doc.global.measures.length)),
+  planner: writeSvg("planner", plannerGraph(candidates, chosen)),
   manualSpread: [manualTurn.afterPage - 1, manualTurn.afterPage].map((page, index) =>
     writeSvg(`manual-${index + 1}`, manual[page]),
   ),

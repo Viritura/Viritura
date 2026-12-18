@@ -21,6 +21,9 @@ describe("static route rendering", () => {
     expect(html).toMatch(/Pages 2–3<\/p><p[^>]*>13<!-- --> seconds to turn/);
     expect(html).toMatch(/Pages 4–5<\/p><p[^>]*>5<!-- --> seconds to turn/);
     expect(html).toContain('src="/page-turns/planner.svg"');
+    expect(html).toContain('alt="Flow graph: alternate routes branch from Start and rejoin at rest F or at End.');
+    expect(html).toMatch(/Chosen route: (?:<!-- -->)?Start → C \(13 seconds\) → F \(5 seconds\) → End/);
+    expect(html).toContain("Other routes are illustrative.");
 
     const plannedSpreads = html.match(/<ol class="page-turn-planned-spreads"[\s\S]*?<\/ol>/)?.[0] ?? "";
     for (let page = 1; page <= 6; page++) {

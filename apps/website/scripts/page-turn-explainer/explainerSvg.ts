@@ -34,37 +34,59 @@ export function scorePages(part: EngravedPart, candidates: RestRun[], marked: nu
   );
 }
 
-export function plannerGraph(candidates: RestRun[], chosen: number[], measureCount: number): string {
-  const left = 32;
-  const right = 744;
-  const axis = 101;
-  const nodes = [
-    left,
-    ...candidates.map((run) => left + ((right - left) * (run.first + run.last + 1)) / (2 * measureCount)),
-    right,
+export function plannerGraph(candidates: RestRun[], chosen: number[]): string {
+  // The branches illustrate this example, not the engine's exact search transitions.
+  if (candidates.length !== 6 || chosen.length !== 2 || chosen[0] !== 2 || chosen[1] !== 5) {
+    throw new Error("Update the illustrative flow graph for the new page-turn example");
+  }
+  const positions = [
+    [205, 38], // A
+    [205, 182], // B
+    [205, 110], // C
+    [355, 38], // D
+    [355, 182], // E
+    [355, 110], // F
   ];
-  const path = [left, ...chosen.map((index) => nodes[index + 1]), right];
-  const arc = (x1: number, x2: number): string => {
-    const lift = Math.min(87, 12 + (x2 - x1) * 0.19);
-    return `M${n(x1)} ${axis}Q${n((x1 + x2) / 2)} ${n(axis - 2 * lift)} ${n(x2)} ${axis}`;
+  const node = (x: number, y: number, label: string, seconds?: number, picked = true): string => {
+    const fill = picked ? "#c4edce" : "#234f43";
+    const ink = picked ? "#173f35" : "#e2efe6";
+    return `<rect x="${x - 52}" y="${y - 28}" width="104" height="56" rx="10" fill="${fill}" stroke="${picked ? fill : "#759889"}"/>
+      <text x="${x}" y="${y + (seconds === undefined ? 9 : -2)}" font-weight="700" fill="${ink}">${label}</text>${
+        seconds === undefined
+          ? ""
+          : `\n      <text x="${x}" y="${y + 22}" font-size="22" fill="${ink}">${seconds} sec</text>`
+      }`;
   };
-  const options = nodes.flatMap((from, index) => nodes.slice(index + 1).map((to) => arc(from, to)));
-  const best = path.slice(1).map((to, index) => arc(path[index], to));
-  const labels = candidates.map((_, index) => {
-    const x = n(nodes[index + 1]);
-    const picked = chosen.includes(index);
-    return `<circle cx="${x}" cy="${axis}" r="13" fill="${picked ? "#c4edce" : "#234f43"}" stroke="#bdd5c7"/>
-      <text x="${x}" y="${axis + 5}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="${picked ? "#173f35" : "#fff"}">${candidateLabel(index)}</text>`;
+  const labels = candidates.map(({ seconds }, index) => {
+    const [x, y] = positions[index];
+    return node(x, y, candidateLabel(index), Math.round(seconds), chosen.includes(index));
   });
+  const alternate = [
+    "M107 96 C135 96 124 38 150 38",
+    "M257 38 H300",
+    "M407 38 C436 38 424 96 450 96",
+    "M107 124 C135 124 124 182 150 182",
+    "M257 182 H300",
+    "M407 182 C436 182 424 124 450 124",
+    "M257 168 C282 168 277 129 300 129",
+  ];
+  const selected = ["M107 110 H150", "M257 110 H300", "M407 110 H450"];
+  const arrows = (edges: string[], kind: string, color: string, width: number) =>
+    `<g fill="none" stroke="${color}" stroke-width="${width}" marker-end="url(#${kind})">
+      ${edges.map((edge) => `<path d="${edge}"/>`).join("\n")}
+    </g>`;
   return svg(
-    776,
-    124,
-    "0 0 776 124",
-    `<path d="${options.join("")}" fill="none" stroke="#bdd5c7" stroke-width="1.2" stroke-dasharray="3 5" opacity=".7"/>
-    <path d="M${left} ${axis}H${right}" stroke="#759889"/>
-    <path d="${best.join("")}" fill="none" stroke="#c4edce" stroke-width="3.5"/>
-    <circle cx="${left}" cy="${axis}" r="5" fill="#c4edce"/>
-    <path d="M${right - 9} ${axis - 6}l9 6-9 6" fill="none" stroke="#c4edce" stroke-width="2.5"/>
-    ${labels.join("\n")}`,
+    560,
+    220,
+    "0 0 560 220",
+    `<defs>
+      <marker id="alternate" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 0 10Z" fill="#93b3a5"/></marker>
+      <marker id="selected" viewBox="0 0 14 14" refX="14" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L14 7 0 14Z" fill="#c4edce"/></marker>
+    </defs>
+    ${arrows(alternate, "alternate", "#93b3a5", 2.5)}
+    ${arrows(selected, "selected", "#c4edce", 5)}
+    <g text-anchor="middle" font-family="system-ui, sans-serif" font-size="29">
+      ${node(55, 110, "Start")}${labels.join("\n")}${node(505, 110, "End")}
+    </g>`,
   );
 }

@@ -549,23 +549,12 @@
 
 .page-turn-planner figure {
   margin: var(--site-space-4) auto;
-  max-width: 776px;
+  max-width: 700px;
   text-align: center;
 }
 
-.page-turn-candidates {
-  display: flex;
-  flex-wrap: wrap;
-  font-size: var(--site-type-small-size);
-  gap: var(--site-space-2) var(--site-space-4);
-  justify-content: center;
-  list-style: none;
-  margin: 0 0 var(--site-space-5);
-  padding: 0;
-}
-
-.page-turn-candidates li {
-  white-space: nowrap;
+.page-turn-planner figcaption {
+  margin-top: var(--site-space-2);
 }
 
 .page-turn-planner dl {
