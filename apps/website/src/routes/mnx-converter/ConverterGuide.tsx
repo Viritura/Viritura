@@ -16,47 +16,46 @@ export function ConverterGuide() {
       <FinaleConversionSection />
 
       <section aria-labelledby="format-differences-title">
-        <h2 id="format-differences-title">How MusicXML and MNX differ</h2>
+        <h2 id="format-differences-title">Why MNX, when MusicXML already exists?</h2>
         <p>
-          MusicXML is XML designed first for exchange between notation programs. Its structure uses an ordered stream of
-          notes and directions. MNX uses JSON and makes several musical relationships explicit: voices are sequences,
-          notes sounding together belong to one event, and objects such as ties and slurs can point to their
-          destinations.
+          MusicXML was designed to move a finished score from one notation program to another, and it does that well.
+          MNX comes from the same W3C community group and builds on two decades of MusicXML experience, but it answers a
+          different question: what should a score look like if it is meant to be kept, edited, and built on directly?
         </p>
         <div className="converter-guide__details">
           <div>
-            <h3>Chords</h3>
+            <h3>A file you work in, not just export</h3>
             <p>
-              MusicXML writes chord notes as adjacent note elements and marks the later notes as part of the chord. MNX
-              places the notes together in one event, with one duration and rhythmic position.
+              MusicXML is usually a copy made on the way out of an application. MNX is designed to be the score itself,
+              so it can be opened, edited, and saved again without becoming a lossy snapshot.
             </p>
           </div>
           <div>
-            <h3>Voices</h3>
+            <h3>One way to write each idea</h3>
             <p>
-              MusicXML can move its reading position backward to begin another voice. MNX stores simultaneous voices as
-              separate sequences within the measure.
+              MusicXML often allows the same music to be written several ways, so programs read the same file
+              differently. MNX aims for one clear representation, so a score means the same thing wherever it opens.
             </p>
           </div>
           <div>
-            <h3>Tuplets</h3>
+            <h3>Easier for software to build on</h3>
             <p>
-              MusicXML describes tuplet timing on notes and uses start and stop notation for the visible group. MNX
-              represents a tuplet as a container with its own content and rhythmic relationship.
+              MNX uses JSON, the everyday format of web and app development. That makes it simpler to write tools,
+              scripts, and online services that read and change scores, and to compare versions of a score over time.
             </p>
           </div>
           <div>
-            <h3>Layouts</h3>
+            <h3>One score, many layouts</h3>
             <p>
-              MusicXML carries print and positioning information for reconstructing an exported score. MNX can define
-              layouts separately from source parts, allowing the same music to be arranged in more than one form.
+              MNX keeps the music separate from how it is laid out, so a full score and every instrumental part can come
+              from the same source instead of drifting apart as separate files.
             </p>
           </div>
         </div>
         <p>
           MusicXML has broad support and remains the safer choice for exchange between existing notation applications.
-          MNX has a more direct shape for many relationships and is intended to be usable as a working document, but it
-          is still a draft with a much smaller software ecosystem.
+          MNX is still a draft with a much smaller software ecosystem, which is why converting into it, and keeping your
+          original files, is the sensible way to start.
         </p>
       </section>
 
