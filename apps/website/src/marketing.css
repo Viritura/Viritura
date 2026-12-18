@@ -62,10 +62,37 @@
 .marketing-home .hero {
   gap: clamp(2.5rem, 4vw, 4.5rem);
   grid-template-columns: minmax(0, 0.95fr) minmax(560px, 1.05fr);
+  isolation: isolate;
   min-height: calc(100vh - 3.25rem);
   padding: 6.5rem 0 2.5rem;
   position: relative;
   width: min(1280px, calc(100% - 4rem));
+}
+
+.marketing-home .hero::before,
+.marketing-home .hero::after {
+  content: "";
+  inset: 0 calc(50% - 50vw);
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
+}
+
+.marketing-home .hero::before {
+  background:
+    radial-gradient(ellipse at 87% 35%, color-mix(in srgb, var(--site-info) 34%, transparent), transparent 60%),
+    radial-gradient(ellipse at 69% 65%, color-mix(in srgb, var(--site-green) 28%, transparent), transparent 60%),
+    radial-gradient(ellipse at 9% 78%, color-mix(in srgb, var(--site-warning) 17%, transparent), transparent 57%),
+    linear-gradient(var(--site-paper-raised), var(--site-paper));
+}
+
+.marketing-home .hero::after {
+  --hero-staff-lines: repeating-linear-gradient(var(--site-keyline) 0 1px, transparent 1px 10px);
+
+  background:
+    var(--hero-staff-lines) right 18% / 86% 41px no-repeat,
+    var(--hero-staff-lines) right 86% / 86% 41px no-repeat;
+  mask-image: linear-gradient(90deg, transparent 17%, var(--site-ink) 88%);
 }
 
 .marketing-home .hero h1 {
@@ -81,7 +108,7 @@
 }
 
 .marketing-home .hero-copy > p:not(.hero-proof) {
-  color: #46544f;
+  color: var(--site-text);
   font-size: clamp(1.08rem, 1.5vw, 1.3rem);
   line-height: 1.62;
   margin-bottom: 1.5rem;
@@ -89,7 +116,7 @@
 }
 
 .marketing-home .hero-proof {
-  color: #5e6a66;
+  color: var(--site-text);
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.08em;
