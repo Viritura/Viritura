@@ -165,21 +165,26 @@ pub fn expression(part: usize, measure: usize, index: usize) -> String {
     format!("p{}/m{}/expr{}", part, measure, index)
 }
 
-/// Rendered ID of a resolved text expression: its explicit ID when present,
-/// otherwise the positional expression ID.
+/// Selection address of score text, or the render ID of a generated label.
 pub fn text_expression(
     expression: &crate::model::TextExpression,
     part: usize,
     measure: usize,
     index: usize,
 ) -> String {
-    expression.id.clone().unwrap_or_else(|| {
-        self::expression(
-            expression.source_part_index.unwrap_or(part),
-            measure,
-            expression.source_expression_index.unwrap_or(index),
-        )
-    })
+    // Generated instrument labels know their part but have no source text item.
+    if let (Some(_), None, Some(id)) = (
+        expression.source_part_index,
+        expression.source_expression_index,
+        &expression.id,
+    ) {
+        return id.clone();
+    }
+    self::expression(
+        expression.source_part_index.unwrap_or(part),
+        measure,
+        expression.source_expression_index.unwrap_or(index),
+    )
 }
 
 /// Instrument-change label: `p{part}/m{measure}/expr-instchange{index}`.
@@ -191,6 +196,16 @@ pub fn instrument_change(part: usize, measure: usize, index: usize) -> String {
 /// Advance reminder for the change in `measure`: `p{part}/m{measure}/expr-instreminder{index}`.
 pub fn instrument_change_reminder(part: usize, measure: usize, index: usize) -> String {
     format!("p{}/m{}/expr-instreminder{}", part, measure, index)
+}
+
+/// Generated shared-staff label owned by `part`:
+/// `p{part}/m{measure}/expr-condlabel-{slot}`.
+pub fn condensing_label(
+    part: usize,
+    measure: usize,
+    slot: crate::model::CondensingLabelSlot,
+) -> String {
+    format!("p{}/m{}/expr-condlabel-{}", part, measure, slot.as_str())
 }
 
 /// Starting-instrument label: `p{part}/m0/expr-instinitial`.

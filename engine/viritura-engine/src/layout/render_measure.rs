@@ -527,6 +527,7 @@ pub(crate) fn render_measure(
                 staff_y,
                 sp,
                 config,
+                &[],
                 mmr_number_extents,
                 leading_clef_gap,
             );
@@ -892,22 +893,31 @@ pub(crate) fn render_measure(
         Vec::new()
     } else {
         let beams = measure_beams(ml, explicit_beamed_ids, use_beams);
-        render_beams(dl, ml, staff_y, sp, config, &beams, staff_y_offsets);
+        // Grace beams own their stems, so draw them first and let main beams
+        // clear the finished grace ink.
         render_grace_beams(dl, ml, staff_y, sp, config, use_beams);
+        let grace_ink = grace_ink_boxes(dl, measure_event_cmd_start);
+        render_beams(
+            dl,
+            ml,
+            staff_y,
+            sp,
+            config,
+            &beams,
+            staff_y_offsets,
+            &grace_ink,
+        );
         beams
     };
 
     // Render tuplet brackets and numbers
-    let tuplet_artic_boxes = super::render_annotations::collect_articulation_boxes(
-        &dl.commands[measure_event_cmd_start..],
-    );
     let tuplet_bracket_boxes = render_tuplet_brackets(
         dl,
         ml,
         staff_y,
         sp,
         config,
-        &tuplet_artic_boxes,
+        measure_event_cmd_start,
         staff_y_offsets,
         &beams,
     );
@@ -976,11 +986,6 @@ pub(crate) fn render_measure(
             dl.element_ids.get(measure_event_cmd_start..).unwrap_or(&[]),
             staff_y,
         );
-        // Count numbers of neighbouring multimeasure-rest measures protrude
-        // above the staff just like articulations; a wide tempo string that
-        // reaches into the next bar must hop over them too.
-        let mut tempo_above_boxes = above_glyph_boxes;
-        tempo_above_boxes.extend_from_slice(mmr_number_extents);
         // NOTE: above-staff performance directions (e.g. "arco") are
         // deliberately NOT folded into the tempo's emission-time skyline here.
         // Tempo-vs-expression vertical stacking is owned entirely by the
@@ -995,7 +1000,8 @@ pub(crate) fn render_measure(
             staff_y,
             sp,
             config,
-            &tempo_above_boxes,
+            &above_glyph_boxes,
+            mmr_number_extents,
             leading_clef_gap,
         );
     }

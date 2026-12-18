@@ -18,6 +18,12 @@ editor-integration gaps.
   omitting it.
 - Unscoped part-measure text applies to its owning part's staves. MusicXML
   export reports when part-wide or between-staff scope cannot be preserved.
+- Inline SMuFL octave, dynamic, and keyboard pedal glyphs in staff text (for
+  example `ottavaAlta` or `keyboardPedalPed`) default to the full music-font
+  size of their native engraved marks. Other inline glyphs, such as accidentals,
+  stay at text size. Explicit run sizing still applies. Following text is
+  positioned after the glyph's Bravura ink width at that size. The glyphs are
+  visual only and do not start octave spanners or set playback pedal state.
 - MusicXML/MXL imports note slides on their originating chord note, native
   coda destinations and all jump types. To Coda routing is distinct from a
   destination sign; ambiguous multi-sign routes remain unsupported.

@@ -37,6 +37,15 @@ pub(super) fn resolve_voice_rest_conflicts(
         .iter()
         .map(|vl| vl.events.to_events())
         .collect();
+    let shared_accidentals: Vec<Vec<Vec<bool>>> = measure
+        .voice_layouts
+        .iter()
+        .map(|vl| {
+            (0..vl.events.len())
+                .map(|ei| vl.events.shared_accidentals(ei).to_vec())
+                .collect()
+        })
+        .collect();
 
     // First pass: detect shared rests. When both voices have a rest at the
     // same beat with the same duration, suppress voice 1's rest (voice 0
@@ -103,8 +112,13 @@ pub(super) fn resolve_voice_rest_conflicts(
     place_visible_rests(measure, &mut all, sp, config);
 
     // Refreeze the mutated event buffers back into each voice's arena.
-    for (vl, evs) in measure.voice_layouts.iter_mut().zip(all) {
+    for (voice_index, (vl, evs)) in measure.voice_layouts.iter_mut().zip(all).enumerate() {
         vl.events = super::super::arena::EventArena::from_events(evs);
+        for (event_index, shared) in shared_accidentals[voice_index].iter().enumerate() {
+            vl.events
+                .shared_accidentals_mut(event_index)
+                .copy_from_slice(shared);
+        }
     }
 }
 

@@ -132,7 +132,16 @@ pub(super) fn build_virtual_part_measure(
     score: &Score,
     force_divisi: bool,
 ) -> (PartMeasure, Option<MergeMode>) {
-    build_virtual_measure(flat_staff, measure_index, score, force_divisi, None)
+    let (mut part, mode) =
+        build_virtual_measure(flat_staff, measure_index, score, force_divisi, None);
+    super::source_engraving::restore_solo_clef(
+        &mut part,
+        flat_staff,
+        score,
+        measure_index,
+        mode.as_ref(),
+    );
+    (part, mode)
 }
 
 #[allow(clippy::too_many_lines)] // One virtual-measure merge pass with shared source metadata.
@@ -171,26 +180,18 @@ pub(super) fn build_virtual_measure(
     let condensing_mode = if flat_staff.is_condensing() && force_divisi {
         Some(MergeMode::Divisi)
     } else if flat_staff.is_condensing() {
-        // Transposition constraint: sources with different transpositions cannot condense
-        // (they produce different key signatures in written pitch mode).
-        // Ref: docs/plans/condensing-and-doubling.md ┬º8.5
-        let transpositions_compatible = {
-            let first_trans = score.parts[flat_staff.sources[0].part_index]
-                .transposition
-                .as_ref()
-                .map(|t| (t.interval.staff_distance, t.interval.half_steps));
-            flat_staff.sources.iter().skip(1).all(|src| {
-                let trans = score.parts[src.part_index]
-                    .transposition
-                    .as_ref()
-                    .map(|t| (t.interval.staff_distance, t.interval.half_steps));
-                trans == first_trans
+        if super::source_engraving::different_written_states(
+            flat_staff
+                .sources
+                .iter()
+                .map(|source| &score.parts[source.part_index]),
+            true,
+        ) {
+            Some(if span.is_none() {
+                super::source_engraving::incompatible_mode(flat_staff, score, measure_index)
+            } else {
+                MergeMode::Divisi
             })
-        };
-
-        if !transpositions_compatible {
-            // Different transpositions ΓåÆ force divisi (each source keeps its own voice)
-            Some(MergeMode::Divisi)
         } else {
             let available: Vec<_> = flat_staff
                 .sources
@@ -401,6 +402,14 @@ pub(super) fn build_virtual_measure(
                             let staff = source.staff_number.unwrap_or(1);
                             let above = group.resolved_placement_above(part.staves, staff);
                             group.placement_above = above;
+                            group.shares_between_gap = source.staff_number.is_some()
+                                && shares_between_gap(
+                                    pm,
+                                    &group,
+                                    part.staves,
+                                    &source.visible_part_staves,
+                                    staff,
+                                );
                             group
                         }),
                 );
@@ -560,6 +569,7 @@ pub(super) fn build_virtual_measure(
             grouping_display_overrides,
             staff_meters: None,
             instrument_changes: (!instrument_changes.is_empty()).then_some(instrument_changes),
+            condensing_labels: None,
         },
         condensing_mode,
     )
@@ -599,13 +609,22 @@ pub(super) fn append_partial_unison_label(
     let Some(onset_beat) = onset_beat else {
         return false;
     };
-    virtual_pm
-        .expressions
-        .get_or_insert_with(Vec::new)
-        .push(condensing_label_expression(
+    // A hidden label still claims the onset so no other "a N" is placed for it.
+    if let Some(expression) = super::source_engraving::apply_label_override(
+        condensing_label_expression(
             format!("a {source_count}"),
             unison_onset_position(onset_beat, active_time),
-        ));
+        ),
+        score,
+        flat_staff.sources[0].part_index,
+        measure_index,
+        crate::model::CondensingLabelSlot::Unison,
+    ) {
+        virtual_pm
+            .expressions
+            .get_or_insert_with(Vec::new)
+            .push(expression);
+    }
     true
 }
 

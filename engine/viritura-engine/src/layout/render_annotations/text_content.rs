@@ -190,12 +190,13 @@ pub(crate) fn emit_content(
             TextContentChunk::Glyph(run) => {
                 let merged_style = merge_styles(run.style.as_ref(), run.smufl_style.as_ref());
                 let style = merged_style.as_ref();
-                let size = base_size * style.and_then(|style| style.size).unwrap_or(1.0);
+                let size_override = style.and_then(|style| style.size);
                 let color = style
                     .and_then(|style| style.color.as_deref())
                     .unwrap_or(default_color);
                 for name in &run.glyphs {
                     if let Some(codepoint) = smufl::smufl_name_to_codepoint(name) {
+                        let size = inline_glyph_size(codepoint, base_size, size_override);
                         let glyph_width = inline_glyph_width(codepoint, size);
                         display_list.glyph(cursor, y, codepoint, "Bravura", size, color);
                         emit_box_decoration(
@@ -210,6 +211,7 @@ pub(crate) fn emit_content(
                         emit_decoration(display_list, style, cursor, y, glyph_width, size, color);
                         cursor += glyph_width;
                     } else {
+                        let size = base_size * size_override.unwrap_or(1.0);
                         let fallback = format!("[{name}]");
                         let glyph_width =
                             text_styles::text_width(&fallback, size, FontFamily::Serif, false);
@@ -231,8 +233,31 @@ pub(crate) fn emit_content(
     }
 }
 
+fn inline_glyph_size(codepoint: u32, base_size: f64, size_override: Option<f64>) -> f64 {
+    base_size
+        * size_override.unwrap_or(if is_engraved_mark(codepoint) {
+            // Staff text is 2 sp; standalone engraved marks use the full 4 sp SMuFL
+            // em so they match their engraved size elsewhere in the score.
+            2.0
+        } else {
+            1.0
+        })
+}
+
+/// SMuFL octaves (U+E510–U+E51F), dynamics (U+E520–U+E54F), and keyboard
+/// pedal marks (U+E650–U+E67F).
+fn is_engraved_mark(codepoint: u32) -> bool {
+    matches!(codepoint, 0xE510..=0xE54F | 0xE650..=0xE67F)
+}
+
 fn inline_glyph_width(codepoint: u32, size: f64) -> f64 {
-    smufl::glyph_bbox(codepoint).2 * size * 0.25
+    let (left, _, width, _) = smufl::glyph_bbox(codepoint);
+    let width = if is_engraved_mark(codepoint) {
+        left.max(0.0) + width
+    } else {
+        width
+    };
+    width * size * 0.25
 }
 
 fn is_inline_metronome(ch: char) -> bool {
@@ -291,16 +316,21 @@ fn chunk_width(
         }
         TextContentChunk::Glyph(run) => {
             let style = merge_styles(run.style.as_ref(), run.smufl_style.as_ref());
-            let size = base_size * style.as_ref().and_then(|style| style.size).unwrap_or(1.0);
+            let size_override = style.as_ref().and_then(|style| style.size);
             run.glyphs
                 .iter()
                 .map(|name| {
                     smufl::smufl_name_to_codepoint(name)
-                        .map(|codepoint| inline_glyph_width(codepoint, size))
+                        .map(|codepoint| {
+                            inline_glyph_width(
+                                codepoint,
+                                inline_glyph_size(codepoint, base_size, size_override),
+                            )
+                        })
                         .unwrap_or_else(|| {
                             text_styles::text_width(
                                 &format!("[{name}]"),
-                                size,
+                                base_size * size_override.unwrap_or(1.0),
                                 FontFamily::Serif,
                                 false,
                             )
@@ -464,7 +494,7 @@ fn compose_font(family: FontFamily, bold: bool, italic: bool) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{content_width, emit_content};
+    use super::{content_width, emit_content, smufl};
     use crate::layout::text_styles::FontFamily;
     use crate::model::{
         TextContent, TextContentChunk, TextRun, TextRunStyle, TextWeight, TextWeightName,
@@ -550,6 +580,126 @@ mod tests {
             [RenderCommand::DrawGlyph { codepoint, font, .. }]
                 if *codepoint == 0xE567 && font == "Bravura"
         ));
+    }
+
+    #[test]
+    fn formatted_keyboard_pedals_reserve_room_for_following_text() {
+        use crate::render::smufl::smufl::{KEYBOARD_PEDAL_PED, KEYBOARD_PEDAL_UP};
+
+        for (size_override, expected_size) in [(None, 40.0), (Some(0.75), 15.0)] {
+            let content = TextContent(vec![
+                TextContentChunk::Glyph(crate::model::GlyphRun {
+                    glyphs: vec!["keyboardPedalPed".into()],
+                    style: None,
+                    smufl_style: size_override.map(|size| TextRunStyle {
+                        size: Some(size),
+                        ..TextRunStyle::default()
+                    }),
+                }),
+                TextContentChunk::Text(TextRun {
+                    text: " sempre".into(),
+                    style: Some(TextRunStyle {
+                        font_style: Some(crate::model::TextFontStyle::Italic),
+                        ..TextRunStyle::default()
+                    }),
+                }),
+                TextContentChunk::Glyph(crate::model::GlyphRun {
+                    glyphs: vec!["keyboardPedalUp".into()],
+                    style: None,
+                    smufl_style: size_override.map(|size| TextRunStyle {
+                        size: Some(size),
+                        ..TextRunStyle::default()
+                    }),
+                }),
+            ]);
+            let mut display_list = DisplayList::new(200.0, 100.0);
+            let anchor = 100.0;
+            emit_content(
+                &mut display_list,
+                &content,
+                anchor,
+                40.0,
+                20.0,
+                "serif",
+                "#000000",
+                TextAlign::Right,
+                TextBaseline::Alphabetic,
+            );
+
+            let [RenderCommand::DrawGlyph {
+                codepoint: KEYBOARD_PEDAL_PED,
+                x: ped_x,
+                size: ped_size,
+                ..
+            }, RenderCommand::DrawText {
+                x: text_x,
+                text,
+                font,
+                ..
+            }, RenderCommand::DrawGlyph {
+                codepoint: KEYBOARD_PEDAL_UP,
+                x: up_x,
+                size: up_size,
+                ..
+            }] = &display_list.commands[..]
+            else {
+                panic!("expected pedal start, text, and pedal release");
+            };
+            assert_eq!((*ped_size, *up_size), (expected_size, expected_size));
+            assert_eq!((text.as_str(), font.as_str()), (" sempre", "serif italic"));
+            // Advance widths from the bundled Bravura metadata, in staff spaces.
+            let ped_width = 4.076 * expected_size / 4.0;
+            let up_width = 1.8 * expected_size / 4.0;
+            assert!(
+                (text_x - ped_x - ped_width).abs() < 1e-6,
+                "the text run must start after the entire Ped glyph"
+            );
+            assert!((up_x + up_width - anchor).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn inline_ottava_uses_engraved_size_and_reserves_its_ink() {
+        let (left, _, width, _) = smufl::glyph_bbox(smufl::OTTAVA_ALTA);
+        let content = TextContent(vec![
+            TextContentChunk::Text(TextRun {
+                text: "(".into(),
+                style: None,
+            }),
+            TextContentChunk::Glyph(crate::model::GlyphRun {
+                glyphs: vec!["ottavaAlta".into()],
+                style: None,
+                smufl_style: None,
+            }),
+            TextContentChunk::Text(TextRun {
+                text: " sempre)".into(),
+                style: None,
+            }),
+        ]);
+        let mut display_list = DisplayList::new(200.0, 100.0);
+        emit_content(
+            &mut display_list,
+            &content,
+            10.0,
+            40.0,
+            20.0,
+            "serif",
+            "#000000",
+            TextAlign::Left,
+            TextBaseline::Alphabetic,
+        );
+
+        let [_, RenderCommand::DrawGlyph {
+            x: glyph_x, size, ..
+        }, RenderCommand::DrawText { x: text_x, .. }] = &display_list.commands[..]
+        else {
+            panic!("expected text, ottava glyph, and text");
+        };
+        assert!(
+            (size - 40.0).abs() < 1e-9,
+            "music em is twice the 2 sp text em"
+        );
+        assert!((text_x - glyph_x - (left.max(0.0) + width) * 10.0).abs() < 1e-6);
     }
 
     #[test]

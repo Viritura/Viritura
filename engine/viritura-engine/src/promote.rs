@@ -87,6 +87,8 @@ pub enum PromoteError {
     /// Provisional instrument change cannot be engraved or decoded safely.
     UnsupportedInstrumentChange(String),
     InvalidHarpPedals(String),
+    /// A `condensingLabels` entry is malformed or repeats a slot.
+    InvalidCondensingLabels(String),
     /// Staff-change references or positions cannot be represented safely.
     InvalidStaffChange(String),
     /// Authored marker text has no owning marker on the same measure.
@@ -125,6 +127,7 @@ impl std::fmt::Display for PromoteError {
                 write!(f, "MNX instrument change is not supported: {s}")
             }
             Self::InvalidHarpPedals(s) => write!(f, "Viritura harpPedals: {s}"),
+            Self::InvalidCondensingLabels(s) => write!(f, "Viritura condensingLabels: {s}"),
             Self::InvalidStaffChange(s) => write!(f, "MNX staffChanges: {s}"),
             Self::InvalidTextFrame(reason) => write!(f, "Viritura textFrames: {reason}"),
             Self::InvalidSystemText(reason) => write!(f, "Viritura systemText: {reason}"),

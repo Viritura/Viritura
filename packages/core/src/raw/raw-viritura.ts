@@ -541,6 +541,20 @@ export interface components {
             staffMeters?: components["schemas"]["staff-meter-change"][];
             /** @description Provisional mid-part instrument and/or transposition changes, effective from their position onward until the next change. Positions within one measure must be unique. */
             instrumentChanges?: components["schemas"]["instrument-change"][];
+            /** @description Overrides for labels generated on shared staves this part owns in this measure. At most one entry per slot. */
+            condensingLabels?: components["schemas"]["condensing-label-override"][];
+        };
+        /** @description Display override for a generated shared-staff label: an entry label such as 'a 2', '1.' or an instrument name, or a mid-measure unison label. */
+        "condensing-label-override": {
+            /**
+             * @description entry: the label where the staff's condensing state changes; unison: the mid-measure 'a N' label where players join.
+             * @enum {string}
+             */
+            slot: "entry" | "unison";
+            /** @description Literal label text replacing the generated text. */
+            text?: string;
+            /** @description true hides the generated label. */
+            hidden?: boolean;
         };
         /** @description Transposition of an instrument or instrument change. Same shape and meaning as MNX `part-transposition`: the interval from written to sounding pitch. */
         "instrument-transposition": {
@@ -1346,6 +1360,7 @@ export type HarpPedalAlter = components["schemas"]["harp-pedal-alter"];
 export type HarpPedalTuning = components["schemas"]["harp-pedal-tuning"];
 export type HarpPedalSetting = components["schemas"]["harp-pedal-setting"];
 export type PartMeasureExtensions = components["schemas"]["part-measure-extensions"];
+export type CondensingLabelOverride = components["schemas"]["condensing-label-override"];
 export type InstrumentTransposition = components["schemas"]["instrument-transposition"];
 export type InstrumentDefinition = components["schemas"]["instrument-definition"];
 export type InstrumentChangeInstruction = components["schemas"]["instrument-change-instruction"];

@@ -363,6 +363,7 @@ mod tests {
             grouping_display_overrides: None,
             staff_meters: None,
             instrument_changes: None,
+            condensing_labels: None,
         }
     }
 
@@ -388,6 +389,7 @@ mod tests {
             wedge_type: None,
             placement_above: None,
             source_part_index: None,
+            shares_between_gap: false,
             manual_offset: None,
             avoid_collisions: None,
         }
@@ -537,6 +539,7 @@ mod tests {
             grouping_display_overrides: None,
             staff_meters: None,
             instrument_changes: None,
+            condensing_labels: None,
         };
         let pm_b = PartMeasure {
             sequences: vec![Sequence {
@@ -570,6 +573,7 @@ mod tests {
             grouping_display_overrides: None,
             staff_meters: None,
             instrument_changes: None,
+            condensing_labels: None,
         };
         assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
     }
@@ -993,6 +997,7 @@ mod tests {
             grouping_display_overrides: None,
             staff_meters: None,
             instrument_changes: None,
+            condensing_labels: None,
         }
     }
 

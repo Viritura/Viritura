@@ -7,12 +7,15 @@ import { spawn } from "node:child_process";
 const root = resolve(import.meta.dirname, "..");
 const pollIntervalMs = 1000;
 const inputRoots = [
+  "assets/fonts/bravura_metadata.json",
+  "assets/fonts/glyphnames.json",
   "engine/.cargo",
   "engine/Cargo.lock",
   "engine/Cargo.toml",
   "engine/clippy.toml",
   "engine/rust-toolchain.toml",
   "engine/rustfmt.toml",
+  "engine/viritura-engine/build.rs",
   "engine/viritura-engine/Cargo.toml",
   "engine/viritura-engine/src",
   "engine/viritura-wasm/Cargo.toml",

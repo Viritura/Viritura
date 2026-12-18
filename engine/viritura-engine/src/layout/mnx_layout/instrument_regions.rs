@@ -46,8 +46,10 @@ pub(super) fn automatic_instrument_regions(
     paged: bool,
 ) -> Option<InstrumentRegions> {
     let count = score.global.measures.len();
+    let use_written = definition.use_written.unwrap_or(false);
     let varying_empty_staves = paged && !definition.auto_hide_empty_parts.is_empty() && {
-        let (staves, _) = flatten_layout_for_measures(content, part_id_map, score, 0..count);
+        let (staves, _) =
+            flatten_layout_for_measures(content, part_id_map, score, 0..count, use_written);
         let parts: HashSet<_> = staves
             .iter()
             .flat_map(|staff| staff.sources.iter().map(|source| source.part_index))
@@ -87,8 +89,10 @@ pub(super) fn automatic_instrument_regions(
         staves: Vec::new(),
         page_starts: Vec::new(),
     };
-    for start in boundaries {
-        let layout = flatten_layout_for_measures(content, part_id_map, score, start..start + 1);
+    for (index, &start) in boundaries.iter().enumerate() {
+        let end = boundaries.get(index + 1).copied().unwrap_or(count);
+        let layout =
+            flatten_layout_for_measures(content, part_id_map, score, start..end, use_written);
         if regions
             .staves
             .last()

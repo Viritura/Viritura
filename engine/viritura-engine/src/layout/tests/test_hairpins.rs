@@ -1019,6 +1019,86 @@ fn test_hairpin_mid_measure_placement() {
 }
 
 #[test]
+fn paged_hairpin_placement_ignores_dynamics_on_other_pages() {
+    fn target_hairpin_y(
+        has_prior_page_dynamic: bool,
+        has_other_staff_dynamic: bool,
+        page_width: Option<f64>,
+    ) -> Vec<(f64, f64)> {
+        let prior_dynamics = if has_prior_page_dynamic {
+            r#","dynamics":[{"id":"prior","type":"immediate","position":{"fraction":[0,1]},"value":"f","placement":"above"}]"#
+        } else {
+            ""
+        };
+        let other_staff_dynamics = if has_other_staff_dynamic {
+            r#""dynamics":[{"id":"other-staff","type":"immediate","position":{"fraction":[0,1]},"value":"f","placement":"above"}],"#
+        } else {
+            ""
+        };
+        let json = format!(
+            r#"{{
+                "mnx":{{"version":1}},
+                "global":{{"measures":[{{"id":"m1","time":{{"count":4,"unit":4}}}},{{"id":"m2"}}]}},
+                "parts":[{{"id":"p1","name":"Part","measures":[
+                    {{"sequences":[{{"content":[{{"duration":{{"base":"whole"}},"notes":[{{"pitch":{{"step":"C","octave":4}}}}]}}]}}]{prior_dynamics}}},
+                    {{"dynamics":[{{"id":"target","type":"gradual","position":{{"fraction":[0,1]}},"end":{{"measure":"m2","position":{{"fraction":[3,4]}}}},"wedgeType":"increasing","placement":"above"}}],
+                     "sequences":[{{"content":[{{"duration":{{"base":"whole"}},"notes":[{{"pitch":{{"step":"D","octave":4}}}}]}}]}}]}}
+                ]}},{{"id":"p2","name":"Other part","measures":[
+                    {{"sequences":[{{"fullMeasure":{{"visualDuration":{{"base":"whole"}}}}}}]}},
+                    {{{other_staff_dynamics}"sequences":[{{"fullMeasure":{{"visualDuration":{{"base":"whole"}}}}}}]}}
+                ]}}],
+                "layouts":[{{"id":"L","content":[
+                    {{"type":"staff","sources":[{{"part":"p2"}}]}},
+                    {{"type":"staff","sources":[{{"part":"p1"}}]}}
+                ]}}],
+                "scores":[{{"name":"Test","layout":"L","pages":[
+                    {{"systems":[{{"measure":"m1"}}]}},
+                    {{"systems":[{{"measure":"m2"}}]}}
+                ]}}]
+            }}"#
+        );
+        let score = crate::parse::parse_mnx(&json).unwrap();
+        let display = crate::layout::layout_with_mnx_scores(
+            &score,
+            &LayoutConfig {
+                page_width,
+                ..LayoutConfig::default()
+            },
+            0,
+        );
+        let target_id = "p0/m1/hairpintarget";
+        let ys: Vec<_> = display
+            .commands
+            .iter()
+            .zip(&display.element_ids)
+            .filter_map(|(command, id)| {
+                if id.as_deref() != Some(target_id) {
+                    return None;
+                }
+                match command {
+                    RenderCommand::DrawLine { y1, y2, .. } => Some((*y1, *y2)),
+                    _ => None,
+                }
+            })
+            .collect();
+        assert_eq!(ys.len(), 2, "target hairpin strokes should render");
+        ys
+    }
+
+    let baseline_page = target_hairpin_y(false, false, Some(1000.0));
+    assert_eq!(
+        target_hairpin_y(true, false, Some(1000.0)),
+        baseline_page,
+        "a prior page's dynamics must not push this page's hairpin"
+    );
+    assert_eq!(
+        target_hairpin_y(false, true, None),
+        target_hairpin_y(false, false, None),
+        "another staff's dynamics must not push this Horizon hairpin"
+    );
+}
+
+#[test]
 fn test_hairpin_spine_aligns_to_dynamic_midline() {
     // A crescendo that begins at a dynamic should pin its spine to the optical
     // midline of the dynamic letters (~0.5sp above the glyph baseline), not to

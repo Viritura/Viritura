@@ -73,6 +73,7 @@ pub(super) fn next_system_clefs<'a>(
 }
 
 /// Draw the vertical line that joins a system's staves at its left edge.
+/// Standard engraving practice: a single-staff system has no systemic barline.
 pub(super) fn render_system_start_barline(
     dl: &mut DisplayList,
     runs: Vec<std::ops::Range<usize>>,
@@ -82,6 +83,9 @@ pub(super) fn render_system_start_barline(
     margin_left: f64,
     barline_w: f64,
 ) {
+    if staff_y_offsets.len() < 2 {
+        return;
+    }
     for run in runs {
         render_start_barline_run(
             dl,

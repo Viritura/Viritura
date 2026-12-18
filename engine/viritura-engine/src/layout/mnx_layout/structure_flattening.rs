@@ -37,7 +37,9 @@ pub(super) fn flat_staff_transposition_at(
     use_written: bool,
     measure_index: usize,
 ) -> (Option<(i32, i32)>, Option<i32>) {
-    let Some(source) = flat_staff.sources.first() else {
+    let Some(source) =
+        super::source_engraving::notation_source(flat_staff, score, measure_index, use_written)
+    else {
         return (None, None);
     };
     let part = &score.parts[source.part_index];
@@ -50,8 +52,15 @@ pub(super) fn flatten_layout(
     content: &[LayoutContent],
     part_id_map: &HashMap<String, usize>,
     score: &Score,
+    use_written: bool,
 ) -> (Vec<FlatStaff>, Vec<GroupRange>) {
-    flatten_layout_for_measures(content, part_id_map, score, 0..score.global.measures.len())
+    flatten_layout_for_measures(
+        content,
+        part_id_map,
+        score,
+        0..score.global.measures.len(),
+        use_written,
+    )
 }
 
 pub(super) fn flatten_layout_for_measures(
@@ -59,6 +68,7 @@ pub(super) fn flatten_layout_for_measures(
     part_id_map: &HashMap<String, usize>,
     score: &Score,
     measures: std::ops::Range<usize>,
+    use_written: bool,
 ) -> (Vec<FlatStaff>, Vec<GroupRange>) {
     let display_names = resolve_part_display_names(&score.parts);
     let mut staves = Vec::new();
@@ -71,7 +81,10 @@ pub(super) fn flatten_layout_for_measures(
         &mut staves,
         &mut groups,
         0,
-        &measures,
+        &StaffProjection {
+            measures,
+            use_written,
+        },
     );
     resolve_chord_symbol_sources(&mut staves, score);
     let mut visible_part_staves: HashMap<usize, Vec<u32>> = HashMap::new();
@@ -96,6 +109,11 @@ pub(super) fn flatten_layout_for_measures(
     (staves, groups)
 }
 
+struct StaffProjection {
+    measures: std::ops::Range<usize>,
+    use_written: bool,
+}
+
 fn flatten_content_recursive(
     content: &[LayoutContent],
     part_id_map: &HashMap<String, usize>,
@@ -104,7 +122,7 @@ fn flatten_content_recursive(
     staves: &mut Vec<FlatStaff>,
     groups: &mut Vec<GroupRange>,
     bracket_depth: usize,
-    measures: &std::ops::Range<usize>,
+    projection: &StaffProjection,
 ) {
     for item in content {
         match item {
@@ -123,7 +141,7 @@ fn flatten_content_recursive(
                     staves,
                     groups,
                     child_depth,
-                    measures,
+                    projection,
                 );
                 if staves.len() == first_staff {
                     continue;
@@ -202,10 +220,16 @@ fn flatten_content_recursive(
                 };
                 if sources_cover_distinct_staves_of_one_part(&flat_staff)
                     || super::resolve_condensing::has_incompatible_staff_meters(&flat_staff, score)
+                    || super::source_engraving::needs_separate_staves(
+                        &flat_staff,
+                        score,
+                        projection.measures.clone(),
+                        projection.use_written,
+                    )
                     || super::super::instrument_changes::sources_need_separate_staves(
                         &flat_staff,
                         score,
-                        measures.clone(),
+                        projection.measures.clone(),
                     )
                 {
                     for (source_index, source) in flat_staff.sources.iter().cloned().enumerate() {

@@ -411,8 +411,12 @@ fn simultaneous_enclosed_and_dotted_notes_clear_each_other_and_the_next_onset() 
             let accidental = glyph_bounds(&display, "/v1/acc0", smufl::ACCIDENTAL_SHARP);
             if marked_voice == 1 {
                 assert_surrounds(&left, &right, &accidental);
-            } else {
+            } else if dotted_voice == 1 {
                 assert!(right.x + right.width < accidental.x);
+            } else {
+                // The more-dotted note takes the right-hand column, so the
+                // sharp on the plain left-hand note precedes the bracket.
+                assert!(accidental.x + accidental.width < left.x);
             }
         }
     }
@@ -575,6 +579,58 @@ fn enclosed_grace_notes_have_room_for_accidentals_and_dots() {
     let principal = glyph_bounds(&display, "/main/n0", smufl::NOTEHEAD_WHOLE);
     assert!(first_right.x + first_right.width < second_left.x);
     assert!(second_right.x + second_right.width < principal.x);
+}
+
+#[test]
+fn artificial_harmonic_keeps_parenthesized_note_aligned_with_diamond() {
+    let score = parse_mnx(
+        &json!({
+            "mnx": {"version": 1},
+            "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
+            "parts": [{"measures": [{"sequences": [{"content": [{
+                "id": "harmonic",
+                "duration": {"base": "eighth"},
+                "notes": [
+                    {"pitch": {"step": "A", "octave": 4},
+                     "markings": {"enclosure": {"symbol": "parentheses"}}},
+                    {"pitch": {"step": "D", "octave": 5},
+                     "notehead": {"shape": "diamond", "glyph": "noteheadDiamondHalfOld"}}
+                ]
+            }]}]}]}]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let display = layout_score(&score, 0, &LayoutConfig::default());
+    let notehead = |id: &str| {
+        display
+            .commands
+            .iter()
+            .zip(&display.element_ids)
+            .find_map(|(command, element_id)| {
+                if !element_id
+                    .as_deref()
+                    .is_some_and(|element_id| element_id.ends_with(id))
+                {
+                    return None;
+                }
+                match command {
+                    RenderCommand::DrawGlyph { codepoint, x, .. } => Some((*codepoint, *x)),
+                    _ => None,
+                }
+            })
+            .unwrap_or_else(|| panic!("missing notehead for {id}"))
+    };
+    let (lower_glyph, lower_x) = notehead("/harmonic/n0");
+    let (upper_glyph, upper_x) = notehead("/harmonic/n1");
+    assert_eq!(lower_glyph, smufl::NOTEHEAD_BLACK);
+    assert_eq!(upper_glyph, smufl::NOTEHEAD_DIAMOND_HALF);
+    let lower_origin = lower_x + smufl::notehead_origin(lower_glyph);
+    let upper_origin = upper_x + smufl::notehead_origin(upper_glyph);
+    assert!(
+        (lower_origin - upper_origin).abs() < 1e-6,
+        "harmonic noteheads should share a rhythmic column: {lower_origin} vs {upper_origin}"
+    );
 }
 
 #[test]

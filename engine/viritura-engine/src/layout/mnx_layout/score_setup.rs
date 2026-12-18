@@ -26,7 +26,11 @@ pub(super) fn prepare(
     let same_identity = previous
         .as_ref()
         .is_some_and(|setup| setup.matches(score, score_index, paged));
-    let reuse = same_identity && changes.is_some_and(|changes| !changes.staff_topology);
+    let reuse = same_identity
+        && changes.is_some_and(|changes| !changes.staff_topology)
+        && !previous
+            .as_ref()
+            .is_some_and(|setup| setup.activity_dependent_layouts);
     let setup = if reuse {
         Arc::clone(previous.as_ref().expect("a reusable score setup exists"))
     } else {
@@ -122,6 +126,7 @@ pub(in crate::layout) struct CachedScoreSetup {
     parts: Vec<PartIdentity>,
     layouts: Vec<LayoutDefinition>,
     definition: ScoreDefinition,
+    activity_dependent_layouts: bool,
     pub(super) part_ids: HashMap<String, usize>,
     pub(super) measure_ids: HashMap<String, usize>,
     pub(super) systems: Vec<SystemDefinition>,
@@ -290,7 +295,7 @@ impl CachedScoreSetup {
             .iter()
             .map(|layout| (layout.id.clone(), layout))
             .collect();
-        let (systems, forced_page_starts) =
+        let (mut systems, forced_page_starts) =
             collect_authored_systems(definition, &measure_ids, paged);
         let mut mmr_skip = HashSet::new();
         let mut mmr_start = HashMap::new();
@@ -311,12 +316,24 @@ impl CachedScoreSetup {
             .as_deref()
             .and_then(|id| layouts.get(id))
             .copied();
-        // The score-level layout is the continuous view. Keep authored ranges
-        // when they carry an excerpt or staff changes not described by that layout.
+        // In the continuous view, each staff change belongs to its effective
+        // layout. Keep the anchors to bound changes on the score-level layout.
+        let horizon_layout = layout.filter(|_| {
+            !paged
+                && systems
+                    .first()
+                    .and_then(|system| measure_ids.get(&system.measure))
+                    == Some(&0)
+        });
+        if let Some(layout) = horizon_layout {
+            for system in &mut systems {
+                if system.layout.take().is_some_and(|id| id != layout.id) {
+                    system.staff_changes.clear();
+                }
+            }
+        }
         let use_auto_layout = systems.is_empty()
-            || (!paged
-                && layout.is_some()
-                && measure_ids.get(&systems[0].measure) == Some(&0)
+            || (horizon_layout.is_some()
                 && systems.iter().all(|system| system.staff_changes.is_empty()));
         let instrument_regions = use_auto_layout
             .then_some(layout)
@@ -333,7 +350,12 @@ impl CachedScoreSetup {
             });
         let auto_flow = use_auto_layout && instrument_regions.is_none();
         let auto = auto_flow.then_some(layout).flatten().map(|layout| {
-            let (staves, groups) = flatten_layout(&layout.content, &part_ids, score);
+            let (staves, groups) = flatten_layout(
+                &layout.content,
+                &part_ids,
+                score,
+                definition.use_written.unwrap_or(false),
+            );
             let shown: HashSet<_> = staves
                 .iter()
                 .flat_map(|staff| staff.sources.iter().map(|source| source.part_index))
@@ -350,6 +372,14 @@ impl CachedScoreSetup {
             }
         });
         let staff_meter_states = auto.as_ref().map_or(0, |auto| auto.staves.len());
+        let activity_dependent_layouts = score.layouts.iter().any(|layout| {
+            super::source_engraving::layout_depends_on_activity(
+                &layout.content,
+                score,
+                &part_ids,
+                definition.use_written.unwrap_or(false),
+            )
+        });
         let mut setup = Self {
             score_index,
             paged,
@@ -358,6 +388,7 @@ impl CachedScoreSetup {
             parts: score.parts.iter().map(PartIdentity::new).collect(),
             layouts: score.layouts.clone(),
             definition: definition.clone(),
+            activity_dependent_layouts,
             part_ids,
             measure_ids,
             systems,

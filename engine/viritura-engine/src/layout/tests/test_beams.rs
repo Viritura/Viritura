@@ -1533,6 +1533,66 @@ fn beamed_rest_position_is_stable_under_tiny_staff_translation() {
 }
 
 #[test]
+fn authored_beam_listing_rest_members_stays_on_the_staff() {
+    // MNX beams may list the rests they span. A rest has no notehead to anchor
+    // a stem, so it must not feed beam geometry: the beam over these low B3s
+    // belongs at the middle line, not stranded far above the staff.
+    let json = r#"{
+        "mnx": {"version": 1},
+        "global": {"measures": [{"time": {"count": 2, "unit": 4}}]},
+        "parts": [{"measures": [{
+            "clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
+            "beams": [{
+                "events": ["a", "r1", "b", "r2", "c"],
+                "beams": [{"events": ["a", "r1", "b", "r2", "c"]}]
+            }],
+            "sequences": [{"content": [
+                {"duration": {"base": "eighth"}, "rest": {}},
+                {"id": "a", "duration": {"base": "16th"}, "notes": [{"pitch": {"step": "B", "octave": 3}}]},
+                {"id": "r1", "duration": {"base": "16th"}, "rest": {"staffPosition": -6}},
+                {"id": "b", "duration": {"base": "16th"}, "notes": [{"pitch": {"step": "B", "octave": 3}}]},
+                {"id": "r2", "duration": {"base": "16th"}, "rest": {}},
+                {"id": "c", "duration": {"base": "16th"}, "notes": [{"pitch": {"step": "B", "octave": 3}}]},
+                {"duration": {"base": "16th"}, "rest": {}}
+            ]}]
+        }]}]
+    }"#;
+    let score = parse_mnx(json).unwrap();
+    let config = LayoutConfig::default();
+    let sp = config.sp;
+    let dl = layout_score(&score, 0, &config);
+    let staff_lines: Vec<f64> = dl
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawLine { y1, y2, .. } if y1 == y2 => Some(*y1),
+            _ => None,
+        })
+        .collect();
+    let staff_top = staff_lines.iter().copied().fold(f64::INFINITY, f64::min);
+    let staff_bottom = staff_lines
+        .iter()
+        .copied()
+        .fold(f64::NEG_INFINITY, f64::max);
+    let beam_ys: Vec<f64> = dl
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawPolygon { points, .. } => Some(points.iter().map(|point| point.1)),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    assert!(!beam_ys.is_empty(), "the authored beam must render");
+    for y in beam_ys {
+        assert!(
+            y >= staff_top && y <= staff_bottom + sp,
+            "beam ink at y={y} must stay on the staff ({staff_top}..{staff_bottom})"
+        );
+    }
+}
+
+#[test]
 fn test_rest_not_repositioned_when_not_in_beam_group() {
     // A standalone 16th rest (not within a beam group) should stay at the default position.
     let json = r#"{
