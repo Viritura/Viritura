@@ -402,7 +402,7 @@ export function CollaborationSection() {
     <section className="collaboration" id="review">
       <div className="collaboration-previews">
         <FeaturePreview
-          image="diff-viewer-preview"
+          image="revision-review-detail"
           alt="Before and after scores highlight an accent added to the clarinet part."
           title="Revision review"
           caption="Compare drafts measure by measure."
