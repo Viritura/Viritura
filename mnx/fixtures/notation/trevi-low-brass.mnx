@@ -1064,7 +1064,7 @@
                   "type": "event",
                   "duration": { "base": "quarter" },
                   "notes": [
-                    { "pitch": { "step": "A", "octave": 2 }, "accidentalDisplay": { "show": true, "force": true } }
+                    { "pitch": { "step": "B", "octave": 2 }, "accidentalDisplay": { "show": true, "force": true } }
                   ]
                 }
               ]
@@ -1090,7 +1090,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "dynamics": [{ "type": "immediate", "value": "fff", "position": { "fraction": [0, 1] } }]
         },
         {
           "sequences": [
@@ -1414,9 +1415,7 @@
                 {
                   "type": "event",
                   "duration": { "base": "eighth" },
-                  "notes": [
-                    { "pitch": { "step": "A", "octave": 3 }, "accidentalDisplay": { "show": true, "force": true } }
-                  ],
+                  "notes": [{ "pitch": { "step": "A", "octave": 3 } }],
                   "markings": { "staccato": {} }
                 },
                 {
@@ -2025,7 +2024,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "dynamics": [{ "type": "immediate", "value": "fff", "position": { "fraction": [0, 1] } }]
         },
         {
           "sequences": [
@@ -3069,7 +3069,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "dynamics": [{ "type": "immediate", "value": "fff", "position": { "fraction": [0, 1] } }]
         },
         {
           "sequences": [
@@ -4072,7 +4073,7 @@
               ]
             }
           ],
-          "dynamics": [{ "type": "immediate", "value": "fff", "position": { "fraction": [0, 1] } }]
+          "dynamics": [{ "type": "immediate", "value": "ff", "position": { "fraction": [0, 1] } }]
         }
       ]
     }

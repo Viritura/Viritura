@@ -46,7 +46,11 @@ of rehearsal 14. The final bar is editorially shortened to 1/4: the three
 trombone attacks are clipped to a quarter note, while the tuba keeps its eighth
 note and eighth rest. The full score preserves tenor clef for Trombones 1 and 2
 and bass clef for Trombone 3 and Tuba. The condensed score pairs 1 + 2 and
-3 + Tuba without duplicating or rewriting the four source parts.
+3 + Tuba without duplicating or rewriting the four source parts. Notes were
+checked against both the parts and the full score. Where the parts disagree with
+the full score, the full score is followed: _fff_ at rehearsal 11 for all four
+players, _ff_ (not the Tuba part's _fff_) at rehearsal 14, and no courtesy
+natural on Trombone 2's A in the third bar of rehearsal 12.
 
 [fontane-di-roma]: https://imslp.org/wiki/Fontane_di_Roma_(Respighi,_Ottorino)
 
