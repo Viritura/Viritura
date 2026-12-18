@@ -17,8 +17,12 @@ describe("static route rendering", () => {
 
     expect(html).toMatch(/<h2 id="page-turns-heading">Automatic page turns that <em>actually<\/em> make sense\.<\/h2>/);
     expect(html).toContain("<h3>04 / Balance facing pages</h3>");
-    expect(html).toMatch(/Pages 2–3<\/p><p[^>]*>13<!-- --> seconds to turn/);
-    expect(html).toMatch(/Pages 4–5<\/p><p[^>]*>5<!-- --> seconds to turn/);
+    expect(html).toMatch(
+      /Pages 2–3<\/figcaption><\/figure><p class="page-turn-break"><span>Turn<\/span> <strong>13 sec<\/strong>/,
+    );
+    expect(html).toMatch(
+      /Pages 4–5<\/figcaption><\/figure><p class="page-turn-break"><span>Turn<\/span> <strong>5 sec<\/strong>/,
+    );
     expect(html).toContain('src="/page-turns/planner.svg"');
     expect(html).toContain('alt="Flow graph: alternate routes branch from Start and rejoin at rest F or at End.');
     expect(html).toMatch(/Chosen route: (?:<!-- -->)?Start → C \(13 seconds\) → F \(5 seconds\) → End/);
@@ -28,7 +32,7 @@ describe("static route rendering", () => {
     for (let page = 1; page <= 6; page++) {
       expect(plannedSpreads).toContain(`src="/page-turns/planned-${page}.svg"`);
     }
-    expect(plannedSpreads).toContain("<p>Page 6</p>");
+    expect(plannedSpreads).toContain("<figcaption>Page 6</figcaption></figure></li>");
   });
 
   it("groups the unplanned pages into facing spreads and labels only the actual turns", async () => {
@@ -39,9 +43,13 @@ describe("static route rendering", () => {
     expect(
       groups.map((group) => [...group.matchAll(/src="\/page-turns\/baseline-(\d)\.svg"/g)].map(([, page]) => page)),
     ).toEqual([["1"], ["2", "3"], ["4", "5"]]);
-    expect(groups[0]).toMatch(/<p>Page 1<\/p><p[^>]*>Turn while playing<\/p>/);
-    expect(groups[1]).toMatch(/<p>Pages 2–3<\/p><p[^>]*>11<!-- --> seconds to turn<\/p>/);
-    expect(groups[2]).toContain("<figcaption><p>Pages 4–5</p></figcaption>");
+    expect(groups[0]).toMatch(
+      /Page 1<\/figcaption><\/figure><p class="[^"]*--tight"><span>Turn<\/span> <strong>no rest<\/strong>/,
+    );
+    expect(groups[1]).toMatch(
+      /Pages 2–3<\/figcaption><\/figure><p class="page-turn-break"><span>Turn<\/span> <strong>11 sec<\/strong>/,
+    );
+    expect(groups[2]).toMatch(/Pages 4–5<\/figcaption><\/figure>$/);
   });
 
   it("links each page-turn thumbnail to its full-size score in the static HTML", async () => {

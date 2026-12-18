@@ -258,11 +258,7 @@ function PageTurnFacingPages({ variant }: { variant: "baseline" | "planned" }) {
   }
 
   return (
-    <ol
-      className={planned ? "page-turn-facing-pages page-turn-facing-pages--planned" : "page-turn-facing-pages"}
-      aria-label={`${layoutLabel} facing pages`}
-      role="list"
-    >
+    <ol className="page-turn-facing-pages" aria-label={`${layoutLabel} facing pages`} role="list">
       {spreads.map((spread, index) => {
         const firstPage = index === 0 ? 1 : index * 2;
         const lastPage = firstPage + spread.length - 1;
@@ -276,8 +272,8 @@ function PageTurnFacingPages({ variant }: { variant: "baseline" | "planned" }) {
 
         return (
           <li key={firstPage}>
-            <figure>
-              <div className={spread.length === 2 ? "page-turn-spread" : "page-turn-single"}>
+            <figure className={spread.length === 2 ? "page-turn-group page-turn-group--pair" : "page-turn-group"}>
+              <div className={spread.length === 2 ? "page-turn-spread" : undefined}>
                 {spread.map((src, offset) => (
                   <PageTurnScore
                     key={src}
@@ -286,16 +282,16 @@ function PageTurnFacingPages({ variant }: { variant: "baseline" | "planned" }) {
                   />
                 ))}
               </div>
-              <figcaption>
-                <p>{label}</p>
-                {turn &&
-                  (turn.seconds === 0 ? (
-                    <p className="page-turn-spread-window page-turn-spread-window--tight">Turn while playing</p>
-                  ) : (
-                    <p className="page-turn-spread-window">{turn.seconds} seconds to turn</p>
-                  ))}
-              </figcaption>
+              <figcaption>{label}</figcaption>
             </figure>
+            {index < spreads.length - 1 &&
+              (turn ? (
+                <p className={turn.seconds === 0 ? "page-turn-break page-turn-break--tight" : "page-turn-break"}>
+                  <span>Turn</span> <strong>{turn.seconds === 0 ? "no rest" : `${turn.seconds} sec`}</strong>
+                </p>
+              ) : (
+                <span className="page-turn-break" aria-hidden="true" />
+              ))}
           </li>
         );
       })}
