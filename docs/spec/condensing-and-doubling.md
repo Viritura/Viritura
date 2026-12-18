@@ -424,6 +424,7 @@ unison entry remain attached to the point where the players join.
 In divisi mode, only entirely resting sequences are suppressed. Notes inside
 tuplets (including nested tuplets) and multi-note tremolos count as active music;
 a sequence containing those notes plus ordinary rests must remain visible.
+This includes trailing rests when one player stops while the other continues.
 
 Visible rests use the same clearance rules as ordinary multi-voice staves:
 upper-voice rests move upward and lower-voice rests downward in staff-line

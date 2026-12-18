@@ -2322,6 +2322,38 @@ fn condensing_label_overrides_reject_repeated_slots() {
 // ────── Trevi low-brass regressions ──────
 
 #[test]
+fn trevi_condensed_tuba_keeps_its_quarter_rest_in_the_third_displayed_bar() {
+    let score = parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/notation/trevi-low-brass.mnx"
+    ))
+    .unwrap();
+    let dl = layout_with_mnx_scores(&score, &LayoutConfig::default(), 1);
+    let tuba_rest = dl
+        .commands
+        .iter()
+        .zip(&dl.element_ids)
+        .find_map(|(command, id)| match command {
+            RenderCommand::DrawGlyph { codepoint, .. }
+                if *codepoint == smufl::REST_QUARTER
+                    && id.as_deref() == Some("p3/m2/s0/__auto_m2_v0_e3") =>
+            {
+                command.bbox()
+            }
+            _ => None,
+        })
+        .expect("Tuba's beat-3 quarter rest must be drawn on the condensed staff");
+    let bass_trombone_note = dl
+        .element_shapes
+        .iter()
+        .find(|shape| {
+            shape.kind == ElementKind::Notehead && shape.element_id == "p2/m2/s0/__auto_m2_v0_e3/n0"
+        })
+        .and_then(|shape| shape.bbox(&dl.commands))
+        .expect("Bass Trombone's beat-3 quarter note must be drawn");
+    assert!(tuba_rest.y > bass_trombone_note.y + bass_trombone_note.height);
+}
+
+#[test]
 fn trevi_trombones_keep_the_unison_until_beat_three_before_rehearsal_13() {
     let score = parse_mnx(include_str!(
         "../../../../../mnx/fixtures/notation/trevi-low-brass.mnx"
