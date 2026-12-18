@@ -1,0 +1,90 @@
+/* PickerPopover — one shell for every popover list picker. Every band aligns
+   its text with the option labels, which sit inside ListRow's horizontal
+   padding and 1px border. */
+
+.content {
+  --picker-inset: calc(var(--space-2) + 1px);
+
+  border-radius: var(--radius-lg);
+  box-shadow: var(--elevation-2);
+  composes: vi-glass-floating from global;
+  max-inline-size: min(20rem, calc(100vw - 24px));
+  min-inline-size: min(15rem, calc(100vw - 24px));
+  padding: 6px;
+  z-index: 60;
+}
+
+.title {
+  margin: 0;
+  padding: var(--space-1) var(--picker-inset) 6px;
+}
+
+/* No overflow clipping here: the field's 3px focus ring spreads into the
+   popover's padding instead of being cut off. */
+.search {
+  padding-block-end: 6px;
+}
+
+.list {
+  max-block-size: min(60vh, 26rem);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.group + .group {
+  border-block-start: 1px solid var(--border);
+  margin-block-start: 6px;
+  padding-block-start: 6px;
+}
+
+.label {
+  color: var(--text-muted);
+  font-size: var(--type-eyebrow-size);
+  font-weight: var(--type-eyebrow-weight);
+  letter-spacing: var(--type-eyebrow-tracking);
+  line-height: var(--type-small-lh);
+  margin: 0;
+  padding: 2px var(--picker-inset);
+  text-transform: var(--type-eyebrow-transform);
+}
+
+.name,
+.detail {
+  display: block;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail {
+  color: var(--text-muted);
+  font-size: var(--type-eyebrow-size);
+}
+
+.check {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.empty {
+  margin: 0;
+  padding: 10px var(--picker-inset);
+  text-align: center;
+}
+
+.footer {
+  border-block-start: 1px solid var(--border);
+  margin-block-start: 6px;
+  padding-block-start: 6px;
+}
+
+.section + .section {
+  margin-block-start: 6px;
+}
+
+.sectionBody {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--picker-inset) var(--space-2);
+}

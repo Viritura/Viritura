@@ -11,9 +11,8 @@
  * order) deliberately lives in Setup mode — see `docs/spec/setup-mode.md`.
  */
 import { useCallback, useMemo, useState, type CSSProperties } from "react";
-import * as Popover from "@radix-ui/react-popover";
-import { Check, ListMusic } from "lucide-react";
-import { Button, ListRow, SearchInput, SelectTrigger } from "@viritura/ui";
+import { ListMusic } from "lucide-react";
+import { Button, PickerEmpty, PickerGroup, PickerOption, PickerPopover, SelectTrigger } from "@viritura/ui";
 import { useDocumentStore } from "../store/DocumentContext";
 import { buildScoreEntries, type ScoreEntry } from "./scoreEntries";
 import styles from "./ScoreSwitcher.module.css";
@@ -105,14 +104,13 @@ export function ScoreSwitcherPicker({
 
   const renderGroup = (label: string, group: ScoreEntry[]) =>
     group.length === 0 ? null : (
-      <div className={styles.group}>
-        <div className={styles.groupLabel}>{label}</div>
+      <PickerGroup label={label}>
         {group.map((e) => (
-          <ListRow
+          <PickerOption
             key={e.index}
-            density="compact"
-            onClick={() => select(e.index)}
-            trailing={e.index === selectedScoreIndex ? <Check size={13} className={styles.check} /> : undefined}
+            selected={e.index === selectedScoreIndex}
+            onSelect={() => select(e.index)}
+            detail={e.detail || undefined}
             onContextMenu={
               onScoreContextMenu &&
               ((event: React.MouseEvent) => {
@@ -121,11 +119,10 @@ export function ScoreSwitcherPicker({
               })
             }
           >
-            <span className={styles.rowName}>{e.name}</span>
-            {e.detail && <span className={styles.rowDetail}>{e.detail}</span>}
-          </ListRow>
+            {e.name}
+          </PickerOption>
         ))}
-      </div>
+      </PickerGroup>
     );
 
   const currentLabel = current?.name ?? "Score";
@@ -133,15 +130,17 @@ export function ScoreSwitcherPicker({
 
   return (
     <div className={styles.root}>
-      <Popover.Root
+      <PickerPopover
         open={open}
         onOpenChange={(next) => {
           setOpen(next);
           if (next) dismissCoachmark();
           else setQuery("");
         }}
-      >
-        <Popover.Trigger asChild>
+        ariaLabel="Scores and parts"
+        listLabel="Scores and parts"
+        search={{ value: query, onValueChange: setQuery, placeholder: "Search scores…", itemCount: entries.length }}
+        trigger={
           <SelectTrigger
             className={styles.trigger}
             disabled={disabled}
@@ -150,22 +149,12 @@ export function ScoreSwitcherPicker({
           >
             <span className={styles.triggerLabel}>{currentLabel}</span>
           </SelectTrigger>
-        </Popover.Trigger>
-        <Popover.Portal>
-          <Popover.Content className={styles.popover} side="bottom" align="start" sideOffset={6} collisionPadding={12}>
-            {entries.length > 8 && (
-              <div className={styles.searchWrap}>
-                <SearchInput value={query} onValueChange={setQuery} placeholder="Search scores…" size="sm" autoFocus />
-              </div>
-            )}
-            <div className={styles.list}>
-              {renderGroup("Scores", scores)}
-              {renderGroup("Parts", parts)}
-              {scores.length === 0 && parts.length === 0 && <div className={styles.empty}>No matching scores.</div>}
-            </div>
-          </Popover.Content>
-        </Popover.Portal>
-      </Popover.Root>
+        }
+      >
+        {renderGroup("Scores", scores)}
+        {renderGroup("Parts", parts)}
+        {scores.length === 0 && parts.length === 0 && <PickerEmpty>No matching scores.</PickerEmpty>}
+      </PickerPopover>
       {showCoachmark && (
         <div className={styles.coachmark} role="status">
           <strong>Scores and parts are separate views.</strong>
