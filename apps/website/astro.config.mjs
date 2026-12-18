@@ -8,6 +8,7 @@ import { rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { SITE_ORIGIN, sitemapRoutes } from "./src/seo/routeCatalog.ts";
 import { DOC_PAGE_META } from "./src/routes/docs/docPageMeta.ts";
+import { CLIENT_ENV_PREFIXES } from "./src/clientEnv.ts";
 
 function externalizeLargeSoundfont() {
   return {
@@ -90,6 +91,7 @@ export default defineConfig({
     }),
   ],
   vite: {
+    envPrefix: CLIENT_ENV_PREFIXES,
     plugins: [externalizeLargeSoundfont()],
     oxc: { target: "es2022" },
     build: {
