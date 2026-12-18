@@ -208,16 +208,22 @@ export function rhythmSourceOptions(score: Score): RhythmSourceOption[] {
     const part = score.parts[partIndex]!;
     const displayName = displayNames[partIndex];
     const staves = partStaffVoices(part.measures);
+    const showStaff = Math.max(part.staves ?? 1, staves.at(-1)?.staffNumber ?? 1) > 1;
+    const name = displayName?.displayName ?? `Part ${partIndex + 1}`;
     for (const { staffNumber, voices } of staves) {
+      const showVoice = voices > 1;
       for (let voice = 1; voice <= Math.min(4, voices); voice++) {
         const source: RhythmSource = { partIndex, staffIndex: staffNumber - 1, voice: voice as RhythmSource["voice"] };
+        const location = [showStaff ? `Staff ${staffNumber}` : "", showVoice ? `Voice ${voice}` : ""]
+          .filter(Boolean)
+          .join(", ");
         options.push({
           value: `${partIndex}:${staffNumber - 1}:${voice}`,
-          label: `${displayName?.displayName ?? `Part ${partIndex + 1}`} — Staff ${staffNumber}, Voice ${voice}`,
+          label: location ? `${name} (${location})` : name,
           triggerLabel: [
             displayName?.displayShortName ?? `Part ${partIndex + 1}`,
-            staves.length > 1 ? `S${staffNumber}` : "",
-            voices > 1 ? `V${voice}` : "",
+            showStaff ? `S${staffNumber}` : "",
+            showVoice ? `V${voice}` : "",
           ]
             .filter(Boolean)
             .join(" "),

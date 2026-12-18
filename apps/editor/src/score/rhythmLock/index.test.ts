@@ -143,20 +143,38 @@ describe("rhythm lock source resolution", () => {
     expect(rhythmSourceOptions(score).map((option) => option.value)).toContain("0:0:2");
   });
 
-  it("uses compact source labels while keeping full menu descriptions", () => {
+  it("shows voice but not staff for a single-staff source with multiple voices", () => {
     const score = sourceScore();
     score.parts[0]!.shortName = "Src.";
 
     expect(rhythmSourceOptions(score).slice(0, 2)).toMatchObject([
       {
-        label: "Source — Staff 1, Voice 1",
+        label: "Source (Voice 1)",
         triggerLabel: "Src. V1",
       },
       {
-        label: "Source — Staff 1, Voice 2",
+        label: "Source (Voice 2)",
         triggerLabel: "Src. V2",
       },
     ]);
+  });
+
+  it("shows only the instrument name for a single staff and voice", () => {
+    expect(rhythmSourceOptions(sourceScore()).find((option) => option.value === "1:0:1")?.label).toBe("Target");
+  });
+
+  it("distinguishes staves of a multi-staff instrument and counts voices per staff", () => {
+    const score = sourceScore();
+    const source = score.parts[0]!;
+    source.staves = 2;
+    expect(rhythmSourceOptions(score)[0]?.label).toBe("Source (Staff 1, Voice 1)");
+
+    source.measures[0]!.sequences.push({ staff: 2, content: [] });
+    expect(
+      rhythmSourceOptions(score)
+        .slice(0, 3)
+        .map((option) => option.label),
+    ).toEqual(["Source (Staff 1, Voice 1)", "Source (Staff 1, Voice 2)", "Source (Staff 2)"]);
   });
 
   it("falls back safely when a legacy part has no name", () => {
@@ -164,7 +182,7 @@ describe("rhythm lock source resolution", () => {
     score.parts[0]!.name = undefined as unknown as string;
 
     expect(rhythmSourceOptions(score)[0]).toMatchObject({
-      label: "Part 1 — Staff 1, Voice 1",
+      label: "Part 1 (Voice 1)",
       triggerLabel: "Prt1. V1",
     });
   });
