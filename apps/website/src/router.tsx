@@ -23,12 +23,13 @@ import { HeroCarousel } from "./HeroCarousel";
 import { HeroSection } from "./HeroSection";
 import {
   CollaborationValueStrip,
-  CollaborationSection,
   FinalCtaSection,
   InputSection,
+  LiveShareSection,
   OpenApproachSection,
   PageTurnsSection,
   PartsSection,
+  ReviewSection,
   SiteFooter,
   SiteNav,
   WorkflowSection,
@@ -151,7 +152,8 @@ const homeRoute = createRoute({
         <InputSection links={links} />
         <PartsSection links={links} />
         <PageTurnsSection />
-        <CollaborationSection />
+        <ReviewSection />
+        <LiveShareSection />
         <OpenApproachSection />
         <FinalCtaSection links={links} />
       </main>

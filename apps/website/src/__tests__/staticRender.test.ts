@@ -42,4 +42,15 @@ describe("static route rendering", () => {
     }
     expect(new Set(links.map(([, , label]) => label)).size).toBe(links.length);
   });
+
+  it("shows saved versions under Review and the live room in its own section", async () => {
+    const { html } = await renderRoute("/");
+    const review = html.match(/<section[^>]*id="review"[^>]*>[\s\S]*?<\/section>/)?.[0];
+    const liveShare = html.match(/<section[^>]*id="live-share"[^>]*>[\s\S]*?<\/section>/)?.[0];
+
+    expect(review).toContain('src="/version-history-preview.png"');
+    expect(review).not.toContain('src="/live-share-preview.png"');
+    expect(liveShare).toContain('src="/live-share-preview.png"');
+    expect(liveShare).toContain("Live-room hosting currently requires a Chromium browser.");
+  });
 });

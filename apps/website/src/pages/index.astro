@@ -2,13 +2,14 @@
 import { HeroCarousel } from "../HeroCarousel";
 import { HeroSection } from "../HeroSection";
 import {
-  CollaborationSection,
   CollaborationValueStrip,
   FinalCtaSection,
   InputSection,
+  LiveShareSection,
   OpenApproachSection,
   PageTurnsSection,
   PartsSection,
+  ReviewSection,
   WorkflowSection,
 } from "../siteSections";
 import SiteLayout from "../layouts/SiteLayout.astro";
@@ -42,7 +43,8 @@ const jsonLd = softwareApplicationJsonLd();
     <InputSection links={links} />
     <PartsSection links={links} />
     <PageTurnsSection client:visible />
-    <CollaborationSection />
+    <ReviewSection />
+    <LiveShareSection />
     <OpenApproachSection />
     <FinalCtaSection links={links} />
   </main>

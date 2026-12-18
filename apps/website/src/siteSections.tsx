@@ -424,7 +424,7 @@ export function PageTurnsSection() {
   );
 }
 
-export function CollaborationSection() {
+export function ReviewSection() {
   return (
     <section className="collaboration" id="review">
       <div className="collaboration-previews">
@@ -435,10 +435,10 @@ export function CollaborationSection() {
           caption="Compare drafts measure by measure."
         />
         <FeaturePreview
-          image="live-share-preview"
-          alt="Two collaborators' colored cursors mark different measures on the flute staves."
-          title="Live score room"
-          caption="See where collaborators are working in the score."
+          image="version-history-preview"
+          alt="The editor’s Versions tab lists saved clarinet revisions beside the before and after scores."
+          title="Version history"
+          caption="Pick a saved draft and see what changed."
         />
       </div>
       <div className="collaboration-copy">
@@ -453,18 +453,33 @@ export function CollaborationSection() {
             <p>Visual score diff and measure-level review make revisions legible in context.</p>
           </div>
           <div>
-            <h3>Share the moment</h3>
-            <p>Peer-to-peer live rooms carry shared editing and presence without separating feedback from the score.</p>
-          </div>
-          <div>
             <h3>Keep the history</h3>
             <p>Git-backed projects preserve drafts so creative decisions stay comparable and recoverable.</p>
           </div>
         </div>
+      </div>
+    </section>
+  );
+}
+
+export function LiveShareSection() {
+  return (
+    <section className="collaboration collaboration-live" id="live-share">
+      <div className="collaboration-copy">
+        <h2>Work in the same score.</h2>
+        <p className="collaboration-lede">
+          Share a live room to edit together and see where everyone is working, right on the staves.
+        </p>
         <p className="collaboration-note">
           Live-room hosting currently requires a Chromium browser. Cloud-backed project sync remains in development.
         </p>
       </div>
+      <FeaturePreview
+        image="live-share-preview"
+        alt="Two collaborators' colored cursors mark different measures on the flute staves."
+        title="Live score room"
+        caption="Follow each other’s edits without leaving the score."
+      />
     </section>
   );
 }

@@ -42,7 +42,7 @@ const slides = [
     image: "live-share-preview",
     alt: "Two collaborators' colored cursors mark different measures on the flute staves.",
     caption: "Explore live collaboration",
-    href: "#review",
+    href: "#live-share",
   },
 ] as const;
 
