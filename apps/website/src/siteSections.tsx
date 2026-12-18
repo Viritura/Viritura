@@ -257,10 +257,12 @@ function PageTurnLayout({ layout }: { layout: typeof pageTurnExample.baseline })
 
 function PlannedPageTurnSpreads() {
   const { pages, turns } = pageTurnExample.planned;
-  const spreads = pages.flatMap((src, index) => {
-    if (index === 0) return [[src]];
-    return index % 2 === 1 ? [pages.slice(index, index + 2)] : [];
-  });
+  // The title page stands alone; later pages pair as left/right facing pages,
+  // keeping any unpaired final page as its own group.
+  const spreads: string[][] = [pages.slice(0, 1)];
+  for (let index = 1; index < pages.length; index += 2) {
+    spreads.push(pages.slice(index, index + 2));
+  }
 
   return (
     <ol className="page-turn-planned-spreads" aria-label="Planned facing pages" role="list">

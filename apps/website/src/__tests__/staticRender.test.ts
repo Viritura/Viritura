@@ -21,5 +21,11 @@ describe("static route rendering", () => {
     expect(html).toMatch(/Pages 2–3<\/p><p[^>]*>13<!-- --> seconds to turn/);
     expect(html).toMatch(/Pages 4–5<\/p><p[^>]*>5<!-- --> seconds to turn/);
     expect(html).toContain('src="/page-turns/planner.svg"');
+
+    const plannedSpreads = html.match(/<ol class="page-turn-planned-spreads"[\s\S]*?<\/ol>/)?.[0] ?? "";
+    for (let page = 1; page <= 6; page++) {
+      expect(plannedSpreads).toContain(`src="/page-turns/planned-${page}.svg"`);
+    }
+    expect(plannedSpreads).toContain("<p>Page 6</p>");
   });
 });
