@@ -88,8 +88,10 @@ To stack notes into a chord:
 - **Clicking:** `Shift`‑click a note head that already exists to add a pitch to
   that event's chord (the durations must match).
 - **Chord mode:** press `Q` to turn on chord mode. The cursor then stays on the
-  current chord: the first letter starts a chord at the cursor and each further
-  letter (or MIDI note) adds to it. Press `Space` or `→` to move on to the next
+  current chord and each letter (or MIDI note) adds to it. You can press `Q`
+  before or after the chord's first note: if you just entered a note, `Q` moves
+  the cursor back onto it so you can keep stacking; otherwise the next letter
+  starts a new chord at the cursor. Press `Space` or `→` to move on to the next
   chord. Press `Q` again to leave chord mode; the cursor moves past the chord
   you were building. From normal mode, `Q` jumps straight into note input with
   chord mode on.

@@ -48,6 +48,7 @@ import {
 } from "../score/kitInput";
 import { cloneScore, produce } from "../score/scoreClone";
 import type { KeyboardHandlerContext, NoteEntryContext as EntryContext } from "./types";
+import type { CursorPosition } from "../store/noteInputStore";
 import {
   resolveActiveClefForStaff,
   normalizePartLocalStaffIndex,
@@ -488,15 +489,53 @@ function advanceAfterInsert(
   const onset = { measureIndex: plan.measureIdx, beatPosition: plan.beatPos, partIndex: entryCtx.partIndex };
   // Chord mode holds the cursor on the new note so further pitches stack onto
   // it; Space or the right arrow moves on to the next chord.
-  const holdForChord = ni.chordLock && !ni.isRest && !ni.currentGraceType;
-  ctx.setLastPitch(writtenPitch);
-  ctx.setCursor({
+  const pitched = !ni.isRest && !ni.currentGraceType;
+  const holdForChord = ni.chordLock && pitched;
+  const next = {
     ...(holdForChord
       ? onset
       : advanceCursorAfterEntry(resultScore, onset, entryCtx.lane, plan.noteBeats, !ni.currentGraceType)),
     staffIndex: entryCtx.staffIdx,
-  });
+  };
+  pendingChordAnchor =
+    pitched && !holdForChord
+      ? { onset: { ...onset, staffIndex: entryCtx.staffIdx }, after: next, voice: ni.currentVoice }
+      : null;
+  ctx.setLastPitch(writtenPitch);
+  ctx.setCursor(next);
   clearExplicitAccidentalAfterPitchedEntry(ctx);
+}
+
+/**
+ * The note most recently entered by an advancing keystroke, with the cursor
+ * position that entry produced. Turning chord mode on while the cursor is
+ * still there adopts that note as the chord being built, so "enter a note,
+ * then press Q" and "press Q, then enter a note" both work. Consumed on use,
+ * so re-enabling chord mode after stepping past a chord starts a new one.
+ */
+let pendingChordAnchor: { onset: CursorPosition; after: CursorPosition; voice: number } | null = null;
+
+function samePosition(a: CursorPosition, b: CursorPosition): boolean {
+  return (
+    a.measureIndex === b.measureIndex &&
+    a.partIndex === b.partIndex &&
+    (a.staffIndex ?? 0) === (b.staffIndex ?? 0) &&
+    Math.abs(a.beatPosition - b.beatPosition) < 1e-9
+  );
+}
+
+/** On entering chord mode, move the cursor back onto the note just entered, if the cursor hasn't moved since. */
+export function adoptJustEnteredChord(ctx: KeyboardHandlerContext): void {
+  const anchor = pendingChordAnchor;
+  pendingChordAnchor = null;
+  const ni = ctx.getNoteInput();
+  const currentScore = ctx.getScore();
+  const cursor = ni.cursorPosition;
+  if (!anchor || !currentScore || !cursor) return;
+  if (anchor.voice !== ni.currentVoice || !samePosition(anchor.after, cursor)) return;
+  const entryCtx = buildEntryContext(ctx, currentScore);
+  if (!findNoteAtCursorLoc(currentScore, entryCtx, anchor.onset.measureIndex, anchor.onset.beatPosition)) return;
+  ctx.setCursor(anchor.onset);
 }
 
 function performInBoundsInsert(

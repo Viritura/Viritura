@@ -25,7 +25,7 @@ import { selectAllRange } from "../store/selectionUtils";
 import type { KeyboardHandlerContext } from "./types";
 import { keyboardRegistry } from "./KeyboardRegistry";
 import { buildEditorBindings } from "./editorBindings";
-import { handleMidiChordEntry, stepPastHeldChord } from "./noteEntryHandler";
+import { adoptJustEnteredChord, handleMidiChordEntry, stepPastHeldChord } from "./noteEntryHandler";
 import { moveNoteInputCursor } from "./noteInputHandlers";
 
 // ═══════════════════════════════════════════
@@ -340,12 +340,16 @@ export function useEditorKeyboard(config: EditorKeyboardConfig): EditorKeyboardA
     handleMidiChordEntry(midiNotes, ctxRef.current);
   }, []);
 
-  // Releasing chord mode from any control (Q or the toolbar) steps past the held chord.
-  const chordLockRef = useRef(noteInputState.chordLock);
+  // Chord mode toggled from any control (Q or the toolbar): turning it on
+  // adopts the note just entered; turning it off steps past the held chord.
+  const chordModeRef = useRef({ locked: noteInputState.chordLock, active: noteInputState.active });
   useEffect(() => {
-    const wasLocked = chordLockRef.current;
-    chordLockRef.current = noteInputState.chordLock;
-    if (wasLocked && !noteInputState.chordLock && noteInputState.active) stepPastHeldChord(ctxRef.current);
+    const prev = chordModeRef.current;
+    const { chordLock, active } = noteInputState;
+    chordModeRef.current = { locked: chordLock, active };
+    if (!active || chordLock === prev.locked) return;
+    if (!chordLock) stepPastHeldChord(ctxRef.current);
+    else if (prev.active) adoptJustEnteredChord(ctxRef.current);
   }, [noteInputState.chordLock, noteInputState.active]);
   const moveMidiCursor = useCallback((direction: "left" | "right" | "up" | "down") => {
     if (configRef.current.suspendEditorInput) return;

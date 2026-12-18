@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Score } from "@viritura/core";
 import {
+  adoptJustEnteredChord,
   handleMidiChordEntry,
   handleMidiNoteEntry,
   handleNoteEntry,
@@ -394,6 +395,39 @@ describe("handleNoteEntry", () => {
 
     expect(h.chord(0)).toEqual(["C4", "E4", "G4", "C5"]);
     expect(h.input.cursorPosition.beatPosition).toBe(0);
+  });
+
+  it("adopts the note just entered when chord mode turns on, once", () => {
+    const h = chordModeHarness();
+    h.input.chordLock = false;
+    handleNoteEntry("C", false, h.context);
+    expect(h.input.cursorPosition.beatPosition).toBe(1);
+
+    h.input.chordLock = true;
+    adoptJustEnteredChord(h.context);
+    expect(h.input.cursorPosition.beatPosition).toBe(0);
+    handleNoteEntry("E", true, h.context);
+    handleNoteEntry("G", true, h.context);
+    expect(h.chord(0)).toEqual(["C5", "E5", "G5"]);
+
+    h.input.chordLock = false;
+    stepPastHeldChord(h.context);
+    h.input.chordLock = true;
+    adoptJustEnteredChord(h.context);
+    expect(h.input.cursorPosition.beatPosition).toBe(1);
+    handleNoteEntry("D", true, h.context);
+    expect(h.chord(1)).toEqual(["D5"]);
+  });
+
+  it("does not adopt the previous note after the cursor has moved", () => {
+    const h = chordModeHarness();
+    h.input.chordLock = false;
+    handleNoteEntry("C", false, h.context);
+    moveNoteInputCursor("right", h.context);
+
+    h.input.chordLock = true;
+    adoptJustEnteredChord(h.context);
+    expect(h.input.cursorPosition.beatPosition).toBe(2);
   });
 
   it("adds Shift+letter pitches to the note just entered without chord mode", () => {
