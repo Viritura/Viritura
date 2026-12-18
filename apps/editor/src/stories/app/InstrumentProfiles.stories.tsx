@@ -25,8 +25,9 @@ const PAGE_STYLE: CSSProperties = {
  * custom one, which is created under an auto-numbered name and selected for
  * renaming in place.
  *
- * In the browser, file pickers fall back to a path prompt and plugin-state
- * capture is stubbed (desktop-only); persistence is localStorage-backed.
+ * Browser hosts list only the built-in sounds. This story forces the desktop
+ * view; file pickers fall back to a path prompt and plugin-state capture is
+ * stubbed, with localStorage-backed persistence.
  */
 const meta: Meta<typeof InstrumentProfilesPanel> = {
   title: "App/Settings/Instrument Profiles",
@@ -40,7 +41,7 @@ type Story = StoryObj<typeof InstrumentProfilesPanel>;
 export const Default: Story = {
   render: () => (
     <div style={PAGE_STYLE}>
-      <InstrumentProfilesPanel />
+      <InstrumentProfilesPanel desktop />
     </div>
   ),
 };

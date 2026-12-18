@@ -1,6 +1,5 @@
 import { Select, SettingsRow, Switch } from "@viritura/ui";
 import { useViewStateStore } from "../../store/viewStateStore";
-import styles from "./ChordTrack.module.css";
 
 const GRID_OPTIONS = [
   { value: "quarter", label: "Quarter" },
@@ -36,7 +35,7 @@ function ChordTrackSettings({
   onPositionChange,
 }: ChordTrackSettingsProps) {
   return (
-    <section id={panelId} className={styles.settingsContent} aria-label="Chord settings">
+    <section id={panelId} aria-label="Chord settings">
       <SettingsRow
         label="Sticky chord track"
         description="In Horizon, keep the whole track visible at the nearest vertical edge when it scrolls out of view."

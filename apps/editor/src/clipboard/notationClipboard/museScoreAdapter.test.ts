@@ -65,6 +65,7 @@ describe("MuseScore application adapter", () => {
   it.each([false, true])("restores history without invoking a failing exporter (native=%s)", async (native) => {
     if (native) {
       vi.stubGlobal("__TAURI_INTERNALS__", {});
+      vi.stubGlobal("__VIRITURA_DESKTOP__", true);
       vi.mocked(invoke).mockResolvedValue({ supported: true });
     }
     vi.mocked(writeMuseScoreStaffList).mockImplementation(() => {
@@ -85,6 +86,7 @@ describe("MuseScore application adapter", () => {
     it.each(["copy", "cut"] as const)("%s never calls the exporter or reports export warnings", async (action) => {
       if (native) {
         vi.stubGlobal("__TAURI_INTERNALS__", {});
+        vi.stubGlobal("__VIRITURA_DESKTOP__", true);
         vi.mocked(invoke).mockResolvedValue({ supported: true });
       }
       vi.mocked(writeMuseScoreStaffList).mockReturnValue({ xml: null, warning: "Unsupported notation" });

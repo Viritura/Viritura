@@ -1,4 +1,4 @@
-import { ButtonGroup } from "@viritura/ui";
+import { ButtonGroup, SettingsRow } from "@viritura/ui";
 import { useAudioRenderModeStore, type AudioRenderMode } from "./audioRenderModeStore";
 
 const MODE_OPTIONS: Array<{ value: AudioRenderMode; label: string }> = [
@@ -16,20 +16,24 @@ export function AudioRenderModeSettings() {
   const setMode = useAudioRenderModeStore((s) => s.setMode);
 
   return (
-    <div>
-      <ButtonGroup options={MODE_OPTIONS} value={mode} onChange={(value) => setMode(value)} />
-      <p style={AUDIO_MODE_HINT_STYLE}>
-        {mode === "native"
+    <SettingsRow
+      label="Playback engine"
+      layout="stacked"
+      description={
+        mode === "native"
           ? "All parts play through the native mixer — VST instruments through their plugin, everything else through the built-in SoundFont, sharing one clock and the VST reverb."
-          : "Everything plays in the browser. Choose Native to route playback through configured VST instruments."}
-      </p>
-    </div>
+          : "Everything plays in the browser. Choose Native to route playback through configured VST instruments."
+      }
+    >
+      {({ labelId, descriptionId }) => (
+        <ButtonGroup
+          options={MODE_OPTIONS}
+          value={mode}
+          onChange={setMode}
+          ariaLabelledBy={labelId}
+          ariaDescribedBy={descriptionId}
+        />
+      )}
+    </SettingsRow>
   );
 }
-
-const AUDIO_MODE_HINT_STYLE = {
-  marginTop: 8,
-  fontSize: 12,
-  opacity: 0.7,
-  lineHeight: 1.4,
-} as const;

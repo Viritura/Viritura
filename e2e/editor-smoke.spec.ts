@@ -4,6 +4,7 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 const TEST_API_PATTERNS = [
   "**/__test-api/auth/**",
   "http://api.*.localhost/auth/**",
+  "http://api.viritura.localhost/auth/**",
   "https://api.viritura.com/auth/**",
 ];
 
@@ -50,6 +51,44 @@ test("@smoke boots the editor and opens contextual help", async ({ page }) => {
   await page.keyboard.press("F1");
   await expect(page.getByRole("dialog", { name: "Help Viritura", exact: true })).toBeVisible();
 });
+
+for (const width of [1100, 550]) {
+  test(`aligns settings content across categories at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openEditor(page);
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    const settings = page.getByRole("dialog", { name: "Settings" });
+    await expect(settings.getByText("Editor", { exact: true })).toHaveCount(0);
+    await expect(settings.getByRole("button", { name: "Close", exact: true })).toBeVisible();
+
+    async function contentOffset(category: string, description: string, firstText: string) {
+      await settings.getByRole("tab", { name: category, exact: true }).click();
+      const panel = settings.getByRole("tabpanel");
+      const title = await panel.getByRole("heading", { name: category, exact: true }).boundingBox();
+      const subtitle = await panel.getByText(description, { exact: true }).boundingBox();
+      const first = await panel.getByText(firstText, { exact: true }).boundingBox();
+      if (!title || !subtitle || !first) throw new Error(`Missing layout bounds for ${category}`);
+      return { x: first.x - title.x, y: first.y - (subtitle.y + subtitle.height) };
+    }
+
+    const appearance = await contentOffset("Appearance", "Editor chrome and colour theme.", "Theme");
+    const chordTrack = await contentOffset(
+      "Chord track",
+      "Horizon track position, vertical stickiness, entry grid, and audition preferences.",
+      "Sticky chord track",
+    );
+    const account = await contentOffset(
+      "Account",
+      "Identity, connected accounts, sign-in security, and account management.",
+      "Sign in from the account button to manage your account.",
+    );
+
+    for (const offset of [appearance, chordTrack, account]) {
+      expect(offset.x).toBeCloseTo(0);
+      expect(offset.y).toBeCloseTo(appearance.y);
+    }
+  });
+}
 
 test("keeps the chord track at the top when scrolling a tall score with a bottom panel", async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 700 });

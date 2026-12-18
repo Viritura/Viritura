@@ -51,7 +51,7 @@ documents without signing in. Folder access still depends on the browser
 support described above.
 
 For offline playback, Viritura automatically saves the sound library while
-online. In **Settings > Playback**, wait until it reports that sounds are
+online. In **Settings → Playback & Output**, wait until it reports that sounds are
 downloaded. The library uses about 119 MiB of browser storage. If saving fails,
 choose **Download sounds** to retry. **Remove downloaded sounds** frees the
 library's space and turns off automatic saving until you download it again,

@@ -63,6 +63,7 @@ function ProfileRow({ profile }: { profile: VstInstrumentProfile }) {
  *
  * Actions are icon buttons rather than a row of text buttons so the row reads
  * as its name first — the same treatment the percussion editor gives its pieces.
+ * Custom VST profiles are desktop-only; browser hosts show the built-in entry.
  */
 export function ProfileListView({ profiles, desktop }: ProfileListViewProps) {
   return (
@@ -80,23 +81,17 @@ export function ProfileListView({ profiles, desktop }: ProfileListViewProps) {
         <ProfileRow key={profile.id} profile={profile} />
       ))}
 
-      {profiles.length === 0 && (
+      {desktop && profiles.length === 0 && (
         <Text variant="eyebrow" tone="muted">
           No custom profiles yet.
         </Text>
       )}
 
-      {!desktop && (
-        <div className={styles.explainer}>
-          VST instrument profiles run in the desktop app. You can still create and edit profiles here; capturing plugin
-          state and playing VST sources require the desktop build, and VST sources fall back to VirituraSounds
-          elsewhere.
+      {desktop && (
+        <div className={styles.listActions}>
+          <Button label="New profile" onClick={() => createInstrumentProfile("New Profile")} />
         </div>
       )}
-
-      <div className={styles.listActions}>
-        <Button label="New profile" onClick={() => createInstrumentProfile("New Profile")} />
-      </div>
     </div>
   );
 }

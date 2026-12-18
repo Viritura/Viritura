@@ -16,7 +16,7 @@ When a selection covers only some staves, playback is limited to those staves
 and the transport shows a badge such as "2 selected staves". Clear the
 selection to hear the full ensemble again.
 
-**Settings → Playback** controls which transport controls are shown (the time
+**Settings → Playback & Output** controls which transport controls are shown (the time
 display, the follow-playback-head control, and the metronome) and whether
 the view follows the playhead. Choose **Metronome sound** to use a synthesized
 oscillator, tick, or woodblock for both the metronome and the Click activity.

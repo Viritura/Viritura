@@ -10,7 +10,7 @@ export function cachePlaybackInBackground(buffer: ArrayBuffer): void {
     },
     (error: unknown) => {
       console.warn("Could not save sounds for offline playback:", error);
-      toast.warning("Could not save sounds for offline playback. Retry in Settings > Playback.");
+      toast.warning("Could not save sounds for offline playback. Retry in Settings > Playback & Output.");
     },
   );
 }

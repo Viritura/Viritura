@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Button } from "@viritura/ui";
+import { Button, SettingsRow } from "@viritura/ui";
 import { useDefaultReverbStore } from "./defaultReverbStore";
 import { selectHostBridge } from "./profileHostBridge";
 import { useDiscoveredPlugins } from "./useDiscovered";
@@ -39,15 +39,26 @@ export function DefaultReverbSettings() {
   }, [setDefaultReverb]);
 
   return (
-    <div>
-      <div style={ROW_STYLE}>
-        <span style={pluginName ? VALUE_STYLE : VALUE_UNSET_STYLE}>{pluginName ?? "None selected"}</span>
-        <Button label="Choose" size="sm" onClick={() => setPickerOpen(true)} />
-        {pluginName ? (
-          <Button label="Clear" variant="ghost" size="sm" onClick={() => setDefaultReverb(null, null)} />
-        ) : null}
-      </div>
-      <p style={HINT_STYLE}>Seeds the reverb FX chain on the mixer when it&rsquo;s empty.</p>
+    <>
+      <SettingsRow
+        label="Default reverb"
+        description="The plugin added when the mixer's reverb chain is empty."
+        layout="stacked"
+      >
+        <div style={ROW_STYLE}>
+          <span style={pluginName ? VALUE_STYLE : VALUE_UNSET_STYLE}>{pluginName ?? "None selected"}</span>
+          <Button label="Choose" aria-label="Choose default reverb" size="sm" onClick={() => setPickerOpen(true)} />
+          {pluginName ? (
+            <Button
+              label="Clear"
+              aria-label="Clear default reverb"
+              variant="ghost"
+              size="sm"
+              onClick={() => setDefaultReverb(null, null)}
+            />
+          ) : null}
+        </div>
+      </SettingsRow>
 
       <SourcePickerDialog
         open={pickerOpen}
@@ -65,11 +76,11 @@ export function DefaultReverbSettings() {
         onClose={() => setPickerOpen(false)}
       />
       <FolderConfigDialog open={foldersOpen} onClose={() => setFoldersOpen(false)} />
-    </div>
+    </>
   );
 }
 
-const ROW_STYLE = { display: "flex", alignItems: "center", gap: 8 } as const;
+const ROW_STYLE = { display: "flex", alignItems: "center", gap: 8, minWidth: 0 } as const;
 const VALUE_STYLE = {
   flex: 1,
   minWidth: 0,
@@ -78,4 +89,3 @@ const VALUE_STYLE = {
   whiteSpace: "nowrap",
 } as const;
 const VALUE_UNSET_STYLE = { ...VALUE_STYLE, opacity: 0.6 } as const;
-const HINT_STYLE = { marginTop: 8, fontSize: 12, opacity: 0.7, lineHeight: 1.4 } as const;

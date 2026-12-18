@@ -8,8 +8,10 @@ import {
 } from "@viritura/playback";
 import type { ClickSound } from "@viritura/audio";
 import { ButtonGroup, SettingsRow, Switch } from "@viritura/ui";
+import { AudioRenderModeSettings, DefaultReverbSettings, isDesktopHost } from "../../../instrumentProfiles";
 import { useClickSettingsStore, type ClickFlashMode } from "../../../store/clickSettingsStore";
 import { OfflinePlaybackRow } from "../../../pwa";
+import styles from "./PlaybackPanel.module.css";
 
 const CLICK_SOUND_OPTIONS: Array<{ value: ClickSound; label: string }> = [
   { value: "oscillator", label: "Oscillator" },
@@ -35,7 +37,16 @@ export function PlaybackPanel() {
 
   return (
     <>
-      <OfflinePlaybackRow />
+      <h3 className={styles.heading}>Audio output</h3>
+      {isDesktopHost() ? (
+        <>
+          <AudioRenderModeSettings />
+          <DefaultReverbSettings />
+        </>
+      ) : (
+        <OfflinePlaybackRow />
+      )}
+      <h3 className={styles.heading}>Transport and metronome</h3>
       <SettingsRow label="Show time display" description="Show elapsed and total playback time in the transport bar.">
         {({ controlId, descriptionId }) => (
           <Switch

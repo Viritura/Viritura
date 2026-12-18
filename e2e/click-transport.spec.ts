@@ -566,7 +566,7 @@ test("flashes on beats, honors reduced motion, and saves the flash setting", asy
   const stop = () => panel.getByRole("button", { name: "Stop", exact: true }).click();
   const openPlaybackSettings = async () => {
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.getByRole("tab", { name: "Playback", exact: true }).click();
+    await page.getByRole("tab", { name: "Playback & Output", exact: true }).click();
     return page.getByRole("radiogroup", { name: "Click player flash" });
   };
   const sampleFlashes = async () => {

@@ -68,10 +68,6 @@
   z-index: 4;
 }
 
-.settingsContent {
-  padding: 16px;
-}
-
 .actions {
   display: flex;
   gap: 8px;

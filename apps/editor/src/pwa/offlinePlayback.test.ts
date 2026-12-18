@@ -23,7 +23,7 @@ it("reports storage failure without affecting the loaded playback buffer", async
   expect(cachePlaybackInBackground(buffer)).toBeUndefined();
   await vi.waitFor(() =>
     expect(toast.warning).toHaveBeenCalledWith(
-      "Could not save sounds for offline playback. Retry in Settings > Playback.",
+      "Could not save sounds for offline playback. Retry in Settings > Playback & Output.",
     ),
   );
   expect(cacheLoadedPlayback).toHaveBeenCalledExactlyOnceWith(buffer);

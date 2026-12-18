@@ -12,9 +12,5 @@ export function AccountPanel() {
   if (!account.user) {
     return <p className={styles.status}>Sign in from the account button to manage your account.</p>;
   }
-  return (
-    <div className={styles.panel}>
-      <AccountDetails account={account} github={github} user={account.user} />
-    </div>
-  );
+  return <AccountDetails account={account} github={github} user={account.user} />;
 }
