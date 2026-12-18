@@ -297,7 +297,7 @@ jobs:
       - name: Run editor test shard
         env:
           SHARD: ${{ matrix.shard }}
-        run: pnpm --filter @viritura/editor test --shard="$SHARD/3"
+        run: pnpm --filter @viritura/editor run test --shard="$SHARD/3"
 
   musx:
     name: MUSX import
