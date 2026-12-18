@@ -1,5 +1,6 @@
 //! Tuplet bracket rendering.
 
+use super::clearance_intervals::minimum_outward_clearance_shift;
 use super::config::LayoutConfig;
 use super::element_id;
 use super::types::*;
@@ -450,14 +451,7 @@ fn accidental_clearance_shift(
             }
         }
     }
-    blocked.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
-    let mut shift: f64 = 0.0;
-    for (start, end) in blocked {
-        if start >= shift {
-            break;
-        }
-        shift = shift.max(end);
-    }
+    let shift = minimum_outward_clearance_shift(&mut blocked);
     if above {
         -shift
     } else {

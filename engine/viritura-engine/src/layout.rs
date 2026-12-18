@@ -11,6 +11,7 @@ mod arena;
 mod beams;
 mod beat_anchors;
 pub mod cache;
+mod clearance_intervals;
 mod condensing;
 pub mod config;
 mod courtesy_signatures;

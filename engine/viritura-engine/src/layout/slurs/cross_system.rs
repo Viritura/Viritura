@@ -6,7 +6,9 @@ use super::broken_segments::{
 };
 use super::endpoint_spring::notehead_y_offset;
 use super::global_endpoints::{GlobalSlurEvent, SystemSlurBounds};
-use super::obstacle_shapes::{append_span_tie_obstacles, ShapeObstacleIndex};
+use super::obstacle_shapes::{
+    append_event_obstacles, append_span_tie_obstacles, include_beam_extents, ShapeObstacleIndex,
+};
 use super::paged_curve_cache::CurveReuse;
 use super::participation::*;
 use super::participation_roles::compute_slur_direction;
@@ -138,36 +140,8 @@ fn stitched_span_obstacles(
                 note_bottom.max(event.eff_staff_y + event.y_pos_bottom * sp * 0.5 + stem_length),
             )
         };
-        if let Some(beam_top) = event.beam_top_y {
-            top = top.min(beam_top);
-        }
-        if let Some(beam_bottom) = event.beam_bottom_y {
-            bottom = bottom.max(beam_bottom);
-        }
-        obstacles.push(SlurObstacle {
-            event_id: Some(event.event_id.to_string()),
-            voice_idx: event.voice_idx,
-            x: event.x + event.notehead_w * 0.5,
-            y_top: top,
-            y_bottom: bottom,
-            notehead_y_top: Some(note_top),
-            notehead_y_bottom: Some(note_bottom),
-            is_tie: false,
-            is_articulation: false,
-        });
-        if let Some((articulation_top, articulation_bottom)) = event.articulation_extent {
-            obstacles.push(SlurObstacle {
-                event_id: Some(event.event_id.to_string()),
-                voice_idx: event.voice_idx,
-                x: event.x + event.notehead_w * 0.5,
-                y_top: articulation_top,
-                y_bottom: articulation_bottom,
-                notehead_y_top: None,
-                notehead_y_bottom: None,
-                is_tie: false,
-                is_articulation: true,
-            });
-        }
+        include_beam_extents(event, &mut top, &mut bottom);
+        append_event_obstacles(&mut obstacles, event, top, bottom, note_top, note_bottom);
     }
     obstacles.sort_by(|left, right| left.x.total_cmp(&right.x));
     obstacles

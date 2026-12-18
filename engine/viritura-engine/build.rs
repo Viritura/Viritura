@@ -105,12 +105,7 @@ fn insert_name(
     name: &str,
     entry: &Value,
 ) -> Result<(), Box<dyn Error>> {
-    let codepoint = entry
-        .get("codepoint")
-        .and_then(Value::as_str)
-        .and_then(|value| value.strip_prefix("U+"))
-        .and_then(|value| u32::from_str_radix(value, 16).ok())
-        .ok_or_else(|| invalid_data(format!("glyph `{name}` has an invalid codepoint")))?;
+    let codepoint = glyph_codepoint(name, entry, "glyph")?;
     if let Some(previous) = names.insert(name.to_owned(), codepoint) {
         if previous != codepoint {
             return Err(invalid_data(format!(
@@ -122,17 +117,21 @@ fn insert_name(
     Ok(())
 }
 
+fn glyph_codepoint(name: &str, entry: &Value, kind: &str) -> Result<u32, Box<dyn Error>> {
+    entry
+        .get("codepoint")
+        .and_then(Value::as_str)
+        .and_then(|value| value.strip_prefix("U+"))
+        .and_then(|value| u32::from_str_radix(value, 16).ok())
+        .ok_or_else(|| invalid_data(format!("{kind} `{name}` has an invalid codepoint")).into())
+}
+
 fn insert_optional_name(
     names: &mut BTreeMap<String, u32>,
     name: &str,
     entry: &Value,
 ) -> Result<(), Box<dyn Error>> {
-    let codepoint = entry
-        .get("codepoint")
-        .and_then(Value::as_str)
-        .and_then(|value| value.strip_prefix("U+"))
-        .and_then(|value| u32::from_str_radix(value, 16).ok())
-        .ok_or_else(|| invalid_data(format!("optional glyph `{name}` has an invalid codepoint")))?;
+    let codepoint = glyph_codepoint(name, entry, "optional glyph")?;
     // Prefer the standard codepoint when Bravura reuses a standard name for
     // one of its optional stylistic glyphs.
     names.entry(name.to_owned()).or_insert(codepoint);

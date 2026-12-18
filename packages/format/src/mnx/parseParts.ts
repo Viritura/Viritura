@@ -52,6 +52,7 @@ import type {
 
 import { parseDynamicGroup, parseOttava, parsePositionedText, parsePedal, parseRhythmicPosition } from "./parseGlobal";
 import { parseSequences } from "./parseContent";
+import { copyCondensingLabelOverrides } from "./condensingLabels";
 
 // ═══════════════════════════════════════════
 // Parts
@@ -263,11 +264,7 @@ function parsePartMeasureVendorExt(pm: PartMeasure, viritura: RawPartMeasureExt,
     );
   }
   if (viritura.condensingLabels && viritura.condensingLabels.length > 0) {
-    pm.condensingLabels = viritura.condensingLabels.map((label) => ({
-      slot: label.slot,
-      ...(label.text !== undefined ? { text: label.text } : {}),
-      ...(label.hidden !== undefined ? { hidden: label.hidden } : {}),
-    }));
+    pm.condensingLabels = copyCondensingLabelOverrides(viritura.condensingLabels);
   }
 }
 

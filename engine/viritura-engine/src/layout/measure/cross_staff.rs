@@ -158,6 +158,10 @@ pub(super) fn cross_staff_fix_note_positions(
     )
 }
 
+fn is_native_note_event(event: &Event, staff_num: u32) -> bool {
+    (event.staff.is_none() || event.staff == Some(staff_num)) && !event.is_rest()
+}
+
 /// Phase 3: a cross-staff voice acts as an additional voice on the target
 /// staff. Per standard engraving practice, the existing native voice yields so
 /// the arriving cross-staff stems have clear space:
@@ -192,11 +196,7 @@ pub(super) fn cross_staff_flip_native_stems(
             for vl in &mut ml.voice_layouts {
                 for i in 0..vl.events.len() {
                     let event = vl.events.event(i);
-                    let is_native = event.staff.is_none() || event.staff == Some(staff_num);
-                    if !is_native {
-                        continue;
-                    }
-                    if event.is_rest() {
+                    if !is_native_note_event(event, staff_num) {
                         continue;
                     }
                     let stem_forced = event.stem_direction.is_some();
@@ -424,11 +424,7 @@ pub(super) fn cross_staff_displace_colliding_notes(
             for (vli, vl) in ml.voice_layouts.iter().enumerate() {
                 for i in 0..vl.events.len() {
                     let event = vl.events.event(i);
-                    let is_native = event.staff.is_none() || event.staff == Some(staff_num);
-                    if !is_native {
-                        continue;
-                    }
-                    if event.is_rest() {
+                    if !is_native_note_event(event, staff_num) {
                         continue;
                     }
                     let note_positions = vl.events.note_positions(i);

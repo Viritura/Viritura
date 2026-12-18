@@ -5,6 +5,7 @@
 //! every stem in the group) rather than the grace note moving, so the grace
 //! keeps its rhythmic position against the main note it precedes.
 
+use super::super::clearance_intervals::minimum_outward_clearance_shift;
 use crate::render::BoundingBox;
 
 /// Vertical extent of a beam stack anchored at its stem tips.
@@ -57,14 +58,7 @@ pub(super) fn grace_clearance_shift(band: &BeamBand, grace_ink: &[BoundingBox], 
             blocked.push(range);
         }
     }
-    blocked.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
-    let mut shift: f64 = 0.0;
-    for (start, end) in blocked {
-        if start >= shift {
-            break;
-        }
-        shift = shift.max(end);
-    }
+    let shift = minimum_outward_clearance_shift(&mut blocked);
     if shift <= 0.0 {
         return 0.0;
     }
