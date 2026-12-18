@@ -233,7 +233,7 @@ function PageTurnScore({ src }: { src: string }) {
   return <img className="page-turn-score" src={src} alt="" width={816} height={1056} loading="lazy" decoding="async" />;
 }
 
-function PageTurnLayout({ layout, planned = false }: { layout: typeof pageTurnExample.baseline; planned?: boolean }) {
+function PageTurnLayout({ layout }: { layout: typeof pageTurnExample.baseline }) {
   return (
     <ol className="page-turn-pages" role="list">
       {layout.pages.map((src, index) => {
@@ -242,12 +242,48 @@ function PageTurnLayout({ layout, planned = false }: { layout: typeof pageTurnEx
         return (
           <li key={src}>
             <PageTurnScore src={src} />
-            <p>{planned && page === 1 ? "Page 1 (title)" : `Page ${page}`}</p>
+            <p>Page {page}</p>
             {turn && (
               <p className={turn.seconds === 0 ? "page-turn-tight" : "page-turn-window"}>
                 {turn.seconds === 0 ? "Turn while playing" : `Turn: ${turn.seconds} seconds`}
               </p>
             )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function PlannedPageTurnSpreads() {
+  const { pages, turns } = pageTurnExample.planned;
+  const spreads = pages.flatMap((src, index) => {
+    if (index === 0) return [[src]];
+    return index % 2 === 1 ? [pages.slice(index, index + 2)] : [];
+  });
+
+  return (
+    <ol className="page-turn-planned-spreads" aria-label="Planned facing pages" role="list">
+      {spreads.map((spread, index) => {
+        const firstPage = index === 0 ? 1 : index * 2;
+        const lastPage = firstPage + spread.length - 1;
+        const turn = turns.find(({ page }) => page === lastPage);
+        const label =
+          index === 0 ? "Title page" : firstPage === lastPage ? `Page ${firstPage}` : `Pages ${firstPage}–${lastPage}`;
+
+        return (
+          <li key={firstPage}>
+            <figure>
+              <div className={spread.length === 2 ? "page-turn-spread" : "page-turn-single"}>
+                {spread.map((src) => (
+                  <PageTurnScore key={src} src={src} />
+                ))}
+              </div>
+              <figcaption>
+                <p>{label}</p>
+                {turn && <p className="page-turn-spread-window">{turn.seconds} seconds to turn</p>}
+              </figcaption>
+            </figure>
           </li>
         );
       })}
@@ -325,7 +361,7 @@ export function PageTurnsSection() {
         <p>
           Same music, new breaks. A title page shifts which pages face each other, and both turns land in long rests.
         </p>
-        <PageTurnLayout layout={planned} planned />
+        <PlannedPageTurnSpreads />
       </div>
 
       <div className="page-turn-step">

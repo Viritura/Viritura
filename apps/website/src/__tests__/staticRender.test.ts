@@ -18,7 +18,8 @@ describe("static route rendering", () => {
     expect(html).toMatch(/<h2 id="page-turns-heading">Automatic page turns that <em>actually<\/em> make sense\.<\/h2>/);
     expect(html).toContain("<h3>04 / Balance facing pages</h3>");
     expect(html).toContain("Turn while playing");
-    expect(html).toContain("Turn: 13 seconds");
+    expect(html).toMatch(/Pages 2–3<\/p><p[^>]*>13<!-- --> seconds to turn/);
+    expect(html).toMatch(/Pages 4–5<\/p><p[^>]*>5<!-- --> seconds to turn/);
     expect(html).toContain('src="/page-turns/planner.svg"');
   });
 });
