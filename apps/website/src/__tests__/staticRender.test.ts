@@ -7,6 +7,8 @@ describe("static route rendering", () => {
     const result = await renderRoute("/");
 
     expect(result.html).toContain("<h1");
+    expect(result.html).toContain('src="/page-turns-explainer.svg"');
+    expect(result.html).toContain("whole-part page-turn planning");
     expect(result.html).toContain("<script");
     expect(result.html).toContain("$R");
     expect(result.injectedHtml).toBe("");

@@ -384,6 +384,7 @@
 .marketing-home .workflow,
 .marketing-home .input-section,
 .marketing-home .parts-section,
+.marketing-home .page-turns-explainer,
 .marketing-home .collaboration,
 .marketing-home .open-approach,
 .marketing-home .final-cta {
@@ -391,6 +392,32 @@
   margin-right: auto;
   padding: clamp(5.5rem, 9vw, 9rem) 0;
   width: min(1240px, calc(100% - 5rem));
+}
+
+.marketing-home .page-turns-explainer img {
+  border-radius: var(--site-radius-panel);
+  box-shadow: var(--site-shadow-surface);
+  display: block;
+  height: auto;
+  margin: 0 auto;
+  max-width: 1200px;
+  width: 100%;
+}
+
+.marketing-home .page-turns-explainer > a {
+  color: var(--site-green);
+  display: block;
+  font-size: var(--site-type-small-size);
+  font-weight: 700;
+  margin-top: var(--site-space-3);
+  text-align: right;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.marketing-home .page-turns-explainer > a:hover {
+  color: var(--site-green-dark);
+  text-decoration-thickness: 2px;
 }
 
 .marketing-home .section-heading {
@@ -677,6 +704,7 @@
 
   .marketing-home .input-section,
   .marketing-home .parts-section,
+  .marketing-home .page-turns-explainer,
   .marketing-home .collaboration,
   .marketing-home .open-approach {
     grid-template-columns: 1fr;
@@ -701,6 +729,7 @@
   .marketing-home .workflow,
   .marketing-home .input-section,
   .marketing-home .parts-section,
+  .marketing-home .page-turns-explainer,
   .marketing-home .collaboration,
   .marketing-home .open-approach,
   .marketing-home .final-cta {

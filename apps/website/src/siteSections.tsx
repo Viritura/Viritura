@@ -228,6 +228,24 @@ export function PartsSection({ links }: { links: SiteLinks }) {
   );
 }
 
+export function PageTurnsSection() {
+  return (
+    <section className="page-turns-explainer" aria-label="Automatic page turns that make sense">
+      <img
+        src="/page-turns-explainer.svg"
+        alt="Infographic using Beethoven’s Horn in E-flat part to compare ordinary page filling with Viritura’s whole-part page-turn planning and balanced spreads."
+        width={1200}
+        height={1690}
+        loading="lazy"
+        decoding="async"
+      />
+      <a href="/page-turns-explainer.svg" target="_blank" rel="noopener noreferrer">
+        Open the full-size infographic
+      </a>
+    </section>
+  );
+}
+
 export function CollaborationSection() {
   return (
     <section className="collaboration" id="review">
