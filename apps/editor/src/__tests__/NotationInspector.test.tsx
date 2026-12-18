@@ -8,7 +8,7 @@ import { parseMnx, serializeMnx } from "@viritura/format";
 import { getGlobalPerfTracker } from "@viritura/renderer";
 import { Button, TooltipPrimitives } from "@viritura/ui";
 import { NotationInspector } from "../components/NotationInspector";
-import { TempoSection } from "../components/inspector/TempoSection";
+import { TempoSection } from "@viritura/notation-controls";
 import { sectionForElementType } from "../components/inspector/notationInspectorMeta";
 import {
   DocumentProvider,

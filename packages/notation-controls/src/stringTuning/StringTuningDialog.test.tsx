@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { pitchToMidi } from "@viritura/core";
 import { TooltipPrimitives } from "@viritura/ui";
 import { afterEach, expect, it, vi } from "vitest";
-import { getStringTuningPreset } from "../../score/tablature";
+import { getStringTuningPreset } from "./stringTuningPresets";
 import { StringBoard } from "./StringBoard";
 import { StringTuningDialog } from "./StringTuningDialog";
 

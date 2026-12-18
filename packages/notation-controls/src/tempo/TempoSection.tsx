@@ -1,9 +1,9 @@
 import type { Tempo, NoteValueBase, TextContent, Swing, ResolvedTempoSwing, TimeSignature } from "@viritura/core";
 import { Checkbox, FormField, FormInput, SectionLabel, Select } from "@viritura/ui";
-import { sectionStyle } from "./types";
-import { ManualOffsetFields, type ManualOffsetControl } from "./DirectionTextSection";
-import { useDebouncedInput } from "../../hooks/useDebouncedInput";
-import { TextContentEditor, type InheritedTextStyle } from "./TextContentEditor";
+import { sectionStyle } from "../inspectorSection";
+import { ManualOffsetFields, type ManualOffsetControl } from "../directionText/DirectionTextSection";
+import { useDebouncedInput } from "../useDebouncedInput";
+import { TextContentEditor, type InheritedTextStyle } from "../textContent";
 import { SwingControls } from "./SwingControls";
 import { ClickSettingsFields } from "./ClickSettingsFields";
 import styles from "./TempoSection.module.css";

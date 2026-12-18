@@ -1,8 +1,8 @@
 import { FormInput, Checkbox, Button } from "@viritura/ui";
 import type { TextContent } from "@viritura/core";
 import type { CSSProperties, ReactNode } from "react";
-import { sectionStyle, legendStyle, labelStyle } from "./types";
-import { TextContentEditor, type InheritedTextStyle } from "./TextContentEditor";
+import { sectionStyle, legendStyle, labelStyle } from "../inspectorSection";
+import { TextContentEditor, type InheritedTextStyle } from "../textContent";
 
 const offsetRowStyle: CSSProperties = { display: "flex", gap: 8 };
 const offsetFieldStyle: CSSProperties = { flex: 1, minWidth: 0 };

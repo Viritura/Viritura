@@ -1,5 +1,5 @@
 import type { TextContent, TextContentChunk, TextDecoration, TextRunStyle } from "@viritura/core";
-import { SMUFL } from "../../palette/smuflGlyphs";
+import { SMUFL } from "../smuflGlyphs";
 
 const STYLE_DATA_KEYS = ["font", "size", "weight", "fontStyle", "decorations", "enclosure", "color"] as const;
 const ENGINE_GLYPHS = new Set([

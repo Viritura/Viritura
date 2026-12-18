@@ -1,5 +1,5 @@
 import type { LayoutContent, LayoutSource, TablatureDisplay } from "@viritura/core";
-import { hasDefaultStringTuning } from "./stringTuningPresets";
+import { hasDefaultStringTuning } from "@viritura/notation-controls";
 
 /**
  * A newly created fretted catalog instrument pairs notation with TAB. Parts

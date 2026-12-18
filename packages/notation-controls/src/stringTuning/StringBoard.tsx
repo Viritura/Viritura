@@ -2,7 +2,7 @@ import type { Pitch } from "@viritura/core";
 import { pitchToMidi } from "@viritura/core";
 import { Button, IconButton } from "@viritura/ui";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
-import { MAX_STRING_MIDI, MIN_STRING_MIDI, tuningPitchLabel } from "../../score/tablature";
+import { MAX_STRING_MIDI, MIN_STRING_MIDI, tuningPitchLabel } from "./tuningPitch";
 import styles from "./StringTuningDialog.module.css";
 import { useStrum } from "./useStrum";
 

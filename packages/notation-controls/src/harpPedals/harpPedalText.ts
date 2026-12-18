@@ -37,3 +37,8 @@ export function formatHarpPedalText(tuning: HarpPedalTuning): string {
   const symbols = HARP_PEDAL_ORDER.map((letter) => formatHarpPedalAlter(tuning[letter]));
   return `${symbols.slice(0, 3).join("")}|${symbols.slice(3).join("")}`;
 }
+
+/** Format check shared by every harp pedal entry. */
+export function harpPedalTextError(value: string): string | null {
+  return parseHarpPedalText(value) ? null : "Enter seven pedal positions in D C B | E F G A order.";
+}

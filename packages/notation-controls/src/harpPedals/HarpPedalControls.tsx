@@ -2,7 +2,7 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import type { HarpPedalLetter, HarpPedalTuning } from "@viritura/core";
 import { Button } from "@viritura/ui";
 import { HARP_PEDAL_ORDER, moveHarpPedal } from "./harpPedalText";
-import styles from "./HarpPedalPopover.module.css";
+import styles from "./HarpPedalControls.module.css";
 
 interface Props {
   tuning: HarpPedalTuning | null;

@@ -7,7 +7,7 @@ import type {
   WedgeType,
 } from "@viritura/core";
 import { FormInput, Select } from "@viritura/ui";
-import { ManualOffsetFields, type ManualOffsetControl } from "./DirectionTextSection";
+import { ManualOffsetFields, type ManualOffsetControl } from "@viritura/notation-controls";
 import { labelStyle, legendStyle, sectionStyle } from "./types";
 
 const DYNAMIC_VALUES = [

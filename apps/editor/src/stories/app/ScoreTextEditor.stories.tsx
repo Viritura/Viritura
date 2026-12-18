@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { TextContent } from "@viritura/core";
 import { loadMusicFont } from "@viritura/renderer";
 import { FormField } from "@viritura/ui";
-import { TextContentEditor } from "../../components/inspector/TextContentEditor";
+import { TextContentEditor } from "@viritura/notation-controls";
 
 const PANEL_STYLE: CSSProperties = {
   width: 300,

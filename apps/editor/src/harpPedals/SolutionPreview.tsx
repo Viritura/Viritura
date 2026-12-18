@@ -1,5 +1,5 @@
 import { collectHarpPedalNotes, type HarpPedalSolution, type Score } from "@viritura/core";
-import { formatHarpPedalText } from "./harpPedalText";
+import { formatHarpPedalText } from "@viritura/notation-controls";
 import styles from "./HarpPedalPopover.module.css";
 
 interface Props {

@@ -88,6 +88,16 @@ The website's registry loads snippets by ID when needed. Snippets can manage
 their own state and keyboard input. The percussion example uses the editor's
 workbench without saving to a document.
 
+Editor controls shown in guides live in shared packages that both the editor and
+the website import, so a guide cannot drift from the app:
+`@viritura/percussion-workbench` for the percussion map, and
+`@viritura/notation-controls` for the tempo properties, chord symbol entry,
+chord diagram properties, string tuning, and harp pedal entry. Each snippet edits
+a disposable sample held in component state and never writes to a document.
+Available IDs are `editor.percussion-palette`, `editor.tempo-inspector`,
+`editor.chord-symbol-entry`, `editor.chord-diagram`, `editor.string-tuning`, and
+`editor.harp-pedals`.
+
 ## Rendered score samples
 
 Engrave a shared MNX fixture instead of maintaining a screenshot:

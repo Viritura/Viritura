@@ -10,7 +10,7 @@ import {
   type BarNumberTextStyle,
 } from "@viritura/core";
 import { toast } from "sonner";
-import { TextStyleToolbar } from "../../../../inspector/TextContentEditor";
+import { TextStyleToolbar } from "@viritura/notation-controls";
 import { useDocumentStore, useDocumentStoreApi } from "../../../../../store/DocumentContext";
 import { useViewStateStore } from "../../../../../store/viewStateStore";
 import styles from "./BarNumbersPanel.module.css";

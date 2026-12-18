@@ -10,7 +10,7 @@ import { produce } from "../score/scoreClone";
 import { createDocumentStore } from "../store/documentStore";
 import { createHistoryStore } from "../store/historyStore";
 import { HarpPedalPopover } from "./index";
-import { NATURAL_PEDALS } from "./harpPedalText";
+import { NATURAL_PEDALS } from "@viritura/notation-controls";
 import { calculateHarpPedals } from "./calculationRunner";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));

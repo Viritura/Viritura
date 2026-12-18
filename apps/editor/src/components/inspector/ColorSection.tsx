@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { sectionStyle, legendStyle, labelStyle, errorStyle } from "./types";
 import { Button, FormInput } from "@viritura/ui";
-import { useDebouncedInput } from "../../hooks/useDebouncedInput";
+import { useDebouncedInput } from "@viritura/notation-controls";
 
 const COLOR_INPUT_ERROR_STYLE: CSSProperties = { boxShadow: "var(--inset-soft), inset 0 0 0 1px var(--error)" };
 const NATIVE_COLOR_RE = /^#[0-9a-fA-F]{6}$/;

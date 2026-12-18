@@ -87,6 +87,13 @@ that instrument's chord visibility to **Show**, even if it was previously
 not just the new symbol. Entering another chord at the same position replaces
 the existing symbol rather than creating a duplicate.
 
+Try it on two sample bars below: click a beat, type a chord, and use the
+navigation keys from [Enter a progression](#enter-a-progression) to continue.
+Unsupported symbols show the same message as in the editor.
+
+:::interactive id="editor.chord-symbol-entry"
+:::
+
 Enter roots and slash bass notes as written for the instrument in the current
 view. In a transposed view, Viritura converts both to concert pitch for storage
 and playback, then displays the appropriate spelling for each instrument.
@@ -182,6 +189,12 @@ String 1 is the rightmost string. To add a barre, choose **Start** on its
 higher-numbered string and **Stop** on its lower-numbered string at the same fret.
 Choose **Apply diagram** to save all fields together, or **Remove diagram** to
 remove only that instrument's diagram.
+
+The example below is the chord section of **Properties** for a sample guitar
+chord. Change the chord or its diagram; nothing is saved.
+
+:::interactive id="editor.chord-diagram"
+:::
 
 Diagrams appear above the chord label wherever the instrument shows chord symbols.
 They move with the chord change and participate in undo/redo. Changing the chord

@@ -6,7 +6,7 @@ import { describeTextFrameLocator, effectiveHorizontalAlignment } from "./textFr
 import { TEXT_FRAME_NUDGE, type TextFrameEditing } from "./useTextFrameEditing";
 import styles from "./TextFrames.module.css";
 import { TextPresentationFields } from "./TextPresentationFields";
-import { TextContentEditor } from "../inspector/TextContentEditor";
+import { TextContentEditor } from "@viritura/notation-controls";
 import { TextPositioningField } from "./TextPositioningField";
 import { PageLocatorFields } from "./PageLocatorFields";
 

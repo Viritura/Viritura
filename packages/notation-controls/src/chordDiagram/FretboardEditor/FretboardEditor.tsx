@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { validateFretboard, type Fretboard, type FretboardNote } from "@viritura/core";
 import { Button, FormInput, Select } from "@viritura/ui";
-import { labelStyle } from "../types";
+import { labelStyle } from "../../inspectorSection";
 import styles from "./FretboardEditor.module.css";
 import { FretboardGrid } from "./FretboardGrid";
 

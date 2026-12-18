@@ -2,14 +2,7 @@ import type { Part, Pitch, PositionedStringConfig, Score } from "@viritura/core"
 import { produce } from "../scoreClone";
 import { isPercussionPart } from "../kitInput";
 import { assignTablatureStrings } from "./stringAssignment";
-import { hasDefaultStringTuning } from "./stringTuningPresets";
-
-export interface StringTuningEdit {
-  /** Open strings, string 1 (highest) first. Null removes every tuning from the part. */
-  strings: readonly Pitch[] | null;
-  /** Give notes without tablature a string under the new tuning. */
-  assignStrings: boolean;
-}
+import { hasDefaultStringTuning, type StringTuningEdit } from "@viritura/notation-controls";
 
 function isBarStart(config: PositionedStringConfig): boolean {
   return !config.position || (config.position.fraction[0] === 0 && config.position.graceIndex === undefined);

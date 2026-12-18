@@ -5,7 +5,7 @@ import { isSelectionIdValid } from "../store/useSelectionPruner";
 import { computeDeleteSelection } from "../commands/deletion";
 import { applyHarpPedalEdit, beginHarpPedalEdit, harpPedalEditError, removeHarpPedalEdit } from "./harpPedalEdits";
 import { resolveHarpPedalTarget } from "./harpPedalTarget";
-import { formatHarpPedalText, NATURAL_PEDALS, parseHarpPedalText } from "./harpPedalText";
+import { formatHarpPedalText, NATURAL_PEDALS, parseHarpPedalText } from "@viritura/notation-controls";
 
 function fixture(): Score {
   const event = (id: string) => ({

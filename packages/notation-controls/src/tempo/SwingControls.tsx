@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Info } from "lucide-react";
 import type { ResolvedTempoSwing, Swing } from "@viritura/core";
 import { ButtonGroup, FormField, FormInput, IconButton, SectionLabel, Select } from "@viritura/ui";
-import { useDebouncedInput } from "../../hooks/useDebouncedInput";
+import { useDebouncedInput } from "../useDebouncedInput";
 import styles from "./TempoSection.module.css";
 
 interface SwingControlsProps {

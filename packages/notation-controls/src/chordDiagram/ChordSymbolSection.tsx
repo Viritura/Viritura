@@ -8,7 +8,7 @@ import {
   type Fretboard,
 } from "@viritura/core";
 import { FormInput, Select } from "@viritura/ui";
-import { labelStyle, legendStyle, sectionStyle } from "./types";
+import { labelStyle, legendStyle, sectionStyle } from "../inspectorSection";
 import { FretboardEditor } from "./FretboardEditor";
 
 const STEP_OPTIONS = ["A", "B", "C", "D", "E", "F", "G"].map((value) => ({ value, label: value }));

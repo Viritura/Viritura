@@ -14,6 +14,7 @@
 export { PlaybackProvider } from "./PlaybackContext";
 export type { SoundfontLoader } from "./soundfont";
 export { getSoundfontUrl } from "./soundfont";
+export { useInstrumentAudition } from "./useInstrumentAudition";
 export { usePercussionAudition } from "./usePercussionAudition";
 export type { PlaybackPreviewPosition } from "./soundProfileRuntime";
 export { getChordPlaybackPart } from "@viritura/midi";
