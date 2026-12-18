@@ -1359,6 +1359,12 @@ main {
   border-bottom: 1px solid var(--site-keyline);
   padding: var(--site-space-2) var(--site-space-3);
 }
+.converter-route .converter-score-preview [data-score-viewer-controls] {
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: calc(100% - var(--site-space-4));
+  width: max-content;
+}
 
 .converter-route .validation-panel,
 .converter-route .preview-panel,
@@ -1843,10 +1849,7 @@ main {
     min-width: 0;
   }
   .converter-route .result-tabs {
-    overflow-x: auto;
-  }
-  .converter-route .result-tab {
-    flex: 0 0 auto;
+    flex-wrap: wrap;
   }
   .converter-route .download-bar {
     align-items: stretch;
@@ -1864,6 +1867,12 @@ main {
 }
 
 @media (max-width: 500px) {
+  .converter-route .result-tab {
+    padding-inline: var(--site-space-2);
+  }
+  .converter-route .preview-transport > [role="group"] {
+    flex-wrap: wrap;
+  }
   .converter-route .page-header h1 {
     font-size: 2rem;
   }
