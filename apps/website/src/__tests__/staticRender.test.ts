@@ -64,6 +64,7 @@ describe("static route rendering", () => {
     const liveShare = html.match(/<section[^>]*id="live-share"[^>]*>[\s\S]*?<\/section>/)?.[0];
 
     expect(review).toContain('src="/version-history-preview.png"');
+    expect(review).not.toContain('src="/revision-review-detail.png"');
     expect(review).not.toContain('src="/live-share-preview.png"');
     expect(liveShare).toContain('src="/live-share-preview.png"');
     expect(liveShare).not.toContain("Live-room hosting currently requires a Chromium browser.");

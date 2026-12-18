@@ -410,20 +410,12 @@ export function PageTurnsSection() {
 export function ReviewSection() {
   return (
     <section className="collaboration" id="review">
-      <div className="collaboration-previews">
-        <FeaturePreview
-          image="revision-review-detail"
-          alt="Before and after scores highlight an accent added to the clarinet part."
-          title="Revision review"
-          caption="Compare drafts measure by measure."
-        />
-        <FeaturePreview
-          image="version-history-preview"
-          alt="The editor’s Versions tab lists saved clarinet revisions beside the before and after scores."
-          title="Version history"
-          caption="Pick a saved draft and see what changed."
-        />
-      </div>
+      <FeaturePreview
+        image="version-history-preview"
+        alt="The Versions sidebar lists saved drafts beside side-by-side scores highlighting a change in the clarinet part."
+        title="Review a saved version"
+        caption="Pick a saved draft and see what changed."
+      />
       <div className="collaboration-copy">
         <h2>Review belongs in the score.</h2>
         <p className="collaboration-lede">
