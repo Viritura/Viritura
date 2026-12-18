@@ -97,7 +97,7 @@ export function SiteNav({ links }: SiteNavProps) {
             <a href="/mnx/playground">Playground</a>
             <a href="/mnx/examples">Example library</a>
             <a href="/mnx/feature-support">Feature support</a>
-            <a href="/mnx/converter">MusicXML and Finale converter</a>
+            <a href="/mnx/converter">Converter</a>
             <a href={mnxViewerUrl} target="_blank" rel="noopener noreferrer">
               VS Code extension
             </a>
