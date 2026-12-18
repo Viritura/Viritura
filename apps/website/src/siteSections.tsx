@@ -246,31 +246,11 @@ function PageTurnScore({ src, label }: { src: string; label: string }) {
   );
 }
 
-function PageTurnLayout({ layout }: { layout: typeof pageTurnExample.baseline }) {
-  return (
-    <ol className="page-turn-pages" role="list">
-      {layout.pages.map((src, index) => {
-        const page = index + 1;
-        const turn = layout.turns.find((entry) => entry.page === page);
-        return (
-          <li key={src}>
-            <PageTurnScore src={src} label={`unplanned layout, page ${page}`} />
-            <p>Page {page}</p>
-            {turn && (
-              <p className={turn.seconds === 0 ? "page-turn-tight" : "page-turn-window"}>
-                {turn.seconds === 0 ? "Turn while playing" : `Turn: ${turn.seconds} seconds`}
-              </p>
-            )}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-function PlannedPageTurnSpreads() {
-  const { pages, turns } = pageTurnExample.planned;
-  // The title page stands alone; later pages pair as left/right facing pages,
+function PageTurnFacingPages({ variant }: { variant: "baseline" | "planned" }) {
+  const { pages, turns } = pageTurnExample[variant];
+  const planned = variant === "planned";
+  const layoutLabel = planned ? "Planned" : "Unplanned";
+  // The opening right-hand page stands alone; later pages pair as left/right facing pages,
   // keeping any unpaired final page as its own group.
   const spreads: string[][] = [pages.slice(0, 1)];
   for (let index = 1; index < pages.length; index += 2) {
@@ -278,13 +258,21 @@ function PlannedPageTurnSpreads() {
   }
 
   return (
-    <ol className="page-turn-planned-spreads" aria-label="Planned facing pages" role="list">
+    <ol
+      className={planned ? "page-turn-facing-pages page-turn-facing-pages--planned" : "page-turn-facing-pages"}
+      aria-label={`${layoutLabel} facing pages`}
+      role="list"
+    >
       {spreads.map((spread, index) => {
         const firstPage = index === 0 ? 1 : index * 2;
         const lastPage = firstPage + spread.length - 1;
         const turn = turns.find(({ page }) => page === lastPage);
-        const label =
-          index === 0 ? "Title page" : firstPage === lastPage ? `Page ${firstPage}` : `Pages ${firstPage}–${lastPage}`;
+        const titlePage = planned && index === 0;
+        const label = titlePage
+          ? "Title page"
+          : firstPage === lastPage
+            ? `Page ${firstPage}`
+            : `Pages ${firstPage}–${lastPage}`;
 
         return (
           <li key={firstPage}>
@@ -294,13 +282,18 @@ function PlannedPageTurnSpreads() {
                   <PageTurnScore
                     key={src}
                     src={src}
-                    label={index === 0 ? "planned layout, title page" : `planned layout, page ${firstPage + offset}`}
+                    label={`${layoutLabel.toLowerCase()} layout, ${titlePage ? "title page" : `page ${firstPage + offset}`}`}
                   />
                 ))}
               </div>
               <figcaption>
                 <p>{label}</p>
-                {turn && <p className="page-turn-spread-window">{turn.seconds} seconds to turn</p>}
+                {turn &&
+                  (turn.seconds === 0 ? (
+                    <p className="page-turn-spread-window page-turn-spread-window--tight">Turn while playing</p>
+                  ) : (
+                    <p className="page-turn-spread-window">{turn.seconds} seconds to turn</p>
+                  ))}
               </figcaption>
             </figure>
           </li>
@@ -312,7 +305,7 @@ function PlannedPageTurnSpreads() {
 
 export function PageTurnsSection() {
   const sectionRef = usePageTurnScoreZoom();
-  const { baseline, planned, candidates, comfortableSeconds, planner, manualSpread, plannedSpread } = pageTurnExample;
+  const { planned, candidates, comfortableSeconds, planner, manualSpread, plannedSpread } = pageTurnExample;
   const chosenPath = candidates
     .filter(({ chosen }) => chosen)
     .map(({ label, seconds }) => `${label} (${seconds} seconds)`);
@@ -334,10 +327,10 @@ export function PageTurnsSection() {
 
       <div className="page-turn-step">
         <h3>01 / Start with the whole part</h3>
-        <p>Filling pages in order leaves the first turn in the middle of a passage.</p>
+        <p>The opening page stands alone. Filling pages in order leaves the first turn in the middle of a passage.</p>
         <p>The lettered markers show rests of {comfortableSeconds} seconds or more at the marked tempo.</p>
         <p>Open any page to see the full-size score.</p>
-        <PageTurnLayout layout={baseline} />
+        <PageTurnFacingPages variant="baseline" />
       </div>
 
       <div className="page-turn-step page-turn-planner">
@@ -379,7 +372,7 @@ export function PageTurnsSection() {
         <p>
           Same music, new breaks. A title page shifts which pages face each other, and both turns land in long rests.
         </p>
-        <PlannedPageTurnSpreads />
+        <PageTurnFacingPages variant="planned" />
       </div>
 
       <div className="page-turn-step">

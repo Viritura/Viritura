@@ -17,7 +17,6 @@ describe("static route rendering", () => {
 
     expect(html).toMatch(/<h2 id="page-turns-heading">Automatic page turns that <em>actually<\/em> make sense\.<\/h2>/);
     expect(html).toContain("<h3>04 / Balance facing pages</h3>");
-    expect(html).toContain("Turn while playing");
     expect(html).toMatch(/Pages 2–3<\/p><p[^>]*>13<!-- --> seconds to turn/);
     expect(html).toMatch(/Pages 4–5<\/p><p[^>]*>5<!-- --> seconds to turn/);
     expect(html).toContain('src="/page-turns/planner.svg"');
@@ -25,11 +24,24 @@ describe("static route rendering", () => {
     expect(html).toMatch(/Chosen route: (?:<!-- -->)?Start → C \(13 seconds\) → F \(5 seconds\) → End/);
     expect(html).toContain("Other routes are illustrative.");
 
-    const plannedSpreads = html.match(/<ol class="page-turn-planned-spreads"[\s\S]*?<\/ol>/)?.[0] ?? "";
+    const plannedSpreads = html.match(/<ol[^>]*aria-label="Planned facing pages"[\s\S]*?<\/ol>/)?.[0] ?? "";
     for (let page = 1; page <= 6; page++) {
       expect(plannedSpreads).toContain(`src="/page-turns/planned-${page}.svg"`);
     }
     expect(plannedSpreads).toContain("<p>Page 6</p>");
+  });
+
+  it("groups the unplanned pages into facing spreads and labels only the actual turns", async () => {
+    const { html } = await renderRoute("/");
+    const baseline = html.match(/<ol[^>]*aria-label="Unplanned facing pages"[\s\S]*?<\/ol>/)?.[0] ?? "";
+    const groups = [...baseline.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(([, group]) => group);
+
+    expect(
+      groups.map((group) => [...group.matchAll(/src="\/page-turns\/baseline-(\d)\.svg"/g)].map(([, page]) => page)),
+    ).toEqual([["1"], ["2", "3"], ["4", "5"]]);
+    expect(groups[0]).toMatch(/<p>Page 1<\/p><p[^>]*>Turn while playing<\/p>/);
+    expect(groups[1]).toMatch(/<p>Pages 2–3<\/p><p[^>]*>11<!-- --> seconds to turn<\/p>/);
+    expect(groups[2]).toContain("<figcaption><p>Pages 4–5</p></figcaption>");
   });
 
   it("links each page-turn thumbnail to its full-size score in the static HTML", async () => {
