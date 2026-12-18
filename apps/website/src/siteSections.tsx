@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import { FeaturePreview } from "./FeaturePreview";
+import { PageTurnRoutes } from "./PageTurnRoutes";
 import pageTurnExample from "./pageTurnExample.json";
 import { SCORE_PAGE_HEIGHT, SCORE_PAGE_WIDTH, usePageTurnScoreZoom } from "./pageTurnScoreZoom";
 import type { SiteLinks } from "./siteLinks";
@@ -301,14 +302,7 @@ function PageTurnFacingPages({ variant }: { variant: "baseline" | "planned" }) {
 
 export function PageTurnsSection() {
   const sectionRef = usePageTurnScoreZoom();
-  const { planned, candidates, comfortableSeconds, planner, manualSpread, plannedSpread } = pageTurnExample;
-  const chosenPath = candidates
-    .filter(({ chosen }) => chosen)
-    .map(({ label, seconds }) => `${label} (${seconds} seconds)`);
-  const otherRests = candidates
-    .filter(({ chosen }) => !chosen)
-    .map(({ label, seconds }) => `${label}: ${seconds} seconds`)
-    .join(", ");
+  const { planned, comfortableSeconds, manualSpread, plannedSpread } = pageTurnExample;
 
   return (
     <section ref={sectionRef} className="page-turns-explainer" id="page-turns" aria-labelledby="page-turns-heading">
@@ -334,19 +328,7 @@ export function PageTurnsSection() {
         <p>
           One turn changes what&rsquo;s possible at the next. Viritura weighs sequences of turns, not just nearby rests.
         </p>
-        <figure>
-          <img
-            src={planner}
-            alt={`Flow graph: alternate routes branch from Start and rejoin at rest F or at End. Other rests: ${otherRests}.`}
-            width={560}
-            height={220}
-            loading="lazy"
-            decoding="async"
-          />
-          <figcaption>
-            <strong>Chosen route: {["Start", ...chosenPath, "End"].join(" → ")}.</strong> Other routes are illustrative.
-          </figcaption>
-        </figure>
+        <PageTurnRoutes />
         <dl>
           <div>
             <dt>Time to turn</dt>

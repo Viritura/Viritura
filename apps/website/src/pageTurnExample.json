@@ -1,34 +1,41 @@
 {
   "comfortableSeconds": 5,
+  "measureCount": 502,
   "candidates": [
     {
       "label": "A",
-      "seconds": 8,
+      "first": 128,
+      "last": 141,
       "chosen": false
     },
     {
       "label": "B",
-      "seconds": 8,
+      "first": 176,
+      "last": 189,
       "chosen": false
     },
     {
       "label": "C",
-      "seconds": 13,
+      "first": 209,
+      "last": 232,
       "chosen": true
     },
     {
       "label": "D",
-      "seconds": 12,
+      "first": 252,
+      "last": 272,
       "chosen": false
     },
     {
       "label": "E",
-      "seconds": 11,
+      "first": 321,
+      "last": 340,
       "chosen": false
     },
     {
       "label": "F",
-      "seconds": 5,
+      "first": 438,
+      "last": 446,
       "chosen": true
     }
   ],
@@ -71,7 +78,6 @@
       }
     ]
   },
-  "planner": "/page-turns/planner.svg",
   "manualSpread": ["/page-turns/manual-1.svg", "/page-turns/manual-2.svg"],
   "plannedSpread": [2, 3]
 }

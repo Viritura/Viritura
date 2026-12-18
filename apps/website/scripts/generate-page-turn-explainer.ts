@@ -6,7 +6,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { engravePart } from "./page-turn-explainer/engravePart";
-import { candidateLabel, plannerGraph, scorePages } from "./page-turn-explainer/explainerSvg";
+import { candidateLabel, scorePages } from "./page-turn-explainer/explainerSvg";
 import { type MnxDocument, restRuns } from "./page-turn-explainer/restRuns";
 
 const websiteRoot = resolve(import.meta.dirname, "..");
@@ -68,9 +68,11 @@ const turnWindows = (part: typeof typical) =>
   part.turns.map(({ afterPage, seconds }) => ({ page: afterPage + 1, seconds: Math.round(seconds) }));
 const metadata = {
   comfortableSeconds: COMFORTABLE_SECONDS,
+  measureCount: doc.global.measures.length,
   candidates: candidates.map((run, index) => ({
     label: candidateLabel(index),
-    seconds: Math.round(run.seconds),
+    first: run.first,
+    last: run.last,
     chosen: chosen.includes(index),
   })),
   baseline: {
@@ -78,7 +80,6 @@ const metadata = {
     turns: turnWindows(typical),
   },
   planned: { pages: optimized.map((svg, index) => writeSvg(`planned-${index + 1}`, svg)), turns: turnWindows(planned) },
-  planner: writeSvg("planner", plannerGraph(candidates, chosen)),
   manualSpread: [manualTurn.afterPage - 1, manualTurn.afterPage].map((page, index) =>
     writeSvg(`manual-${index + 1}`, manual[page]),
   ),

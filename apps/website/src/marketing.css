@@ -575,7 +575,7 @@
 }
 
 .page-turn-score,
-.page-turn-planner img {
+.page-turn-route-graph {
   display: block;
   height: auto;
   width: 100%;
@@ -600,6 +600,61 @@
 
 .page-turn-planner figcaption {
   margin-top: var(--site-space-2);
+}
+
+.page-turn-route-ruler,
+.page-turn-route-line {
+  fill: none;
+  pointer-events: none;
+  stroke: color-mix(in srgb, currentcolor 58%, transparent);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.page-turn-route-line[data-tone="muted"] {
+  opacity: 0.26;
+}
+
+.page-turn-route-line[data-tone="chosen"],
+.page-turn-route-line[data-tone="highlight"] {
+  stroke: var(--site-paper-raised);
+  stroke-width: 3px;
+}
+
+.page-turn-route-hit {
+  fill: none;
+  pointer-events: stroke;
+  stroke: transparent;
+  stroke-width: 10px;
+  vector-effect: non-scaling-stroke;
+}
+
+.page-turn-route-hit:focus-visible {
+  outline: none;
+  stroke: currentcolor;
+  stroke-dasharray: 2px 6px;
+  stroke-width: 3px;
+}
+
+.page-turn-route-node circle {
+  fill: var(--site-green-dark);
+  stroke: var(--site-paper-raised);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.page-turn-route-node text {
+  fill: var(--site-paper-raised);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.page-turn-route-node[data-selected="true"] circle {
+  fill: var(--site-paper-raised);
+}
+
+.page-turn-route-node[data-selected="true"] text {
+  fill: var(--site-green-dark);
 }
 
 .page-turn-planner dl {
