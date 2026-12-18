@@ -2318,3 +2318,82 @@ fn condensing_label_overrides_reject_repeated_slots() {
     let error = parse_mnx(&document.to_string()).unwrap_err().to_string();
     assert!(error.contains("appears more than once"), "{error}");
 }
+
+// ────── Trevi low-brass regressions ──────
+
+fn condensed_pair_document(
+    first: &[serde_json::Value],
+    second: &[serde_json::Value],
+    explicit_sources: bool,
+) -> crate::model::Score {
+    use serde_json::json;
+    let measures = |all: &[serde_json::Value]| all.to_vec();
+    let globals: Vec<_> = (0..first.len())
+        .map(|index| {
+            if index == 0 {
+                json!({"id":"m0","time":{"count":3,"unit":4}})
+            } else {
+                json!({"id":format!("m{index}")})
+            }
+        })
+        .collect();
+    let mut staves = vec![json!({"type":"staff","sources":[{"part":"a"},{"part":"b"}]})];
+    if explicit_sources {
+        staves.push(json!({"type":"staff","sources":[{"part":"a"}]}));
+        staves.push(json!({"type":"staff","sources":[{"part":"b"}]}));
+    }
+    let document = json!({
+        "mnx":{"version":1},
+        "global":{"measures":globals},
+        "parts":[
+            {"id":"a","measures":measures(first)},
+            {"id":"b","measures":measures(second)}
+        ],
+        "layouts":[{"id":"condensed","content":staves}],
+        "scores":[{"name":"Condensed","layout":"condensed",
+            "pages":[{"systems":[{"measure":"m0","layout":"condensed"}]}]}]
+    });
+    parse_mnx(&document.to_string()).unwrap()
+}
+
+fn note_event(step: &str, octave: i32, alter: i32, base: &str, dots: u32) -> serde_json::Value {
+    serde_json::json!({
+        "type":"event",
+        "duration":{"base":base,"dots":dots},
+        "notes":[{"pitch":{"step":step,"octave":octave,"alter":alter}}]
+    })
+}
+
+fn dynamic_glyphs(dl: &DisplayList) -> Vec<(f64, f64)> {
+    dl.commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawGlyph {
+                x, y, codepoint, ..
+            } if (0xE520..0xE540).contains(codepoint) => Some((*x, *y)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn condensed_and_source_staff_dynamics_keep_their_own_lanes() {
+    use serde_json::json;
+    let measure = |step: &str| {
+        json!({
+            "dynamics":[{"type":"immediate","value":"fff","position":{"fraction":[0,1]}}],
+            "sequences":[{"content":[note_event(step, 4, 0, "half", 1)]}]
+        })
+    };
+    let score = condensed_pair_document(&[measure("C")], &[measure("A")], true);
+    let dl = layout_with_mnx_scores(&score, &default_config(), 0);
+    let glyphs = dynamic_glyphs(&dl);
+    for (index, (x, y)) in glyphs.iter().enumerate() {
+        for (other_x, other_y) in &glyphs[index + 1..] {
+            assert!(
+                (x - other_x).abs() > 0.01 || (y - other_y).abs() > 1.0,
+                "two dynamics are stacked at ({x}, {y}): {glyphs:?}"
+            );
+        }
+    }
+}

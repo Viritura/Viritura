@@ -2,6 +2,22 @@ use super::super::full_score::FlatStaff;
 use crate::render::MeasureBounds;
 use std::collections::HashMap;
 
+/// Whether two staves show different staves of one multi-staff part.
+///
+/// Standard engraving practice: only the staves of a single instrument (a
+/// grand staff) share the lane between them. A condensed staff printed next
+/// to one of its source staves shows the same music twice, so each copy keeps
+/// its own dynamics and markings.
+fn shares_part_staves(left: &FlatStaff, right: &FlatStaff, part_index: Option<usize>) -> bool {
+    left.sources.iter().any(|source| {
+        part_index.is_none_or(|part| source.part_index == part)
+            && right.sources.iter().any(|other| {
+                other.part_index == source.part_index
+                    && !(source.staff_number.is_some() && source.staff_number == other.staff_number)
+            })
+    })
+}
+
 pub(super) fn shared_lane_staff_offsets(
     flat_staves: &[FlatStaff],
     staff_y_offsets: &[f64],
@@ -17,12 +33,19 @@ pub(super) fn shared_lane_staff_offsets(
     if !flat_staves.get(staff_index).is_some_and(belongs_to_part) {
         return Vec::new();
     }
+    let linked = |upper: usize| {
+        shares_part_staves(
+            &flat_staves[upper],
+            &flat_staves[upper + 1],
+            Some(part_index),
+        )
+    };
     let mut first = staff_index;
-    while first > 0 && belongs_to_part(&flat_staves[first - 1]) {
+    while first > 0 && linked(first - 1) {
         first -= 1;
     }
     let mut end = staff_index + 1;
-    while end < flat_staves.len() && belongs_to_part(&flat_staves[end]) {
+    while end < flat_staves.len() && linked(end - 1) {
         end += 1;
     }
     staff_y_offsets[first..end].to_vec()
@@ -35,6 +58,11 @@ pub(super) fn shares_part(left: &FlatStaff, right: &FlatStaff) -> bool {
             .iter()
             .any(|other| other.part_index == source.part_index)
     })
+}
+
+/// Whether adjacent staves share the annotation lane between them.
+pub(super) fn shares_lane(upper: &FlatStaff, lower: &FlatStaff) -> bool {
+    shares_part_staves(upper, lower, None)
 }
 
 pub(super) fn assign_measure_sources(

@@ -402,7 +402,7 @@ pub(super) fn compute_chunked_global_offsets(
     for staff_idx in 1..flat_staves.len() {
         let upper = &flat_staves[staff_idx - 1];
         let lower = &flat_staves[staff_idx];
-        let between = super::staff_sources::shares_part(upper, lower)
+        let between = super::staff_sources::shares_lane(upper, lower)
             && [staff_idx - 1, staff_idx].iter().any(|&index| {
                 let measures: Vec<_> = precomp_layouts
                     .iter()
