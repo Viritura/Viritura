@@ -50,14 +50,14 @@ interface DisplayList {
   };
 }
 
-export interface Box {
+interface Box {
   x: number;
   y: number;
   width: number;
   height: number;
 }
 
-export interface Turn {
+interface Turn {
   /** Index of the page the player turns away from. */
   readonly afterPage: number;
   /** Zero-based global index of the page's last measure. */
