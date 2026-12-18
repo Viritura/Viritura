@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { buildKitSliceMnx, orderedSliceComponents, slicePageWidth } from "../components/DrumKitDialog/drumKitSlice";
-import type { KitComponentEdit } from "../components/DrumKitDialog/types";
+import { buildKitSliceMnx, orderedSliceComponents, slicePageWidth } from "./drumKitSlice";
+import type { KitComponentEdit } from "./types";
 
 // buildKitSliceMnx returns an untyped MNX object (fed to the WASM parser); the
 // assertions probe its runtime shape, so `any` is used deliberately here.

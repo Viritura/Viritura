@@ -11,7 +11,7 @@ import {
   Select,
 } from "@viritura/ui";
 import { Check, Undo2, X } from "lucide-react";
-import { PERCUSSION_PRESETS, getPercussionPreset } from "../../score/percussionPresets";
+import { PERCUSSION_PRESETS, getPercussionPreset } from "./percussionPresets";
 import type { KitComponentEdit, DrumKitTarget } from "./types";
 import { defaultKeyForStaffPosition, freshComponentId, presetToEdits, matchPresetId } from "./drumKitOptions";
 import type { KitViewProps } from "./kitViewTypes";
@@ -34,6 +34,8 @@ export interface DrumKitDialogProps {
   readonly container?: HTMLElement | null;
   /** Render as a permanently open, non-modal workbench without dismissal chrome. */
   readonly embedded?: boolean;
+  /** Optional base URL for the staff's WASM and fonts. */
+  readonly assetBaseUrl?: string;
 }
 
 const PRESET_OPTIONS = [
@@ -52,6 +54,7 @@ export function DrumKitDialog({
   reviewNotice,
   container,
   embedded = false,
+  assetBaseUrl,
 }: DrumKitDialogProps) {
   const [rows, setRows] = useState<KitComponentEdit[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -146,69 +149,70 @@ export function DrumKitDialog({
     onRemove: handleRemove,
     onUpdate: updateRow,
     onPreview,
+    assetBaseUrl,
   };
 
-  return (
-    <Dialog open={open} onClose={onClose} size="xwide" container={container} modal={!embedded}>
-      <DialogHeader title="Percussion Map" subtitle={target?.partName} onClose={embedded ? undefined : onClose} />
-
-      <DialogBody className={styles.body}>
-        <div className={styles.root}>
-          {reviewNotice && (
-            <div className={styles.undoNotice} role="status">
-              <p className={styles.undoText}>{reviewNotice}</p>
-            </div>
-          )}
-
-          {!target ? (
-            <p className={styles.empty}>Select an unpitched percussion part to edit its percussion map.</p>
-          ) : (
-            <>
-              <div className={styles.presetBar}>
-                <span className={styles.presetLabel}>Presets</span>
-                <Select
-                  className={styles.presetSelect}
-                  aria-label="Percussion preset"
-                  fullWidth={false}
-                  value={activePresetId}
-                  onValueChange={handlePresetPick}
-                  options={PRESET_OPTIONS}
-                />
-              </div>
-
-              {undoState ? (
-                <div className={styles.undoNotice} role="status">
-                  <Check size={16} className={styles.undoIcon} aria-hidden />
-                  <p className={styles.undoText}>{undoState.label}</p>
-                  <Button variant="ghost" size="sm" onClick={undoBulkChange}>
-                    <Undo2 size={14} />
-                    Undo
-                  </Button>
-                  <IconButton size="sm" tooltip="Dismiss" onClick={() => setUndoState(null)}>
-                    <X size={14} />
-                  </IconButton>
-                </div>
-              ) : null}
-
-              <KitWorkbench {...viewProps} />
-              {rows.length === 0 && (
-                <p className={styles.empty} role="alert">
-                  Add at least one sound before applying this percussion map.
-                </p>
-              )}
-            </>
-          )}
+  const content = (
+    <div className={embedded ? `${styles.root} ${styles.embedded}` : styles.root}>
+      {reviewNotice && (
+        <div className={styles.undoNotice} role="status">
+          <p className={styles.undoText}>{reviewNotice}</p>
         </div>
-      </DialogBody>
-
-      {!embedded && (
-        <DialogActions>
-          <DialogCancelButton />
-          <DialogPrimaryButton onClick={handleApply} disabled={!target || rows.length === 0}>
-            Apply
-          </DialogPrimaryButton>
-        </DialogActions>
       )}
+
+      {!target ? (
+        <p className={styles.empty}>Select an unpitched percussion part to edit its percussion map.</p>
+      ) : (
+        <>
+          <div className={styles.presetBar}>
+            <span className={styles.presetLabel}>Presets</span>
+            <Select
+              className={styles.presetSelect}
+              aria-label="Percussion preset"
+              fullWidth={false}
+              value={activePresetId}
+              onValueChange={handlePresetPick}
+              options={PRESET_OPTIONS}
+            />
+          </div>
+
+          {undoState ? (
+            <div className={styles.undoNotice} role="status">
+              <Check size={16} className={styles.undoIcon} aria-hidden />
+              <p className={styles.undoText}>{undoState.label}</p>
+              <Button variant="ghost" size="sm" onClick={undoBulkChange}>
+                <Undo2 size={14} />
+                Undo
+              </Button>
+              <IconButton size="sm" tooltip="Dismiss" onClick={() => setUndoState(null)}>
+                <X size={14} />
+              </IconButton>
+            </div>
+          ) : null}
+
+          <KitWorkbench {...viewProps} />
+          {!embedded && rows.length === 0 && (
+            <p className={styles.empty} role="alert">
+              Add at least one sound before applying this percussion map.
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
+
+  if (embedded) return open ? content : null;
+
+  return (
+    <Dialog open={open} onClose={onClose} size="xwide" container={container}>
+      <DialogHeader title="Percussion Map" subtitle={target?.partName} onClose={onClose} />
+      <DialogBody className={styles.body}>{content}</DialogBody>
+      <DialogActions>
+        <DialogCancelButton />
+        <DialogPrimaryButton onClick={handleApply} disabled={!target || rows.length === 0}>
+          Apply
+        </DialogPrimaryButton>
+      </DialogActions>
     </Dialog>
   );
 }

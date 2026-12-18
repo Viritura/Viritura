@@ -7,6 +7,9 @@
  */
 
 import type { PartVirituraExt, Transposition } from "@viritura/core";
+import type { KitComponentDef } from "@viritura/percussion-workbench";
+
+export type { KitComponentDef } from "@viritura/percussion-workbench";
 
 /** Instrument family for grouping and layout brackets. */
 export type InstrumentFamily = "woodwinds" | "brass" | "percussion" | "keyboards" | "strings" | "voices" | "plucked";
@@ -96,22 +99,6 @@ export interface CatalogInstrument {
   /** Optional notehead shape for the synthesised single-drum kit entry.
    *  Defaults to "normal". Use "x" for cymbals/triangle. */
   unpitchedDrumNotehead?: "normal" | "x" | "diamond" | "circleX" | "slash" | "triangleUp" | "triangleDown";
-}
-
-/** Minimal kit-component descriptor used to generate Part.kit + global.sounds. */
-export interface KitComponentDef {
-  /** Stable ID referenced from kit-notes (e.g., "kick", "snare"). */
-  id: string;
-  /** Human-readable name shown in the Kit Inspector. */
-  name: string;
-  /** GM percussion MIDI note number (channel 10, 0-based key 35..81 typical). */
-  midiNumber: number;
-  /** Staff position in half-spaces from center line; +above / -below. */
-  staffPosition: number;
-  /** Optional Viritura notehead-shape vendor extension. */
-  notehead?: "normal" | "x" | "diamond" | "circleX" | "slash" | "triangleUp" | "triangleDown";
-  /** Optional GS drum-kit program used to borrow this hit from another kit. */
-  drumKit?: number;
 }
 
 // ─── Instrument catalog data ───────────────────────────────────────

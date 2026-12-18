@@ -5,7 +5,7 @@ import { useKitSliceContent, useKitSliceCrop, useObservedContentBox, type KitSli
 import { KitSliceScore } from "./KitSliceScore";
 import styles from "./DrumKitStaff.module.css";
 
-export interface KitMappingPreviewProps {
+interface KitMappingPreviewProps {
   readonly rows: readonly KitComponentEdit[];
 }
 

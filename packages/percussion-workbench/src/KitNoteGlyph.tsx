@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import type { NoteheadShape } from "@viritura/core";
-import { StaffLines } from "../StaffLines";
+import { StaffLines } from "./StaffLines";
 import { noteheadGlyph } from "./noteheadGlyphs";
 
 /**

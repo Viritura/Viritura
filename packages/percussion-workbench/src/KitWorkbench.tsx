@@ -16,13 +16,28 @@ import styles from "./KitWorkbench.module.css";
  *  - bottom-right: the inspector for the selected piece (name, notehead,
  *    staff position, sound).
  */
-export function KitWorkbench({ rows, selectedId, onSelect, onAdd, onRemove, onUpdate, onPreview }: KitViewProps) {
+export function KitWorkbench({
+  rows,
+  selectedId,
+  onSelect,
+  onAdd,
+  onRemove,
+  onUpdate,
+  onPreview,
+  assetBaseUrl,
+}: KitViewProps) {
   const selected = useMemo(() => rows.find((r) => r.id === selectedId) ?? null, [rows, selectedId]);
 
   return (
     <div className={styles.root}>
       <div className={styles.staff}>
-        <DrumKitStaff rows={rows} selectedId={selectedId} onAdd={onAdd} onSelect={onSelect} />
+        <DrumKitStaff
+          rows={rows}
+          selectedId={selectedId}
+          onAdd={onAdd}
+          onSelect={onSelect}
+          assetBaseUrl={assetBaseUrl}
+        />
       </div>
 
       <div className={styles.columns}>

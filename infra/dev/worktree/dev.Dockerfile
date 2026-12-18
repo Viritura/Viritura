@@ -44,6 +44,7 @@ COPY packages/monaco-react/package.json ./packages/monaco-react/package.json
 COPY packages/musescore-clipboard/package.json ./packages/musescore-clipboard/package.json
 COPY packages/musicxml/package.json ./packages/musicxml/package.json
 COPY packages/musx-import/package.json ./packages/musx-import/package.json
+COPY packages/percussion-workbench/package.json ./packages/percussion-workbench/package.json
 COPY packages/piano-roll/package.json ./packages/piano-roll/package.json
 COPY packages/playback/package.json ./packages/playback/package.json
 COPY packages/renderer/package.json ./packages/renderer/package.json

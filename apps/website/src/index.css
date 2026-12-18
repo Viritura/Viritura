@@ -2559,128 +2559,16 @@ main {
   margin: 1.75rem 0 2.25rem;
 }
 
-.docs-embed-stage {
-  align-items: center;
+.docs-percussion-example {
   background: var(--site-paper-raised);
   border: 1px solid var(--site-keyline);
-  display: flex;
-  gap: 1rem;
-  min-height: 7rem;
-  overflow: hidden;
-  padding: 1.5rem;
-  position: relative;
-}
-
-.docs-embed-stage--palette {
-  height: min(44rem, calc(100vh - 8rem));
-  min-height: 30rem;
   padding: 1rem;
 }
 
-.docs-percussion-workbench {
-  background: var(--site-paper-raised);
-  border: 1px solid var(--site-keyline);
-  width: min(34rem, 100%);
-}
-
-.docs-percussion-workbench header {
-  align-items: end;
-  border-bottom: 1px solid var(--site-keyline);
-  display: flex;
-  gap: 1rem;
-  justify-content: space-between;
-  padding: 1rem;
-}
-
-.docs-percussion-workbench header div,
-.docs-percussion-workbench label {
-  display: grid;
-  gap: 0.25rem;
-}
-
-.docs-percussion-workbench header span,
-.docs-percussion-workbench label,
-.docs-percussion-list small {
+.docs-percussion-example > [role="status"] {
   color: var(--site-text-muted);
-  font-size: 0.75rem;
-}
-
-.docs-percussion-workbench select {
-  background: var(--site-paper);
-  border: 1px solid var(--site-keyline);
-  border-radius: 3px;
-  color: var(--site-ink);
-  font: inherit;
-  min-width: 12rem;
-  padding: 0.4rem 0.55rem;
-}
-
-.docs-percussion-list {
-  display: grid;
-  padding: 0.5rem;
-}
-
-.docs-percussion-list button {
-  align-items: center;
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--site-keyline);
-  color: var(--site-ink);
-  display: grid;
-  gap: 0.75rem;
-  grid-template-columns: 2rem minmax(0, 1fr) auto;
-  min-height: 3rem;
-  padding: 0.45rem 0.65rem;
-  text-align: left;
-}
-
-.docs-percussion-list button:last-child {
-  border-bottom: 0;
-}
-
-.docs-percussion-list button:hover,
-.docs-percussion-list button.is-selected {
-  background: var(--site-paper);
-}
-
-.docs-percussion-list button.is-selected {
-  box-shadow: inset 3px 0 0 var(--site-green);
-}
-
-.docs-percussion-notehead {
-  font-family: "Viritura Folio", Georgia, serif;
-  font-size: 1.3rem;
-  text-align: center;
-}
-
-.docs-embed-caption {
-  background: var(--site-paper-raised);
-  bottom: 0.8rem;
-  color: var(--site-text-muted);
-  font-size: 0.75rem;
-  margin: 0;
-  padding: 0.3rem 0.5rem;
-  pointer-events: none;
-  position: absolute;
-  right: 1rem;
-  z-index: 3;
-}
-
-.docs-embed-copy {
-  color: var(--site-ink);
-  display: grid;
-  flex: 1;
-  font-family: "Viritura Folio", Georgia, serif;
-  font-size: 1.15rem;
-  font-weight: 700;
-  gap: 0.25rem;
-}
-
-.docs-embed-copy small {
-  color: var(--site-text-muted);
-  font-family: inherit;
-  font-size: 0.75rem;
-  font-weight: 400;
+  font-size: 0.85rem;
+  margin: 0.75rem 0 0;
 }
 
 .docs-embed-loading,
@@ -2693,81 +2581,6 @@ main {
 
 .docs-embed-error {
   color: #8a3026;
-}
-
-.docs-demo-cursor {
-  animation: docs-demo-cursor 2.55s var(--ease-enter) infinite;
-  height: 1.35rem;
-  left: 0;
-  opacity: 0;
-  pointer-events: none;
-  position: absolute;
-  top: 1rem;
-  transform: translate(1rem, 0) rotate(-12deg);
-  width: 1.1rem;
-  z-index: 1;
-}
-
-.docs-demo-cursor span {
-  border-right: 0.55rem solid transparent;
-  border-top: 1.25rem solid var(--site-ink);
-  display: block;
-  filter: drop-shadow(1px 1px 0 var(--site-paper-raised));
-  height: 0;
-  width: 0;
-}
-
-.docs-demo-key {
-  animation: docs-demo-key 2.55s var(--ease-enter) infinite;
-  border: 1px solid var(--site-keyline);
-  border-bottom-width: 2px;
-  border-radius: 3px;
-  bottom: 0.9rem;
-  color: var(--site-text-muted);
-  font-family: "SFMono-Regular", ui-monospace, monospace;
-  font-size: 0.68rem;
-  opacity: 0;
-  padding: 0.25rem 0.45rem;
-  pointer-events: none;
-  position: absolute;
-  right: 1.5rem;
-  transform: translateY(0.35rem);
-}
-
-@keyframes docs-demo-cursor {
-  0%,
-  12% {
-    opacity: 0;
-    transform: translate(1rem, 0) rotate(-12deg);
-  }
-  28%,
-  70% {
-    opacity: 1;
-    transform: translate(calc(100% - 5rem), 2.9rem) rotate(-12deg);
-  }
-  84%,
-  100% {
-    opacity: 0;
-    transform: translate(calc(100% - 5rem), 3.4rem) rotate(-12deg);
-  }
-}
-
-@keyframes docs-demo-key {
-  0%,
-  58% {
-    opacity: 0;
-    transform: translateY(0.35rem);
-  }
-  66%,
-  82% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  90%,
-  100% {
-    opacity: 0;
-    transform: translateY(0.35rem);
-  }
 }
 
 /* On-page table of contents. */

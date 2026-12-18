@@ -16,6 +16,7 @@ import { KitSliceScore } from "./KitSliceScore";
 import styles from "./DrumKitStaff.module.css";
 
 export interface DrumKitStaffProps {
+  readonly assetBaseUrl?: string;
   readonly rows: readonly KitComponentEdit[];
   readonly selectedId: string | null;
   /** Add a new component at the clicked staff position. */
@@ -36,7 +37,7 @@ const CLICK_MOVEMENT_THRESHOLD = 3;
  * the overlay reports the music's content bounds and a separate crop window
  * hides the page margins without shrinking the viewer's own viewport.
  */
-export function DrumKitStaff({ rows, selectedId, onAdd, onSelect }: DrumKitStaffProps) {
+export function DrumKitStaff({ rows, selectedId, onAdd, onSelect, assetBaseUrl }: DrumKitStaffProps) {
   const sliceMnx = useMemo(() => buildKitSliceMnx(rows), [rows]);
   const orderedIds = useMemo(() => orderedSliceComponents(rows).map((c) => c.id), [rows]);
   const pageWidth = useMemo(() => slicePageWidth(rows.length), [rows.length]);
@@ -54,7 +55,7 @@ export function DrumKitStaff({ rows, selectedId, onAdd, onSelect }: DrumKitStaff
   return (
     <div className={styles.wrap}>
       <div className={styles.crop} style={cropStyle}>
-        <KitSliceScore mnx={sliceMnx} pageWidth={pageWidth} style={scoreStyle}>
+        <KitSliceScore mnx={sliceMnx} pageWidth={pageWidth} style={scoreStyle} assetBaseUrl={assetBaseUrl}>
           <StaffInteractionOverlay
             mnx={sliceMnx}
             pageWidth={pageWidth}

@@ -11,11 +11,13 @@ export function KitSliceScore({
   mnx,
   pageWidth,
   style,
+  assetBaseUrl,
   children,
 }: {
   readonly mnx: string | object;
   readonly pageWidth: number;
   readonly style: CSSProperties;
+  readonly assetBaseUrl?: string;
   readonly children: ReactNode;
 }) {
   const scoreStyle: CSSProperties = { width: pageWidth, height: pageWidth * (297 / 210), ...style };
@@ -23,6 +25,7 @@ export function KitSliceScore({
   return (
     <ScoreView
       mnx={mnx}
+      assetBaseUrl={assetBaseUrl}
       pageWidth={pageWidth}
       spatium={SLICE_SPATIUM}
       viewMode="page"

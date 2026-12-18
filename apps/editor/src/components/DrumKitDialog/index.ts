@@ -1,5 +1,3 @@
-export { DrumKitDialog } from "./DrumKitDialog";
+export { DrumKitDialog, KitMappingPreview, NoteheadPalette } from "@viritura/percussion-workbench";
+export type { KitComponentEdit, DrumKitTarget } from "@viritura/percussion-workbench";
 export { DrumKitDialogHost } from "./DrumKitDialogHost";
-export { KitMappingPreview } from "./KitMappingPreview";
-export { NoteheadPalette } from "./NoteheadPalette";
-export type { KitComponentEdit, DrumKitTarget } from "./types";
