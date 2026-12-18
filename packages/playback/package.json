@@ -21,7 +21,7 @@
     "@viritura/renderer": "workspace:*",
     "@viritura/sound-profiles": "workspace:*",
     "@viritura/ui": "workspace:*",
-    "lucide-react": "^1.89.0",
+    "lucide-react": "^1.92.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sonner": "^2.0.8",
@@ -29,7 +29,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "happy-dom": "^21.0.4",
     "spessasynth_core": "^4.4.16",
