@@ -64,6 +64,24 @@ describe("schema-independent MNX parser", () => {
     for (const parse of [parseMnx, parseMnxUnvalidated]) expect(() => parse(raw)).toThrow(/staff|part|position|end/i);
   });
 
+  it("ignores staff changes on a system whose start measure is absent, as layout does", () => {
+    const change = { staff: "s", start: { measure: "m9", position: { fraction: [0, 1] } }, sources: [{ part: "p" }] };
+    const raw = {
+      mnx: { version: 1 },
+      global: { measures: [{ id: "m0", time: { count: 4, unit: 4 } }] },
+      parts: [{ id: "p", measures: [{ sequences: [] }] }],
+      layouts: [{ id: "l", content: [{ type: "staff", id: "s", sources: [{ part: "p" }] }] }],
+      scores: [
+        {
+          name: "Score",
+          layout: "l",
+          pages: [{ systems: [{ measure: "m0" }, { measure: "m9", staffChanges: [change] }] }],
+        },
+      ],
+    };
+    for (const parse of [parseMnx, parseMnxUnvalidated]) expect(() => parse(raw)).not.toThrow();
+  });
+
   it("rejects overlapping changes to the same staff but permits changes to different staves", () => {
     const change = (staff: string, start: number, end: number) => ({
       staff,

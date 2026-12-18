@@ -1839,6 +1839,32 @@ fn test_tier5_organ_layout_render() {
 }
 
 #[test]
+fn systems_starting_at_absent_measures_are_ignored_with_their_staff_changes() {
+    // The official excerpt keeps a second system (with staff changes) at m6,
+    // although the document contains only m1.
+    let json = include_str!("../../../../../mnx/upstream/examples/organ-layout.mnx");
+    let mut trimmed: serde_json::Value = serde_json::from_str(json).unwrap();
+    trimmed["scores"][0]["pages"][0]["systems"]
+        .as_array_mut()
+        .unwrap()
+        .truncate(1);
+    let config = LayoutConfig::default();
+    let render = |score: &Score| layout_with_mnx_scores(score, &config, 0).commands.len();
+
+    let excerpt = crate::parse::parse_mnx_strict(json).expect("strict parse of the excerpt");
+    assert!(crate::validator::is_raw_score(
+        &serde_json::from_str(json).unwrap()
+    ));
+    let reference = parse_mnx(&trimmed.to_string()).unwrap();
+    assert!(render(&excerpt) > 0);
+    assert_eq!(
+        render(&excerpt),
+        render(&reference),
+        "the stray system must not repeat m1"
+    );
+}
+
+#[test]
 fn test_tier5_layout_fallback_no_layouts() {
     // When no layouts/scores defined, should fall back to regular layout
     let json = include_str!("../../../../../mnx/fixtures/notation/parts.mnx");

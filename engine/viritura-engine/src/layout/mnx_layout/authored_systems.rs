@@ -17,12 +17,18 @@ pub(super) fn collect_authored_systems(
     let mut all_systems: Vec<SystemDefinition> = Vec::new();
     let mut forced_page_measures = HashSet::new();
     for page in &score_def.pages {
+        // A system starting at a measure the document lacks holds no music.
+        let mut systems = page
+            .systems
+            .iter()
+            .filter(|system| measure_id_map.contains_key(&system.measure))
+            .peekable();
         if paged && !all_systems.is_empty() {
-            if let Some(system) = page.systems.first() {
+            if let Some(system) = systems.peek() {
                 forced_page_measures.insert(system.measure.clone());
             }
         }
-        all_systems.extend(page.systems.iter().cloned().map(|mut system| {
+        all_systems.extend(systems.cloned().map(|mut system| {
             if system.layout.is_none() {
                 system.layout.clone_from(&page.layout);
             }

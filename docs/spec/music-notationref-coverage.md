@@ -97,10 +97,6 @@ or round-trip support unless a row note says so.
 - Viritura's strongest MNX-pipeline coverage is conventional pitched notation,
   rhythms/rests, common signatures/barlines, voices, repeats, and explicit
   system/page layout. Native MNX tablature now supports a paired notation/TAB staff; bends, techniques, and standalone TAB remain unsupported.
-- The official MNX v66 Organ layout example remains available in the
-  playground. Its second system starts at `m6`, but the document encodes only
-  `m1`. Viritura reports the missing measure instead of drawing an incomplete
-  score. Staff changes render when their referenced measures are present.
 - Viritura's MusicXML/MXL importer supports core notation outright and additional
   concepts partially. Many partial rows require `includeVendorExtensions`,
   which is off by default.
