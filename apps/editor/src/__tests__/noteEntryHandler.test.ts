@@ -8,8 +8,10 @@ import {
   observeNoteInputCursor,
   stepPastHeldChord,
 } from "../keyboard/noteEntryHandler";
-import { moveNoteInputCursor } from "../keyboard/noteInputHandlers";
+import { handleNoteInputKey, moveNoteInputCursor } from "../keyboard/noteInputHandlers";
 import type { KeyboardHandlerContext } from "../keyboard/types";
+
+const backspace = () => ({ key: "Backspace", preventDefault: () => {} }) as KeyboardEvent;
 
 function makeScore(): Score {
   return {
@@ -443,6 +445,51 @@ describe("handleNoteEntry", () => {
     h.input.chordLock = true;
     adoptJustEnteredChord(h.context);
     expect(h.input.cursorPosition.beatPosition).toBe(1);
+  });
+
+  it("removes the last stacked pitch with Backspace in chord mode and keeps the cursor held", () => {
+    const h = chordModeHarness();
+    handleNoteEntry("C", true, h.context);
+    handleNoteEntry("E", true, h.context);
+    handleNoteEntry("G", true, h.context);
+
+    handleNoteInputKey(backspace(), h.context);
+    expect(h.chord(0)).toEqual(["C5", "E5"]);
+    handleNoteInputKey(backspace(), h.context);
+    handleNoteInputKey(backspace(), h.context);
+    expect(h.score.parts[0]!.measures[0]!.sequences[0]!.content[0]).toMatchObject({ rest: {} });
+    expect(h.input.cursorPosition.beatPosition).toBe(0);
+  });
+
+  it("returns to the previous chord with the left arrow in chord mode", () => {
+    const h = chordModeHarness();
+    handleNoteEntry("C", true, h.context);
+    moveNoteInputCursor("right", h.context);
+    h.input.currentDuration = "eighth";
+    moveNoteInputCursor("left", h.context);
+    expect(h.input.cursorPosition.beatPosition).toBe(0);
+
+    handleNoteEntry("E", true, h.context);
+    expect(h.chord(0)).toEqual(["C5", "E5"]);
+  });
+
+  it("places the Backspace cursor from the edited score before the store normalizes rests", () => {
+    const h = chordModeHarness();
+    h.input.chordLock = false;
+    handleNoteEntry("C", false, h.context);
+    handleNoteEntry("D", false, h.context);
+    h.context.updateScore = (next: Score) => {
+      // The document store pads the bar with rests in place.
+      next.parts[0]!.measures[0]!.sequences[0]!.content.push({
+        type: "event",
+        duration: { base: "half", dots: 1 },
+        rest: {},
+      });
+      h.score = next;
+    };
+
+    handleNoteInputKey(backspace(), h.context);
+    expect(h.input.cursorPosition).toMatchObject({ measureIndex: 0, beatPosition: 1 });
   });
 
   it("adds Shift+letter pitches to the note just entered without chord mode", () => {

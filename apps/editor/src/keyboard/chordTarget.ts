@@ -69,7 +69,7 @@ function findChordTargetLoc(
 /** The pitched top-level event starting exactly at the cursor, if any. */
 export function findNoteAtCursorLoc(
   currentScore: Score,
-  entryCtx: EntryContext,
+  entryCtx: Pick<EntryContext, "partIndex" | "lane">,
   cursorMeasureIdx: number,
   cursorBeat: number,
 ): ChordTargetLoc | null {

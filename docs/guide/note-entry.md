@@ -92,9 +92,10 @@ To stack notes into a chord:
   before or after the chord's first note: if you just entered a note, `Q` moves
   the cursor back onto it so you can keep stacking; otherwise the next letter
   starts a new chord at the cursor. Press `Space` or `→` to move on to the next
-  chord. Press `Q` again to leave chord mode; the cursor moves past the chord
-  you were building. From normal mode, `Q` jumps straight into note input with
-  chord mode on.
+  chord, `←` to return to the previous chord, or `Backspace` to remove the last
+  pitch you stacked. Press `Q` again to leave chord mode; the cursor moves past
+  the chord you were building. From normal mode, `Q` jumps straight into note
+  input with chord mode on.
 
 ## Rests
 
