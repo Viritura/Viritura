@@ -69,6 +69,7 @@ describe("chord lane presentation", () => {
       ["102", 75],
     ]);
     expect(ctx.stroke).toHaveBeenCalledTimes(4);
+    expect(ctx.roundRect).toHaveBeenCalledWith(20, 0, 70, expect.any(Number), 8);
   });
 
   it("uses the shared gray tint for hidden harmony, including its drag preview", () => {

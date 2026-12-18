@@ -87,15 +87,16 @@ export function paintChordLane(ctx: CanvasRenderingContext2D, args: PaintLaneArg
   const first = system.measures[0];
   const last = system.measures[system.measures.length - 1];
   if (!first || !last) return;
-  const left = first.x - 96;
+  // The lane surface starts at clipLeft, so the background must not bleed past it.
+  const left = Math.max(first.x - 96, clipLeft ?? -Infinity);
   ctx.fillStyle = background;
   ctx.beginPath();
-  ctx.roundRect(left, railY, last.x + last.width - left, LANE_HEIGHT, 8);
+  ctx.roundRect(left, railY, Math.max(0, last.x + last.width - left), LANE_HEIGHT, 8);
   ctx.fill();
   if (drawHeader) {
     ctx.fillStyle = ink;
     ctx.font = "12px sans-serif";
-    ctx.fillText("CHORDS", left + 12, railY + 29);
+    ctx.fillText("CHORDS", first.x - 84, railY + 29);
   }
   ctx.save();
   if (clipLeft !== undefined) {
