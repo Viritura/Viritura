@@ -811,7 +811,13 @@ import { changeDuration } from "./changeDurationCommand";
 // ═══════════════════════════════════════════
 // Chord/grace/backspace (extracted to chordGraceCommands.ts)
 // ═══════════════════════════════════════════
-export { addPitchToChord, findLastNoteEvent, addGraceNote, backspaceInNoteInput } from "./chordGraceCommands";
+export {
+  addPitchToChord,
+  findLastNoteEvent,
+  addGraceNote,
+  backspaceInNoteInput,
+  removeLastChordPitch,
+} from "./chordGraceCommands";
 
 // ═══════════════════════════════════════════
 // Helper: merge adjacent rests

@@ -63,6 +63,12 @@ importers:
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
+      ajv-formats:
+        specifier: ^3.0.1
+        version: 3.0.1(ajv@8.20.0)
       autoprefixer:
         specifier: ^10.7.1
         version: 10.7.1(postcss@8.5.34)

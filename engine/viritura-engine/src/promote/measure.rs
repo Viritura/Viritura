@@ -341,6 +341,21 @@ pub(crate) fn promote_part_measure(
             )));
         }
     }
+    let condensing_labels: Option<Vec<crate::model::CondensingLabelOverride>> = original_json
+        .pointer("/_x/viritura/condensingLabels")
+        .map(|labels| serde_json::from_value(labels.clone()))
+        .transpose()
+        .map_err(|error| PromoteError::InvalidCondensingLabels(error.to_string()))?;
+    let mut label_slots = Vec::new();
+    for label in condensing_labels.iter().flatten() {
+        if label_slots.contains(&label.slot) {
+            return Err(PromoteError::InvalidCondensingLabels(format!(
+                "slot '{}' appears more than once in a part measure",
+                label.slot.as_str()
+            )));
+        }
+        label_slots.push(label.slot);
+    }
 
     Ok(ModelPartMeasure {
         clefs,
@@ -361,6 +376,7 @@ pub(crate) fn promote_part_measure(
         grouping_display_overrides: vendor.grouping_display_overrides,
         staff_meters: vendor.staff_meters,
         instrument_changes,
+        condensing_labels,
     })
 }
 

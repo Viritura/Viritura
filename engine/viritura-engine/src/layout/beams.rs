@@ -5,6 +5,7 @@ use super::{element_id, types};
 mod continuation;
 mod cross_barline;
 mod drawing;
+mod grace_clearance;
 mod grouping;
 mod quantized_positions;
 mod render;

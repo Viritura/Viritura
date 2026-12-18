@@ -153,9 +153,11 @@ fn test_multivoice_rests_clear_opposing_ink_in_voice_order() {
                             inward_y - bounds.y - bounds.height
                         };
                         inward_collides |= inward_gap < 0.35 * config.sp - 0.01;
-                        assert!(gap >= 0.35 * config.sp - 0.01,
+                        assert!(
+                            gap >= 0.35 * config.sp - 0.01,
                             "upper={upper_rest}, octave={octave}, beamed={beamed}, useBeams={use_beams}, condensed={condensed}: \
-                             gap={gap}, rest={rest:?}, music={bounds:?}");
+                             gap={gap}, rest={rest:?}, music={bounds:?}"
+                        );
                     }
                     assert!(
                         overlaps > 0,
@@ -174,9 +176,11 @@ fn test_multivoice_rests_clear_opposing_ink_in_voice_order() {
                     let (_, glyph_y, _, _) =
                         smufl::glyph_bbox(smufl::rest_glyph(&crate::model::NoteValueBase::Eighth));
                     let default_top = staff_y + (2.0 + glyph_y) * config.sp;
-                    assert!((rest.y - default_top).abs() < 0.01 || inward_collides,
+                    assert!(
+                        (rest.y - default_top).abs() < 0.01 || inward_collides,
                         "rest should not move farther than required: upper={upper_rest}, \
-                         octave={octave}, beamed={beamed}, useBeams={use_beams}, condensed={condensed}");
+                         octave={octave}, beamed={beamed}, useBeams={use_beams}, condensed={condensed}"
+                    );
                     let shape = display
                         .element_shapes
                         .iter()
@@ -349,6 +353,117 @@ fn test_voice_collision_offset_unison() {
         ml.voice_layouts[1].events_vec()[0].shared_noteheads[0],
         "Unison note should be marked as shared"
     );
+}
+
+#[test]
+fn test_voice_collision_dotted_unison_places_dot_note_right_and_shares_accidental() {
+    use serde_json::json;
+
+    for (plain_dots, dotted_dots) in [(0, 1), (1, 0)] {
+        let score_json = json!({
+            "mnx": { "version": 1 },
+            "global": { "measures": [{ "time": { "count": 4, "unit": 4 } }] },
+            "parts": [{ "measures": [{
+                "sequences": [
+                    { "content": [{
+                        "id": "plain",
+                        "duration": { "base": "quarter", "dots": plain_dots },
+                        "notes": [{
+                            "pitch": { "step": "C", "octave": 4, "alter": 1 },
+                            "accidentalDisplay": { "show": true }
+                        }]
+                    }]},
+                    { "content": [{
+                        "id": "dotted",
+                        "duration": { "base": "quarter", "dots": dotted_dots },
+                        "notes": [{
+                            "pitch": { "step": "C", "octave": 4, "alter": 1 },
+                            "accidentalDisplay": { "show": true }
+                        }]
+                    }]}
+                ]
+            }]}]
+        });
+        let score = parse_mnx(&score_json.to_string()).unwrap();
+        let config = LayoutConfig::default();
+        let resolved = resolve_measures(&score, 0);
+        let measure = layout_measure(&resolved[0], config.sp, 0.0, &config, None, &[], 1.0);
+        let right_voice = if dotted_dots > plain_dots { 1 } else { 0 };
+        assert!(
+            measure.voice_layouts[right_voice]
+                .events
+                .shared_accidentals(0)[0],
+            "right-hand unison accidental should be suppressed"
+        );
+        let measured_dotted_x = measure.voice_layouts[right_voice].events.x(0);
+        let measured_plain_x = measure.voice_layouts[1 - right_voice].events.x(0);
+        assert!(
+            measured_dotted_x > measured_plain_x,
+            "dotted note event should be shifted right: {measured_dotted_x} <= {measured_plain_x}"
+        );
+        let dl = layout_score(&score, 0, &config);
+        let noteheads: Vec<_> = dl
+            .commands
+            .iter()
+            .zip(&dl.element_ids)
+            .filter_map(|(command, id)| {
+                if !is_notehead_glyph(command) {
+                    return None;
+                }
+                let event_id = id.as_deref()?;
+                let x = match command {
+                    RenderCommand::DrawGlyph { x, .. } => *x,
+                    _ => return None,
+                };
+                Some((event_id, x))
+            })
+            .collect();
+        let dots = dl
+            .commands
+            .iter()
+            .filter(|command| {
+                matches!(
+                    command,
+                    RenderCommand::DrawGlyph { codepoint, .. }
+                        if *codepoint == smufl::AUGMENTATION_DOT
+                )
+            })
+            .count();
+        let accidentals = dl
+            .commands
+            .iter()
+            .filter(|command| {
+                matches!(
+                    command,
+                    RenderCommand::DrawGlyph { codepoint, .. }
+                        if (0xE260..=0xE26D).contains(codepoint)
+                )
+            })
+            .count();
+
+        assert_eq!(noteheads.len(), 2);
+        assert_eq!(dots, 1);
+        assert_eq!(accidentals, 1);
+        let (right_event_id, left_event_id) = if dotted_dots > plain_dots {
+            ("/dotted/n0", "/plain/n0")
+        } else {
+            ("/plain/n0", "/dotted/n0")
+        };
+        let right_x = noteheads
+            .iter()
+            .find(|(id, _)| id.ends_with(right_event_id))
+            .map(|(_, x)| x)
+            .expect("right-hand unison notehead");
+        let left_x = noteheads
+            .iter()
+            .find(|(id, _)| id.ends_with(left_event_id))
+            .map(|(_, x)| x)
+            .expect("left-hand unison notehead");
+        assert!(
+            right_x > left_x,
+            "more-dotted unison must be in the right-hand column: right={right_x}, left={left_x}, noteheads={noteheads:?}"
+        );
+    }
 }
 
 #[test]

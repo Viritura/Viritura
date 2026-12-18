@@ -37,6 +37,52 @@ fn expression_bbox(dl: &DisplayList) -> &BoundingBox {
 }
 
 #[test]
+fn imported_staff_text_uses_its_source_selection_address() {
+    let mut doc = document(json!({}), "above");
+    doc["parts"][0]["staves"] = json!(2);
+    let measure = &mut doc["parts"][0]["measures"][0];
+    measure["sequences"][0]["staff"] = json!(1);
+    measure["text"][0]["staff"] = json!(1);
+    measure["sequences"].as_array_mut().unwrap().push(json!({
+        "staff": 2, "content": [{
+            "duration": { "base": "whole" }, "notes": [{ "pitch": { "step": "C", "octave": 4 } }]
+        }]
+    }));
+    measure["text"].as_array_mut().unwrap().push(json!({
+        "type": "expression", "id": "m1.textExp58.inci4", "staff": 2,
+        "placement": "between", "text": [{ "text": "Distant bells" }],
+        "position": { "fraction": [0, 1] }
+    }));
+    doc["layouts"] = json!([{ "id": "L", "content": [
+        { "type": "staff", "sources": [{ "part": "P1", "staff": 1 }] },
+        { "type": "staff", "sources": [{ "part": "P1", "staff": 2 }] }
+    ] }]);
+    doc["scores"] = json!([{ "name": "Score", "layout": "L" }]);
+    let score = parse_mnx(&doc.to_string()).unwrap();
+
+    for page_width in [None, Some(800.0)] {
+        let dl = layout_with_mnx_scores(
+            &score,
+            &LayoutConfig {
+                page_width,
+                ..LayoutConfig::default()
+            },
+            0,
+        );
+        let text_id = dl
+            .commands
+            .iter()
+            .zip(&dl.element_ids)
+            .find(|(cmd, _)| matches!(cmd, RenderCommand::DrawText { text, .. } if text == "Distant bells"))
+            .and_then(|(_, id)| id.as_deref());
+        assert_eq!(text_id, Some("p0/m0/expr1"));
+        assert!(dl.element_bboxes.iter().any(|entry| {
+            entry.element_id == "p0/m0/expr1" && entry.bbox.width > 0.0 && entry.bbox.height > 0.0
+        }));
+    }
+}
+
+#[test]
 fn staff_frames_wrap_and_keep_full_bounds_in_paged_and_horizon_views() {
     for page_width in [None, Some(800.0)] {
         for placement in ["above", "below"] {

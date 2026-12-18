@@ -23,6 +23,7 @@ import type {
   Transposition,
 } from "@viritura/core";
 import { isStaffMeterReset } from "@viritura/core";
+import { copyCondensingLabelOverrides } from "./condensingLabels";
 
 type Obj = Record<string, unknown>;
 
@@ -283,6 +284,9 @@ function collectPartMeasureVendorExt(pm: PartMeasure): Obj {
   }
   if (pm.instrumentChanges && pm.instrumentChanges.length > 0) {
     ext["instrumentChanges"] = pm.instrumentChanges.map(serializeInstrumentChange);
+  }
+  if (pm.condensingLabels && pm.condensingLabels.length > 0) {
+    ext["condensingLabels"] = copyCondensingLabelOverrides(pm.condensingLabels);
   }
   return ext;
 }

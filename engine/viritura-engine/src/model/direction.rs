@@ -272,6 +272,10 @@ pub struct DynamicGroup {
     /// Source part index for selectable condensed directions (internal only).
     #[serde(skip)]
     pub source_part_index: Option<usize>,
+    /// Set by the staff split when another staff's between-staff dynamic shares
+    /// this group's gap at the same position (internal only).
+    #[serde(skip)]
+    pub shares_between_gap: bool,
     /// Manual [dx, dy] offset in spatia (sp); +x right, +y up. Viritura extension.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub manual_offset: Option<[f64; 2]>,

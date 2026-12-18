@@ -108,7 +108,14 @@ pub(super) fn resolve_explicit_systems_and_layouts(
             .unwrap_or(score.global.measures.len())
             .max(start);
         let layout_id = system.layout.as_deref().or(score_def.layout.as_deref());
-        let base = resolve_layout(layout_id, score, part_id_map, layout_map, start..end);
+        let base = resolve_layout(
+            layout_id,
+            score,
+            part_id_map,
+            layout_map,
+            start..end,
+            score_def.use_written.unwrap_or(false),
+        );
         let changes = super::staff_changes::resolve_changes(
             score,
             system,
@@ -146,10 +153,13 @@ fn resolve_layout(
     part_id_map: &HashMap<String, usize>,
     layout_map: &HashMap<String, &LayoutDefinition>,
     measures: std::ops::Range<usize>,
+    use_written: bool,
 ) -> StaffGroupLayout {
     layout_id.and_then(|id| layout_map.get(id)).map_or_else(
         || default_flat_staves(score),
-        |layout| flatten_layout_for_measures(&layout.content, part_id_map, score, measures),
+        |layout| {
+            flatten_layout_for_measures(&layout.content, part_id_map, score, measures, use_written)
+        },
     )
 }
 

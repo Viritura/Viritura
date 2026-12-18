@@ -22,7 +22,7 @@ Commit generated source artifacts when their source changes, but do not edit the
 artifacts themselves.
 
 - `packages/format/schemas/mnx-schema.json` is vendored from W3C MNX. Update it
-  with `pnpm mnx:schema:sync`, which records provenance and regenerates bindings.
+  with `pnpm mnx:sync --ref <commit>`, which records provenance and regenerates bindings.
   Do not hand-edit it or `mnx-schema-source.json`.
 - `packages/format/schemas/viritura-extensions.json` is Viritura's hand-authored
   schema. After changing it, run

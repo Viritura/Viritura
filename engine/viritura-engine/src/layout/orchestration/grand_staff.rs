@@ -309,6 +309,7 @@ pub(in crate::layout) fn render_grand_staff_system_staves(
             config,
             part_index,
             staff_cmd_start,
+            staff_shape_start,
             slur_geom_start,
             Some(staff_y_offsets),
             None,

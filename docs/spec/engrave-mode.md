@@ -187,6 +187,10 @@ using the bundled face's actual bounds, including bold and italic variants.
 Automatic primary beams may join adjacent tuplets and ordinary notes within a
 beat; secondary beams still separate at tuplet boundaries. Beat boundaries and
 explicit beam choices remain authoritative.
+When grace notes sit between beamed notes, the whole beam moves away from the
+noteheads in quarter-space steps until it clears the grace noteheads, stems,
+flags, slashes, accidentals, and grace beams by at least a quarter space. The
+grace notes keep their positions.
 Automatic tuplet brackets are hidden only when one primary beam group matches
 the complete tuplet. Internal short rests may lie under that beam; endpoint
 rests, unbeamed or partially beamed groups, larger shared beams, and linked
@@ -198,6 +202,8 @@ See the [LilyPond bracket-visibility guidance](https://lilypond.org/doc/v2.25/Do
 and [MuseScore tuplet styles](https://handbook.musescore.org/notation/rhythm-meter-and-measures/tuplets#brackets).
 Tuplet placement controls the bracket and number independently of the notes'
 stem directions; selecting a tuplet and pressing `F` flips its placement.
+Brackets and numbers move together away from the staff to clear the ink of
+overlapping accidentals. Their horizontal positions stay fixed.
 
 Glissando labels follow the angle of straight or wavy lines, including descending
 connections. Their lettering stays upright and its descenders clear the line's
@@ -217,7 +223,10 @@ separate export concern and is not guaranteed to match installed Arial.
 
 Automatic tempo placement keeps the marking's left edge inside its source bar
 and limits horizontal displacement from its beat anchor to two thirds of that
-bar's width, including subsequent collision dodges. Automatic part casting
+bar's width, including subsequent collision dodges. At a system opening, a
+downbeat tempo rises above notes and their attached markings rather than
+sliding left over the clef and signatures. A multimeasure-rest count alone
+can still trigger that leftward dodge. Automatic part casting
 breaks before a tempo-bearing bar when the remaining line cannot accommodate
 the marking, then recasts the following music rather than stranding the bar on
 an extra line. Page-turn pagination is updated for the resulting systems.

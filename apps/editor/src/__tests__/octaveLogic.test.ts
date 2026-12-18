@@ -131,9 +131,14 @@ describe("defaultPitchForClef", () => {
     expect(p).toEqual({ step: "D", octave: 3 });
   });
 
-  it("returns B3 for alto (C) clef", () => {
+  it("returns C4 for alto (C) clef", () => {
     const p = defaultPitchForClef({ sign: "C", staffPosition: 0 });
-    expect(p).toEqual({ step: "B", octave: 3 });
+    expect(p).toEqual({ step: "C", octave: 4 });
+  });
+
+  it("uses the clef line placement for tenor clef", () => {
+    const p = defaultPitchForClef({ sign: "C", staffPosition: 2 });
+    expect(p).toEqual({ step: "A", octave: 3 });
   });
 
   it("defaults to treble range for unknown clef signs", () => {
@@ -173,9 +178,9 @@ describe("defaultPitchForClef", () => {
     expect(defaultPitchForClef(clef)).toEqual({ step: "D", octave: 2 });
   });
 
-  it("alto 8va (octave=1) returns B4", () => {
+  it("alto 8va (octave=1) returns C5", () => {
     const clef: Clef = { sign: "C", staffPosition: 0, octave: 1 };
-    expect(defaultPitchForClef(clef)).toEqual({ step: "B", octave: 4 });
+    expect(defaultPitchForClef(clef)).toEqual({ step: "C", octave: 5 });
   });
 
   // ── Octave clef clamping ──

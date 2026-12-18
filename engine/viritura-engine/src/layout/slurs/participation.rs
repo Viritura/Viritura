@@ -1,6 +1,7 @@
 use super::super::config::LayoutConfig;
 use super::super::types::MeasureLayout;
 use super::{endpoint_articulation_relation, EndpointArticulationRelation};
+use crate::layout::grace::GRACE_SCALE;
 use std::collections::HashMap;
 use std::ops::{Deref, DerefMut};
 
@@ -387,12 +388,9 @@ pub(super) fn build_slur_event_obstacle_maps(
                 // Grace notes attached to this event are addressable slur
                 // endpoints too. They live in `grace_notes(ei)` (separate from
                 // the main events vector), so register each in the same maps
-                // with grace magnification (0.65) and the parent event's staff.
-                // No obstacles are emitted for grace notes — they sit small and
-                // immediately left of their principal, so they don't meaningfully
-                // block a neighbouring slur's contour.
-                let grace_mag = 0.65;
-                let grace_nh_w = notehead_w * grace_mag;
+                // with the parent event's staff. They contribute ink for
+                // clearance without changing a principal-note phrase's contour.
+                let grace_nh_w = notehead_w * GRACE_SCALE;
                 for gn in vl.events.grace_notes(ei) {
                     for (i, note) in gn.event.notes().iter().enumerate() {
                         if let Some(ref note_id) = note.id {
@@ -401,18 +399,27 @@ pub(super) fn build_slur_event_obstacle_maps(
                             }
                         }
                     }
-                    let gn_y_top = gn
-                        .note_positions
-                        .iter()
-                        .cloned()
-                        .min_by(|a, b| a.total_cmp(b))
-                        .unwrap_or(4.0);
-                    let gn_y_bottom = gn
-                        .note_positions
-                        .iter()
-                        .cloned()
-                        .max_by(|a, b| a.total_cmp(b))
-                        .unwrap_or(4.0);
+                    let has_notehead = !gn.note_positions.is_empty();
+                    let (gn_y_top, gn_y_bottom) = if has_notehead {
+                        gn.staff_position_span()
+                    } else {
+                        (4.0, 4.0)
+                    };
+                    if has_notehead {
+                        let top = eff_staff_y + gn_y_top * sp * 0.5 - nh_h * GRACE_SCALE;
+                        let bottom = eff_staff_y + gn_y_bottom * sp * 0.5 + nh_h * GRACE_SCALE;
+                        all_obstacles.push(SlurObstacle {
+                            event_id: gn.id.clone(),
+                            voice_idx: 0,
+                            x: gn.x + grace_nh_w * 0.5,
+                            y_top: top,
+                            y_bottom: bottom,
+                            notehead_y_top: Some(top),
+                            notehead_y_bottom: Some(bottom),
+                            is_tie: false,
+                            is_articulation: false,
+                        });
+                    }
                     if let Some(ref id) = gn.id {
                         let outgoing_tie =
                             gn.event.notes().iter().any(|note| {
@@ -433,7 +440,7 @@ pub(super) fn build_slur_event_obstacle_maps(
                                     voice_idx_1based,
                                     ev_num_voices,
                                     0,
-                                    grace_mag,
+                                    GRACE_SCALE,
                                     outgoing_tie,
                                     beamed_event_ids.contains(id),
                                     endpoint_articulation_relation(gn.event.markings.as_ref()),

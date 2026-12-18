@@ -93,9 +93,9 @@ export interface NoteInputState {
   slurActive: boolean;
   /** Event ID where the current slur starts (null = no pending slur) */
   slurStartEventId: string | null;
-  /** Chord-mode lock: when on, A-G adds to the current chord instead of advancing the cursor (standard Q mode). */
+  /** Chord-mode lock (Q): A-G stack onto the chord at the cursor, which holds until Space/Right advances. */
   chordLock: boolean;
-  /** Last entered pitch for octave memory (null = use default) */
+  /** Most recently entered pitch cached for note-input state. */
   lastPitch: Pitch | null;
   /** Current input cursor position (null when not in note input mode) */
   cursorPosition: CursorPosition | null;

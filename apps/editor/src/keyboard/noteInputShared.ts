@@ -6,10 +6,12 @@
  */
 
 import { markPerformance } from "@viritura/renderer";
-import type { Score, Pitch, Clef, AccidentalType } from "@viritura/core";
-import { clefLineFromBottom, clefReferencePitch, diatonicPosition } from "@viritura/core";
+import type { Score, Pitch, Clef, AccidentalType, PositionedClef } from "@viritura/core";
+import { clefLineFromBottom, clefReferencePitch, diatonicPosition, isRest, walkSequenceEvents } from "@viritura/core";
 import type { KeyboardHandlerContext } from "./types";
-import { resolveVoiceTarget, type LaneRef } from "../voiceLanes";
+import { sequenceContentBoundary } from "../app/timedAnnotationPosition";
+import { sequenceAt, resolveVoiceTarget, type LaneRef } from "../voiceLanes";
+import { defaultPitchForClef } from "../input/octaveLogic";
 
 const OPTIMISTIC_NOTE_INPUT_EVENT = "viritura:optimistic-note-input";
 
@@ -53,28 +55,111 @@ export function resolveActiveClefForStaff(
   partIndex: number,
   staffIndex: number,
   measureIndex: number,
+  beatPosition = Number.POSITIVE_INFINITY,
 ): Clef {
   return resolveClefForStaff(
     score,
     partIndex,
     normalizePartLocalStaffIndex(score, partIndex, staffIndex),
     measureIndex,
+    beatPosition,
   );
 }
 
-export function resolveClefForStaff(score: Score, partIndex: number, staffIndex: number, measureIndex: number): Clef {
+function clefPositionInBeats(clef: PositionedClef): number {
+  const [numerator, denominator] = clef.position?.fraction ?? [0, 1];
+  return denominator > 0 ? (numerator / denominator) * 4 : 0;
+}
+
+function latestStaffClef(
+  clefs: readonly PositionedClef[] | undefined,
+  staffNumber: number,
+  beatPosition: number,
+): { clef: Clef; beat: number; isStaffSpecific: boolean } | null {
+  let latest: { clef: Clef; beat: number; isStaffSpecific: boolean } | null = null;
+  for (const positionedClef of clefs ?? []) {
+    if (positionedClef.staff != null && positionedClef.staff !== staffNumber) continue;
+    const beat = clefPositionInBeats(positionedClef);
+    if (beat > beatPosition + 1e-9) continue;
+    const isStaffSpecific = positionedClef.staff === staffNumber;
+    if (
+      !latest ||
+      beat > latest.beat + 1e-9 ||
+      (Math.abs(beat - latest.beat) <= 1e-9 && isStaffSpecific && !latest.isStaffSpecific)
+    ) {
+      latest = { clef: positionedClef.clef, beat, isStaffSpecific };
+    }
+  }
+  return latest;
+}
+
+export function resolveClefForStaff(
+  score: Score,
+  partIndex: number,
+  staffIndex: number,
+  measureIndex: number,
+  beatPosition = Number.POSITIVE_INFINITY,
+): Clef {
   const staffNumber = staffIndex + 1;
   const defaultClef: Clef = staffNumber >= 2 ? { sign: "F", staffPosition: 2 } : { sign: "G", staffPosition: -2 };
   const part = score.parts[partIndex];
   if (!part) return defaultClef;
   for (let m = measureIndex; m >= 0; m--) {
     const meas = part.measures[m];
-    if (meas?.clefs && meas.clefs.length > 0) {
-      const staffClef = meas.clefs.find((c) => c.staff === staffNumber || c.staff == null);
-      if (staffClef) return staffClef.clef;
-    }
+    const latest = latestStaffClef(
+      meas?.clefs,
+      staffNumber,
+      m === measureIndex ? beatPosition : Number.POSITIVE_INFINITY,
+    );
+    if (latest) return latest.clef;
   }
   return defaultClef;
+}
+
+/**
+ * Choose the nearest previous pitch on the destination staff and voice.
+ * Clef changes reset the search; an empty region starts from the clef's
+ * middle-line pitch instead of inheriting octave memory from another staff.
+ */
+export function resolveStaffPitchAnchor(
+  score: Score,
+  partIndex: number,
+  staffIndex: number,
+  measureIndex: number,
+  beatPosition: number,
+  lane: LaneRef,
+  ottavaShift = 0,
+): Pitch {
+  const staffNumber = staffIndex + 1;
+  const clef = resolveActiveClefForStaff(score, partIndex, staffIndex, measureIndex, beatPosition);
+  const part = score.parts[partIndex];
+
+  for (let m = Math.min(measureIndex, (part?.measures.length ?? 0) - 1); m >= 0; m--) {
+    const measure = part?.measures[m];
+    const upperBeat = m === measureIndex ? beatPosition : Number.POSITIVE_INFINITY;
+    const clefChange = latestStaffClef(measure?.clefs, staffNumber, upperBeat);
+    const sequence = sequenceAt(score, partIndex, m, { ...lane, staff: staffNumber });
+    const content = sequence?.content ?? [];
+    let nearest: { pitch: Pitch; beat: number } | null = null;
+
+    for (const { event, path } of walkSequenceEvents(content)) {
+      if (isRest(event) || !event.notes?.length) continue;
+      const eventBeat = sequenceContentBoundary(content, path);
+      if (eventBeat >= upperBeat - 1e-9 || (clefChange && eventBeat < clefChange.beat - 1e-9)) continue;
+      if (!nearest || eventBeat > nearest.beat) {
+        const lowest = event.notes.reduce(
+          (current, note) => (diatonicPosition(note.pitch) < diatonicPosition(current) ? note.pitch : current),
+          event.notes[0]!.pitch,
+        );
+        nearest = { pitch: lowest, beat: eventBeat };
+      }
+    }
+
+    if (nearest) return nearest.pitch;
+    if (clefChange) break;
+  }
+
+  return defaultPitchForClef(clef, ottavaShift);
 }
 
 /**

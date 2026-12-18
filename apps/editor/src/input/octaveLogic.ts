@@ -1,5 +1,5 @@
 import type { Pitch } from "@viritura/core";
-import { diatonicPosition } from "@viritura/core";
+import { clefLineFromBottom, clefReferencePitch, diatonicPosition, pitchFromDiatonic } from "@viritura/core";
 import type { Step, Octave } from "@viritura/core";
 import type { Clef } from "@viritura/core";
 
@@ -70,29 +70,21 @@ export function closestOctave(newStep: Step, prevPitch: Pitch): Octave {
 export const DEFAULT_OCTAVE: Octave = 5;
 
 /**
- * Return a sensible center-of-staff default pitch for a given clef.
- * Used when switching staves so octave memory resets to the new staff's range.
+ * Return the pitch on the middle staff line for a given clef.
  *
  * Accounts for:
  * - Clef sign (G/F/C) → determines base pitch
  * - Clef octave transposition (e.g., treble 8vb → shifts down 1 octave)
  * - Optional ottava shift at cursor (e.g., under 8va → shifts up 1 octave)
  *
- * Base pitches (center of staff, no offsets):
- * - G (treble): B4
- * - F (bass):   D3
- * - C (alto):   B3
+ * The clef's reference line and staff position determine the middle-line pitch,
+ * so movable C clefs and less common clef placements are handled correctly.
  */
 export function defaultPitchForClef(clef: Clef, ottavaShift = 0): Pitch {
-  const offset = (clef.octave ?? 0) + ottavaShift;
-  const clamp = (oct: number) => Math.max(0, Math.min(9, oct)) as Octave;
-  switch (clef.sign) {
-    case "F":
-      return { step: "D", octave: clamp(3 + offset) };
-    case "C":
-      return { step: "B", octave: clamp(3 + offset) };
-    case "G":
-    default:
-      return { step: "B", octave: clamp(4 + offset) };
-  }
+  const baseClef =
+    clef.sign === "G" || clef.sign === "F" || clef.sign === "C" ? clef : { sign: "G" as const, staffPosition: -2 };
+  const clefLine = clefLineFromBottom(baseClef);
+  const reference = clefReferencePitch(baseClef);
+  const middleLine = reference + (2 - clefLine) * 2 + ((clef.octave ?? 0) + ottavaShift) * 7;
+  return pitchFromDiatonic(Math.max(0, Math.min(69, middleLine)));
 }
