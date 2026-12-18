@@ -201,7 +201,7 @@ flowchart TB
 
 Two schemas, two ownership stories:
 
-- **[`mnx-schema.json`](../../packages/format/schemas/mnx-schema.json)** — vendored from the W3C MNX working group. We don't edit it; `pnpm mnx:schema:sync` updates it from the sibling MNX repository and records the upstream commit, blob, schema ID, and canonical checksum in [`mnx-schema-source.json`](../../packages/format/schemas/mnx-schema-source.json). `pnpm mnx:schema:check` runs in the lint gate and rejects any unpinned schema edit.
+- **[`mnx-schema.json`](../../packages/format/schemas/mnx-schema.json)** — vendored from the W3C MNX working group. We don't edit it; `pnpm mnx:sync --ref <commit>` updates it from an exact upstream commit and records the commit, blob, schema ID, and canonical checksum in [`mnx-schema-source.json`](../../packages/format/schemas/mnx-schema-source.json). `pnpm mnx:schema:check` runs in the lint gate and rejects any unpinned schema edit.
 - **[`viritura-extensions.json`](../../packages/format/schemas/viritura-extensions.json)** — owned by us. Every field that lives under `_x.viritura` in an MNX document has a `$def` here. See [viritura-extensions.md](viritura-extensions.md) for the field-level reference.
 
 These two schemas are the **only** place wire-shape changes happen. Every consumer downstream is generated or hand-narrowed from them.

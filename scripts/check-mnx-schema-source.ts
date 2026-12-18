@@ -22,7 +22,7 @@ if (checksum !== lock.canonicalSha256) {
 if (failures.length > 0) {
   console.error("Vendored MNX schema does not match its upstream source lock:");
   for (const failure of failures) console.error(`  - ${failure}`);
-  console.error("Run `pnpm mnx:schema:sync` to update the schema and provenance lock from the MNX repository.");
+  console.error("Run `pnpm mnx:sync --ref <commit>` to update the schema and provenance lock.");
   process.exit(1);
 }
 
