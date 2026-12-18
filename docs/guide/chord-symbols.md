@@ -5,6 +5,12 @@ anchored to rhythmic positions in the music, but they are not owned by the note
 or rest you select to enter them. Every displayed copy refers to the same
 progression; there are no separate instrument-specific progressions.
 
+:::score src="fixtures/notation/chord-symbols.mnx"
+Chord symbols above a melody, each at its beat: sevenths, a flat root (B♭△7),
+a diminished chord (F♯°), a suspension (Dsus4), a slash chord (C/E), an
+augmented chord (E+), and an added ninth (Cadd9).
+:::
+
 ## Chord track
 
 In **Write → Horizon**, the **Chord track** is an editor-only lane aligned with
@@ -140,7 +146,7 @@ Use these keys while the chord-symbol field is open:
 Beat stepping follows the active meter. In compound meter, for example, it
 moves by the compound beat rather than by each notated beat unit. Navigation
 continues across barlines and can land in measures represented by a
-full-measure rest. The same keys are listed in
+full-measure rest. These keys are also listed in
 [Keyboard & Mouse](/docs/keyboard-shortcuts#chord-symbol-input).
 
 ## Edit a chord symbol

@@ -33,9 +33,8 @@ the rest. For an individual bar's numbering, use the measure number override in
 Write.
 
 :::score src="fixtures/notation/multimeasure-rests.mnx" score="Part A"
-An instrumental part in which two empty bars are combined into one multi-measure
-rest. The number 2 above the rest gives its length, and the range 3–4 below it is
-centered on the rest.
+A part with two empty bars combined into one multi-measure rest. The 2 above
+it gives its length, and the range 3–4 below is centered on it.
 :::
 
 ### Chord symbols
@@ -111,6 +110,12 @@ Click a hidden staff's rail to keep it visible on that system. These choices
 apply only to the current score or instrumental part. Automatic hiding applies
 in page views; manual staff hiding takes precedence.
 
+:::score src="fixtures/notation/auto-hide-empty-staves.mnx"
+The oboe and piano are set to auto-hide. The oboe only rests on the first and
+last systems, so it appears only in bars 5–8. The piano stays on every system
+because its left hand plays, although its right hand only rests.
+:::
+
 ## Systems and page flow
 
 To force a break, select a barline and choose **System break** or **Page
@@ -146,13 +151,13 @@ Always review condensed passages at entrances, divisi changes, unisons, and
 rhythmically independent writing.
 
 :::score src="fixtures/notation/condensing-test.mnx" score="Full Score"
-Uncondensed: Flute 1 and Flute 2 on separate staves for four bars.
+Flute 1 and Flute 2 on separate staves.
 :::
 
 :::score src="fixtures/notation/condensing-test.mnx" score="Condensed (auto)"
-The same four bars condensed onto one "Fl. 1, 2" staff. The shared opening is
-marked a 2, independent lines take opposite stem directions, matching rhythms share
-stems as chords, and the closing rest is shared.
+The same bars condensed onto one "Fl. 1, 2" staff. "a 2" marks the shared
+opening, independent lines take opposite stems, matching rhythms share stems as
+chords, and the final rest is shared.
 :::
 
 The two staves of a piano or other multi-staff instrument are never merged with

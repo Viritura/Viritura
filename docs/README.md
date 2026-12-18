@@ -91,8 +91,7 @@ animation stops as soon as a reader focuses or interacts with the control.
 
 ## Rendered score samples
 
-Show what notation looks like by engraving a shared MNX fixture instead of
-maintaining a screenshot:
+Engrave a shared MNX fixture instead of maintaining a screenshot:
 
 ```md
 :::score src="fixtures/notation/tablature.mnx"
@@ -100,21 +99,20 @@ A guitar staff paired with a six-line tablature staff showing fret numbers.
 :::
 ```
 
-`src` is relative to the repository's [`mnx/`](../mnx/README.md) directory and
-must name a file in `mnx/fixtures/notation/`. Add `score="<name>"` after `src`
-to engrave a named entry from the file's `scores` list, such as an instrumental
-part or a condensed score; otherwise the first score is used. The text between
-the markers is required: it becomes the visible caption and the figure's text
-alternative, so describe what the reader should notice. The site engraves the
-sample with its pinned score-engine release when the figure nears the viewport,
-sizes it to the column, crops it to the music, and shows a failure message above
-the caption if engraving fails. Samples are read-only. Check each sample in the
-site preview, because the pinned engine can lag behind the editor.
-`apps/website/src/routes/docs/docScoreSamples.test.ts` fails when a guide
-references a missing or schema-invalid sample, names a score the file lacks, or
-omits the description. Editing a fixture changes every guide that uses it, so
-check the affected pages when you change one. GitHub shows the block as plain
-text.
+`src` is a path under [`mnx/`](../mnx/README.md) and must name a file in
+`mnx/fixtures/notation/`. Add `score="<name>"` to pick an entry from the file's
+`scores` list, such as a part or a condensed score; otherwise the first score is
+used. The text between the markers is required. It becomes the caption and the
+figure's text alternative, so say what the reader should notice.
+
+The site engraves each read-only sample with its pinned score-engine release
+when the figure nears the viewport, fits it to the column, and crops it to the
+music. If engraving fails, an error appears above the caption. The pinned
+engine can lag behind the editor, so check new samples in the site preview.
+`apps/website/src/routes/docs/docScoreSamples.test.ts` fails if a guide names a
+missing or invalid file or an unknown score, or leaves out the caption. A
+fixture can appear in several guides, so check each one when you edit it.
+GitHub shows the block as plain text.
 
 ## Overview
 

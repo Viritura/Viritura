@@ -25,7 +25,7 @@
   "parts": [
     {
       "id": "019e62f6-e632-7c1a-affb-3d052dfdecda",
-      "name": "Bb Clarinet",
+      "name": "Clarinet",
       "transposition": {
         "interval": {
           "halfSteps": 2,
@@ -34,6 +34,14 @@
       },
       "measures": [
         {
+          "clefs": [
+            {
+              "clef": {
+                "sign": "G",
+                "staffPosition": -2
+              }
+            }
+          ],
           "sequences": [
             {
               "content": [
@@ -214,7 +222,7 @@
     },
     {
       "id": "019e62f6-e632-77b3-85f9-5b8b506c2469",
-      "name": "F Horn",
+      "name": "Horn",
       "transposition": {
         "interval": {
           "halfSteps": 7,
@@ -223,6 +231,14 @@
       },
       "measures": [
         {
+          "clefs": [
+            {
+              "clef": {
+                "sign": "G",
+                "staffPosition": -2
+              }
+            }
+          ],
           "sequences": [
             {
               "content": [

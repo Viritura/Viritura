@@ -84,8 +84,8 @@ appears above the visible system at that musical position. Choose **Staff
 text** instead for text attached to one staff.
 
 :::score src="fixtures/notation/text-expressions.mnx"
-Staff text below the notes reads "dolce" after a piano dynamic, then "espressivo"
-and "rit.", while "a tempo" appears above the staff in the final bar.
+Below the staff, "dolce" follows a piano dynamic, then "espressivo" and "rit.".
+"a tempo" sits above the staff in the last bar.
 :::
 
 The palette tile and **Shift+T** open the same lightweight text-only popover.
