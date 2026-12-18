@@ -675,7 +675,13 @@ pub(super) fn layout_voice_for_measure(
     if let Some(source_index) = seq.source_seq_index {
         for (index, event) in events.iter_mut().enumerate() {
             if event.event.id.is_none() && event.id.is_some() {
-                event.id = event_layout_id(&event.event, rm.index, source_index, index);
+                event.id =
+                    event_layout_id(&event.event, rm.index, source_index, index).map(
+                        |id| match seq.source_part_index {
+                            Some(part) => element_id::source_auto_event_id(part, &id),
+                            None => id,
+                        },
+                    );
             }
         }
     }
