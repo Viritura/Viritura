@@ -13,7 +13,7 @@ import { useMnxChangeReporter } from "../../app/useMnxChangeReporter";
 import { useViewStateStore } from "../../store/viewStateStore";
 import { resetSelectionStore, useSelection } from "../../store/selectionStore";
 import { trackBeatStep, useChordTrackEditing } from "./useChordTrackEditing";
-import { editChordTrackText, removeChordTrackChord } from "../../score/chordTrack";
+import { editChordTrackText, removeChordTrackChord } from "@viritura/notation-controls";
 
 const { previewChord } = vi.hoisted(() => ({ previewChord: vi.fn(async () => {}) }));
 vi.mock("@viritura/playback", () => ({

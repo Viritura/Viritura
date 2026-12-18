@@ -1,0 +1,8 @@
+.root {
+  width: 100%;
+}
+
+.loading {
+  color: var(--text-muted, #5f6f69);
+  font-size: 0.875rem;
+}

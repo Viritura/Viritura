@@ -38,6 +38,7 @@
     "@viritura/musescore-clipboard": "workspace:*",
     "@viritura/musicxml": "workspace:*",
     "@viritura/musx-import": "workspace:*",
+    "@viritura/notation-controls": "workspace:*",
     "@viritura/percussion-workbench": "workspace:*",
     "@viritura/piano-roll": "workspace:*",
     "@viritura/playback": "workspace:*",

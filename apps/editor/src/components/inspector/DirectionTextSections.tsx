@@ -1,12 +1,12 @@
 import type { Score } from "@viritura/core";
 import type { NotationSelectionTarget } from "../../commands/notationInspectorCommands";
 import { useDirectionTextHandlers } from "./useNotationInspectorActions";
-import { DirectionTextSection } from "./DirectionTextSection";
-import { inheritedStyleForExpression } from "./TextContentEditor";
+import { DirectionTextSection } from "@viritura/notation-controls";
+import { inheritedStyleForExpression } from "@viritura/notation-controls";
 import { SelectedMarkerTextSection } from "./MarkerTextSection";
 import { DynamicGroupSection } from "./DynamicGroupSection";
 import { OttavaInspector } from "./OttavaInspector";
-import { ChordSymbolSection } from "./ChordSymbolSection";
+import { ChordSymbolSection } from "@viritura/notation-controls";
 import { useChordSymbolInspector } from "./useChordSymbolInspector";
 import { ChordSymbolEntryAction } from "./ChordSymbolEntryAction";
 import { StaffTextFrameFields, StaffTextPositioningField } from "../textFrames";

@@ -3,8 +3,7 @@ import { usePlaybackActions } from "@viritura/playback";
 import { useDocumentActions, useDocumentStore } from "../../store/DocumentContext";
 import { clearStringTuningTarget, useStringTuningTargetStore } from "../../store/stringTuningTargetStore";
 import { applyStringTuning, partStringTuning, type StringTuningEdit } from "../../score/tablature";
-import { StringTuningDialog } from "./StringTuningDialog";
-import type { StringTuningTarget } from "./types";
+import { StringTuningDialog, type StringTuningTarget } from "@viritura/notation-controls";
 
 export interface StringTuningDialogHostProps {
   readonly open: boolean;

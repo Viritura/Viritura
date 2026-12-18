@@ -1,5 +1,5 @@
 import type { GlobalMeasure, MarkerTextPlacement } from "@viritura/core";
-import type { InheritedTextStyle } from "./TextContentEditor";
+import type { InheritedTextStyle } from "@viritura/notation-controls";
 
 /** Navigation instructions engrave in italic; authored runs inherit that slant. */
 export const MARKER_TEXT_INHERITED_STYLE: InheritedTextStyle = { fontStyle: "italic" };

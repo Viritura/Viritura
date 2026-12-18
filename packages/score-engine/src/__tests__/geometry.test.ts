@@ -85,6 +85,20 @@ describe("geometry", () => {
     expect(systems[1]).toMatchObject({ page: 1, y: 50, height: 190 - 50 + 28 });
   });
 
+  it("exposes unsmoothed beat anchors without sharing the renderer's arrays", () => {
+    const list = pagedList();
+    list.measureBounds![0]!.beatAnchors = [
+      [0, 24],
+      [1.5, 61],
+    ];
+    const [first] = engine.measures(wrapDisplayList(list));
+    expect(first!.beatAnchors).toEqual([
+      [0, 24],
+      [1.5, 61],
+    ]);
+    expect(first!.beatAnchors[0]).not.toBe(list.measureBounds![0]!.beatAnchors[0]);
+  });
+
   it("maps beats per part, counting grand-staff measures once", () => {
     // Piano beat 5 is beat 1 of measure 1 (4 beats in measure 0).
     const pos = engine.positionToCanvas(dl, { beat: 5, partId: "#1" });

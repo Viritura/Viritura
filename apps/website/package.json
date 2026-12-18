@@ -16,9 +16,11 @@
   },
   "dependencies": {
     "@tanstack/react-router": "^1.171.0",
+    "@viritura/core": "workspace:*",
     "@viritura/format": "workspace:*",
     "@viritura/monaco-react": "workspace:*",
     "@viritura/musicxml": "workspace:*",
+    "@viritura/notation-controls": "workspace:*",
     "@viritura/percussion-workbench": "workspace:*",
     "@viritura/playback": "workspace:*",
     "@viritura/score-engine": "0.2.6",

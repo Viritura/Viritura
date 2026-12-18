@@ -7,7 +7,7 @@ import {
   setAnnotationAvoidCollisionsInScore,
   setAnnotationOffsetAxisInScore,
 } from "../../score/annotationOffsetMutations";
-import { ManualOffsetFields } from "./DirectionTextSection";
+import { ManualOffsetFields } from "@viritura/notation-controls";
 import { labelStyle, legendStyle, sectionStyle } from "./types";
 
 const DISPLAY_OPTIONS = [

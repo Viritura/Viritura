@@ -9,7 +9,7 @@ import { Button, TooltipPrimitives } from "@viritura/ui";
 import { NotationInspector } from "../components/NotationInspector";
 import { DocumentProvider, useDocumentStore, useDocumentStoreApi } from "../store/DocumentContext";
 import { useSelectionActions, resetSelectionStore } from "../store/selectionStore";
-import { editChordTrackText } from "../score/chordTrack";
+import { editChordTrackText } from "@viritura/notation-controls";
 
 vi.mock("@viritura/playback", () => {
   const actions = { previewChord: vi.fn(async () => {}) };

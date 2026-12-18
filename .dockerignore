@@ -61,6 +61,7 @@ examples/*/**
 !packages/instrument-profiles/package.json
 !packages/midi/package.json
 !packages/musicxml/package.json
+!packages/notation-controls/package.json
 !packages/percussion-workbench/package.json
 !packages/piano-roll/package.json
 !packages/playback/package.json

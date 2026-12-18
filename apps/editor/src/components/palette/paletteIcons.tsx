@@ -2,7 +2,7 @@
 // in @viritura/ui — this file only keeps the SMuFL-adjacent SVG icons
 // used by PalettePanel.
 import type { CSSProperties } from "react";
-import { SMUFL } from "./smuflGlyphs";
+import { SMUFL } from "@viritura/notation-controls";
 
 const SVG_BLOCK_STYLE: CSSProperties = { display: "block" };
 const SINGLE_TREMOLO_STYLE: CSSProperties = {

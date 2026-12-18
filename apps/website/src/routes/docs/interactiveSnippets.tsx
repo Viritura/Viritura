@@ -8,7 +8,12 @@ export interface DocSnippetProps {
 type DocSnippet = ComponentType;
 
 const SNIPPETS: Readonly<Record<string, DocSnippet>> = {
+  "editor.chord-diagram": lazy(() => import("./snippets/ChordDiagramSnippet")),
+  "editor.chord-symbol-entry": lazy(() => import("./snippets/ChordSymbolEntrySnippet")),
+  "editor.harp-pedals": lazy(() => import("./snippets/HarpPedalSnippet")),
   "editor.percussion-palette": lazy(() => import("./snippets/PercussionPaletteSnippet")),
+  "editor.string-tuning": lazy(() => import("./snippets/StringTuningSnippet")),
+  "editor.tempo-inspector": lazy(() => import("./snippets/TempoInspectorSnippet")),
 };
 
 export function DocSnippetHost({ id }: DocSnippetProps) {

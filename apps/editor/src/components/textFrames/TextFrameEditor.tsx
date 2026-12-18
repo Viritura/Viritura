@@ -1,12 +1,11 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Trash2 } from "lucide-react";
 import { type Score, type TextFrame, type TextFramePageAnchor, type TextFrameWidth } from "@viritura/core";
 import { Button, FormField, IconButton, Select, type SelectOption } from "@viritura/ui";
-import { CommitNumberField } from "./CommitNumberField";
+import { CommitNumberField, TextPresentationFields } from "@viritura/notation-controls";
 import { describeTextFrameLocator, effectiveHorizontalAlignment } from "./textFrameContext";
 import { TEXT_FRAME_NUDGE, type TextFrameEditing } from "./useTextFrameEditing";
 import styles from "./TextFrames.module.css";
-import { TextPresentationFields } from "./TextPresentationFields";
-import { TextContentEditor } from "../inspector/TextContentEditor";
+import { TextContentEditor } from "@viritura/notation-controls";
 import { TextPositioningField } from "./TextPositioningField";
 import { PageLocatorFields } from "./PageLocatorFields";
 

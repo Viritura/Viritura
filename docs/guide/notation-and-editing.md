@@ -129,6 +129,11 @@ The **Rhythm** setting offers **Inherit** (the default), **Straight**, or
 **Effective** readout shows which rhythm instruction is in force at that point
 and where it comes from.
 
+Try it below on a sample tempo marking. Changes aren't saved.
+
+:::interactive id="editor.tempo-inspector"
+:::
+
 The **Lyrics** tile (**Shift+W**) starts inline syllable entry on the selected
 note and opens Properties. Active-line selection, adding and reordering lines,
 labels, language, Paste verse/Reflow and extender settings live in the Lyrics
@@ -355,6 +360,14 @@ or the same command from the right-click menu. Adjust the seven pedals with
 the arrows, then choose **Apply**. The setting is shared by the harp's staves.
 Select an existing setting and reopen the editor to change or remove it.
 
+You can also type the setting in the pedal field, in D C B | E F G A order:
+`^` for flat, `-` for natural, `v` for sharp. Each character replaces the
+pedal at the cursor and moves on. `Up` and `Down` raise or lower the pedal at
+the cursor. Try it below; changes aren't saved.
+
+:::interactive id="editor.harp-pedals"
+:::
+
 Choose **Auto** to calculate settings for the whole harp part. One valid
 solution is applied directly; when alternatives are available, compare and
 choose one. **No respelling** is preferred when available. Alternatives can
@@ -369,6 +382,18 @@ MusicXML import and export keep harp pedal settings as pedal diagrams. Pedal
 names print as diagrams after export. When an imported file shows only some
 pedals before any full setting, those pedals appear as text until a later
 diagram completes the setting.
+
+### String tuning
+
+Fretted instruments use their string tuning for tablature and for choosing
+which string plays each note. In **Setup → Instruments**, right-click the
+instrument or open **Instrument actions**, then choose **Edit string tuning**.
+Pick a preset or step each string by a semitone, add or remove strings, and
+choose **Apply**. Click a pitch to hear the open string, or drag across the
+strings to strum. **Remove string tuning** in the same menu clears it.
+
+:::interactive id="editor.string-tuning"
+:::
 
 ### Instrument changes
 

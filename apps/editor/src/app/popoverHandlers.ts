@@ -15,7 +15,7 @@ import type { NoteInputState } from "../store/noteInputStore";
 import type { CondensingMode } from "../components/CondensingPopover";
 import { beatPositionToFraction, eventBeatPosition } from "./timedAnnotationPosition";
 import { resolveDisplayTransposition } from "../pitchContext";
-import { preserveChordSymbolDisplay } from "../score/chordSymbolEdit";
+import { preserveChordSymbolDisplay } from "@viritura/notation-controls";
 
 // ─── Staff text ──────────────────────────────────────────────────
 export function applyStaffTextEdit(score: Score, popover: StaffTextPopoverState, rawValue: string): Score {

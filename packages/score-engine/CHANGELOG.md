@@ -30,6 +30,8 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   duration-preserving split/join endpoint mappings.
 - Packed-runtime acceptance checks cover every v46 feature, all viewer layers,
   navigation tempo automation, and SVG export.
+- `measures()` returns each measure's `beatAnchors`, the unsmoothed `[beat, x]`
+  onset positions, for lining up overlays with the engraved beats.
 
 - `version`, `systems()`, `measures()`, `horizonPaper()`, `toSvg()`,
   `createLayoutWorker()`, `createTileRenderer()`, `ink` colour.

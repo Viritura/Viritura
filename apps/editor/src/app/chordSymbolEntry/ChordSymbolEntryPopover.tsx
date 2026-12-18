@@ -1,15 +1,8 @@
 import { useStore } from "zustand";
 import { toast } from "sonner";
-import {
-  compareChordSymbolPositions,
-  formatChordSymbolText,
-  parseChordSymbolText,
-  resolveChordSymbol,
-  transposeChordSymbol,
-  type Score,
-} from "@viritura/core";
+import { compareChordSymbolPositions, formatChordSymbolText, transposeChordSymbol, type Score } from "@viritura/core";
+import { ChordSymbolEntryPopover as ChordSymbolEntryField } from "@viritura/notation-controls";
 import { usePlaybackActions } from "@viritura/playback";
-import { TextPopover } from "@viritura/ui";
 import type { DocumentStore } from "../../store/documentStore";
 import { setChordSymbolPopover, type ChordSymbolPopoverState } from "../../store/overlayStore";
 import { useSelectionActions } from "../../store/selectionStore";
@@ -72,7 +65,7 @@ export function ChordSymbolEntryPopover({ store, popover, updateScore, selectedS
   }
 
   return (
-    <TextPopover
+    <ChordSymbolEntryField
       key={`${popover?.partIndex}:${popover?.measureIndex}:${popover?.sequenceIndex}:${popover?.eventIndex}:${popover?.rhythmicPosition?.fraction.join("/")}`}
       open={popover !== null}
       onClose={() => setChordSymbolPopover(null)}
@@ -80,15 +73,8 @@ export function ChordSymbolEntryPopover({ store, popover, updateScore, selectedS
         commit(value);
       }}
       position={popover?.position ?? { x: 0, y: 0 }}
-      title={popover?.concertPitch ? "Chord Symbol (Concert pitch)" : "Chord Symbol"}
-      placeholder="e.g. C#m7, Bb7, C/E"
+      concertPitch={popover?.concertPitch}
       initialValue={initialText(score, popover, selectedScoreIndex)}
-      spaceNavigation="measure"
-      renderPreview={(value) => {
-        if (!value.trim()) return null;
-        const resolution = resolveChordSymbol(parseChordSymbolText(value, { fraction: [0, 1] }));
-        return resolution.status === "unsupported" ? <p role="status">{resolution.message}</p> : null;
-      }}
       onNavigate={(value, command) => {
         const edited = commit(value);
         if (!edited || !popover) return false;

@@ -1,4 +1,5 @@
-import { compareChordSymbolPositions, isHarpInstrumentAt, type RhythmicPosition, type Score } from "@viritura/core";
+import { compareChordSymbolPositions, isHarpInstrumentAt, type Score } from "@viritura/core";
+import type { HarpPedalTarget } from "@viritura/notation-controls";
 import {
   resolveAnnotationLocation,
   resolveEventFromSubElement,
@@ -10,12 +11,6 @@ import {
 import type { SelectionState } from "../store/selectionStore";
 import { resolveSelectionEvents } from "../store/selectionUtils";
 import { beatPositionToFraction, sequenceContentBoundary } from "../app/timedAnnotationPosition";
-
-export interface HarpPedalTarget {
-  partIndex: number;
-  measureIndex: number;
-  position: Pick<RhythmicPosition, "fraction">;
-}
 
 function eventTarget(score: Score, location: EventLocation): HarpPedalTarget | null {
   const sequence = score.parts[location.partIndex]?.measures[location.measureIndex]?.sequences[location.sequenceIndex];
