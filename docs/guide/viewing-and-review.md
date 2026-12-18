@@ -17,17 +17,19 @@ to move it or reveal it only when needed.
   note entry and reading long passages without page breaks getting in the way.
   As you scroll, the clef and current key signature stay visible at the left
   of each staff. Available in Setup, Write, and Click.
-- **Responsive** in Write and Click fits the music to your reading surface
-  rather than the printed page. Open **Reader** in the status bar to choose
-  **Columns** (one or two), **Navigation** (screen turns or vertical scroll;
-  two columns always use screen turns), **Half-page preview**, and, when
-  offered, **Cover page**. **Staff size** (3 to 12 mm) follows the score until
-  you change it; **Minimum system spacing** (2 to 20 staff spaces, default 7)
-  sets the gap between systems; and **Note spacing** (2 to 7 staff spaces per
-  quarter note, default 3.5) sets how widely music spreads. Those preferences stay on this device and never change the
-  printed or shared score. **Reset to score** clears staff-size and spacing
-  overrides without leaving Responsive. Choose **Page** to check how the score
-  will print.
+- **Responsive** in Write and Click fits the music to your screen instead of
+  the printed page. Open **Reader** in the status bar to set:
+  - **Columns**: one or two.
+  - **Navigation**: screen turns or vertical scroll. Two columns always use screen
+    turns.
+  - **Half-page preview** and, when offered, **Cover page**.
+  - **Staff size**: 3 to 12 mm. Follows the score until you change it.
+  - **Minimum system spacing**: 2 to 20 staff spaces, default 7.
+  - **Note spacing**: 2 to 7 staff spaces per quarter note, default 3.5.
+
+  These settings stay on this device and never change the printed or shared
+  score. **Reset to score** clears the size and spacing overrides. Switch to
+  **Page** to see how the score will print.
 
 The same score can look subtly different between view modes because each uses a
 layout strategy tuned to its job; page mode is the source of truth for print.
@@ -119,15 +121,17 @@ A few things to know:
 - **Scores only** keeps the visual comparison full-height. **Scores and MNX
   source** adds either changed snippets or the full file; full-file source can
   render side by side or inline.
-- When a GitHub remote is connected, the history footer names the repository
-  (select it to open GitHub) and shows one sync action that follows its
-  status: **Pull N** downloads newer GitHub versions into the score (save local
-  edits first), **Push N** uploads saved versions, and **Fetch** checks GitHub
-  without changing the score. When local and GitHub versions have both moved
-  on, sync is disabled; resolve the diverged versions with Git outside
-  Viritura. Choose **Disconnect GitHub** from the card's overflow menu to unlink the project
-  without changing the GitHub repository. Projects without a remote can create
-  and connect one there after GitHub sign-in.
+- With a GitHub remote connected, the history footer links to the repository
+  and shows one sync button:
+  - **Pull N** brings newer GitHub versions into the score. Save local edits
+    first.
+  - **Push N** uploads saved versions.
+  - **Fetch** checks GitHub without changing the score.
+
+  If both sides have new versions, sync is disabled; resolve them with Git
+  outside Viritura. **Disconnect GitHub** in the overflow menu unlinks the
+  project and leaves the repository alone. Without a remote, sign in to GitHub
+  to create and connect one here.
 
 The semantic diff identifies musical changes such as a revised slur or dynamic.
 

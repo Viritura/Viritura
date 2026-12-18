@@ -9,9 +9,9 @@
 > compares **Direct only**, **Walls and ceiling**, and **Full hall**. The demo
 > does not affect score playback or export. Master FX exposes a persisted
 > close-reflection trim for live browser playback; score-playback geometry
-> remains fixed. A sparse AudioWorklet per part now renders these returns;
-> this reduces live processing cost without extending reflection support to
-> offline score export. Listening calibration and the full room model remain
+> remains fixed. A sparse AudioWorklet per part now renders these returns.
+> That cuts live processing cost but does not add reflections to offline
+> score export. Listening calibration and the full room model remain
 > open.
 > Native/VST hosting is outside this revision.
 

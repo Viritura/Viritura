@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 470" width="760" height="470" role="img" aria-labelledby="title desc">
   <title id="title">Viritura workspace layout</title>
-  <desc id="desc">The editor window has a top navigation bar with a slot at its right end, an activity bar on the left with a gap between its button groups, left, right, and bottom docks around the score, and a status bar with the transport along the bottom. A panel can open in a separate window. The activity bar can sit on the left, right, or bottom edge.</desc>
+  <desc id="desc">Top navigation with a slot at its right end; activity bar on the left with a gap between its button groups; left, right, and bottom docks around the score; status bar and transport along the bottom; a panel in a separate window. The activity bar can also sit on the right or bottom edge.</desc>
   <style>
     text { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; fill: #1d2925; }
     .label { font-size: 15px; font-weight: 600; }

@@ -1,8 +1,7 @@
 # Settings & Import
 
-Open **Settings** from the Activity Bar or through the jump bar. **Search
-settings** filters the category list by name and related terms. Select a match
-to open its controls, or press `Esc` to clear the search.
+Open **Settings** from the Activity Bar or the jump bar. Type in **Search
+settings** to filter the categories, then select one. `Esc` clears the search.
 
 ## Account
 
@@ -16,19 +15,18 @@ Choose the editor theme and contrast treatment. Appearance settings affect the
 application chrome; score paper, notation, and publication styling are
 controlled separately in Engrave.
 
-Use **Keep status bar visible** to choose whether the bar stays visible or
-appears when you approach its edge. **Focus in fullscreen** hides workspace
-controls while reading. **Display calibration** adjusts the screen scale.
+Turn off **Keep status bar visible** to show the status bar only when you point
+near its edge. **Focus in fullscreen** hides workspace controls in fullscreen.
+**Display calibration** sets the screen scale so 100% matches print size.
 
 ## Activity Bar and chord track
 
-Use **Activity Bar** to reorder and pin activities. **Restore defaults** restores
-which activities are pinned and their order; it does not move panels or bars.
-For positioning those controls, see
+**Activity Bar** reorders and pins activities. **Restore defaults** resets pins
+and order but doesn't move panels or bars; to move those, see
 [Arrange panels and windows](/docs#arrange-panels-and-windows).
 
-Use **Chord track** for the track's placement, entry grid, and audition
-preferences. See [Chord track](/docs/chord-symbols#chord-track).
+**Chord track** sets the track's placement, entry grid, and audition. See
+[Chord track](/docs/chord-symbols#chord-track).
 
 ## Instrument profiles and audio
 
@@ -104,12 +102,12 @@ and how to handle stem directions and metronome marks in MusicXML files. Finale
 import currently uses the converter's standard settings, including Tempo Tool
 data.
 
-MusicXML tablature imports with its string tuning and each note's string and
-fret. When a part has both notation and a TAB staff, Viritura pairs each TAB
-note with the matching notation note and shows them as notation with TAB below
-it; TAB notes with no matching notation note are dropped with a warning. A part
-with only a TAB staff gets treble-clef notation paired with its TAB. A part
-with more than one TAB staff imports as ordinary notation, with a warning. See
+MusicXML tablature keeps its string tuning and each note's string and fret.
+If a part has notation and a TAB staff, each TAB note attaches to the notation
+note at the same time and pitch, and the part shows notation with TAB below.
+Unmatched TAB notes are dropped with a warning. A TAB-only part gets
+treble-clef notation above its TAB. A part with more than one TAB staff
+imports as plain notation, with a warning. See
 [Tablature and string tuning](/docs/instruments-and-scores#tablature-and-string-tuning).
 MusicXML export does not yet write TAB staves or tunings.
 
@@ -138,7 +136,7 @@ the file does not open, and the same dialog explains why.
 
 **Rendering**, **Layout Debug**, and **Page & System Debug** expose diagnostic
 overlays for the canvas, spacing, placement, and page flow. Page & System Debug
-helps investigate page turns, rest windows, and system density.
+shows page turns, rest windows, and system density.
 
 These settings can make the score canvas visually noisy and may affect performance.
 Leave them off for ordinary writing, playback, and publication work.

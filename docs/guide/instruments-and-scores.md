@@ -85,29 +85,28 @@ recognized MusicXML instrument-sound mappings import without interruption.
 ## Tablature and string tuning
 
 Guitar, electric guitar, electric bass, ukulele, and mandolin added from the
-catalog start with their standard tuning and show notation with TAB below it.
-Other pitched instruments that already carry a tuning, such as an imported
-fretted part, can also use TAB.
+catalog start in standard tuning, with TAB below the notation. Any other
+pitched instrument that has a tuning, such as an imported fretted part, can
+use TAB too.
 
 To change the strings, open **Setup → Instruments**, right-click the instrument,
 and choose **Edit string tuning**. In **String Tuning**:
 
-- choose a **Tuning** preset, such as standard guitar, drop D, DADGAD, 4- or
-  5-string bass, ukulele, mandolin, or 5-string banjo, or edit the strings
-  yourself;
-- use **Add higher string** or **Add lower string** for up to ten strings, and
-  retune or remove individual strings on the board;
-- click a pitch to hear it, or drag across the strings to strum. Pitches are
-  sounding pitches;
-- keep **Place notes without tablature on strings automatically** selected to
-  give existing notes a string and fret under the new tuning, then choose
-  **Apply**.
+- Pick a **Tuning** preset (guitar standard, drop D, DADGAD, 4- or 5-string
+  bass, ukulele, mandolin, 5-string banjo, and others), or edit the strings
+  directly.
+- **Add higher string** and **Add lower string** go up to ten strings. Retune
+  or remove a string on the board.
+- Click a pitch to hear it, or drag across the strings to strum. Pitches are
+  sounding pitches.
+- Leave **Place notes without tablature on strings automatically** checked to
+  give existing notes a string and fret, then choose **Apply**.
 
-Choose **Remove string tuning** from the same menu to remove every tuning from
-that instrument, including later tuning changes.
+**Remove string tuning** in the same menu removes every tuning from the
+instrument, including later tuning changes.
 
-To choose what each score shows, open **Setup → Scores**, right-click the
-instrument's staff, and choose **Tablature**:
+To choose what a score shows, open **Setup → Scores**, right-click the staff,
+and choose **Tablature**:
 
 - **Notation and TAB** pairs a TAB staff below the notation staff.
 - **TAB only** replaces the notation staff with TAB, with rhythm stems below it.
@@ -115,13 +114,13 @@ instrument's staff, and choose **Tablature**:
 - **Automatic** shows notation and TAB once notes have string and fret data,
   otherwise notation only.
 
-Each score and instrumental part keeps its own choice, so a full score can show
-notation while a guitar part shows TAB. Notes without a string are placed on
-the most compact position within 24 frets for display. The staff menu also
-offers **Edit String Tuning**.
+Each score and part keeps its own choice, so the full score can show notation
+while the guitar part shows TAB. Notes without a string are drawn at the most
+compact position within 24 frets. The staff menu also has **Edit String
+Tuning**.
 
-Viritura does not yet offer a way to type or edit an individual note's string
-or fret. Bends and other tablature techniques are not supported yet.
+You can't yet type or edit a note's string or fret, and bends and other
+tablature techniques aren't supported.
 
 ## Instrument ranges
 
@@ -173,11 +172,11 @@ noteheads. See
 
 ## Manage a score's instruments
 
-In **Setup → Scores**, right‑click a score header for **Manage Instruments** — a
-checklist (grouped by family) of every instrument in the document, pre‑checked
-to the score's current contents. Check to add, uncheck to remove. Removing an
-instrument here removes it from that score's layout, but keeps the instrument
-and its music in the document.
+In **Setup → Scores**, right‑click a score header and choose **Manage
+Instruments**. The checklist shows every instrument in the document by family,
+with the score's current instruments checked. Check to add, uncheck to remove.
+Removing an instrument here takes it out of that score only; the instrument and
+its music stay in the document.
 
 You can also right‑click an individual staff for **Remove from this Score**, or
 use the score header's **+ Add instrument** menu to add an instrument that is

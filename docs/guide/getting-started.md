@@ -67,10 +67,9 @@ editing session.
 
 ## Setup mode
 
-Setup stays beside the live score. **Project** holds the project details,
-**Instruments** holds the instrument roster, and **Scores** defines the staves
-in each score and part layout. Return whenever the document's structure
-changes.
+Setup sits beside the live score. **Project** holds the project details,
+**Instruments** the instrument roster, and **Scores** the staves in each score
+and part. Come back here when the document's structure changes.
 
 See [Scores, Parts, & Layouts](/docs/instruments-and-scores) for the complete
 Setup workflow. Unpitched instruments are covered in
@@ -103,12 +102,10 @@ Within **Write**, two interaction states control how keystrokes behave:
 The status of note input is always visible in the toolbar; press `N` or `Esc`
 to leave it.
 
-For shortcuts and task guides, press `F1` or choose **Help > Keyboard
-Shortcuts**. **Help > Documentation** opens the full guide. For commands,
-activities, and settings you don't see on screen, use the
-[Jump Bar](/docs/notation-and-editing#jump-bar).
-
-To move panels, the status bar, the playback controls, or the activity bar,
+Press `F1` or choose **Help > Keyboard Shortcuts** for shortcuts and task
+guides. **Help > Documentation** opens this guide. To find a command, activity,
+or setting that isn't on screen, use the
+[Jump Bar](/docs/notation-and-editing#jump-bar). To rearrange the workspace,
 see [Arrange panels and windows](#arrange-panels-and-windows).
 
 ### Status bar, transport, and view options
@@ -148,37 +145,33 @@ For practice and recording with a click, see [Click Sessions](/docs/click).
 
 ## Arrange panels and windows
 
-![Diagram of the editor workspace. The top navigation has a slot at its right end. The activity bar runs down the left edge, with a gap between its button groups. Left, right, and bottom docks surround the score, and each panel has a grip. The status bar and transport run along the bottom. A panel can open in a separate window with a Return to editor button. The activity bar can sit on the left, right, or bottom edge.](images/workspace-layout.svg)
+![Editor workspace: top navigation with a slot at its right end; the activity bar down the left edge, with a gap between its button groups; left, right, and bottom docks around the score, each panel with a grip; the status bar and transport along the bottom; a panel popped out into a separate window with Return to editor. The activity bar can also sit on the right or bottom edge.](images/workspace-layout.svg)
 
-You can move each activity's panel, the status bar, the playback controls, and
-the activity bar. Every movable item has a short grip. Point at it to see
-**Drag to move**; drag it to the left, right, or bottom edge. Faint guides show
-the docks while you drag, and the destination brightens before you drop.
+Panels, the status bar, the playback controls, and the activity bar can all
+move. Drag an item's grip to the left, right, or bottom edge. Faint guides mark
+the docks, and the target brightens before you drop.
 
 To move without dragging, right-click or long-press the grip, or focus it and
-press `Enter`. The menu shows the item's name with **Dock left**, **Dock
-right**, and **Dock bottom**, plus commands to reorder it within its dock. On
-right-click or long-press, the menu opens where you pointed.
+press `Enter`. The menu has **Dock left**, **Dock right**, **Dock bottom**, and
+commands to reorder the item within its dock.
 
 ### Move and reorder panels
 
 Each activity has its own panel, such as the **Write panel**, **Setup panel**,
-or **Play panel**. In Write, **Palettes**, **History**, and **Properties** are
-tabs in one panel and move together. For example, dock the Write panel at the
-bottom to keep the score clear while you work.
+or **Play panel**. The Write panel's **Palettes**, **History**, and
+**Properties** tabs move together. Dock it at the bottom to give the score the
+full width.
 
-To reorder items that share a dock, drag until the insertion marker shows the
-new position, or choose a move command from the grip's menu. At the bottom,
-panel tabs run down the left, and Write palettes use two columns when there is
-room.
+To reorder items in a dock, drag until the insertion marker is where you want
+it, or use the grip's menu. In the bottom dock, panel tabs run down the left
+side and Write palettes use two columns when there is room.
 
 ### Resize, collapse, and reopen panels
 
-Drag the edge nearest the score: the inner edge of a left or right panel, or
-the top edge of a bottom panel. Drag past the minimum size until the panel
-fades, then release to collapse it, or drag back to keep it open. To reopen a
-collapsed panel, select **Show panels** or the **Show** button for that panel
-on the same edge. `Mod+\` hides or shows the activity's panels.
+To resize a panel, drag its edge nearest the score. Drag past the minimum size
+until the panel fades, then release to collapse it. To reopen it, select
+**Show panels** or the panel's **Show** button on that edge. `Mod+\` hides or
+shows the current activity's panels.
 
 ### Open a panel in a separate window
 
@@ -188,60 +181,55 @@ on the same edge. `Mod+\` hides or shows the activity's panels.
 > In the desktop app, or when pop-ups are blocked, move panels between the
 > three docks instead.
 
-Open the grip's menu and choose **Open in separate window**. Move or resize the
-new window with your system's window controls; the panel keeps working with
-the same score. Select **Return to editor**, or close the window, to put the
-panel back in its previous dock. If the browser blocks the window, Viritura asks
-you to allow pop-ups.
+Choose **Open in separate window** from the grip's menu. The panel keeps
+working with the same score. Select **Return to editor**, or close the window,
+to put it back in its dock. If the browser blocks the window, Viritura asks you
+to allow pop-ups.
 
 ### Move the status bar and playback controls
 
-The status bar and playback controls use the same grips and menus as panels.
-They can share an edge: side by side at the bottom, or stacked in a narrow
-column on the left or right. At the bottom, they can go above or below the
-panel row.
+The status bar and playback controls move like panels. They can share an
+edge: side by side at the bottom, or stacked on the left or right. At the
+bottom they can sit above or below the panels.
 
-Both bars can also sit in the open space between the activity bar's button
-groups. Drag a grip onto that gap until it highlights, or choose **Dock in activity bar** from its menu. The bars
-stay visible there and follow the activity bar's orientation. If they don't
-fit, scroll the gap.
+Either bar can also go in the gap between the activity bar's button groups.
+Drop it there or choose **Dock in activity bar**. It follows the activity
+bar's orientation; scroll the gap if it doesn't fit.
 
 The right end of the top navigation holds one bar, usually the playback
-controls. Drop the other bar there or choose **Dock in top navigation** to
-swap their positions. When full-screen focus hides the navigation, the status
-bar falls back to its saved workspace edge. In Click, **Start click** and
-**Stop click** are on the movable transport. **Click controls** opens the
-detailed player, including the bar and rehearsal dials.
+controls. Drop the other bar there, or choose **Dock in top navigation**, to
+swap them. When fullscreen focus hides the navigation, the status bar returns
+to its saved edge. In Click, **Start click** and **Stop click** are on the
+transport, and **Click controls** opens the full player with the bar and
+rehearsal dials.
 
 ### Move and customize the activity bar
 
-Move the activity bar by dragging the open space between its button groups to
-the left, right, or bottom edge. A faint grip appears there when you hover or
-focus it. Right-click or long-press the open space, or focus it and press Enter,
-to open the **Move activity bar** menu. Its position is saved for your next visit; at the
-bottom, its activity buttons line up horizontally.
+To move the activity bar, drag the gap between its button groups to the left,
+right, or bottom edge. A faint grip appears when you hover over or focus the
+gap. Right-click or long-press it, or focus it and press `Enter`, for the
+**Move activity bar** menu. At the bottom, the buttons run horizontally.
 
-Choose which activities appear on the bar. Right-click an activity and choose
-**Unpin from activity bar** to remove it, or drag an activity along the bar to
-reorder it. Open the **More activities** three-dot menu to switch to an
-unpinned activity, or use the pin button next to it to put it back.
-In **Settings > Activity Bar**, drag the handles to reorder pinned activities.
-Unpinned activities are listed at the bottom.
-Unpinned activities stay available from the jump bar, and an unpinned activity
-appears on the bar while it is open. **Restore defaults** pins every activity in
-its original order.
+To remove an activity, right-click it and choose **Unpin from activity bar**.
+Drag activities along the bar to reorder them. The **More activities** (three-dot) menu
+lists unpinned activities; select one to open it, or use its pin button to put
+it back. An unpinned activity shows on the bar while it is open and stays
+available from the jump bar.
+
+In **Settings > Activity Bar**, drag the handles to reorder pinned activities;
+unpinned ones are listed at the bottom. **Restore defaults** pins every
+activity in its original order.
 
 To reorder with the keyboard, focus a pinned activity and press Shift+Space.
 Use the arrow keys to move it, then press Space to drop it or Escape to cancel.
 
 ### What Viritura remembers
 
-On this device, Viritura remembers where each panel, the status bar, the
-playback controls, and the activity bar are docked, their order, left and
-right panel widths, and whether a panel is collapsed. These preferences are not saved in the score. Bottom panel
-heights and separate windows return to their defaults when you reload.
-**Restore defaults** in **Settings > Activity Bar** resets activity pins and
-order only, not dock positions.
+Viritura remembers on this device where each panel and bar is docked, their
+order, left and right panel widths, and which panels are collapsed. None of
+this is saved in the score. Bottom panel heights and separate windows reset
+when you reload. **Settings > Activity Bar > Restore defaults** resets
+activity pins and order, not dock positions.
 
 ## Enter your first notes
 

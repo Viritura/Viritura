@@ -147,7 +147,7 @@ those pins automatically.
 
   If you deploy under a subpath, build `assetBaseUrl` from your site's base
   URL instead of using a root-relative path. To avoid stale assets after an
-  upgrade, you can stage each release under a versioned directory such as
+  upgrade, stage each release under a versioned directory such as
   `score-engine/<version>/` and pass that directory's URL to every viewer
   and engine call.
 

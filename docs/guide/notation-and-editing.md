@@ -20,10 +20,9 @@ staff.
 
 ## Apply common edits
 
-In **Write**, right-click a selected note or inside selected bars to open
-editing commands for that selection. Right-clicking a different note selects
-it first. Use **Edit** for the menu-bar commands, or
-[Properties](#inspector) to change a notation item's settings instead.
+In **Write**, right-click a selection for its editing commands. Right-clicking
+an unselected note selects it first. Menu-bar commands are under **Edit**;
+use [Properties](#inspector) to change an item's settings.
 
 To remove whole bars, click empty staff space to select a bar and Shift-click
 to extend the bar selection. Choose **Edit → Delete Selected Bars**, or
@@ -210,10 +209,10 @@ a line, cut it, then paste it into another staff to move one voice by hand; use
 
 ## Palettes and radial menus
 
-Open **Palettes** in the Write panel to browse symbols. **History** and
-**Properties** are tabs in the same panel, which
-[can be moved or reopened](/docs#arrange-panels-and-windows).
-Radial menus are faster once you know the category shortcut.
+Browse symbols in the Write panel's **Palettes** tab, next to **History** and
+**Properties**. Radial menus are faster once you know the category shortcut.
+To move or reopen the panel, see
+[Arrange panels and windows](/docs#arrange-panels-and-windows).
 
 | Shortcut  | Category                  |
 | --------- | ------------------------- |
