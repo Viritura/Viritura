@@ -16,7 +16,6 @@
       .label { font-size: 13px; font-weight: 700; letter-spacing: 2px; }
       .body { font-size: 17px; fill: #384640; }
       .page-no { font-size: 10px; text-anchor: middle; fill: #53615c; }
-      .spread { font-size: 12px; font-weight: 700; letter-spacing: 1.4px; text-anchor: middle; fill: #53615c; }
       .rest-count { font-size: 8px; font-weight: 700; text-anchor: middle; }
       .candidate { fill: #f3dbc1; }
       .chosen { fill: #dceee7; }
@@ -76,42 +75,39 @@
   <rect x="881" y="221" width="15" height="13" rx="3" class="candidate"/>
   <text x="905" y="233" class="body" font-size="14">A–F: Rests worth checking</text>
   <g transform="translate(72 271)">
-    <use href="#page"/><use href="#page" x="166"/><use href="#page" x="366"/><use href="#page" x="532"/><use href="#page" x="732"/><use href="#page" x="898"/>
-    <text class="spread" x="161" y="-10">FIRST SPREAD</text>
-    <text class="spread" x="527" y="-10">SECOND SPREAD</text>
-    <text class="spread" x="893" y="-10">FINAL SPREAD</text>
+    <use href="#page"/><use href="#page" x="180"/><use href="#page" x="360"/><use href="#page" x="540"/><use href="#page" x="720"/><use href="#page" x="900"/>
     <g transform="translate(0 22)">
       <use href="#line-a"/><use href="#line-b" y="19"/><use href="#line-a" y="38"/>
       <use href="#rest-highlight" y="57" class="candidate"/><text class="rest-count" x="101" y="55">4</text><text class="identifier" x="140" y="66">A</text>
       <use href="#line-b" y="76"/>
     </g>
-    <g transform="translate(166 22)">
+    <g transform="translate(180 22)">
       <use href="#line-a"/><use href="#line-b" y="19"/><use href="#line-a" y="38"/>
       <use href="#rest-highlight" y="57" class="candidate"/><text class="rest-count" x="101" y="55">4</text><text class="identifier" x="140" y="66">B</text>
       <use href="#rest-highlight" y="76" class="candidate"/><text class="rest-count" x="101" y="74">2</text><text class="identifier" x="140" y="85">C</text>
     </g>
-    <g transform="translate(366 22)">
+    <g transform="translate(360 22)">
       <use href="#line-b"/><use href="#line-a" y="19"/><use href="#line-b" y="38"/><use href="#line-a" y="57"/><use href="#line-b" y="76"/>
     </g>
-    <g transform="translate(532 22)">
+    <g transform="translate(540 22)">
       <use href="#rest-highlight" class="candidate"/><text class="rest-count" x="101" y="-2">4</text><text class="identifier" x="140" y="9">D</text>
       <use href="#line-a" y="19"/><use href="#line-b" y="38"/>
       <use href="#rest-highlight" y="57" class="candidate"/><text class="rest-count" x="101" y="55">5</text><text class="identifier" x="140" y="66">E</text>
       <use href="#line-a" y="76"/>
     </g>
-    <g transform="translate(732 22)">
+    <g transform="translate(720 22)">
       <use href="#line-b"/>
       <use href="#rest-highlight" y="19" class="candidate"/><text class="rest-count" x="101" y="17">6</text><text class="identifier" x="140" y="28">F</text>
       <use href="#line-a" y="38"/><use href="#line-b" y="57"/><use href="#line-a" y="76"/>
     </g>
-    <g transform="translate(898 22)">
+    <g transform="translate(900 22)">
       <use href="#line-b"/><use href="#line-a" y="19"/><use href="#line-b" y="38"/><use href="#line-a" y="57"/><use href="#line-b" y="76"/>
     </g>
-    <text class="page-no" y="139"><tspan x="78">1</tspan><tspan x="244">2</tspan><tspan x="444">3</tspan><tspan x="610">4</tspan><tspan x="810">5</tspan><tspan x="976">6</tspan></text>
-    <use href="#turn-arrow" x="322" y="166" style="color:#8e4821"/>
-    <use href="#turn-arrow" x="688" y="166" style="color:#8e4821"/>
-    <text x="290" y="167" class="turn" style="fill:#8e4821">TURN 1 · Only 2 sec</text>
-    <text x="656" y="167" class="turn" style="fill:#8e4821">TURN 2 · Still playing</text>
+    <text class="page-no" y="139"><tspan x="78">1</tspan><tspan x="258">2</tspan><tspan x="438">3</tspan><tspan x="618">4</tspan><tspan x="798">5</tspan><tspan x="978">6</tspan></text>
+    <use href="#turn-arrow" x="336" y="166" style="color:#8e4821"/>
+    <use href="#turn-arrow" x="696" y="166" style="color:#8e4821"/>
+    <text x="304" y="167" class="turn" style="fill:#8e4821">TURN 1 · Only 2 sec</text>
+    <text x="664" y="167" class="turn" style="fill:#8e4821">TURN 2 · Still playing</text>
   </g>
 
   <g transform="translate(72 464)">
@@ -162,35 +158,32 @@
   <text x="72" y="868" class="label">03 / GIVE THE PLAYER ROOM TO TURN</text>
   <text x="72" y="893" class="body">Same music, new breaks. Both turns now fall where the player has time.</text>
   <g transform="translate(72 922)">
-    <use href="#page"/><use href="#page" x="166"/><use href="#page" x="366"/><use href="#page" x="532"/><use href="#page" x="732"/><use href="#page" x="898"/>
-    <text class="spread" x="161" y="-10">FIRST SPREAD</text>
-    <text class="spread" x="527" y="-10">SECOND SPREAD</text>
-    <text class="spread" x="893" y="-10">FINAL SPREAD</text>
+    <use href="#page"/><use href="#page" x="180"/><use href="#page" x="360"/><use href="#page" x="540"/><use href="#page" x="720"/><use href="#page" x="900"/>
     <g transform="translate(0 22)">
       <use href="#line-a"/><use href="#line-b" y="19"/><use href="#line-a" y="38"/><use href="#rest-line" y="57"/><text class="rest-count" x="101" y="55">4</text><use href="#line-b" y="76"/>
     </g>
-    <g transform="translate(166 22)">
+    <g transform="translate(180 22)">
       <use href="#line-a"/><use href="#line-b" y="25"/><use href="#line-a" y="50"/>
       <use href="#rest-highlight" y="76" class="chosen"/><text class="rest-count" x="101" y="74">4</text><text class="identifier" x="140" y="85">B</text>
     </g>
-    <g transform="translate(366 22)">
+    <g transform="translate(360 22)">
       <use href="#rest-line"/><text class="rest-count" x="101" y="-2">2</text><use href="#line-b" y="19"/><use href="#line-a" y="38"/><use href="#line-b" y="57"/><use href="#line-a" y="76"/>
     </g>
-    <g transform="translate(532 22)">
+    <g transform="translate(540 22)">
       <use href="#line-b"/><use href="#rest-line" y="19"/><text class="rest-count" x="101" y="17">4</text><use href="#line-a" y="38"/><use href="#line-b" y="57"/>
       <use href="#rest-highlight" y="76" class="chosen"/><text class="rest-count" x="101" y="74">5</text><text class="identifier" x="140" y="85">E</text>
     </g>
-    <g transform="translate(732 22)">
+    <g transform="translate(720 22)">
       <use href="#line-a"/><use href="#line-b" y="19"/><use href="#rest-line" y="38"/><text class="rest-count" x="101" y="36">6</text><use href="#line-a" y="57"/><use href="#line-b" y="76"/>
     </g>
-    <g transform="translate(898 22)">
+    <g transform="translate(900 22)">
       <use href="#line-a"/><use href="#line-b" y="17"/><use href="#line-a" y="34"/><use href="#line-b" y="51"/><use href="#line-a" y="68"/><use href="#line-b" y="85"/>
     </g>
-    <text class="page-no" y="139"><tspan x="78">1</tspan><tspan x="244">2</tspan><tspan x="444">3</tspan><tspan x="610">4</tspan><tspan x="810">5</tspan><tspan x="976">6</tspan></text>
-    <use href="#turn-arrow" x="322" y="166" style="color:#215e4e"/>
-    <use href="#turn-arrow" x="688" y="166" style="color:#215e4e"/>
-    <text x="290" y="167" class="turn" style="fill:#215e4e">TURN 1 · 6 sec to turn</text>
-    <text x="656" y="167" class="turn" style="fill:#215e4e">TURN 2 · 8 sec to turn</text>
+    <text class="page-no" y="139"><tspan x="78">1</tspan><tspan x="258">2</tspan><tspan x="438">3</tspan><tspan x="618">4</tspan><tspan x="798">5</tspan><tspan x="978">6</tspan></text>
+    <use href="#turn-arrow" x="336" y="166" style="color:#215e4e"/>
+    <use href="#turn-arrow" x="696" y="166" style="color:#215e4e"/>
+    <text x="304" y="167" class="turn" style="fill:#215e4e">TURN 1 · 6 sec to turn</text>
+    <text x="664" y="167" class="turn" style="fill:#215e4e">TURN 2 · 8 sec to turn</text>
   </g>
   <path d="M72 1109h1056" stroke="#becfc5"/>
   <text x="72" y="1137" class="body">If there’s no comfortable turn, Viritura flags the spot for you to review.</text>
