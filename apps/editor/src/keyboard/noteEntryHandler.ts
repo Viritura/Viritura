@@ -12,6 +12,7 @@ import {
   addSlur,
   findLastNoteEvent,
   durationToBeats,
+  addNote,
   addNoteWithAutoTie,
   addRest,
   addGraceNote,
@@ -367,7 +368,7 @@ interface EntryTarget {
 interface InsertPlan {
   measureIdx: number;
   beatPos: number;
-  noteBeats: number;
+  realBeats: number;
   duration: Duration;
   targets: EntryTarget[];
   cursorTarget: EntryTarget;
@@ -414,7 +415,7 @@ function planInsert(ctx: KeyboardHandlerContext, currentScore: Score, entryCtx: 
     if (rhythmSlot.duration.dots) duration.dots = rhythmSlot.duration.dots;
     else delete duration.dots;
   }
-  const resolvedNoteBeats = durationToBeats(duration);
+  const realBeats = rhythmSlot?.realBeats ?? durationToBeats(duration);
 
   const layoutId = getActiveLayoutId(currentScore, ctx.getConfig().selectedScoreIndex ?? 0);
   const condensingStaff =
@@ -428,7 +429,7 @@ function planInsert(ctx: KeyboardHandlerContext, currentScore: Score, entryCtx: 
       )
     : [{ partIndex: entryCtx.partIndex, voice: entryCtx.voice, lane: entryCtx.lane }];
   const cursorTarget = targets.find((t) => t.partIndex === entryCtx.partIndex) ?? targets[0]!;
-  return { measureIdx, beatPos, noteBeats: resolvedNoteBeats, duration, targets, cursorTarget, rhythmSlot };
+  return { measureIdx, beatPos, realBeats, duration, targets, cursorTarget, rhythmSlot };
 }
 
 type InsertKind = "grace-slash" | "grace-acciaccatura" | "rest" | "note";
@@ -529,7 +530,9 @@ function applyEntryToDraft(
         staffNumber: staffIdx + 1,
       });
     } else {
-      addNoteWithAutoTie(draft, {
+      // The mirrored slot already fits; auto-tie would split its unscaled written value.
+      const insertNote = plan.rhythmSlot?.tuplet ? addNote : addNoteWithAutoTie;
+      insertNote(draft, {
         pitch,
         duration: plan.duration,
         measureIndex: plan.measureIdx,
@@ -550,20 +553,14 @@ function consumeLockedRest(
   plan: InsertPlan,
 ): void {
   const resultScore = produce(currentScore, (draft) => {
-    applyEntryToDraft(
-      draft,
-      "rest",
-      { step: "C", octave: 4 },
-      { ...plan, duration: plan.rhythmSlot!.duration },
-      entryCtx.staffIdx,
-    );
+    applyEntryToDraft(draft, "rest", { step: "C", octave: 4 }, plan, entryCtx.staffIdx);
   });
   ctx.updateScore(resultScore, { start: plan.measureIdx, end: plan.measureIdx });
   const cursor = advanceCursorAfterEntry(
     resultScore,
     { measureIndex: plan.measureIdx, beatPosition: plan.beatPos, partIndex: entryCtx.partIndex },
     entryCtx.lane,
-    durationToBeats(plan.rhythmSlot!.duration),
+    durationToBeats(plan.duration),
   );
   ctx.setCursor({ ...cursor, staffIndex: entryCtx.staffIdx });
 }
@@ -581,7 +578,7 @@ function advanceAfterInsert(
       resultScore,
       { measureIndex: plan.measureIdx, beatPosition: plan.beatPos, partIndex: entryCtx.partIndex },
       entryCtx.lane,
-      plan.noteBeats,
+      durationToBeats(plan.duration),
       !ctx.getNoteInput().currentGraceType,
     ),
     staffIndex: entryCtx.staffIdx,
@@ -659,7 +656,7 @@ function performFallbackInsert(
 
   const kind = insertKindFor(ctx);
   try {
-    if (kind === "note") {
+    if (kind === "note" && !plan.rhythmSlot?.tuplet) {
       let resultScore = newScore;
       for (const t of plan.targets) {
         resultScore = addNoteWithAutoTie(resultScore, {
@@ -708,7 +705,7 @@ function insertPlannedPitch(
   const percussion = resolvePercussionEntry(currentScore, entryCtx.partIndex, writtenPitch, kitComponentOverride);
   const inBounds =
     plan.measureIdx < currentScore.global.measures.length &&
-    plan.beatPos + plan.noteBeats <= maxBeats + 1e-9 &&
+    plan.beatPos + plan.realBeats <= maxBeats + 1e-9 &&
     !ni.slurActive;
 
   if (inBounds) {

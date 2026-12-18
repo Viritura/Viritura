@@ -446,6 +446,95 @@ describe("handleNoteEntry", () => {
     );
     expect(setCursor).toHaveBeenCalledWith({ measureIndex: 0, beatPosition: 1, partIndex: 1, staffIndex: 0 });
   });
+
+  it("follows a compressed tuplet through the last beat and into the next bar", () => {
+    let score = makeScore();
+    const note = {
+      type: "event" as const,
+      duration: { base: "quarter" as const },
+      notes: [{ pitch: { step: "C" as const, octave: 4 as const } }],
+    };
+    const inner = { multiple: 3, duration: { base: "quarter" as const } };
+    const outer = { multiple: 2, duration: { base: "eighth" as const } };
+    score.global.measures.push({});
+    score.parts[0]!.measures.push({ sequences: [{ content: [] }] });
+    score.parts.unshift({
+      name: "Source",
+      measures: [
+        {
+          sequences: [
+            {
+              content: [
+                note,
+                note,
+                note,
+                {
+                  type: "tuplet",
+                  inner,
+                  outer,
+                  content: [note, { type: "event", duration: note.duration, rest: {} }, note],
+                },
+              ],
+            },
+          ],
+        },
+        { sequences: [{ content: [note] }] },
+      ],
+    });
+    const input = {
+      active: true,
+      currentVoice: 1,
+      currentDuration: "half",
+      dotCount: 0,
+      currentAccidental: null,
+      isRest: false,
+      currentGraceType: null,
+      lastPitch: null,
+      cursorPosition: { measureIndex: 0, beatPosition: 3, partIndex: 1, staffIndex: 0 },
+      slurActive: false,
+      slurStartEventId: null,
+      chordLock: false,
+      condensingRouting: null,
+      rhythmSource: { partIndex: 0, staffIndex: 0, voice: 1 },
+    };
+    const context = {
+      getScore: () => score,
+      getNoteInput: () => input,
+      getConfig: () => ({ selectedScoreIndex: 0 }),
+      updateScore: (next: Score) => {
+        score = next;
+      },
+      setCursor: (cursor: typeof input.cursorPosition) => {
+        input.cursorPosition = cursor;
+      },
+      setLastPitch: vi.fn(),
+      setAccidental: vi.fn(),
+      setRhythmSource: vi.fn(),
+      previewPitch: vi.fn(),
+    } as unknown as KeyboardHandlerContext;
+
+    handleNoteEntry("C", false, context);
+    expect(input.cursorPosition.beatPosition).toBeCloseTo(3 + 1 / 3);
+    handleNoteEntry("D", false, context);
+    expect(input.cursorPosition.beatPosition).toBeCloseTo(3 + 2 / 3);
+    handleNoteEntry("E", false, context);
+    expect(input.cursorPosition).toMatchObject({ measureIndex: 1, beatPosition: 0 });
+    handleNoteEntry("F", false, context);
+
+    const [bar, nextBar] = score.parts[1]!.measures;
+    expect(bar!.sequences[0]!.content.at(-1)).toMatchObject({
+      type: "tuplet",
+      inner,
+      outer,
+      content: [
+        { duration: note.duration, notes: [{ pitch: { step: "C" } }] },
+        { duration: note.duration, rest: {} },
+        { duration: note.duration, notes: [{ pitch: { step: "E" } }] },
+      ],
+    });
+    expect(nextBar!.sequences[0]!.content[0]).toMatchObject({ notes: [{ pitch: { step: "F" } }] });
+    expect(context.setRhythmSource).not.toHaveBeenCalled();
+  });
 });
 
 describe("voice lanes", () => {

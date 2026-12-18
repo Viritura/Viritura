@@ -1,7 +1,8 @@
-import type { Duration, Score, Tuplet } from "@viritura/core";
+import type { Duration, Score, SequenceContent, Tuplet } from "@viritura/core";
 import { isRest, resolvePartDisplayNames } from "@viritura/core";
+import { beatPositionToFraction } from "../../app/timedAnnotationPosition";
 import { durationToBeats, sequenceContentBeats } from "../../commands/noteCommands";
-import { createTuplet } from "../../commands/tupletCommands";
+import { insertTupletAt } from "../../commands/tupletCommands";
 import type { RhythmSource } from "../../store/noteInputStore";
 
 const EPSILON = 1e-6;
@@ -193,27 +194,19 @@ export function mirrorTupletAt(
     position += sequenceContentBeats(item);
   }
 
-  createTuplet(score, {
-    measureIndex,
-    partIndex: target.partIndex,
-    voice: target.voice,
-    beatPosition: startBeat,
-    tupletNumber: tuplet.inner.multiple,
-    outerMultiple: tuplet.outer.multiple,
-    baseDuration: tuplet.inner.duration,
-  });
-  const created = score.parts[target.partIndex]?.measures[measureIndex]?.sequences[target.voice]?.content.find(
-    (item, index, content) =>
-      item.type === "tuplet" &&
-      exact(
-        content.slice(0, index).reduce((sum, prior) => sum + sequenceContentBeats(prior), 0),
-        startBeat,
-      ),
+  insertTupletAt(
+    score,
+    { measureIndex, ...target, beatPosition: startBeat },
+    {
+      type: "tuplet",
+      inner: tuplet.inner,
+      outer: tuplet.outer,
+      content: tuplet.content.flatMap((item): SequenceContent[] => {
+        if (item.type === "event") return [{ type: "event", duration: { ...item.duration }, rest: {} }];
+        if (item.type === "space") return [item];
+        const beats = sequenceContentBeats(item);
+        return beats > 0 ? [{ type: "space", duration: beatPositionToFraction(beats) }] : [];
+      }),
+    },
   );
-  if (!created || created.type !== "tuplet") return;
-  for (let index = 0; index < created.content.length; index++) {
-    const sourceEvent = tuplet.content[index];
-    if (sourceEvent?.type !== "event") continue;
-    created.content[index] = { type: "event", duration: { ...sourceEvent.duration }, rest: {} };
-  }
 }
