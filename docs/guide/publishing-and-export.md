@@ -20,9 +20,10 @@ Check each selected layout in Engrave before exporting. Page setup belongs to
 the individual score or instrumental part, so a full score and its part extracts
 can use different paper sizes, staff sizes, margins, and orientations.
 
-The layout cards summarize paper and staff size, and the center preview shows
-the focused output. Configure page format in
-[Engraving & Layout](/docs/engraving-and-layout#page-setup) before exporting.
+The layout rows summarize paper and staff size. Click a layout name to preview
+it without changing what's included in the export. To change its page setup,
+choose **Edit previewed layout in Engrave** at the bottom of the panel. See
+[Engraving & Layout](/docs/engraving-and-layout#page-setup) for page format options.
 
 ## Export PDFs
 
