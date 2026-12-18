@@ -446,10 +446,10 @@ describe("click activity", () => {
     const selector = () => nav.getByRole("button", { name: /^Select score or part:/ });
     const canvas = screen.getByTestId("shared-click-canvas");
     await user.click(selector());
-    await user.click(screen.getByRole("button", { name: "TwoStaffSplit", exact: true }));
+    await user.click(screen.getByRole("option", { name: "TwoStaffSplit", exact: true }));
     expect(canvas.dataset.scoreIndex).toBe("1");
     await user.click(selector());
-    await user.click(screen.getByRole("button", { name: "Alto", exact: true }));
+    await user.click(screen.getByRole("option", { name: "Alto", exact: true }));
     const selectedPartIds = canvas.dataset.partIds;
     expect(JSON.parse(selectedPartIds!)).toHaveLength(1);
     expect(audio.create).not.toHaveBeenCalled();
@@ -627,18 +627,18 @@ describe("click activity", () => {
     expect(written().getAttribute("aria-checked")).toBe("true");
     const selector = () => within(settings()).getByRole("button", { name: /^Select score or part:/ });
     await user.click(selector());
-    await user.click(screen.getByRole("button", { name: "FourStaff", exact: true }));
+    await user.click(screen.getByRole("option", { name: "FourStaff", exact: true }));
     expect(canvas.dataset.written).toBe("true");
     fireEvent.click(concert());
     expect(canvas.dataset.written).toBe("false");
 
     await user.click(selector());
-    await user.click(screen.getByRole("button", { name: "Alto", exact: true }));
+    await user.click(screen.getByRole("option", { name: "Alto", exact: true }));
     expect(canvas.dataset.written).toBe("true");
     fireEvent.click(concert());
     expect(canvas.dataset.written).toBe("false");
     await user.click(selector());
-    await user.click(screen.getByRole("button", { name: "FourStaff", exact: true }));
+    await user.click(screen.getByRole("option", { name: "FourStaff", exact: true }));
     expect(canvas.dataset.written).toBe("false");
     expect(audio.create).not.toHaveBeenCalled();
   });
