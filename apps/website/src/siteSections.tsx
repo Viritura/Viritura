@@ -250,20 +250,43 @@ export function PartsSection({ links }: { links: SiteLinks }) {
 export function CollaborationSection() {
   return (
     <section className="collaboration" id="review">
-      <div className="collaboration-visual">
-        <div className="preview-toolbar">
-          <span className="preview-dot" />
-          <span className="preview-title">Revision review</span>
-          <span className="preview-pill">Before &amp; after</span>
-        </div>
-        <img
-          src="/diff-viewer-preview.webp"
-          alt="Before and after scores highlight an accent added to the clarinet part."
-          width={1600}
-          height={900}
-          loading="lazy"
-          decoding="async"
-        />
+      <div className="collaboration-visuals" aria-label="Score collaboration previews">
+        <figure className="collaboration-visual">
+          <div className="preview-toolbar">
+            <span className="preview-dot" />
+            <span className="preview-title">Revision review</span>
+            <span className="preview-pill">Before &amp; after</span>
+          </div>
+          <picture>
+            <source srcSet="/diff-viewer-preview.webp" type="image/webp" />
+            <img
+              src="/diff-viewer-preview.png"
+              alt="Before and after scores highlight an accent added to the clarinet part."
+              width={1600}
+              height={900}
+              loading="lazy"
+              decoding="async"
+            />
+          </picture>
+        </figure>
+        <figure className="collaboration-visual">
+          <div className="preview-toolbar">
+            <span className="preview-dot" />
+            <span className="preview-title">Live score room</span>
+            <span className="preview-pill">Shared cursors</span>
+          </div>
+          <picture>
+            <source srcSet="/live-share-preview.webp" type="image/webp" />
+            <img
+              src="/live-share-preview.png"
+              alt="Two collaborators edit different measures, each marked by a distinct cursor color."
+              width={1600}
+              height={900}
+              loading="lazy"
+              decoding="async"
+            />
+          </picture>
+        </figure>
       </div>
       <div className="collaboration-copy">
         <h2>Review belongs in the score.</h2>
@@ -288,6 +311,52 @@ export function CollaborationSection() {
         <p className="collaboration-note">
           Live-room hosting currently requires a Chromium browser. Cloud-backed project sync remains in development.
         </p>
+      </div>
+    </section>
+  );
+}
+
+export function FeatureHighlightsSection() {
+  return (
+    <section className="feature-highlights" id="more-workflows" aria-labelledby="feature-highlights-title">
+      <div className="section-heading">
+        <p className="feature-highlights-kicker">More than notation</p>
+        <h2 id="feature-highlights-title">From spotting the scene to recording the take.</h2>
+        <p>Purpose-built workflows keep the score useful through picture, connected tools, and rehearsal.</p>
+      </div>
+      <div className="feature-highlights-grid">
+        <a className="feature-highlight" href="/docs/scoring-to-picture/">
+          <span className="feature-highlight-number">01 / PICTURE</span>
+          <h3>Score to picture</h3>
+          <p>Sync music to local video, set timecode, mark story beats, and shape the musical timing between them.</p>
+          <span className="feature-highlight-link">Explore scoring to picture →</span>
+        </a>
+        <a className="feature-highlight" href="/docs/mcp/">
+          <span className="feature-highlight-number">02 / CONNECTED TOOLS</span>
+          <h3>MCP, with review built in</h3>
+          <p>Connect an MCP client to inspect the open score and propose notation-aware edits for your approval.</p>
+          <span className="feature-highlight-link">Explore MCP support →</span>
+        </a>
+        <a className="feature-highlight" href="/docs/click/">
+          <span className="feature-highlight-number">03 / RECORDING</span>
+          <h3>Click sessions for recording</h3>
+          <p>
+            Follow the score with countoffs, tempo control, and bar-by-bar navigation while your recording software
+            captures the take.
+          </p>
+          <picture className="feature-highlight-preview">
+            <source srcSet="/click-session-preview.webp" type="image/webp" />
+            <img
+              src="/click-session-preview.png"
+              alt="Click session setup with rehearsal marks, tempo, and count-off controls."
+              width={1600}
+              height={900}
+              loading="lazy"
+              decoding="async"
+            />
+          </picture>
+          <span className="feature-highlight-link">Explore click sessions →</span>
+        </a>
       </div>
     </section>
   );

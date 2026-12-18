@@ -4,11 +4,13 @@ import {
   CollaborationSection,
   CollaborationValueStrip,
   FinalCtaSection,
+  FeatureHighlightsSection,
   InputSection,
   OpenApproachSection,
   PartsSection,
   WorkflowSection,
 } from "../siteSections";
+import { HomeScoreDemo } from "../homeScoreDemo";
 import SiteLayout from "../layouts/SiteLayout.astro";
 import { editorUrl, type SiteLinks } from "../siteLinks";
 import { findSeoRoute } from "../seo/routeCatalog";
@@ -37,7 +39,9 @@ const jsonLd = softwareApplicationJsonLd();
     <WorkflowSection />
     <InputSection links={links} />
     <PartsSection links={links} />
+    <HomeScoreDemo client:visible={{ rootMargin: "400px" }} />
     <CollaborationSection />
+    <FeatureHighlightsSection />
     <OpenApproachSection />
     <FinalCtaSection links={links} />
   </main>
