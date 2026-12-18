@@ -1,24 +1,43 @@
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { relative, resolve } from "node:path";
 
-const wasmRoutes = new Set([
-  "docs/percussion-maps/index.html",
-  "mnx/index.html",
-  "mnx/mxl-converter/index.html",
-  "mnx/playground/index.html",
-]);
+/** App routes whose WASM use is not marked in their HTML. */
+const wasmAppRoutes = new Set(["mnx/index.html", "mnx/mxl-converter/index.html", "mnx/playground/index.html"]);
 const monacoRoutes = new Set(["mnx/mxl-converter/index.html", "mnx/playground/index.html"]);
-/** Guides embedding editor controls whose portaled menus insert styles at runtime. */
-const editorControlGuides = new Set([
-  "docs/chord-symbols/index.html",
-  "docs/notation-and-editing/index.html",
-  "docs/percussion-maps/index.html",
-]);
 
-/** Monaco and portaled editor controls insert styles at runtime. */
-function usesRuntimeStyles(route: string): boolean {
-  return monacoRoutes.has(route) || route.startsWith("developers/") || editorControlGuides.has(route);
+/**
+ * Guide score samples and interactive snippet hosts load the score engine
+ * (WASM, plus its runtime font styles) and editor controls whose portaled
+ * menus insert styles. Detect them in the built page instead of listing routes,
+ * so a guide that gains one cannot ship with a policy that blocks it.
+ */
+const ENGINE_HOST_RE = /\sdata-doc-(?:score|embed)="/;
+
+function hostsEngineContent(html: string): boolean {
+  return ENGINE_HOST_RE.test(html);
+}
+
+function needsWasm(html: string, route: string): boolean {
+  return wasmAppRoutes.has(route) || hostsEngineContent(html);
+}
+
+/** Monaco, editor controls, and the engine insert styles at runtime. */
+function usesRuntimeStyles(html: string, route: string): boolean {
+  return monacoRoutes.has(route) || route.startsWith("developers/") || hostsEngineContent(html);
+}
+
+/**
+ * Hashes for the page's inline style elements, such as Astro's island rule.
+ * Astro omits them while the source policy allows 'unsafe-inline', so they
+ * must be added wherever that allowance is removed.
+ */
+function inlineStyleHashes(html: string): string[] {
+  const hashes = [...html.matchAll(/<style(?:\s[^>]*)?>([\s\S]*?)<\/style>/gi)].map(
+    ([, css = ""]) => `'sha256-${createHash("sha256").update(css).digest("base64")}'`,
+  );
+  return [...new Set(hashes)];
 }
 
 function removeSource(directive: string, source: string): string {
@@ -34,11 +53,11 @@ export function scopeContentSecurityPolicy(html: string, route: string): string 
     (_, opening: string, policy: string, closing: string) => {
       const directives = policy.split(";").map((directive) => directive.trim());
       const scoped = directives.map((directive) => {
-        if (directive.startsWith("script-src ") && !wasmRoutes.has(route)) {
+        if (directive.startsWith("script-src ") && !needsWasm(html, route)) {
           return removeSource(directive, "'wasm-unsafe-eval'");
         }
-        if (directive.startsWith("style-src-elem ") && !usesRuntimeStyles(route)) {
-          return removeSource(directive, "'unsafe-inline'");
+        if (directive.startsWith("style-src-elem ") && !usesRuntimeStyles(html, route)) {
+          return [removeSource(directive, "'unsafe-inline'"), ...inlineStyleHashes(html)].join(" ");
         }
         return directive;
       });
