@@ -140,6 +140,11 @@ it("converts a Finale file with Denigma and reports what it could not preserve",
     expect(container.textContent).toContain("Unknown font substituted.");
     expect(container.textContent).toContain("Finale smartShape was not preserved: no MNX equivalent");
 
+    const musicXmlOption = container.querySelector<HTMLInputElement>('.converter-options input[type="checkbox"]');
+    assert(musicXmlOption, "Expected a MusicXML conversion setting");
+    await act(async () => musicXmlOption.click());
+    expect(convertMusx).toHaveBeenCalledOnce();
+
     const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
       this: HTMLAnchorElement,
     ) {

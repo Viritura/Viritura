@@ -27,14 +27,15 @@ export function ConverterGuide() {
             <h3>A file you work in, not just export</h3>
             <p>
               MusicXML is usually a copy made on the way out of an application. MNX is designed to be the score itself,
-              so it can be opened, edited, and saved again without becoming a lossy snapshot.
+              so an editor can work directly with the document instead of creating a separate exchange copy.
             </p>
           </div>
           <div>
             <h3>One way to write each idea</h3>
             <p>
               MusicXML often allows the same music to be written several ways, so programs read the same file
-              differently. MNX aims for one clear representation, so a score means the same thing wherever it opens.
+              differently. MNX aims for clearer representations so applications have less guesswork when reading a
+              score.
             </p>
           </div>
           <div>
@@ -73,8 +74,8 @@ export function ConverterGuide() {
           details that need extensions, and details the converter does not fully preserve.
         </p>
         <p>
-          Finale files go through Denigma instead, so the MusicXML settings do not apply to them. Anything Denigma
-          cannot carry across, or carries only partly, is listed in the file&rsquo;s Diagnostics tab.
+          Finale files go through Denigma instead, so the MusicXML settings do not apply to them. The file&rsquo;s
+          Diagnostics tab shows issues the converter detected, including notation it could not fully preserve.
         </p>
       </section>
 
@@ -145,15 +146,13 @@ export function ConverterGuide() {
         <details>
           <summary>Why convert Finale files to an open format?</summary>
           <p>
-            A <code>.musx</code> file is a proprietary format that only Finale was ever built to read. Now that Finale
-            has been discontinued, every score saved in it depends on a copy of Finale that keeps running on your
-            computer. Converting to MNX turns that score into an open, documented format that is not tied to any one
-            company.
+            Finale saves scores in a proprietary format. Now that Finale has been discontinued, converting a copy to MNX
+            gives you an open, documented version of the score that is not tied to any one company.
           </p>
           <p>
             MNX files are readable JSON, so they work with version control, can be searched and compared, and can be
-            opened by any program that implements the standard. Converting your Finale library now means your work stays
-            usable no matter what happens to the software you write it in, including Viritura.
+            opened by software that supports MNX. Keep your Finale originals alongside the converted copies, especially
+            if you need to preserve the original engraving or Finale-specific features.
           </p>
         </details>
         <details>
@@ -198,14 +197,13 @@ function FinaleConversionSection() {
     <section aria-labelledby="finale-conversion-title">
       <h2 id="finale-conversion-title">Convert Finale files without Finale</h2>
       <p>
-        Finale is no longer developed or sold, and its <code>.musx</code> files have only ever opened reliably in Finale
-        itself. Years of arrangements, parts, and engraving work can end up locked behind a license you can no longer
-        buy or a computer you no longer have.
+        Finale has been discontinued. If you have arrangements, parts, or scores saved as <code>.musx</code> but no
+        longer have a working copy of Finale, you can still open and preview them here.
       </p>
       <p>
         Drop a <code>.musx</code> file here and the converter reads it directly. You do not need Finale installed and
-        you do not need to export MusicXML first. Notes, rhythms, voices, parts, lyrics, articulations, and dynamics
-        come across into MNX, an open, documented, plain-text format that is not tied to any one program.
+        you do not need to export MusicXML first. The converter writes the score as MNX, an open, documented, plain-text
+        format. Check the preview and Diagnostics tab for differences from the original.
       </p>
       <p>
         Finale conversion is powered by <a href="https://github.com/openmusx/denigma">Denigma</a>, an open-source Finale
