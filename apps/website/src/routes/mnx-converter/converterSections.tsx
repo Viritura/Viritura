@@ -49,7 +49,7 @@ export function DropZone({ dragOver, onClick, onDrop, onDragOver, onDragLeave }:
     >
       <span className="drop-zone-kicker">Source files</span>
       <div className="drop-zone-icon" aria-hidden="true">
-        XML <span>→</span> MNX
+        MusicXML <span>→</span> MNX
       </div>
       <h2>Drop scores here</h2>
       <p>Choose one score or convert a batch. Nothing is uploaded.</p>
