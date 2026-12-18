@@ -44,7 +44,7 @@ export default function DocScoreSample({ src, score }: { readonly src: string; r
       {state.kind === "loading" && <div className="docs-score-placeholder">Engraving example</div>}
       {state.kind === "error" && (
         <p className="docs-score-error" role="status">
-          This example couldn't be displayed. The caption describes it.
+          This example couldn’t be displayed. The caption describes it.
         </p>
       )}
     </div>
