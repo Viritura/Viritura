@@ -19,6 +19,15 @@ describe("generated website CSP", () => {
     expect(result).toContain("style-src-elem 'self' 'unsafe-inline'");
   });
 
+  it("allows the percussion workbench runtime without relaxing other musician guides", () => {
+    const workbench = scopeContentSecurityPolicy(policy, "docs/percussion-maps/index.html");
+    const otherGuide = scopeContentSecurityPolicy(policy, "docs/index.html");
+    expect(workbench).toContain("'wasm-unsafe-eval'");
+    expect(workbench).toContain("style-src-elem 'self' 'unsafe-inline'");
+    expect(otherGuide).not.toContain("'wasm-unsafe-eval'");
+    expect(otherGuide).not.toContain("style-src-elem 'self' 'unsafe-inline'");
+  });
+
   it("retains only WASM on the MNX hub", () => {
     const result = scopeContentSecurityPolicy(policy, "mnx/index.html");
     expect(result).toContain("'wasm-unsafe-eval'");
