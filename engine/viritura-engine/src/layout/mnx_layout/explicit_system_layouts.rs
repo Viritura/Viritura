@@ -61,6 +61,8 @@ pub(super) struct PersistentStaffState {
     active_time: HashMap<StaffKey, TimeSignature>,
     active_key: HashMap<StaffKey, KeySignature>,
     prev_condensing: HashMap<StaffKey, MergeMode>,
+    /// Staves whose previous measure ended under an "a N" label.
+    trailing_unison: HashSet<StaffKey>,
     active_staff_lines: HashMap<StaffKey, u32>,
 }
 
@@ -132,6 +134,7 @@ impl PersistentStaffState {
         self.active_time.remove(&key);
         self.active_key.remove(&key);
         self.prev_condensing.remove(&key);
+        self.trailing_unison.remove(&key);
     }
 
     pub(super) fn staff_lines_for(
@@ -420,6 +423,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
             }
         }
         let mut previous_condensing = state.prev_condensing.get(&staff_key).cloned();
+        let mut trailing_unison = state.trailing_unison.contains(&staff_key);
         let prior_transposition = m_start.checked_sub(1).map(|index| {
             super::structure_flattening::flat_staff_transposition_at(
                 flat_staff,
@@ -511,7 +515,11 @@ pub(super) fn build_explicit_system_layouts<'a>(
 
             let is_condensing_change = if let Some(mode) = &condensing_mode {
                 let changed = previous_condensing.as_ref() != Some(mode);
-                if changed {
+                // Standard engraving practice: "a N" marks where a unison
+                // starts. A unison that began late in the previous bar simply
+                // continues across the bar line and is not labelled again.
+                let continues_unison = trailing_unison && matches!(mode, MergeMode::Unison);
+                if changed && !continues_unison {
                     if let Some(label) = super::source_engraving::entry_label(
                         mode,
                         previous_condensing.as_ref(),
@@ -539,7 +547,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
             } else {
                 false
             };
-            append_partial_unison_label(
+            trailing_unison = append_partial_unison_label(
                 &mut virtual_part,
                 condensing_mode.as_ref(),
                 effective_staff,
@@ -702,6 +710,11 @@ pub(super) fn build_explicit_system_layouts<'a>(
         }
         if let Some(mode) = previous_condensing {
             state.prev_condensing.insert(staff_key, mode);
+        }
+        if trailing_unison {
+            state.trailing_unison.insert(staff_key);
+        } else {
+            state.trailing_unison.remove(&staff_key);
         }
 
         for (local_index, measure) in virtual_resolved.iter().enumerate() {

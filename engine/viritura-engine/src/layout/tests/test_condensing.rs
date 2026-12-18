@@ -2427,3 +2427,32 @@ fn condensed_and_source_staff_dynamics_keep_their_own_lanes() {
         }
     }
 }
+
+#[test]
+fn explicit_system_unison_continuing_over_barline_keeps_one_a2() {
+    use serde_json::json;
+    let first = vec![
+        json!({"sequences":[{"content":[
+            note_event("C", 4, 0, "quarter", 0),
+            note_event("D", 4, 0, "half", 0)
+        ]}]}),
+        json!({"sequences":[{"content":[note_event("D", 4, 0, "half", 1)]}]}),
+    ];
+    let second = vec![
+        json!({"sequences":[{"content":[
+            note_event("A", 3, 0, "quarter", 0),
+            note_event("D", 4, 0, "half", 0)
+        ]}]}),
+        json!({"sequences":[{"content":[note_event("D", 4, 0, "half", 1)]}]}),
+    ];
+    let score = condensed_pair_document(&first, &second, true);
+    let labels = find_text_labels(&layout_with_mnx_scores(&score, &default_config(), 0));
+    assert_eq!(
+        labels
+            .iter()
+            .filter(|label| label.as_str() == "a 2")
+            .count(),
+        1,
+        "{labels:?}"
+    );
+}
