@@ -233,7 +233,7 @@
 .feature-preview {
   background: var(--site-surface);
   border: 1px solid var(--site-keyline);
-  border-radius: var(--site-radius-panel);
+  border-radius: 12px;
   box-shadow: var(--site-shadow-surface);
   margin: 0;
   min-width: 0;
