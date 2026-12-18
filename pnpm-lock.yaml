@@ -496,6 +496,9 @@ importers:
       happy-dom:
         specifier: ^21.0.4
         version: 21.0.4
+      svgo:
+        specifier: 4.1.0
+        version: 4.1.0
       typescript:
         specifier: ^5.7.0
         version: 5.9.3
