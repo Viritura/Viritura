@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent as Rea
 import { flushSync } from "react-dom";
 import { FeaturePreview } from "./FeaturePreview";
 import pageTurnExample from "./pageTurnExample.json";
+import { SCORE_PAGE_HEIGHT, SCORE_PAGE_WIDTH, usePageTurnScoreZoom } from "./pageTurnScoreZoom";
 import type { SiteLinks } from "./siteLinks";
 import { VirituraLogo } from "./siteShared";
 
@@ -229,8 +230,20 @@ export function PartsSection({ links }: { links: SiteLinks }) {
   );
 }
 
-function PageTurnScore({ src }: { src: string }) {
-  return <img className="page-turn-score" src={src} alt="" width={816} height={1056} loading="lazy" decoding="async" />;
+function PageTurnScore({ src, label }: { src: string; label: string }) {
+  return (
+    <a className="page-turn-score-link" href={src} aria-label={`Open full-size score: ${label}`}>
+      <img
+        className="page-turn-score"
+        src={src}
+        alt=""
+        width={SCORE_PAGE_WIDTH}
+        height={SCORE_PAGE_HEIGHT}
+        loading="lazy"
+        decoding="async"
+      />
+    </a>
+  );
 }
 
 function PageTurnLayout({ layout }: { layout: typeof pageTurnExample.baseline }) {
@@ -241,7 +254,7 @@ function PageTurnLayout({ layout }: { layout: typeof pageTurnExample.baseline })
         const turn = layout.turns.find((entry) => entry.page === page);
         return (
           <li key={src}>
-            <PageTurnScore src={src} />
+            <PageTurnScore src={src} label={`unplanned layout, page ${page}`} />
             <p>Page {page}</p>
             {turn && (
               <p className={turn.seconds === 0 ? "page-turn-tight" : "page-turn-window"}>
@@ -277,8 +290,12 @@ function PlannedPageTurnSpreads() {
           <li key={firstPage}>
             <figure>
               <div className={spread.length === 2 ? "page-turn-spread" : "page-turn-single"}>
-                {spread.map((src) => (
-                  <PageTurnScore key={src} src={src} />
+                {spread.map((src, offset) => (
+                  <PageTurnScore
+                    key={src}
+                    src={src}
+                    label={index === 0 ? "planned layout, title page" : `planned layout, page ${firstPage + offset}`}
+                  />
                 ))}
               </div>
               <figcaption>
@@ -294,6 +311,7 @@ function PlannedPageTurnSpreads() {
 }
 
 export function PageTurnsSection() {
+  const sectionRef = usePageTurnScoreZoom();
   const { baseline, planned, candidates, comfortableSeconds, planner, manualSpread, plannedSpread } = pageTurnExample;
   const chosenPath = candidates
     .filter(({ chosen }) => chosen)
@@ -301,7 +319,7 @@ export function PageTurnsSection() {
     .join(" and ");
 
   return (
-    <section className="page-turns-explainer" id="page-turns" aria-labelledby="page-turns-heading">
+    <section ref={sectionRef} className="page-turns-explainer" id="page-turns" aria-labelledby="page-turns-heading">
       <header className="section-heading">
         <h2 id="page-turns-heading">
           Automatic page turns that <em>actually</em> make sense.
@@ -315,6 +333,7 @@ export function PageTurnsSection() {
         <h3>01 / Start with the whole part</h3>
         <p>Filling pages in order leaves the first turn in the middle of a passage.</p>
         <p>The lettered markers show rests of {comfortableSeconds} seconds or more at the marked tempo.</p>
+        <p>Open any page to see the full-size score.</p>
         <PageTurnLayout layout={baseline} />
       </div>
 
@@ -374,8 +393,8 @@ export function PageTurnsSection() {
         <div className="page-turn-spreads">
           <figure>
             <div className="page-turn-spread">
-              {manualSpread.map((src) => (
-                <PageTurnScore key={src} src={src} />
+              {manualSpread.map((src, index) => (
+                <PageTurnScore key={src} src={src} label={`manual break, page ${index + 1}`} />
               ))}
             </div>
             <figcaption>Manual break: one full page and two widely spaced lines on the other.</figcaption>
@@ -383,7 +402,7 @@ export function PageTurnsSection() {
           <figure>
             <div className="page-turn-spread">
               {plannedSpread.map((page) => (
-                <PageTurnScore key={page} src={planned.pages[page - 1]} />
+                <PageTurnScore key={page} src={planned.pages[page - 1]} label={`balanced spread, page ${page}`} />
               ))}
             </div>
             <figcaption>Viritura: a comfortably filled spread at the same turn.</figcaption>
@@ -393,6 +412,14 @@ export function PageTurnsSection() {
       <p className="page-turn-credit">
         Beethoven, <cite>Symphony No. 5</cite>, first movement, Horn in E-flat 1. Engraved by Viritura.
       </p>
+      <img
+        className="page-turn-score-zoom"
+        popover="auto"
+        aria-hidden="true"
+        alt=""
+        width={SCORE_PAGE_WIDTH}
+        height={SCORE_PAGE_HEIGHT}
+      />
     </section>
   );
 }

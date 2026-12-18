@@ -28,4 +28,18 @@ describe("static route rendering", () => {
     }
     expect(plannedSpreads).toContain("<p>Page 6</p>");
   });
+
+  it("links each page-turn thumbnail to its full-size score in the static HTML", async () => {
+    const { html } = await renderRoute("/");
+    const links = [
+      ...html.matchAll(/<a class="page-turn-score-link" href="([^"]+)" aria-label="([^"]+)"><img[^>]+src="([^"]+)"/g),
+    ];
+
+    expect(links).toHaveLength(15);
+    for (const [, href, label, src] of links) {
+      expect(href).toBe(src);
+      expect(label).toMatch(/^Open full-size score: .+/);
+    }
+    expect(new Set(links.map(([, , label]) => label)).size).toBe(links.length);
+  });
 });

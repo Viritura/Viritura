@@ -488,11 +488,35 @@
   padding: var(--site-space-1) var(--site-space-3);
 }
 
-.page-turn-score {
+.page-turn-score-link {
+  border-radius: var(--site-radius-panel);
+  cursor: zoom-in;
+  display: block;
+  margin-bottom: var(--site-space-2);
+}
+
+.page-turn-score,
+.page-turn-score-zoom {
   border: 1px solid var(--site-keyline);
   border-radius: var(--site-radius-panel);
   box-shadow: var(--site-shadow-surface);
-  margin-bottom: var(--site-space-2);
+}
+
+.page-turn-score-link:hover img {
+  border-color: var(--site-keyline-active);
+}
+
+.page-turn-score-zoom {
+  background: var(--site-surface-strong);
+  display: none;
+  height: auto;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+}
+
+.page-turn-score-zoom:popover-open {
+  display: block;
 }
 
 .page-turn-score,
