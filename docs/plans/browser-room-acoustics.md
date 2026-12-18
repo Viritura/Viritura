@@ -1,6 +1,6 @@
 # Browser Room Acoustics
 
-> **Status: In progress.** The current browser bug fixes are documented in
+> **Status: Partially implemented.** The shipped browser audio is documented in
 > [Orchestral Audio](../spec/orchestral-audio.md). Browser score playback now
 > adds bounded first-order cross-ear returns from isolated dry channel taps.
 > The existing summed synth output remains the direct signal, and the late
@@ -9,7 +9,10 @@
 > compares **Direct only**, **Walls and ceiling**, and **Full hall**. The demo
 > does not affect score playback or export. Master FX exposes a persisted
 > close-reflection trim for live browser playback; score-playback geometry
-> remains fixed.
+> remains fixed. A sparse AudioWorklet per part now renders these returns;
+> this reduces live processing cost without extending reflection support to
+> offline score export. Listening calibration and the full room model remain
+> open.
 > Native/VST hosting is outside this revision.
 
 ## Goal
@@ -32,9 +35,11 @@ binaural rendering models the listener's head, not wall reflections.
 - Refresh section room sends after position edits.
 - Excite both stereo IR channels through a mono room send.
 
-The last change prevents a silent opposite-ear room return, but the room
-remains shared and independent of wall geometry. Section centroids cannot
-describe two players at opposite ends of a section. Ensemble layers retain
+The last change prevents a silent opposite-ear return from the shared hall
+reverb. That hall tail is still independent of wall geometry; the separate
+close-reflection path follows each part's position. Section centroids still
+drive the hall send and cannot describe two players at opposite ends of a
+section. Ensemble layers retain
 their separately controlled absolute pans. The current depth gain floor,
 pan compensation, and pre-delay are mixing heuristics, not acoustic laws.
 

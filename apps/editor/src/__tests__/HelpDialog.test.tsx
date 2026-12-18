@@ -51,6 +51,9 @@ describe("HelpDialog", () => {
     expect(screen.getByRole("link", { name: "Edit percussion maps" }).getAttribute("href")).toContain(
       "/docs/percussion-maps",
     );
+    expect(screen.getByRole("link", { name: "Practice and record with a click" }).getAttribute("href")).toContain(
+      "/docs/click",
+    );
     expect(screen.getByRole("link", { name: "Collaborate live" }).getAttribute("href")).toContain(
       "/docs/collaboration",
     );

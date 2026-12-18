@@ -62,9 +62,11 @@ npm install @viritura/score-engine         # engine only
 ```
 
 Each package is versioned and released on its own, so the engine can ship
-fixes without a viewer release. Each viewer depends on a caret range (`^`) of
-the engine version it was tested with. Stable engine releases follow successful
-editor production deploys when engine inputs have changed; packages can also
+fixes without a viewer release. The viewers declare compatible ranges for
+their score-package dependencies. If you pin the engine separately, check
+that your app and its viewers resolve to the same engine version. Stable
+engine releases follow successful editor production deploys when engine
+inputs have changed; packages can also
 be released manually. Merges to `main` do not publish npm packages, and the
 `next` channel no longer follows `main`. Use the preview artifacts below to
 try unreleased changes. They are ES modules
@@ -139,7 +141,15 @@ those pins automatically.
   ```
 
   `loadEngine()` and `mountScore()` accept the same option. Copy the files
-  again whenever you upgrade the package, so they match the engine code.
+  from the exact installed engine your app loads, not a different release or
+  the editor's development build. Keep the bundled license notices when
+  redistributing the assets.
+
+  If you deploy under a subpath, build `assetBaseUrl` from your site's base
+  URL instead of using a root-relative path. To avoid stale assets after an
+  upgrade, you can stage each release under a versioned directory such as
+  `score-engine/<version>/` and pass that directory's URL to every viewer
+  and engine call.
 
 - **Rewritten URLs.** If your host rewrites asset URLs, as VS Code webviews do,
   pass the rewritten base URL as `assetBaseUrl`.

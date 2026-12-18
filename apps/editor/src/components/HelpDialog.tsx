@@ -31,6 +31,7 @@ const QUICK_GUIDES = [
   { slug: "notation-and-editing", label: "Edit notation" },
   { slug: "engraving-and-layout", label: "Engrave and lay out" },
   { slug: "playback-and-piano-roll", label: "Playback and mixer" },
+  { slug: "click", label: "Practice and record with a click" },
   { slug: "collaboration", label: "Collaborate live" },
   { slug: "mcp", label: "Connect MCP" },
   { slug: "publishing-and-export", label: "Publish PDFs" },

@@ -12,17 +12,23 @@ and does not record audio. Use your recording application to capture a take.
    or use the bar dial to choose where to start. The upper dial navigates
    rehearsal marks and named tempo changes; repeated bars appear for each visit.
 3. Set **Session tempo %** to slow the whole performance without changing the
-   written tempo. The range is 0 to 100%; Start is disabled at 0%.
+   written tempo. The preview by the bar dial reflects that percentage and
+   keeps the written beat unit, such as a dotted quarter note. The range is
+   0 to 100%; Start is disabled at 0%.
 4. Choose a one- or two-bar countoff, then select **Start** or press `Space`.
    Select **Stop** or press `Space` again to stop.
 
 The countoff uses the starting bar's meter and tempo. During playback, the
 controller shows the countoff followed by the current bar and beat. The score
 follows repeats and navigation markings. Stopping selects the current bar for
-the next start; starting again gives a fresh countoff. The tempo percentage,
-countoff, and starting position are session settings, not saved in the score.
+the next start. To retry the same passage instead, select **Previous** in
+**Click controls** while stopped. It returns to the last take's starting bar,
+including the same pass through a repeat, without starting playback. Select
+**Start** for a fresh countoff. The remembered start clears when you open a
+different document and is not saved in the score.
 
-Use the status bar to change view, pitch display, zoom, and fit. **Click
+The tempo percentage and countoff are also session settings. Use the status
+bar to change view, pitch display, zoom, and fit. **Click
 controls**, beside **Session tempo %** on the right of the toolbar, toggles the
 floating controller, which is hidden by default. It can
 be dragged or moved with the arrow keys when focused. Starting with `Space`
@@ -69,9 +75,18 @@ qualified for timing, so check your own setup before recording.
 
 ## Shape the click
 
+For practice or recording, use **Clicks per beat** in the Click toolbar while
+stopped. **Follow score** uses the written pattern. Choose one to five evenly
+spaced clicks per beat to override it for the take and countoff, or choose
+**No clicks (free time)** to silence the click and skip the countoff without
+changing score timing. The choice carries over when switching setlist scores
+and does not edit them. Return to **Follow score** to hear written patterns
+again.
+
 Click timing follows the score's meter, beat grouping, tempo changes, ramps,
-repeats, and holds. To set subdivisions, select a system instruction or tempo
-marking in **Write**, then use **Clicks per beat** in **Properties**. Choose
+repeats, and holds. To write subdivisions into the score, select a system
+instruction or tempo marking in **Write**, then use **Clicks per beat** in
+**Properties**. Choose
 one to five clicks per beat, or **No clicks (free time)** to silence the click
 without changing the score's timing. A new tempo marking resets the click to
 one per beat unless it specifies another setting.

@@ -276,4 +276,5 @@ windows, save your work and close every Viritura window before reopening it.
   positions, noteheads, and playback.
 - [Engraving &amp; Layout](/docs/engraving-and-layout) — house style and page
   preparation.
+- [Click Sessions](/docs/click) for practice and recording with a score-following click.
 - [Keyboard &amp; Mouse](/docs/keyboard-shortcuts) — the full shortcut reference.
