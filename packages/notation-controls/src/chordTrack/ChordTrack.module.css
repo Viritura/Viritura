@@ -42,6 +42,11 @@
   outline-offset: -2px;
 }
 
+/* The canvas paints chord names; a focused label shows only its outline so the name is not drawn twice. */
+.chord:focus-visible {
+  color: transparent;
+}
+
 .chord {
   font:
     22px/1.2 "Viritura Serif",

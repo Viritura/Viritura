@@ -63,23 +63,37 @@ function TrackOverlay({
     () => (engine && displayList ? trackLayout(engine, displayList) : null),
     [engine, displayList],
   );
-  const paper = useMemo(() => (engine && displayList ? engine.horizonPaper(displayList) : null), [engine, displayList]);
+  const paper = useMemo(() => {
+    if (!engine || !displayList) return null;
+    const sheet = engine.horizonPaper(displayList);
+    // The docs page has no visible paper, so hang the lane two staff spaces above the top staff instead of the paper margin.
+    const staff = engine.measures(displayList)[0];
+    if (!staff) return sheet;
+    const top = staff.y - (staff.height / 4) * 2;
+    return top > sheet.y ? { ...sheet, y: top, height: sheet.height - (top - sheet.y) } : sheet;
+  }, [engine, displayList]);
   const chords = useMemo(() => scoreTrackChords(score), [score]);
   const editing = useChordTrackEditor(score.global.measures, chords, actions);
   const page = pagePositions[0];
-  // Reserve the editor's Horizon lane headroom above the paper, wherever the viewer placed it.
+  // Reserve the lane headroom above the music, wherever the viewer placed it.
   const paperTop = paper && page ? paper.y * zoom + page.y : 0;
   const wanted = layout
     ? Math.max(0, CHORD_TRACK_INSET * chordTrackPaintScale(chordTrackScale(layout), zoom) * zoom - paperTop)
     : 0;
   useEffect(() => onInsetChange(wanted), [wanted, onInsetChange]);
-  if (!host || !layout || !paper || !page) return null;
   const top = position === "above" ? inset : 0;
+  const pageX = page?.x ?? 0;
+  const pageY = page?.y ?? 0;
+  const viewport = useMemo(
+    () => ({ zoom, scrollX: -pageX / zoom, scrollY: -(pageY + top) / zoom }),
+    [zoom, pageX, pageY, top],
+  );
+  if (!host || !layout || !paper || !page) return null;
   return createPortal(
     <ChordTrack
       layout={layout}
       paper={paper}
-      viewport={{ zoom, scrollX: -page.x / zoom, scrollY: -(page.y + top) / zoom }}
+      viewport={viewport}
       playhead={null}
       editing={editing}
       selectedElementId={selectedElementId}

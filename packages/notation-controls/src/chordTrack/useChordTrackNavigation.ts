@@ -49,16 +49,19 @@ export function useChordTrackNavigation({
     queueMicrotask(() => {
       if (cancelled) return;
       const rect = targetRect(point);
+      const x = rect.x + rect.width / 2;
+      const y = rect.bottom + 8;
+      // Keep the same state when the anchor has not moved; a fresh object would re-run this effect forever.
       setEditor((current) =>
-        current && trackPositionEqual(current.point, point)
-          ? { ...current, position: { x: rect.x + rect.width / 2, y: rect.bottom + 8 } }
+        current && trackPositionEqual(current.point, point) && (current.position.x !== x || current.position.y !== y)
+          ? { ...current, position: { x, y } }
           : current,
       );
     });
     return () => {
       cancelled = true;
     };
-  }, [viewport, editor?.point, railY, laneZoom, root, setEditor]);
+  }, [viewport.zoom, viewport.scrollX, viewport.scrollY, editor?.point, railY, laneZoom, root, setEditor]);
 
   function close() {
     const point = editor?.point;
