@@ -31,6 +31,11 @@
   overflow-y: auto;
 }
 
+/* Make the scroll gutter visible even before the pointer enters the list. */
+.list:not(:hover)::-webkit-scrollbar-thumb {
+  background-color: rgba(var(--accent-rgb, 33, 94, 78), 0.65);
+}
+
 .group + .group {
   border-block-start: 1px solid var(--border);
   margin-block-start: 6px;
