@@ -6,7 +6,7 @@
  */
 
 import type { Score, Pitch, Duration } from "@viritura/core";
-import { appendMeasure, isRest, measureBeats, pitchToMidi } from "@viritura/core";
+import { appendMeasure, measureBeats } from "@viritura/core";
 import { toast } from "sonner";
 import {
   addSlur,
@@ -33,8 +33,13 @@ import {
   resolveWrittenPitchFromSounding,
 } from "../commands/transposeCommands";
 import { prevailingAlterationAtPosition } from "../commands/accidentalCommands";
-import { getActiveTimeSignature, computeUsedBeats, advanceCursorAfterEntry } from "../commands/cursorCommands";
-import { closestOctave, aboveOctave } from "../input/octaveLogic";
+import {
+  getActiveTimeSignature,
+  computeUsedBeats,
+  advanceCursorAfterEntry,
+  advancePastEventAtCursor,
+} from "../commands/cursorCommands";
+import { closestOctave, aboveOctave, defaultPitchForClef } from "../input/octaveLogic";
 import {
   isPercussionPart,
   kitComponentForMidiNumber,
@@ -44,6 +49,7 @@ import {
 import { cloneScore, produce } from "../score/scoreClone";
 import type { KeyboardHandlerContext, NoteEntryContext as EntryContext } from "./types";
 import { buildEntryContext } from "./entryContext";
+import type { CursorPosition } from "../store/noteInputStore";
 import {
   resolveActiveClefForStaff,
   resolveOttavaShift,
@@ -51,7 +57,8 @@ import {
   resolveStaffPitchAnchor,
   emitOptimisticNoteInput,
 } from "./noteInputShared";
-import { prepareLaneSequence, sequenceAt, resolveVoiceTarget, type LaneRef, type VoiceTarget } from "../voiceLanes";
+import { prepareLaneSequence, type LaneRef, type VoiceTarget } from "../voiceLanes";
+import { findHighestPitchAtLoc, findNoteAtCursorLoc, resolveChordTarget, type ChordTargetLoc } from "./chordTarget";
 import { resolveDisplayKeyFifths, resolveDisplayTransposition } from "../pitchContext";
 import { beatPositionToFraction } from "../app/timedAnnotationPosition";
 
@@ -101,15 +108,17 @@ function buildEntryPitch(
 ): { pitch: Pitch; writtenPitch: Pitch } {
   const ni = ctx.getNoteInput();
   const typedStep = step as Pitch["step"];
-  const refPitch = resolveStaffPitchAnchor(
-    currentScore,
-    entryCtx.partIndex,
-    entryCtx.staffIdx,
-    entryCtx.cursorMeasure,
-    entryCtx.cursorBeat,
-    entryCtx.lane,
-    entryCtx.ottavaShift,
-  );
+  const refPitch = isPercussionPart(currentScore.parts[entryCtx.partIndex])
+    ? (ni.lastPitch ?? defaultPitchForClef(entryCtx.activeClef, entryCtx.ottavaShift))
+    : resolveStaffPitchAnchor(
+        currentScore,
+        entryCtx.partIndex,
+        entryCtx.staffIdx,
+        entryCtx.cursorMeasure,
+        entryCtx.cursorBeat,
+        entryCtx.lane,
+        entryCtx.ottavaShift,
+      );
   const octave = closestOctave(typedStep, refPitch);
   const written: Pitch = { step: typedStep, octave };
   applyAccidentalToPitch(written, ctx, currentScore, entryCtx);
@@ -172,97 +181,6 @@ function buildEntryPitch(
   return { pitch: sounding, writtenPitch };
 }
 
-interface ChordTargetLoc {
-  measureIndex: number;
-  /** The lane's sequence in `measureIndex`, which may differ from the cursor bar's slot. */
-  sequenceIndex: number;
-  eventIndex: number;
-  beatPos: number;
-  beats: number;
-}
-
-function findChordTargetLoc(
-  currentScore: Score,
-  entryCtx: EntryContext,
-  cursorMeasureIdx: number,
-  cursorBeat: number,
-): ChordTargetLoc | null {
-  const laneIn = (m: number): number | undefined =>
-    resolveVoiceTarget(currentScore.parts[entryCtx.partIndex]?.measures[m]?.sequences ?? [], entryCtx.lane);
-  let loc: ChordTargetLoc | null = null;
-  const cursorSeqIndex = laneIn(cursorMeasureIdx);
-  const seq = sequenceAt(currentScore, entryCtx.partIndex, cursorMeasureIdx, entryCtx.lane);
-  if (seq && cursorSeqIndex !== undefined) {
-    let accBeats = 0;
-    for (let i = 0; i < seq.content.length; i++) {
-      const ev = seq.content[i];
-      if (!ev || ev.type !== "event") continue;
-      const evBeats = durationToBeats(ev.duration);
-      if (accBeats >= cursorBeat + 1e-9) break;
-      if (!isRest(ev))
-        loc = {
-          measureIndex: cursorMeasureIdx,
-          sequenceIndex: cursorSeqIndex,
-          eventIndex: i,
-          beatPos: accBeats,
-          beats: evBeats,
-        };
-      accBeats += evBeats;
-    }
-  }
-  if (loc) return loc;
-  for (let m = cursorMeasureIdx - 1; m >= 0; m--) {
-    const sequenceIndex = laneIn(m);
-    const prevSeq = sequenceAt(currentScore, entryCtx.partIndex, m, entryCtx.lane);
-    if (!prevSeq || sequenceIndex === undefined) continue;
-    let accBeats = 0;
-    let last: ChordTargetLoc | null = null;
-    for (let i = 0; i < prevSeq.content.length; i++) {
-      const ev = prevSeq.content[i];
-      if (!ev || ev.type !== "event") continue;
-      const evBeats = durationToBeats(ev.duration);
-      if (!isRest(ev)) last = { measureIndex: m, sequenceIndex, eventIndex: i, beatPos: accBeats, beats: evBeats };
-      accBeats += evBeats;
-    }
-    if (last) return last;
-  }
-  return null;
-}
-
-function updateHighestFromEvent(ev: { notes?: { pitch: Pitch }[] }, current: Pitch | null): Pitch | null {
-  let highest = current;
-  for (const n of ev.notes ?? []) {
-    if (!highest || pitchToMidi(n.pitch) > pitchToMidi(highest)) {
-      highest = n.pitch;
-    }
-  }
-  return highest;
-}
-
-function findHighestPitchAtLoc(
-  currentScore: Score,
-  sourcePartIndices: readonly number[],
-  loc: ChordTargetLoc,
-): Pitch | null {
-  let highest: Pitch | null = null;
-  for (const pi of sourcePartIndices) {
-    const sseq = currentScore.parts[pi]?.measures[loc.measureIndex]?.sequences[0];
-    if (!sseq) continue;
-    let acc = 0;
-    for (const ev of sseq.content) {
-      if (ev.type !== "event") continue;
-      const evBeats = durationToBeats(ev.duration);
-      if (Math.abs(acc - loc.beatPos) < 1e-9 && Math.abs(evBeats - loc.beats) < 1e-9) {
-        if (!isRest(ev)) highest = updateHighestFromEvent(ev, highest);
-        break;
-      }
-      if (acc > loc.beatPos + 1e-9) break;
-      acc += evBeats;
-    }
-  }
-  return highest;
-}
-
 function stackPitchAboveReference(pitch: Pitch, writtenPitch: Pitch, reference: Pitch): void {
   const originalSoundingOctave = pitch.octave;
   const stackedOctave = aboveOctave(pitch.step, reference);
@@ -271,25 +189,20 @@ function stackPitchAboveReference(pitch: Pitch, writtenPitch: Pitch, reference: 
   writtenPitch.octave = Math.max(0, Math.min(9, writtenPitch.octave + octaveDelta)) as Pitch["octave"];
 }
 
-/** Returns true if chord entry was handled (caller should return). */
+/** Stack a pitch onto `loc`'s chord, or explain why there is nothing to stack onto. */
 function tryChordEntry(
   ctx: KeyboardHandlerContext,
   currentScore: Score,
   entryCtx: EntryContext,
+  loc: ChordTargetLoc | null,
   pitch: Pitch,
   writtenPitch: Pitch,
   stackAbove = true,
   kitComponentOverride?: string | null,
-): boolean {
+): void {
   const ni = ctx.getNoteInput();
-  const cursor = ni.cursorPosition;
-  const cursorMeasureIdx = cursor?.measureIndex ?? 0;
-  const cursorBeat = cursor?.beatPosition ?? 0;
-
   const layoutId = getActiveLayoutId(currentScore, ctx.getConfig().selectedScoreIndex ?? 0);
   const cs = ni.condensingRouting == null ? findCondensingStaff(currentScore, layoutId, entryCtx.partIndex) : null;
-
-  const loc = findChordTargetLoc(currentScore, entryCtx, cursorMeasureIdx, cursorBeat);
 
   if (loc && cs) {
     const highestExisting = findHighestPitchAtLoc(currentScore, cs.sourcePartIndices, loc);
@@ -307,7 +220,7 @@ function tryChordEntry(
     ctx.updateScore(resultScore);
     ctx.setLastPitch(writtenPitch);
     clearExplicitAccidentalAfterPitchedEntry(ctx);
-    return true;
+    return;
   }
 
   if (loc) {
@@ -344,7 +257,6 @@ function tryChordEntry(
   } else {
     toast.info("Enter a note first, then use Shift+letter to add to chord");
   }
-  return true;
 }
 
 /**
@@ -569,18 +481,68 @@ function advanceAfterInsert(
   plan: InsertPlan,
   entryCtx: EntryContext,
 ): void {
-  ctx.setLastPitch(writtenPitch);
-  ctx.setCursor({
-    ...advanceCursorAfterEntry(
-      resultScore,
-      { measureIndex: plan.measureIdx, beatPosition: plan.beatPos, partIndex: entryCtx.partIndex },
-      entryCtx.lane,
-      plan.noteBeats,
-      !ctx.getNoteInput().currentGraceType,
-    ),
+  const ni = ctx.getNoteInput();
+  const onset = { measureIndex: plan.measureIdx, beatPosition: plan.beatPos, partIndex: entryCtx.partIndex };
+  // Chord mode holds the cursor on the new note so further pitches stack onto
+  // it; Space or the right arrow moves on to the next chord.
+  const pitched = !ni.isRest && !ni.currentGraceType;
+  const holdForChord = ni.chordLock && pitched;
+  const next = {
+    ...(holdForChord
+      ? onset
+      : advanceCursorAfterEntry(resultScore, onset, entryCtx.lane, plan.noteBeats, !ni.currentGraceType)),
     staffIndex: entryCtx.staffIdx,
-  });
+  };
+  pendingChordAnchor =
+    pitched && !holdForChord
+      ? { onset: { ...onset, staffIndex: entryCtx.staffIdx }, after: next, voice: ni.currentVoice }
+      : null;
+  ctx.setLastPitch(writtenPitch);
+  ctx.setCursor(next);
   clearExplicitAccidentalAfterPitchedEntry(ctx);
+}
+
+/**
+ * The note most recently entered by an advancing keystroke, with the cursor
+ * position that entry produced. Turning chord mode on while the cursor is
+ * still there adopts that note as the chord being built, so "enter a note,
+ * then press Q" and "press Q, then enter a note" both work. Consumed on use,
+ * so re-enabling chord mode after stepping past a chord starts a new one.
+ */
+let pendingChordAnchor: { onset: CursorPosition; after: CursorPosition; voice: number } | null = null;
+
+function samePosition(a: CursorPosition, b: CursorPosition): boolean {
+  return (
+    a.measureIndex === b.measureIndex &&
+    a.partIndex === b.partIndex &&
+    (a.staffIndex ?? 0) === (b.staffIndex ?? 0) &&
+    Math.abs(a.beatPosition - b.beatPosition) < 1e-9
+  );
+}
+
+/**
+ * Report every note-input cursor change. Any move away from the position the
+ * entry left drops the anchor for good, so moving away and back does not
+ * reopen the earlier note.
+ */
+export function observeNoteInputCursor(cursor: CursorPosition | null): void {
+  if (pendingChordAnchor && (!cursor || !samePosition(pendingChordAnchor.after, cursor))) {
+    pendingChordAnchor = null;
+  }
+}
+
+/** On entering chord mode, move the cursor back onto the note just entered, if the cursor hasn't moved since. */
+export function adoptJustEnteredChord(ctx: KeyboardHandlerContext): void {
+  const anchor = pendingChordAnchor;
+  pendingChordAnchor = null;
+  const ni = ctx.getNoteInput();
+  const currentScore = ctx.getScore();
+  const cursor = ni.cursorPosition;
+  if (!anchor || !currentScore || !cursor) return;
+  if (anchor.voice !== ni.currentVoice || !samePosition(anchor.after, cursor)) return;
+  const entryCtx = buildEntryContext(ctx, currentScore);
+  if (!findNoteAtCursorLoc(currentScore, entryCtx, anchor.onset.measureIndex, anchor.onset.beatPosition)) return;
+  ctx.setCursor(anchor.onset);
 }
 
 function performInBoundsInsert(
@@ -719,13 +681,17 @@ export function handleNoteEntry(step: string, isChord: boolean, ctx: KeyboardHan
   const entryCtx = buildEntryContext(ctx, currentScore);
 
   if (isChord) {
-    const target = findChordTargetLoc(currentScore, entryCtx, entryCtx.cursorMeasure, entryCtx.cursorBeat);
-    const chordEntryCtx = target
-      ? { ...entryCtx, cursorMeasure: target.measureIndex, cursorBeat: target.beatPos }
-      : entryCtx;
-    const { pitch, writtenPitch } = buildEntryPitch(step, ctx, currentScore, chordEntryCtx);
-    tryChordEntry(ctx, currentScore, entryCtx, pitch, writtenPitch);
-    return;
+    const target = resolveChordTarget(ctx, currentScore, entryCtx);
+    // In chord mode an empty cursor position starts a new chord there; the
+    // ordinary insert below then holds the cursor on it.
+    if (target || !ctx.getNoteInput().chordLock) {
+      const chordEntryCtx = target
+        ? { ...entryCtx, cursorMeasure: target.measureIndex, cursorBeat: target.beatPos }
+        : entryCtx;
+      const { pitch, writtenPitch } = buildEntryPitch(step, ctx, currentScore, chordEntryCtx);
+      tryChordEntry(ctx, currentScore, entryCtx, target, pitch, writtenPitch);
+      return;
+    }
   }
 
   const plan = planInsert(ctx, currentScore, entryCtx);
@@ -767,17 +733,20 @@ export function handleMidiNoteEntry(midiNote: number, ctx: KeyboardHandlerContex
   const kitComponent = routing?.kitComponent ?? null;
 
   if (ctx.getNoteInput().chordLock) {
-    const writtenPitch = resolveWrittenPitchFromSounding(
-      soundingPitch,
-      currentScore,
-      entryCtx.partIndex,
-      entryKeyFifths,
-      entryCtx.cursorMeasure,
-      beatPositionToFraction(entryCtx.cursorBeat),
-      ctx.getConfig().selectedScoreIndex,
-    );
-    tryChordEntry(ctx, currentScore, entryCtx, soundingPitch, writtenPitch, false, kitComponent);
-    return;
+    const target = resolveChordTarget(ctx, currentScore, entryCtx);
+    if (target) {
+      const writtenPitch = resolveWrittenPitchFromSounding(
+        soundingPitch,
+        currentScore,
+        entryCtx.partIndex,
+        entryKeyFifths,
+        entryCtx.cursorMeasure,
+        beatPositionToFraction(entryCtx.cursorBeat),
+        ctx.getConfig().selectedScoreIndex,
+      );
+      tryChordEntry(ctx, currentScore, entryCtx, target, soundingPitch, writtenPitch, false, kitComponent);
+      return;
+    }
   }
 
   const plan = planInsert(ctx, currentScore, entryCtx);
@@ -814,7 +783,7 @@ export function handleMidiChordEntry(midiNotes: readonly number[], ctx: Keyboard
   let workingScore = initialScore;
   let affectedMeasures: { start: number; end: number } | undefined;
   const initialInput = ctx.getNoteInput();
-  const batchedInput = { ...initialInput, chordLock: false };
+  const batchedInput = { ...initialInput };
   const batchedContext: KeyboardHandlerContext = {
     ...ctx,
     getScore: () => workingScore,
@@ -841,9 +810,27 @@ export function handleMidiChordEntry(midiNotes: readonly number[], ctx: Keyboard
   };
 
   const ascendingNotes = notes.sort((a, b) => a - b);
-  handleMidiNoteEntry(ascendingNotes[0]!, batchedContext);
-  for (const note of ascendingNotes.slice(1)) {
-    const entryCtx = buildEntryContext(batchedContext, workingScore);
+  if (initialInput.chordLock) {
+    // Chord mode: every pitch stacks at the held cursor, which stays put.
+    for (const note of ascendingNotes) handleMidiNoteEntry(note, batchedContext);
+  } else {
+    handleMidiNoteEntry(ascendingNotes[0]!, batchedContext);
+    stackMidiNotesOntoPreviousEvent(ascendingNotes.slice(1), batchedContext, () => workingScore);
+  }
+
+  if (workingScore !== initialScore) ctx.updateScore(workingScore, affectedMeasures);
+  if (batchedInput.cursorPosition) ctx.setCursor(batchedInput.cursorPosition);
+  if (batchedInput.lastPitch) ctx.setLastPitch(batchedInput.lastPitch);
+}
+
+function stackMidiNotesOntoPreviousEvent(
+  midiNotes: readonly number[],
+  ctx: KeyboardHandlerContext,
+  getWorkingScore: () => Score,
+): void {
+  for (const note of midiNotes) {
+    const workingScore = getWorkingScore();
+    const entryCtx = buildEntryContext(ctx, workingScore);
     const keyFifths = resolveKeyAtMeasure(workingScore, entryCtx.cursorMeasure);
     const soundingPitch = midiNoteToPitch(note, keyFifths);
     const writtenPitch = resolveWrittenPitchFromSounding(
@@ -858,19 +845,30 @@ export function handleMidiChordEntry(midiNotes: readonly number[], ctx: Keyboard
     const routing = percussionMidiRouting(workingScore, entryCtx.partIndex, note);
     if (routing && !routing.kitComponent) continue;
     tryChordEntry(
-      batchedContext,
+      ctx,
       workingScore,
       entryCtx,
+      resolveChordTarget(ctx, workingScore, entryCtx),
       soundingPitch,
       writtenPitch,
       false,
       routing?.kitComponent ?? null,
     );
   }
+}
 
-  if (workingScore !== initialScore) ctx.updateScore(workingScore, affectedMeasures);
-  if (batchedInput.cursorPosition) ctx.setCursor(batchedInput.cursorPosition);
-  if (batchedInput.lastPitch) ctx.setLastPitch(batchedInput.lastPitch);
+/**
+ * Leaving chord mode steps past the chord held at the cursor, so the next
+ * plain entry starts a new chord instead of overwriting the one just built.
+ */
+export function stepPastHeldChord(ctx: KeyboardHandlerContext): void {
+  const currentScore = ctx.getScore();
+  const cursor = ctx.getNoteInput().cursorPosition;
+  if (!currentScore || !cursor) return;
+  const entryCtx = buildEntryContext(ctx, currentScore);
+  if (!findNoteAtCursorLoc(currentScore, entryCtx, entryCtx.cursorMeasure, entryCtx.cursorBeat)) return;
+  const next = advancePastEventAtCursor(currentScore, cursor, entryCtx.lane, 0);
+  ctx.setCursor({ ...next, staffIndex: cursor.staffIndex ?? 0 });
 }
 
 /** Wire slur after note entry (connects start→end when two notes entered). */

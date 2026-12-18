@@ -17,7 +17,9 @@ import { durationToBeats, findLastNoteEvent, sequenceContentBeats } from "../com
 import { produce } from "../score/scoreClone";
 import type { KeyboardHandlerContext } from "./types";
 import { beatPositionToFraction, eventBeatPosition } from "../app/timedAnnotationPosition";
-import { resolveOttavaShift, resolveStaffPitchAnchor } from "./noteInputShared";
+import { resolveActiveClefForStaff, resolveOttavaShift, resolveStaffPitchAnchor } from "./noteInputShared";
+import { defaultPitchForClef } from "../input/octaveLogic";
+import { isPercussionPart } from "../score/kitInput";
 import { resolveVoiceTarget, type LaneRef } from "../voiceLanes";
 
 type NoteInputCursorSnapshot = CursorPosition;
@@ -58,6 +60,17 @@ export function navigateNoteInputStaffPart(
 
   if (newPartIndex !== partIndex || newStaffIdx !== staffIdx) {
     const ott = resolveOttavaShift(currentScore, newPartIndex, newStaffIdx, cursor.measureIndex, cursor.beatPosition);
+    if (isPercussionPart(currentScore.parts[newPartIndex])) {
+      const clef = resolveActiveClefForStaff(
+        currentScore,
+        newPartIndex,
+        newStaffIdx,
+        cursor.measureIndex,
+        cursor.beatPosition,
+      );
+      ctx.setLastPitch(defaultPitchForClef(clef, ott));
+      return true;
+    }
     ctx.setLastPitch(
       resolveStaffPitchAnchor(
         currentScore,

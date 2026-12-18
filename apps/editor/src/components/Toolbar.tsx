@@ -316,7 +316,7 @@ export function Toolbar() {
         onClick={toggleChordLock}
         testId="toolbar-chord-lock"
         ariaLabel="Chord mode"
-        tooltip="Chord mode (Q) — A-G adds to chord instead of advancing"
+        tooltip="Chord mode (Q): notes stack at the cursor; Space moves to the next chord"
       >
         <span style={TUPLET_GLYPH_STACK_STYLE} aria-hidden="true">
           <span>{"\uE0A2"}</span>
