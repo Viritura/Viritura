@@ -79,14 +79,21 @@ import * as musicXmlExport from "../components/modes/publishView/runMusicXmlExpo
  * `usePublishMode` produces the data bag, `buildPublishMode` assembles the
  * `WorkspaceMode` (canvas props + status bar), and the shell renders them.
  */
-function PublishHarness({ score }: { score: Score | null }) {
+function PublishHarness({ score, onEditLayout }: { score: Score | null; onEditLayout?: (index: number) => void }) {
   const canvasRef = useRef<ScoreCanvasHandle | null>(null);
   const [selectedScoreIndex, setSelectedScoreIndex] = useState(0);
   const [viewMode, setViewMode] = useState<ViewMode>("page");
   const publish = usePublishMode({ score, selectedScoreIndex, setSelectedScoreIndex, canvasRef, active: true });
   const previewViewMode = viewMode === "horizon" ? "spread-h" : viewMode;
   // eslint-disable-next-line react-hooks/refs -- buildPublishMode captures canvasRef into status-bar event handlers; it never reads `.current` during render
-  const mode = buildPublishMode({ publish, canvasRef, currentZoom: getLifeSizeZoom(), previewViewMode, setViewMode });
+  const mode = buildPublishMode({
+    publish,
+    canvasRef,
+    currentZoom: getLifeSizeZoom(),
+    previewViewMode,
+    setViewMode,
+    onEditLayout,
+  });
   return (
     <>
       <WorkspaceCanvas
@@ -538,6 +545,30 @@ describe("Publish mode preview wiring", () => {
     for (const props of scoreCanvasProps) {
       expect(props.printPreview).toBe(true);
     }
+  });
+
+  it("keeps export selection separate from preview and edits only the previewed layout", async () => {
+    const user = userEvent.setup();
+    const onEditLayout = vi.fn();
+    renderWithTooltips(<PublishHarness score={sampleScore} onEditLayout={onEditLayout} />);
+    const canvas = screen.getByTestId("mock-score-canvas");
+    const include = screen.getByRole<HTMLInputElement>("checkbox", { name: "Include Violin I in export" });
+    const preview = screen.getByRole("button", { name: "Preview Violin I" });
+
+    await user.click(include);
+    expect(include.checked).toBe(false);
+    expect(canvas.getAttribute("data-selected-score-index")).toBe("0");
+
+    await user.tab();
+    expect(document.activeElement).toBe(preview);
+    await user.keyboard("{Enter}");
+    expect(preview.getAttribute("aria-current")).toBe("true");
+    expect(canvas.getAttribute("data-selected-score-index")).toBe("1");
+    expect(include.checked).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "Edit previewed layout in Engrave" }));
+    expect(onEditLayout).toHaveBeenCalledExactlyOnceWith(1);
+    expect(include.checked).toBe(false);
   });
 });
 

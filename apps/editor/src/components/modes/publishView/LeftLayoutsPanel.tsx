@@ -1,7 +1,7 @@
 import { formatPageSizeLabel, formatStaffSizeLabel } from "@viritura/core";
-import { Button, Checkbox, Panel, PanelActionButton, type PanelSide } from "@viritura/ui";
+import { Button, Checkbox, ListRow, Panel, PanelActionButton, type PanelSide } from "@viritura/ui";
 import styles from "../PublishView.module.css";
-import type { CSSProperties } from "react";
+import { useId, type CSSProperties } from "react";
 import type { LayoutEntry } from "./layoutEntries";
 import { isLayoutFormat, type ExportFormat } from "./audioFormats";
 
@@ -47,6 +47,7 @@ export function LeftLayoutsPanel({
 }: LeftLayoutsPanelProps) {
   const wholeDocument = !isLayoutFormat(format);
   const exportLabel = format === "midi" ? "MIDI" : "Audio";
+  const previewedLayout = layouts.find((layout) => layout.index === focusedIndex);
   return (
     <Panel
       side={side}
@@ -74,9 +75,15 @@ export function LeftLayoutsPanel({
       }
       scrollBody
       footer={
-        <>
-          Page size, staff size, and house style are set in <strong>Engrave</strong>.
-        </>
+        onEditLayout && previewedLayout ? (
+          <Button size="xs" variant="ghost" onClick={() => onEditLayout(previewedLayout.index)}>
+            Edit previewed layout in Engrave
+          </Button>
+        ) : (
+          <>
+            Page size, staff size, and house style are set in <strong>Engrave</strong>.
+          </>
+        )
       }
     >
       {layouts.length === 0 ? (
@@ -96,7 +103,6 @@ export function LeftLayoutsPanel({
               exporting={exporting || wholeDocument}
               onToggle={() => onToggleIndex(l.index)}
               onFocus={() => onFocusIndex(l.index)}
-              onEdit={onEditLayout && (() => onEditLayout(l.index))}
             />
           ))}
         </div>
@@ -112,50 +118,38 @@ interface LayoutCardProps {
   exporting: boolean;
   onToggle: () => void;
   onFocus: () => void;
-  onEdit: (() => void) | undefined;
 }
 
-function LayoutCard({ layout, checked, focused, exporting, onToggle, onFocus, onEdit }: LayoutCardProps) {
+function LayoutCard({ layout, checked, focused, exporting, onToggle, onFocus }: LayoutCardProps) {
   const ps = layout.pageSetup;
+  const metadataId = useId();
   return (
-    <div
-      className={[styles.layoutCard, focused ? styles.layoutCardFocused : ""].filter(Boolean).join(" ")}
-      onClick={onFocus}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onFocus();
-        }
-      }}
-    >
-      {/* Wrapping span stops the label's bubbling click from re-triggering
-          the parent layout card's onClick (which would steal focus). */}
-      <span onClick={(e) => e.stopPropagation()}>
-        <Checkbox
-          checked={checked}
-          onChange={onToggle}
-          disabled={exporting}
-          aria-label={`Include ${layout.name} in export`}
-        />
-      </span>
-      <div className={styles.layoutCardBody}>
-        <span className={styles.layoutName}>{layout.name}</span>
-        <span className={styles.layoutMeta}>
-          {formatPageSizeLabel(ps.width, ps.height)}
-          {" · "}
-          {formatStaffSizeLabel(ps.spatiumMm)}
-          {layout.customCount > 0 && <span className={styles.customBadge}>{layout.customCount} custom</span>}
+    <div className={[styles.layoutCard, focused ? styles.layoutCardFocused : ""].filter(Boolean).join(" ")}>
+      <Checkbox
+        className={styles.layoutCheckbox}
+        checked={checked}
+        onChange={onToggle}
+        disabled={exporting}
+        aria-label={`Include ${layout.name} in export`}
+      />
+      <ListRow
+        density="compact"
+        className={styles.layoutPreview}
+        aria-label={`Preview ${layout.name}`}
+        aria-current={focused || undefined}
+        aria-describedby={metadataId}
+        onClick={onFocus}
+      >
+        <span className={styles.layoutCardBody}>
+          <span className={styles.layoutName}>{layout.name}</span>
+          <span id={metadataId} className={styles.layoutMeta}>
+            {formatPageSizeLabel(ps.width, ps.height)}
+            {" · "}
+            {formatStaffSizeLabel(ps.spatiumMm)}
+            {layout.customCount > 0 && <span className={styles.customBadge}>{layout.customCount} custom</span>}
+          </span>
         </span>
-      </div>
-      {onEdit && (
-        <span onClick={(e) => e.stopPropagation()}>
-          <Button size="xs" variant="ghost" ariaLabel={`Edit ${layout.name} in Engrave`} onClick={onEdit}>
-            Edit
-          </Button>
-        </span>
-      )}
+      </ListRow>
     </div>
   );
 }
