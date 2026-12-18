@@ -34,6 +34,7 @@ import {
 import { editorUrl, type SiteLinks } from "./siteLinks";
 import { readSensitiveLinkParam } from "./routes/auth/sensitiveLink";
 import { ConverterGuide } from "./routes/mnx-converter/ConverterGuide";
+import { ConverterStartup } from "./routes/mnx-converter/ConverterStartup";
 import { ClientMetadata } from "./seo";
 
 const links: SiteLinks = {
@@ -160,16 +161,8 @@ const converterRoute = createRoute({
   component: function ConverterRoute() {
     return (
       <main id="top" className="route-main converter-route">
-        <ClientOnly
-          fallback={
-            <StaticToolIntro
-              eyebrow="MusicXML and Finale to MNX"
-              title="Convert your files to MNX"
-              description="Turn MusicXML and Finale scores into MNX, the open music notation format, right in your browser."
-            />
-          }
-        >
-          <Suspense fallback={<div className="route-loading">Loading converter...</div>}>
+        <ClientOnly fallback={<ConverterStartup />}>
+          <Suspense fallback={<ConverterStartup />}>
             <MusicXmlConverterPage />
           </Suspense>
         </ClientOnly>

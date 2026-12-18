@@ -1603,9 +1603,6 @@ main {
   height: 16px;
   width: 16px;
 }
-.converter-route .converter-startup {
-  min-height: 360px;
-}
 .converter-route .converter-loading {
   align-items: center;
   background: var(--site-paper-raised);
@@ -1616,10 +1613,31 @@ main {
   min-height: 100%;
   padding: var(--site-space-4);
 }
+.converter-route .converter-startup-controls {
+  display: contents;
+}
+.converter-route .converter-startup-controls > * {
+  grid-row: 1;
+  opacity: 0.62;
+}
+.converter-route .converter-startup-controls > .drop-zone {
+  grid-column: 1;
+}
+.converter-route .converter-startup-controls > .converter-options {
+  grid-column: 2;
+}
+/* Overlaid on the drop zone's grid cell so the pre-hydration shell keeps the
+   hydrated workbench's geometry. */
 .converter-route .converter-startup .converter-loading {
-  border: 1px dashed var(--site-keyline-active);
-  margin-top: var(--site-space-5);
-  min-height: 144px;
+  align-self: end;
+  border: 1px solid var(--site-keyline);
+  border-radius: 999px;
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: center;
+  margin-bottom: var(--site-space-5);
+  min-height: 0;
+  padding: var(--site-space-2) var(--site-space-4);
 }
 @media (prefers-reduced-motion: reduce) {
   .converter-route .spinner {
@@ -1904,6 +1922,10 @@ main {
   }
   .converter-route .converter-options {
     min-width: 0;
+  }
+  .converter-route .converter-startup-controls > .converter-options {
+    grid-column: 1;
+    grid-row: 2;
   }
   .converter-route .result-tabs {
     flex-wrap: wrap;

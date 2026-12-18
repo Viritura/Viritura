@@ -1,7 +1,7 @@
 ---
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import { ConverterGuide } from "../../routes/mnx-converter/ConverterGuide";
-import { ConverterLoading } from "../../routes/mnx-converter/ConverterLoading";
+import { ConverterStartup } from "../../routes/mnx-converter/ConverterStartup";
 import { MusicXmlConverterPage } from "../../routes/mnx-converter/MusicXmlConverterPage";
 import { findSeoRoute } from "../../seo/routeCatalog";
 
@@ -16,15 +16,7 @@ const route = findSeoRoute("/mnx/converter");
 >
   <main id="top" class="route-main converter-route">
     <MusicXmlConverterPage client:only="react">
-      <section slot="fallback" class="route-loading converter-startup">
-        <p>MusicXML and Finale to MNX</p>
-        <h1>Convert your files to MNX</h1>
-        <p>
-          Turn MusicXML and Finale scores into MNX, the open music notation format, right in your browser. No Finale
-          license needed, and your files stay on your device.
-        </p>
-        <ConverterLoading>Preparing the file picker</ConverterLoading>
-      </section>
+      <ConverterStartup slot="fallback" />
     </MusicXmlConverterPage>
     <ConverterGuide />
   </main>
