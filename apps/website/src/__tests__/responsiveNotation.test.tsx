@@ -18,7 +18,7 @@ it("switches the same horn part to each tablet layout and wipes between print an
     const pages = printPages();
     expect(part).toContain("Horn in E-flat 1");
     expect(pages[0]).toBe("/responsive-notation/print-1.png");
-    for (const [index, id] of ["ipad-pro", "surface-pro", "galaxy-tab-s11-ultra", "ipad-pro"].entries()) {
+    for (const [index, id] of ["ipad-pro", "surface-pro", "galaxy-tab-s12-ultra", "ipad-pro"].entries()) {
       act(() => inputs[index % inputs.length]?.click());
       expect(inputs.filter((input) => input.checked)).toEqual([inputs[index % inputs.length]]);
       expect(reflow().getAttribute("src")).toBe(`/responsive-notation/${id}.svg`);
