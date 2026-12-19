@@ -439,28 +439,6 @@
   }
 }
 
-.value-strip {
-  align-items: center;
-  background: #eef0eb;
-  border-bottom: 1px solid var(--site-keyline);
-  border-top: 1px solid var(--site-keyline);
-  color: var(--site-ink);
-  display: flex;
-  font-size: 0.78rem;
-  font-weight: 800;
-  gap: clamp(0.75rem, 2.2vw, 2.25rem);
-  justify-content: center;
-  letter-spacing: 0.12em;
-  padding: 1.2rem 2rem;
-  text-transform: uppercase;
-}
-
-.value-strip i {
-  background: rgba(29, 41, 37, 0.24);
-  height: 1px;
-  width: clamp(1.5rem, 5vw, 5rem);
-}
-
 .marketing-home section[id] {
   scroll-margin-top: 5.5rem;
 }
@@ -1337,15 +1315,6 @@
   .score-demo-loading,
   .score-demo-error {
     min-height: 270px;
-  }
-
-  .value-strip {
-    justify-content: flex-start;
-    overflow: hidden;
-  }
-
-  .value-strip i {
-    min-width: 1.25rem;
   }
 
   .collaboration-points > div {

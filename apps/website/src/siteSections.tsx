@@ -86,22 +86,6 @@ export function SiteNav({ links }: SiteNavProps) {
   );
 }
 
-export function CollaborationValueStrip() {
-  return (
-    <section className="value-strip" aria-label="Viritura workflow">
-      <span>Draft</span>
-      <i />
-      <span>Refine</span>
-      <i />
-      <span>Review</span>
-      <i />
-      <span>Prepare</span>
-      <i />
-      <span>Publish</span>
-    </section>
-  );
-}
-
 export function InputSection({ links }: { links: SiteLinks }) {
   return (
     <section className="input-section" id="input">

@@ -23,7 +23,6 @@ import { HeroCarousel } from "./HeroCarousel";
 import { HeroSection } from "./HeroSection";
 import { HomeScoreDemo } from "./homeScoreDemo";
 import {
-  CollaborationValueStrip,
   FinalCtaSection,
   InputSection,
   LiveShareSection,
@@ -147,7 +146,6 @@ const homeRoute = createRoute({
         <HeroSection links={links}>
           <HeroCarousel />
         </HeroSection>
-        <CollaborationValueStrip />
         <InputSection links={links} />
         <HomeScoreDemo editorUrl={links.app} />
         <PageTurnsSection />

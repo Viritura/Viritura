@@ -2,7 +2,6 @@
 import { HeroCarousel } from "../HeroCarousel";
 import { HeroSection } from "../HeroSection";
 import {
-  CollaborationValueStrip,
   FinalCtaSection,
   FeatureHighlightsSection,
   InputSection,
@@ -38,7 +37,6 @@ const jsonLd = softwareApplicationJsonLd();
     <HeroSection links={links}>
       <HeroCarousel client:idle />
     </HeroSection>
-    <CollaborationValueStrip />
     <InputSection links={links} />
     <HomeScoreDemo editorUrl={links.app} client:visible={{ rootMargin: "400px" }} />
     <PageTurnsSection client:visible />
