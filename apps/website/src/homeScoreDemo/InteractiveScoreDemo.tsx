@@ -122,7 +122,7 @@ export function InteractiveScoreDemo({ onSettled }: { readonly onSettled: () => 
                   startWriting();
                 }}
               >
-                {option.dots > 0 && (
+                {option.dots > 0 ? (
                   <svg aria-hidden="true" width="0.68em" height="0.85em" viewBox="0 0 16.3 20.4" fontFamily="Bravura">
                     <text y="16.7" fontSize="24" fill="currentColor">
                       {option.glyph}
@@ -131,7 +131,7 @@ export function InteractiveScoreDemo({ onSettled }: { readonly onSettled: () => 
                       {"\uECB7"}
                     </text>
                   </svg>
-                )}
+                ) : undefined}
               </Button>
             ))}
           </div>
