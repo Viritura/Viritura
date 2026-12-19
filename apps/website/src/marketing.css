@@ -724,10 +724,6 @@
   font-weight: 700;
 }
 
-.page-turn-comparison-note {
-  font-size: var(--site-type-small-size);
-}
-
 .page-turn-route-pointer-surface {
   fill: transparent;
   pointer-events: all;

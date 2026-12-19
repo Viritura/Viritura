@@ -114,22 +114,22 @@ describe("page-turn route comparison", () => {
     render();
     act(() => setVisible(true));
     act(() => vi.advanceTimersByTime(0));
-    expect(result()).toContain("Option 1");
+    expect(result()).toContain("1/8:");
     act(() => setVisible(false));
     act(() => vi.advanceTimersByTime(6000));
-    expect(result()).toContain("Option 1");
+    expect(result()).toContain("1/8:");
     act(() => button("Next layout").click());
-    expect(result()).toContain("Option 2");
+    expect(result()).toContain("2/8:");
     expect(button("Play comparison")).toBeTruthy();
     act(() => setVisible(true));
     act(() => vi.advanceTimersByTime(6000));
-    expect(result()).toContain("Option 2");
+    expect(result()).toContain("2/8:");
     act(() => button("Play comparison").click());
     act(() => vi.advanceTimersByTime(3000));
-    expect(result()).toContain("Option 3");
+    expect(result()).toContain("3/8:");
     act(() => button("Pause comparison").click());
     act(() => vi.advanceTimersByTime(3000));
-    expect(result()).toContain("Option 3");
+    expect(result()).toContain("3/8:");
   });
 
   it("does not start automatically with reduced motion but supports manual comparison", () => {
@@ -140,8 +140,7 @@ describe("page-turn route comparison", () => {
     expect(result()).toContain("Selected layout: C → F");
     expect(button("Play comparison")).toBeTruthy();
     act(() => button("Next layout").click());
-    expect(result()).toContain("Option 1");
-    expect(container.querySelector(".page-turn-comparison-note")?.textContent).toContain("not recorded here");
+    expect(result()).toContain("1/8:");
   });
 
   it("pauses when keyboard focus enters the graph", () => {
@@ -153,7 +152,7 @@ describe("page-turn route comparison", () => {
     expect(result()).toContain("Exploring possible turns");
     act(() => vi.advanceTimersByTime(6000));
     act(() => node.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
-    expect(result()).toContain("Option 1");
+    expect(result()).toContain("1/8:");
     expect(button("Play comparison")).toBeTruthy();
   });
 
@@ -168,6 +167,6 @@ describe("page-turn route comparison", () => {
     });
     expect(button("Play comparison")).toBeTruthy();
     act(() => vi.advanceTimersByTime(6000));
-    expect(result()).toContain("Option 1");
+    expect(result()).toContain("1/8:");
   });
 });

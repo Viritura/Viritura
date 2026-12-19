@@ -46,17 +46,12 @@ const routeLabel = (route: number[]) =>
 
 function routeTradeoff(route: number[]) {
   if (isChosen(route)) {
-    const turns = chosen
-      .slice(1, -1)
-      .map((node) => nodes[node].label)
-      .join(" and ");
     const seconds = example.planned.turns.map((turn) => turn.seconds).join(" and ");
-    return `Selected layout: turns at ${turns}, with ${seconds} seconds of rest.`;
+    return `Selected: ${seconds} seconds to turn.`;
   }
-  if (route.length > chosen.length) return "An extra turn compared with the selected layout.";
-  if (route[1] !== chosen[1])
-    return `An earlier first turn at ${nodes[route[1]].label} leaves more music to place afterward, which can make later pages harder to balance.`;
-  return `An earlier final turn at ${nodes[route.at(-2)!].label} leaves more music to place afterward, which can make later pages harder to balance.`;
+  if (route.length > chosen.length) return "One extra turn.";
+  const turn = route[1] !== chosen[1] ? "first" : "final";
+  return `An earlier ${turn} turn can make pages harder to balance.`;
 }
 
 const x = (node: number) => 16 + (608 * nodes[node].measure) / example.measureCount;
@@ -215,10 +210,7 @@ export function PageTurnRoutes() {
         })}
       </svg>
       <figcaption id="turn-graph-caption">
-        <p>
-          <strong>{routes.length} illustrative layout options.</strong> Each arc shows where the next turn could land.
-          Hover, focus or select a rest to preview possible next turns.
-        </p>
+        <p>Illustrative routes. Select a rest to see possible next turns.</p>
         <div className="page-turn-comparison-controls" role="group" aria-label="Layout comparison">
           <button
             type="button"
@@ -253,13 +245,10 @@ export function PageTurnRoutes() {
         </div>
         <p className="page-turn-comparison-result" aria-live={playing ? "off" : "polite"} aria-atomic="true">
           {target
-            ? "Exploring possible turns. Use the controls to resume the comparison."
+            ? "Exploring possible turns."
             : comparisonIndex < 0
               ? `Selected layout: ${routeLabel(chosen)}.`
-              : `Option ${comparisonIndex + 1} of ${comparisonRoutes.length}: ${routeLabel(comparisonRoute)}. ${routeTradeoff(comparisonRoute)}`}
-        </p>
-        <p className="page-turn-comparison-note">
-          These routes illustrate tradeoffs; the planner&rsquo;s reasons for other layouts are not recorded here.
+              : `${comparisonIndex + 1}/${comparisonRoutes.length}: ${routeLabel(comparisonRoute)}. ${routeTradeoff(comparisonRoute)}`}
         </p>
       </figcaption>
     </figure>

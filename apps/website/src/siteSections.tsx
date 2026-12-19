@@ -325,9 +325,7 @@ export function PageTurnsSection() {
 
       <div className="page-turn-step page-turn-planner">
         <h3>02 / Compare possible layouts</h3>
-        <p>
-          One turn changes what&rsquo;s possible at the next. Viritura weighs sequences of turns, not just nearby rests.
-        </p>
+        <p>Viritura compares sequences of page turns.</p>
         <PageTurnRoutes />
         <dl>
           <div>
