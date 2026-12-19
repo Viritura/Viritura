@@ -186,3 +186,33 @@ test("writing over a solo onset joins just that beat, and a blue edit splits it 
   await black.press("Delete");
   await expectHeads(staves, [4, 4, 3], BLACK_HEAD);
 });
+
+test("pans with the middle button, Shift-drag, and Shift-scroll without writing a note", async ({ page }) => {
+  const { demo, bar } = await openDemo(page);
+  const scroll = demo.locator(".score-demo-scroll");
+  const left = () => scroll.evaluate((element) => element.scrollLeft);
+  const target = bar("Trombones 1.2", 7);
+  await demo.getByRole("button", { name: "Quarter note", exact: true }).click();
+  await target.scrollIntoViewIfNeeded();
+  const box = (await target.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  for (const button of ["middle", "left"] as const) {
+    const before = await left();
+    if (button === "left") await page.keyboard.down("Shift");
+    await page.mouse.move(x, y);
+    await page.mouse.down({ button });
+    await expect(scroll).toHaveAttribute("data-panning", "true");
+    await page.mouse.move(x - 100, y, { steps: 4 });
+    if (button === "left") await page.keyboard.up("Shift");
+    await page.mouse.up({ button });
+    await expect.poll(left).toBeGreaterThan(before + 60);
+    await expect(scroll).toHaveAttribute("data-panning", "false");
+  }
+  const before = await left();
+  await page.keyboard.down("Shift");
+  await page.mouse.wheel(0, 100);
+  await page.keyboard.up("Shift");
+  await expect.poll(left).toBeGreaterThan(before + 60);
+  await expect(demo.getByRole("button", { name: "Reset score" })).toBeDisabled();
+});

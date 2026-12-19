@@ -961,6 +961,22 @@
   overscroll-behavior-x: contain;
 }
 
+.score-demo-scroll[data-panning="true"],
+.score-demo-scroll[data-panning="true"] .score-demo-note-target {
+  cursor: grabbing;
+}
+
+.score-demo-scroll[data-panning="true"] .score-demo-ghost {
+  visibility: hidden;
+}
+
+.score-demo-pan-hint {
+  color: var(--site-text-muted);
+  font-size: 0.75rem;
+  margin: 0;
+  padding: var(--site-space-2) var(--site-space-3) 0;
+}
+
 .score-demo-board {
   position: relative;
 }
