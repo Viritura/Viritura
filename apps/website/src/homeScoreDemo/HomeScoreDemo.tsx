@@ -9,7 +9,9 @@ export function HomeScoreDemo({ editorUrl }: { readonly editorUrl: string }) {
   return (
     <section className="score-demo" id="parts" aria-labelledby="score-demo-title">
       <div className="score-demo-copy">
-        <p className="score-demo-kicker">Bidirectional condensing</p>
+        <p className="score-demo-kicker">
+          Bidirectional condensing <span className="score-demo-tag">Interactive demo</span>
+        </p>
         <h2 id="score-demo-title">Edit any view. Keep one score.</h2>
         <p>
           One score, two views. The black staves are the conductor&rsquo;s score; the blue staves below show the
