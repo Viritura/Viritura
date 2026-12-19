@@ -118,6 +118,8 @@ test("the upper condensed staff supports all three routes and follows blue-staff
   await expectHeads(staves, [2, 1, 1]);
 
   const dottedHalf = demo.getByRole("button", { name: "Dotted half note", exact: true });
+  await expect(demo.getByRole("button", { name: "Half note", exact: true })).toHaveText("\uECA3");
+  await expect(demo.getByRole("button", { name: "Quarter note", exact: true })).toHaveText("\uECA5");
   const [noteIcon, dotIcon] = await dottedHalf
     .locator("svg text")
     .evaluateAll((glyphs) => glyphs.map((glyph) => glyph.getBoundingClientRect().toJSON()));
