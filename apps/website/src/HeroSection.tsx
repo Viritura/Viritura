@@ -7,8 +7,7 @@ export function HeroSection({ links, children }: { links: SiteLinks; children: R
       <div className="hero-copy">
         <h1>One score, from first note to final handoff.</h1>
         <p>
-          Write, refine, review, and publish in one connected notation workspace. Viritura keeps the music coherent
-          while the work around it keeps moving.
+          Write, refine, review, and publish professional-quality scores for free in one connected notation workspace.
         </p>
         <div className="hero-buttons">
           <a href={links.app} className="btn btn-primary">
