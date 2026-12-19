@@ -1023,48 +1023,6 @@
   opacity: 0.6;
 }
 
-.score-demo-ruler {
-  border-top: 1px solid var(--site-keyline);
-  color: var(--site-text-muted);
-  height: 13%;
-  inset-inline: 0;
-  min-height: 7px;
-  pointer-events: none;
-  position: absolute;
-  top: 100%;
-}
-
-.score-demo-ruler-tick {
-  background: currentColor;
-  height: 38%;
-  opacity: 0.4;
-  position: absolute;
-  top: 0;
-  transform: translateX(-50%);
-  width: 1px;
-}
-
-.score-demo-ruler-tick[data-level="half"] {
-  height: 60%;
-  opacity: 0.55;
-}
-
-.score-demo-ruler-tick[data-level="beat"] {
-  height: 85%;
-  opacity: 0.7;
-}
-
-.score-demo-ruler-tick:first-child,
-.score-demo-ruler-tick[data-active="true"] {
-  height: 100%;
-}
-
-.score-demo-ruler-tick[data-active="true"] {
-  background: var(--site-green);
-  opacity: 1;
-  width: 2px;
-}
-
 .score-demo-scroll {
   overflow-x: auto;
   overscroll-behavior-x: contain;
@@ -1085,14 +1043,14 @@
 .score-demo-note-target {
   background: transparent;
   border: 0;
-  cursor: crosshair;
+  cursor: default;
   padding: 0;
   position: absolute;
   touch-action: manipulation;
 }
 
-.score-demo-note-target:hover {
-  background: rgba(var(--site-green-rgb), 0.08);
+.score-demo-note-target[data-writing="true"] {
+  cursor: crosshair;
 }
 
 .score-demo-note-target[data-hover-note="true"] {
@@ -1104,40 +1062,40 @@
   outline-offset: -2px;
 }
 
-.score-demo-note-guide,
-.score-demo-note-cursor,
+.score-demo-ghost,
 .score-demo-note-selection {
   pointer-events: none;
   position: absolute;
 }
 
-.score-demo-note-guide {
-  background: rgba(var(--site-green-rgb), 0.5);
-  inset-block: 0;
-  transform: translateX(-50%);
-  width: 1px;
+.score-demo-ghost {
+  color: var(--site-green);
+  fill: currentColor;
+  font-family: Bravura, serif;
+  height: 100%;
+  inset: 0;
+  opacity: 0.55;
+  overflow: visible;
+  width: 100%;
 }
 
-.score-demo-note-cursor,
-.score-demo-note-selection {
-  border: 2px solid var(--site-green);
-  border-radius: 50%;
-  height: 24%;
-  transform: translate(-50%, -50%);
-}
-
-.score-demo-note-cursor {
-  border-style: dotted;
+.score-demo-ghost[data-keyboard="true"] {
   display: none;
-  width: 10px;
+}
+
+.score-demo-note-target:focus-visible .score-demo-ghost[data-keyboard="true"] {
+  display: block;
+}
+
+.score-demo-ghost line {
+  stroke: currentColor;
 }
 
 .score-demo-note-selection {
   background: rgba(var(--site-green-rgb), 0.15);
-}
-
-.score-demo-note-target:focus-visible .score-demo-note-cursor {
-  display: block;
+  border: 2px solid var(--site-green);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
 }
 
 .score-demo-status {

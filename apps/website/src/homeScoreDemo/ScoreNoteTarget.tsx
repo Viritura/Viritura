@@ -3,7 +3,6 @@ import type { MeasureGeometry } from "@viritura/score-engine";
 import {
   RULER_STEP,
   STAVES,
-  STEPS_PER_BEAT,
   barLabel,
   beatLabel,
   clampPitch,
@@ -14,13 +13,14 @@ import {
   pitchLabel,
   snapStep,
   type DemoDuration,
+  type DurationBase,
   type DemoNote,
   type DemoNoteSelection,
   type DemoStaff,
 } from "./condensingScore";
 import {
   middleLinePitch,
-  noteNearPoint,
+  notesNearPoint,
   noteheadWidth,
   pitchAtY,
   pitchY,
@@ -38,10 +38,64 @@ interface ScoreNoteTargetProps {
   readonly width: number;
   readonly height: number;
   readonly duration: DemoDuration;
+  readonly writing: boolean;
   readonly onWrite: (staff: DemoStaff, note: DemoNote) => void;
   readonly onSelect: (selection: DemoNoteSelection | null) => void;
   readonly onDelete: () => void;
+  readonly onEscape: () => void;
   readonly onMove: (message: string) => void;
+}
+
+// SMuFL standalone half, quarter, eighth and sixteenth notes (stem up).
+const GHOST_GLYPHS: Record<DurationBase, string> = {
+  half: "\uE1D3",
+  quarter: "\uE1D5",
+  eighth: "\uE1D7",
+  "16th": "\uE1D9",
+};
+
+function GhostNote({
+  bounds,
+  x,
+  pitch,
+  top,
+  width,
+  height,
+  duration,
+  keyboard,
+}: {
+  readonly bounds: MeasureGeometry;
+  readonly x: number;
+  readonly pitch: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+  readonly duration: DemoDuration;
+  readonly keyboard: boolean;
+}) {
+  const y = pitchY(bounds, pitch) - top;
+  const space = bounds.height / 4;
+  const middle = middleLinePitch(bounds);
+  const fromMiddle = pitch - middle;
+  const lines = Array.from(
+    { length: Math.max(0, Math.floor(Math.abs(fromMiddle) / 2) - 2) },
+    (_, index) => pitchY(bounds, middle + Math.sign(fromMiddle) * (6 + index * 2)) - top,
+  );
+  return (
+    <svg className="score-demo-ghost" data-keyboard={keyboard} aria-hidden="true" viewBox={`0 0 ${width} ${height}`}>
+      {lines.map((line) => (
+        <line key={line} x1={x - space * 0.25} x2={x + space * 1.45} y1={line} y2={line} />
+      ))}
+      <text x={x} y={y} fontSize={4 * space}>
+        {GHOST_GLYPHS[duration.base]}
+      </text>
+      {duration.dots > 0 && (
+        <text x={x + space * 1.6} y={y - (pitch % 2 === middle % 2 ? space / 2 : 0)} fontSize={4 * space}>
+          {"\uE1E7"}
+        </text>
+      )}
+    </svg>
+  );
 }
 
 export function ScoreNoteTarget({
@@ -54,25 +108,31 @@ export function ScoreNoteTarget({
   width,
   height,
   duration,
+  writing,
   onWrite,
   onSelect,
   onDelete,
+  onEscape,
   onMove,
 }: ScoreNoteTargetProps) {
   const [cursor, setCursor] = useState(() => ({ step: 0, pitch: middleLinePitch(bounds) }));
   const [pointer, setPointer] = useState<ScorePoint | null>(null);
+  const [focused, setFocused] = useState(false);
+  const [pickedHead, setPickedHead] = useState<{ note: DemoNote; offset: number } | null>(null);
   const staffSpace = bounds.height / 4;
-  const noteYs = notes.map(({ note }) => pitchY(bounds, note.pitch));
-  const targetTop = Math.max(band.top, Math.min(bounds.y - 1.5 * staffSpace, Math.min(...noteYs) - staffSpace));
-  const lowestNote = Math.max(...noteYs);
-  const targetBottom = Math.min(
-    band.bottom,
-    Math.max(bounds.y + bounds.height + 1.5 * staffSpace, lowestNote + staffSpace),
-  );
+  const { minPitch, maxPitch } = STAVES[staff]!.clef;
+  const targetTop = Math.max(band.top, pitchY(bounds, maxPitch) - staffSpace);
+  const targetBottom = Math.min(band.bottom, pitchY(bounds, minPitch) + staffSpace);
   const targetHeight = targetBottom - targetTop;
   const contentWidth = bounds.x + bounds.width - bounds.contentX;
-  const hoveredNote = pointer && noteNearPoint(bounds, grid, notes, pointer);
-  const activeStep = pointer ? (hoveredNote?.note.step ?? stepAtX(grid, pointer.x, duration)) : undefined;
+  const hits = !writing && pointer ? notesNearPoint(bounds, grid, notes, pointer) : [];
+  const hoveredNote = hits[0];
+  const ghost =
+    writing && (pointer || focused) && fits(duration, bounds.index)
+      ? pointer
+        ? { step: stepAtX(grid, pointer.x - noteheadWidth(bounds) / 2, duration), pitch: pitchAtY(bounds, pointer.y) }
+        : { step: snapStep(cursor.step, duration, bounds.index), pitch: cursor.pitch }
+      : null;
   const leftAt = (step: number, offset = 0) => `${((grid[step]! + offset - bounds.contentX) / contentWidth) * 100}%`;
   const position = ({ step, pitch }: { step: number; pitch: number }) => ({
     left: leftAt(step),
@@ -88,31 +148,53 @@ export function ScoreNoteTarget({
   }
 
   function edit(event: MouseEvent<HTMLButtonElement>): void {
-    let { step, pitch } = cursor;
-    let hit: DemoNoteSelection | undefined;
-    if (event.detail !== 0) {
-      const point = pointFromEvent(event);
-      hit = noteNearPoint(bounds, grid, notes, point);
-      step = stepAtX(grid, point.x, duration);
-      pitch = pitchAtY(bounds, point.y);
-    } else {
-      hit = notes.find(({ note }) => note.step === step && note.pitch === pitch);
-      step = snapStep(step, duration, bounds.index);
-    }
-    if (hit) {
-      setCursor({ step: hit.note.step, pitch: hit.note.pitch });
-      onSelect(hit);
+    const point = event.detail ? pointFromEvent(event) : undefined;
+    if (!writing) {
+      if (!point) {
+        onSelect(selection ?? [...notes].sort((a, b) => a.note.step - b.note.step)[0] ?? null);
+        return;
+      }
+      const nearest = notesNearPoint(bounds, grid, notes, point);
+      const first = nearest[0]?.selection.note;
+      if (!first) {
+        onSelect(null);
+        return;
+      }
+      const candidates = nearest.filter(
+        ({ selection: { note } }) => note.step === first.step && note.pitch === first.pitch,
+      );
+      const index = candidates.findIndex(({ selection: candidate }) => candidate.note === selection?.note);
+      const hit = candidates[(index + 1) % candidates.length]!;
+      setPickedHead({ note: hit.selection.note, offset: hit.headOffset });
+      onSelect(hit.selection);
       return;
     }
-    setCursor({ step, pitch });
     if (!fits(duration, bounds.index)) {
       onMove(`A ${duration.label.toLowerCase()} note does not fit in ${barLabel(bounds.index)}.`);
       return;
     }
+    const step = point
+      ? stepAtX(grid, point.x - noteheadWidth(bounds) / 2, duration)
+      : snapStep(cursor.step, duration, bounds.index);
+    const pitch = point ? pitchAtY(bounds, point.y) : cursor.pitch;
+    setCursor({ step, pitch });
+    setPointer(null);
     onWrite(staff, newNote(bounds.index, step, pitch, duration));
   }
 
   function handleKey(event: KeyboardEvent<HTMLButtonElement>): void {
+    if (!writing && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      event.preventDefault();
+      const ordered = [...notes].sort((a, b) => a.note.step - b.note.step || a.note.pitch - b.note.pitch);
+      const index = ordered.findIndex(({ note }) => note === selection?.note);
+      const next =
+        index < 0 ? (event.key === "ArrowLeft" ? ordered.length - 1 : 0) : index + (event.key === "ArrowLeft" ? -1 : 1);
+      if (ordered[next]) {
+        setPickedHead(null);
+        onSelect(ordered[next]);
+      }
+      return;
+    }
     let { pitch } = cursor;
     let step = Math.round(cursor.step / RULER_STEP) * RULER_STEP;
     switch (event.key) {
@@ -134,14 +216,18 @@ export function ScoreNoteTarget({
         onDelete();
         return;
       case "Escape":
-        onSelect(null);
+        onEscape();
         return;
       default:
         return;
     }
+    if (!writing) return;
     event.preventDefault();
+    setPointer(null);
     const next = {
-      step: Math.max(0, Math.min(measureSteps(bounds.index) - RULER_STEP, step)),
+      step: fits(duration, bounds.index)
+        ? snapStep(step, duration, bounds.index)
+        : Math.max(0, Math.min(measureSteps(bounds.index) - RULER_STEP, step)),
       pitch: clampPitch(staff, pitch),
     };
     setCursor(next);
@@ -155,6 +241,7 @@ export function ScoreNoteTarget({
       type="button"
       className="score-demo-note-target"
       data-hover-note={Boolean(hoveredNote)}
+      data-writing={writing}
       aria-label={`${STAVES[staff]!.label}, ${barLabel(bounds.index)}`}
       aria-describedby="score-demo-keyboard"
       style={{
@@ -165,28 +252,24 @@ export function ScoreNoteTarget({
       }}
       onClick={edit}
       onKeyDown={handleKey}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       onPointerMove={(event) => {
         if (event.pointerType === "mouse") setPointer(pointFromEvent(event));
       }}
       onPointerLeave={() => setPointer(null)}
     >
-      {activeStep !== undefined && (
-        <span className="score-demo-ruler" aria-hidden="true">
-          {grid.map((_, step) =>
-            step % RULER_STEP ? null : (
-              <span
-                key={step}
-                className="score-demo-ruler-tick"
-                data-active={step === activeStep}
-                data-level={step % STEPS_PER_BEAT === 0 ? "beat" : (2 * step) % STEPS_PER_BEAT === 0 ? "half" : "sub"}
-                style={{ left: leftAt(step) }}
-              />
-            ),
-          )}
-        </span>
-      )}
-      {!hoveredNote && activeStep !== undefined && (
-        <span className="score-demo-note-guide" aria-hidden="true" style={{ left: leftAt(activeStep) }} />
+      {ghost && (
+        <GhostNote
+          bounds={bounds}
+          duration={duration}
+          height={targetHeight}
+          keyboard={!pointer}
+          pitch={ghost.pitch}
+          top={targetTop}
+          width={contentWidth}
+          x={grid[ghost.step]! - bounds.contentX}
+        />
       )}
       {selection && (
         <span
@@ -194,12 +277,15 @@ export function ScoreNoteTarget({
           aria-hidden="true"
           style={{
             ...position(selection.note),
-            left: leftAt(selection.note.step, noteheadWidth(bounds) / 2),
+            left: leftAt(
+              selection.note.step,
+              noteheadWidth(bounds) / 2 + (pickedHead?.note === selection.note ? pickedHead.offset : 0),
+            ),
             width: `${((noteheadWidth(bounds) + staffSpace * 0.65) / contentWidth) * 100}%`,
+            height: `${((staffSpace * 1.5) / targetHeight) * 100}%`,
           }}
         />
       )}
-      <span className="score-demo-note-cursor" aria-hidden="true" style={position(cursor)} />
     </button>
   );
 }

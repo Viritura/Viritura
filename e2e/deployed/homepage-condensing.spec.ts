@@ -1,0 +1,176 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+const WEBSITE_URL = process.env.VIRITURA_WEBSITE_URL ?? "https://viritura.com";
+const BLACK_HEAD = "\uE0A4";
+const HALF_HEAD = "\uE0A3";
+
+interface Glyph {
+  readonly text: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+interface DemoWindow extends Window {
+  scoreDemoHeads: (button: HTMLElement) => Glyph[];
+}
+
+async function openDemo(page: Page) {
+  await page.addInitScript(
+    (glyphs) => {
+      // Measure the actual engraved canvas, not the editor's status message or source model.
+      const heads = new WeakMap<HTMLCanvasElement, Map<string, Glyph>>();
+      const width = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "width")!;
+      const setWidth = width.set!;
+      Object.defineProperty(HTMLCanvasElement.prototype, "width", {
+        ...width,
+        set(this: HTMLCanvasElement, value: number) {
+          heads.delete(this);
+          setWidth.call(this, value);
+        },
+      });
+      const fillText = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (text, x, y, maxWidth) {
+        if (glyphs.includes(text) && this.canvas.closest(".score-demo-board")) {
+          const point = this.getTransform().transformPoint({ x, y });
+          const previous = heads.get(this.canvas) ?? new Map<string, Glyph>();
+          // The painter redraws the display list under a separate clip for each staff.
+          previous.set(`${point.x},${point.y}`, { text, x: point.x, y: point.y });
+          heads.set(this.canvas, previous);
+        }
+        if (maxWidth === undefined) fillText.call(this, text, x, y);
+        else fillText.call(this, text, x, y, maxWidth);
+      };
+      (window as DemoWindow).scoreDemoHeads = (button) => {
+        const canvas = button.closest(".score-demo-board")!.querySelector("canvas")!;
+        const board = canvas.getBoundingClientRect();
+        const bar = button.getBoundingClientRect();
+        return [...(heads.get(canvas)?.values() ?? [])]
+          .map(({ text, x, y }) => ({
+            text,
+            x: (x * board.width) / canvas.width + board.x - bar.x,
+            y: (y * board.height) / canvas.height + board.y - bar.y,
+          }))
+          .filter(({ x, y }) => x >= -1 && x < bar.width && y >= 0 && y <= bar.height)
+          .sort((a, b) => a.x - b.x || a.y - b.y);
+      };
+    },
+    [HALF_HEAD, BLACK_HEAD, "a 2", "1.", "2."],
+  );
+  await page.goto(WEBSITE_URL);
+  const demo = page.getByRole("region", { name: "Edit any view. Keep one score." });
+  await demo.locator("#score-demo").scrollIntoViewIfNeeded();
+  const bar = (staff: string, number = 6) => demo.getByRole("button", { name: `${staff}, bar ${number}`, exact: true });
+  await expect(bar("Trombones 1.2")).toBeAttached({ timeout: 45_000 });
+  return { demo, bar };
+}
+
+async function heads(staff: Locator, text = HALF_HEAD): Promise<Glyph[]> {
+  return staff.evaluate(
+    (button, glyph) => (window as DemoWindow).scoreDemoHeads(button).filter(({ text }) => text === glyph),
+    text,
+  );
+}
+
+async function expectHeads(staves: Locator[], counts: number[], text = HALF_HEAD) {
+  await expect
+    .poll(async () => Promise.all(staves.map(async (staff) => (await heads(staff, text)).length)))
+    .toEqual(counts);
+}
+
+async function notePosition(staff: Locator, pitchSteps = 0) {
+  const note = (await heads(staff)).sort((a, b) => b.y - a.y)[0]!;
+  return { x: note.x + 5, y: note.y - pitchSteps * 5 };
+}
+
+test("the upper condensed staff supports all three routes and follows blue-staff edits", async ({ page }) => {
+  const { demo, bar } = await openDemo(page);
+  const black = bar("Trombones 1.2");
+  const first = bar("Trombone 1");
+  const second = bar("Trombone 2");
+  const staves = [black, first, second];
+  await expectHeads(staves, [2, 1, 1]);
+
+  await demo.getByRole("button", { name: "Dotted half note", exact: true }).click();
+  const position = await notePosition(black);
+  await black.hover({ position });
+  await expect(black.locator(".score-demo-ghost")).toBeVisible();
+  await black.click({ position });
+  await expectHeads(staves, [1, 1, 1]);
+
+  await demo.getByRole("button", { name: "1. Write to the upper player", exact: true }).click();
+  await black.click({ position: await notePosition(black, 2) });
+  await expectHeads(staves, [2, 1, 1]);
+  // Replace the upper player's note by clicking the lower player's existing notehead.
+  await black.click({ position: await notePosition(black) });
+  await expectHeads(staves, [1, 1, 1]);
+
+  await demo.getByRole("button", { name: "2. Write to the lower player", exact: true }).click();
+  await black.click({ position: await notePosition(black, -2) });
+  await expectHeads(staves, [2, 1, 1]);
+
+  // A blue staff ignores the black-staff route. Match the upper player's pitch again.
+  await second.click({ position: await notePosition(second, 2) });
+  await expectHeads(staves, [1, 1, 1]);
+  await first.click({ position: await notePosition(first, 2) });
+  await expectHeads(staves, [2, 1, 1]);
+
+  await demo.getByRole("button", { name: "Select", exact: true }).click();
+  await second.click({ position: await notePosition(second) });
+  await expect(second.locator(".score-demo-note-selection")).toBeVisible();
+  await second.press("Delete");
+  await expectHeads(staves, [1, 1, 0]);
+
+  await black.click({ position: await notePosition(black) });
+  await demo.getByRole("button", { name: "Delete note", exact: true }).click();
+  await expectHeads(staves, [0, 0, 0]);
+  await demo.getByRole("button", { name: "Reset score", exact: true }).click();
+  await expectHeads(staves, [2, 1, 1]);
+});
+
+test("the lower condensed staff routes to bass trombone and tuba without touching the upper pair", async ({ page }) => {
+  const { demo, bar } = await openDemo(page);
+  const black = bar("B. Tbn. + Tuba");
+  const bass = bar("Bass Trombone");
+  const tuba = bar("Tuba");
+  const staves = [black, bass, tuba, bar("Trombones 1.2")];
+  await expectHeads(staves, [2, 1, 1, 2]);
+
+  await demo.getByRole("button", { name: "Dotted half note", exact: true }).click();
+  await black.click({ position: await notePosition(black, 4) });
+  await expectHeads(staves, [1, 1, 1, 2]);
+  await demo.getByRole("button", { name: "2. Write to the lower player", exact: true }).click();
+  await black.click({ position: await notePosition(black, -2) });
+  await expectHeads(staves, [2, 1, 1, 2]);
+  await demo.getByRole("button", { name: "Select", exact: true }).click();
+  await black.click({ position: await notePosition(black) });
+  await black.press("Backspace");
+  await expectHeads(staves, [1, 1, 0, 2]);
+});
+
+test("writing over a solo onset joins just that beat, and a blue edit splits it again", async ({ page }) => {
+  const { demo, bar } = await openDemo(page);
+  const black = bar("Trombones 1.2", 7);
+  const first = bar("Trombone 1", 7);
+  const second = bar("Trombone 2", 7);
+  const staves = [black, first, second];
+  await expectHeads(staves, [4, 3, 4], BLACK_HEAD);
+  await expect.poll(async () => (await heads(black, "2.")).length).toBe(1);
+
+  await demo.getByRole("button", { name: "Quarter note", exact: true }).click();
+  const solo = (await heads(black, BLACK_HEAD)).at(-1)!;
+  await black.click({ position: { x: solo.x + 5, y: solo.y } });
+  await expectHeads(staves, [4, 4, 4], BLACK_HEAD);
+  await expect.poll(async () => (await heads(black, "2.")).length).toBe(0);
+
+  const last = (await heads(first, BLACK_HEAD)).at(-1)!;
+  await first.click({ position: { x: last.x + 5, y: last.y - 5 } });
+  await expectHeads(staves, [5, 4, 4], BLACK_HEAD);
+  await demo.getByRole("button", { name: "Select", exact: true }).click();
+  const [upper, lower] = (await heads(black, BLACK_HEAD)).slice(-2).sort((a, b) => a.y - b.y);
+  await black.click({ position: { x: upper!.x + 5, y: upper!.y } });
+  await expect(demo.getByRole("status")).toContainText("Trombone 1");
+  await black.click({ position: { x: lower!.x + 5, y: lower!.y } });
+  await expect(demo.getByRole("status")).toContainText("Trombone 2");
+  await black.press("Delete");
+  await expectHeads(staves, [4, 4, 3], BLACK_HEAD);
+});
