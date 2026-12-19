@@ -466,7 +466,6 @@
   scroll-margin-top: 5.5rem;
 }
 
-.marketing-home .workflow,
 .marketing-home .input-section,
 .marketing-home .parts-section,
 .marketing-home .page-turns-explainer,
@@ -800,17 +799,6 @@
   max-width: 820px;
 }
 
-.marketing-home .section-heading-wide {
-  margin-left: 0;
-  max-width: 980px;
-  text-align: left;
-}
-
-.marketing-home .section-heading-wide h2 {
-  font-size: clamp(2.5rem, 4vw, 4.25rem);
-  max-width: 820px;
-}
-
 .marketing-home .section-heading h2,
 .marketing-home .input-copy h2,
 .marketing-home .parts-copy h2,
@@ -839,41 +827,6 @@
   color: #53615c;
   font-size: 1.05rem;
   line-height: 1.72;
-}
-
-.audience-outcomes {
-  border-top: 1px solid var(--site-keyline);
-}
-
-.audience-outcome {
-  align-items: start;
-  border-bottom: 1px solid var(--site-keyline);
-  display: grid;
-  gap: clamp(1.5rem, 4vw, 4rem);
-  grid-template-columns: minmax(180px, 0.62fr) minmax(280px, 1.25fr) minmax(260px, 1fr);
-  padding: 2rem 0;
-}
-
-.audience-outcome > span {
-  color: var(--site-green);
-  font-size: 0.74rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  line-height: 1.5;
-  text-transform: uppercase;
-}
-
-.audience-outcome h3 {
-  color: var(--site-ink);
-  font-family: "Viritura Folio", Georgia, serif;
-  font-size: clamp(1.35rem, 2.4vw, 2.15rem);
-  font-weight: 700;
-  line-height: 1.1;
-}
-
-.audience-outcome p {
-  color: #5a6662;
-  line-height: 1.65;
 }
 
 .marketing-home .input-section,
@@ -1434,7 +1387,6 @@
 
 @media (max-width: 780px) {
   .marketing-home .hero,
-  .marketing-home .workflow,
   .marketing-home .input-section,
   .marketing-home .parts-section,
   .marketing-home .page-turns-explainer,
@@ -1473,11 +1425,6 @@
 
   .value-strip i {
     min-width: 1.25rem;
-  }
-
-  .audience-outcome {
-    gap: 0.75rem;
-    grid-template-columns: 1fr;
   }
 
   .collaboration-points > div {

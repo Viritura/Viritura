@@ -32,7 +32,6 @@ import {
   ReviewSection,
   SiteFooter,
   SiteNav,
-  WorkflowSection,
 } from "./siteSections";
 import { editorUrl, type SiteLinks } from "./siteLinks";
 import { readSensitiveLinkParam } from "./routes/auth/sensitiveLink";
@@ -149,7 +148,6 @@ const homeRoute = createRoute({
           <HeroCarousel />
         </HeroSection>
         <CollaborationValueStrip />
-        <WorkflowSection />
         <InputSection links={links} />
         <PartsSection links={links} />
         <PageTurnsSection />

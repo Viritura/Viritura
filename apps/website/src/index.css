@@ -455,7 +455,6 @@ main {
   padding: var(--site-space-2) var(--site-space-4);
 }
 
-.workflow,
 .input-section,
 .parts-section,
 .collaboration,
@@ -1796,7 +1795,6 @@ main {
     padding: var(--site-space-3) var(--site-space-4);
   }
   .hero,
-  .workflow,
   .input-section,
   .parts-section,
   .collaboration,

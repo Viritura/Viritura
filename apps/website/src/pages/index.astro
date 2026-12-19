@@ -11,7 +11,6 @@ import {
   PageTurnsSection,
   PartsSection,
   ReviewSection,
-  WorkflowSection,
 } from "../siteSections";
 import { HomeScoreDemo } from "../homeScoreDemo";
 import SiteLayout from "../layouts/SiteLayout.astro";
@@ -41,7 +40,6 @@ const jsonLd = softwareApplicationJsonLd();
       <HeroCarousel client:idle />
     </HeroSection>
     <CollaborationValueStrip />
-    <WorkflowSection />
     <InputSection links={links} />
     <PartsSection links={links} />
     <HomeScoreDemo client:visible={{ rootMargin: "400px" }} />

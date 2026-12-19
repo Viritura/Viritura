@@ -7,24 +7,6 @@ import { SCORE_PAGE_HEIGHT, SCORE_PAGE_WIDTH, usePageTurnScoreZoom } from "./pag
 import type { SiteLinks } from "./siteLinks";
 import { VirituraLogo } from "./siteShared";
 
-const workflowOutcomes = [
-  {
-    context: "Across revisions",
-    title: "Know exactly what changed.",
-    desc: "Git-backed history and visual score comparison keep every revision readable, recoverable, and in musical context.",
-  },
-  {
-    context: "Across collaborators",
-    title: "Discuss the music inside the music.",
-    desc: "Live rooms, shared presence, and selections keep feedback attached to the passage instead of scattered across messages.",
-  },
-  {
-    context: "Across deliverables",
-    title: "Keep every view in agreement.",
-    desc: "Full score, condensed score, and part layouts stay connected to one musical source through rehearsal and export.",
-  },
-];
-
 const scorePartsSteps = [
   "Write directly into the full score, condensed score, or an individual part.",
   "See every edit resolve back to the same musical source.",
@@ -129,29 +111,6 @@ export function CollaborationValueStrip() {
       <span>Prepare</span>
       <i />
       <span>Publish</span>
-    </section>
-  );
-}
-
-export function WorkflowSection() {
-  return (
-    <section className="workflow" id="for-your-work">
-      <div className="section-heading section-heading-wide">
-        <h2>Keep the work around the score connected.</h2>
-        <p>
-          Revisions, feedback, and parts often split into separate files and conversations. Viritura keeps them anchored
-          to the same music.
-        </p>
-      </div>
-      <div className="audience-outcomes">
-        {workflowOutcomes.map((outcome) => (
-          <article key={outcome.context} className="audience-outcome">
-            <span>{outcome.context}</span>
-            <h3>{outcome.title}</h3>
-            <p>{outcome.desc}</p>
-          </article>
-        ))}
-      </div>
     </section>
   );
 }
