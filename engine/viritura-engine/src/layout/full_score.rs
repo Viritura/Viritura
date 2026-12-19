@@ -1,7 +1,7 @@
 // Full-score orchestral layout (extracted from layout.rs)
 
 pub use super::config::LayoutConfig;
-use super::page::render_title_block;
+use super::page::FirstPageHeader;
 
 use super::beams::*;
 use super::courtesy_signatures;
@@ -171,6 +171,7 @@ pub(super) fn layout_full_score_with_config_cached(
     // Compute extra left margin for part name labels + potential brace, then
     // resolve all derived page/system dimensions in a single helper to keep
     // the per-system loop below short.
+    let header = FirstPageHeader::new(score.metadata(), None, config);
     let layout_dims = compute_full_score_page_layout(
         score,
         config,
@@ -184,6 +185,7 @@ pub(super) fn layout_full_score_with_config_cached(
         &all_resolved,
         &all_resolved_ottavas,
         common_shortest_beats,
+        header.height(),
     );
     let FullScorePageLayout {
         margin_left,
@@ -205,9 +207,7 @@ pub(super) fn layout_full_score_with_config_cached(
 
     // Render title block on page 1
     if config.page_width.is_some() {
-        let title_y = config.page_margin_top * sp;
-        let title_cmds = render_title_block(score.metadata(), config, title_y, page_w);
-        dl.extend_page_furniture(title_cmds);
+        header.render(&mut dl);
         dl.extend_page_furniture(super::page::render_first_page_copyright(
             score.metadata(),
             config,

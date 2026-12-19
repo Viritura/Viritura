@@ -522,7 +522,7 @@ describe("MCP editor tool dispatch", () => {
     });
     expect(result.structuredContent).toMatchObject({ status: "pending" });
     const proposal = Object.values(useMcpSessionStore.getState().proposals)[0]!;
-    const proposed = parseMnx(JSON.parse(proposal.proposedMnx!));
+    const proposed = proposal.comparison.proposed;
     expect(proposed.global.lyrics).toEqual({ lineOrder: ["1", "2"] });
     expect(proposal.repairMnx).toBeDefined();
     const invalid = await dispatchMcpTool(store, "preview.propose_patches", {
@@ -617,7 +617,7 @@ describe("MCP editor tool dispatch", () => {
     const result = await dispatchMcpTool(store, "preview.propose_patches", { patches });
     expect(result.structuredContent).toMatchObject({ status: "accepted", repairs: [{ action: "pad" }] });
     const proposal = Object.values(useMcpSessionStore.getState().proposals)[0]!;
-    expect(JSON.parse(proposal.proposedMnx!)).toEqual(JSON.parse(store.getState().mnxJson));
+    expect(serializeMnx(proposal.comparison.proposed)).toEqual(JSON.parse(store.getState().mnxJson));
   });
 
   it("shows splice effects and requires explicit approval before truncating notes", async () => {
@@ -649,7 +649,7 @@ describe("MCP editor tool dispatch", () => {
     const accepted = await dispatchMcpTool(store, "preview.propose_patches", { patches, allowRhythmTruncation: true });
     expect(accepted.structuredContent).toMatchObject({ status: "accepted" });
     const proposal = Object.values(useMcpSessionStore.getState().proposals)[0]!;
-    expect(JSON.parse(proposal.proposedMnx!)).toEqual(JSON.parse(store.getState().mnxJson));
+    expect(serializeMnx(proposal.comparison.proposed)).toEqual(JSON.parse(store.getState().mnxJson));
   });
 
   it("replays an accepted request without applying it twice, even after its base revision changes", async () => {
@@ -789,7 +789,7 @@ describe("MCP editor tool dispatch", () => {
     expect(result.structuredContent).toMatchObject({ status: autoAccept ? "accepted" : "pending" });
     const proposal = Object.values(useMcpSessionStore.getState().proposals)[0]!;
     const expectedMeasure = { ...originalMeasure, expressions: [originalMeasure.expressions![0]] };
-    expect(parseMnx(JSON.parse(proposal.proposedMnx!)).parts[0]!.measures[0]).toEqual(expectedMeasure);
+    expect(parseMnx(serializeMnx(proposal.comparison.proposed)).parts[0]!.measures[0]).toEqual(expectedMeasure);
     if (autoAccept) {
       expect(store.getState().workingScore!.parts[0]!.measures[0]).toEqual(expectedMeasure);
       expect(parseMnx(JSON.parse(store.getState().mnxJson)).parts[0]!.measures[0]).toEqual(expectedMeasure);
@@ -1111,7 +1111,7 @@ describe("MCP editor tool dispatch", () => {
     expect(store.getState().mnxJson).toBe(before);
     const proposal = Object.values(useMcpSessionStore.getState().proposals)[0];
     expect(proposal).toMatchObject({ status: "pending", summary: "Raise middle C to D" });
-    expect(proposal?.proposedMnx).toContain('"step": "D"');
+    expect(JSON.stringify(serializeMnx(proposal!.comparison.proposed))).toContain('"step":"D"');
   });
 
   it("validates and stages global chord-symbol patches", async () => {
@@ -1137,8 +1137,9 @@ describe("MCP editor tool dispatch", () => {
     expect(store.getState().mnxJson).toBe(before);
     const proposal = Object.values(useMcpSessionStore.getState().proposals)[0];
     expect(proposal).toMatchObject({ status: "pending", summary: "Add D harmony" });
-    expect(proposal?.proposedMnx).toContain('"chordSymbols"');
-    expect(proposal?.proposedMnx).toContain('"rawText": "D"');
+    const preview = JSON.stringify(serializeMnx(proposal!.comparison.proposed));
+    expect(preview).toContain('"chordSymbols"');
+    expect(preview).toContain('"rawText":"D"');
   });
 
   it("applies global chord-symbol patches through auto-accept", async () => {
@@ -1185,7 +1186,7 @@ describe("MCP editor tool dispatch", () => {
     expect(result.structuredContent).toMatchObject({ code: "tool_failed" });
   });
 
-  it("uses bounded patch review instead of a whole-document diff for large scores", async () => {
+  it("stages the reviewed score even above the former source preview size limit", async () => {
     const store = createDocumentStore();
     store.getState().loadScore(makeScore(), "test.mnx");
     store.setState({ mnxJson: `${store.getState().mnxJson}${" ".repeat(513 * 1024)}` });
@@ -1202,7 +1203,8 @@ describe("MCP editor tool dispatch", () => {
     });
 
     expect(result.isError).not.toBe(true);
-    expect(Object.values(useMcpSessionStore.getState().proposals)[0]?.proposedMnx).toBeNull();
+    const proposal = Object.values(useMcpSessionStore.getState().proposals)[0]!;
+    expect(JSON.stringify(serializeMnx(proposal.comparison.proposed))).toContain('"step":"D"');
   });
 
   it("stages automatic stem directions for top-level and nested events", async () => {

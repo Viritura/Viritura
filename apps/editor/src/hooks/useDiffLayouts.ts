@@ -30,6 +30,14 @@ interface UseDiffLayoutsOptions {
 
 interface UseDiffLayoutsResult {
   ready: boolean;
+  error: string | null;
+  pending: boolean;
+  originalDl: DisplayList | null;
+  modifiedDl: DisplayList | null;
+}
+
+interface DiffLayoutResult {
+  request: DiffLayoutRequest;
   originalDl: DisplayList | null;
   modifiedDl: DisplayList | null;
 }
@@ -77,8 +85,8 @@ export function useDiffLayouts({
   oversized,
 }: UseDiffLayoutsOptions): UseDiffLayoutsResult {
   const [ready, setReady] = useState(false);
-  const [originalDl, setOriginalDl] = useState<DisplayList | null>(null);
-  const [modifiedDl, setModifiedDl] = useState<DisplayList | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<DiffLayoutResult | null>(null);
   const serviceRef = useRef<LayoutService | null>(null);
   const pendingRef = useRef<DiffLayoutRequest | null>(null);
   const layoutCacheRef = useRef<DiffLayoutCacheEntry | null>(null);
@@ -93,6 +101,7 @@ export function useDiffLayouts({
       service = createLayoutService(false);
     } catch (error) {
       console.error("Review layout worker could not be created:", error);
+      setError("The score preview could not start.");
       return;
     }
     serviceRef.current = service;
@@ -105,7 +114,9 @@ export function useDiffLayouts({
         drainRef.current();
       })
       .catch((error: unknown) => {
-        if (!disposed) console.error("Review layout initialization failed:", error);
+        if (disposed) return;
+        console.error("Review layout initialization failed:", error);
+        setError("The score preview could not start.");
       });
 
     const drain = async (): Promise<void> => {
@@ -114,6 +125,7 @@ export function useDiffLayouts({
       if (!request) return;
       pendingRef.current = null;
       runningRef.current = true;
+      setError(null);
 
       try {
         const cached = layoutCacheRef.current;
@@ -127,13 +139,11 @@ export function useDiffLayouts({
           cachedOriginal,
         );
         if (!isCurrentRequest(disposed, request, requestIdRef.current)) return;
-        setOriginalDl(nextOriginal);
-
         const nextModified = sameLayoutInput
           ? nextOriginal
           : await computeOrReuseLayout(service, request.modifiedText, request.useWritten, cachedModified);
         if (!isCurrentRequest(disposed, request, requestIdRef.current)) return;
-        setModifiedDl(nextModified);
+        setResult({ request, originalDl: nextOriginal, modifiedDl: nextModified });
         layoutCacheRef.current = {
           sourceText: request.modifiedText,
           useWritten: request.useWritten,
@@ -142,8 +152,7 @@ export function useDiffLayouts({
       } catch (error) {
         if (isCurrentRequest(disposed, request, requestIdRef.current)) {
           console.error("Review score layout failed:", error);
-          setOriginalDl(null);
-          setModifiedDl(null);
+          setError("This score excerpt could not be rendered.");
         }
       } finally {
         runningRef.current = false;
@@ -163,8 +172,7 @@ export function useDiffLayouts({
 
   useEffect(() => {
     const id = ++requestIdRef.current;
-    setOriginalDl(null);
-    setModifiedDl(null);
+    setResult(null);
     if (oversized) {
       pendingRef.current = null;
       layoutCacheRef.current = null;
@@ -175,5 +183,18 @@ export function useDiffLayouts({
     queueMicrotask(() => drainRef.current());
   }, [originalText, modifiedText, useWritten, oversized]);
 
-  return { ready, originalDl, modifiedDl };
+  const current =
+    result?.request.originalText === originalText &&
+    result.request.modifiedText === modifiedText &&
+    result.request.useWritten === useWritten &&
+    !oversized
+      ? result
+      : null;
+  return {
+    ready,
+    error,
+    pending: !current && !oversized && (originalText !== "" || modifiedText !== ""),
+    originalDl: current?.originalDl ?? null,
+    modifiedDl: current?.modifiedDl ?? null,
+  };
 }

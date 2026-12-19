@@ -97,7 +97,7 @@ describe("useDiffLayouts", () => {
     expect(dispose).toHaveBeenCalledTimes(disposalsBeforeUnmount + 1);
   });
 
-  it("reuses the previous after layout as the next before layout", async () => {
+  it("reuses the previous after layout without displaying a partial excerpt pair", async () => {
     const revisions = {
       before: '{"revision":"before"}',
       after: '{"revision":"after"}',
@@ -134,13 +134,17 @@ describe("useDiffLayouts", () => {
       await Promise.resolve();
     });
     expect(layoutCalls.map((call) => call.json)).toEqual([revisions.before, revisions.after, revisions.next]);
-    expect(result.current.originalDl).toBe(afterDl);
+    expect(result.current).toMatchObject({ pending: true, originalDl: null, modifiedDl: null });
 
     await act(async () => {
       layoutCalls[2]!.result.resolve({ width: 500, height: 600, commands: [] });
       await Promise.resolve();
     });
-    expect(result.current.modifiedDl).toMatchObject({ width: 500, height: 600 });
+    expect(result.current).toMatchObject({
+      pending: false,
+      originalDl: afterDl,
+      modifiedDl: { width: 500, height: 600 },
+    });
     unmount();
   });
 

@@ -1176,15 +1176,6 @@ impl LayoutCache {
         }
     }
 
-    /// Append `seg` to the pending patch frame's overlay, if one is recorded.
-    /// Used by the caller to fold post-layout global content (e.g. a part-score
-    /// name) into the delta so reconstruction stays byte-identical.
-    pub(crate) fn fold_into_pending_overlay(&mut self, seg: DisplayList) {
-        if let Some(patch) = self.pending_patch.as_mut() {
-            patch.overlay.append(seg);
-        }
-    }
-
     /// Take ownership of the retained-measure store, leaving it empty.
     ///
     /// Precompute drains this at the start of a pass, *moves* matching measures

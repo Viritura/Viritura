@@ -17,7 +17,6 @@ use super::super::full_score::{
 };
 use super::super::measure::*;
 use super::super::page::*;
-use super::super::page::{render_page_numbers, render_title_block, title_block_height};
 use super::super::render_barlines::{render_tagged_barline_connector, BarlineGap, BarlineKind};
 use super::super::resolve::*;
 use super::super::spacing::LogSpacing;

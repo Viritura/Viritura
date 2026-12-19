@@ -459,9 +459,12 @@ _fewer_ pages than the greedy baseline (a property locked by
 
 A single system taller than the usable height never bleeds onto the next page;
 instead the page box grows to
-`max(configured_height, content + margins + title)`. The first-page title block
-height is measured by `title_block_height` from metadata (title, subtitle,
-composer, arranger) with `TITLE_GAP_SP = 0.5` between elements.
+`max(configured_height, content + margins + title)`. `FirstPageHeader` lays out
+the title, subtitle, credits, and framed part name together. On narrow pages,
+conflicting lines move down rather than squeezing the text into columns. A
+line is reduced in size only if it cannot fit within the page margins at its
+normal alignment. Pagination reserves the resulting header height, including
+the gap before the music.
 
 ### 3.4 Page margin bands (`margin / inset / frame`)
 

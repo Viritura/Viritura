@@ -4,10 +4,8 @@ use super::super::config::LayoutConfig;
 use super::super::full_score::{FlatStaff, GroupRange};
 use super::super::page::{
     compute_page_breaks_with_extras, compute_system_y_positions_with_spacing_policy,
-    title_block_height,
 };
 use super::explicit_system_sizing::{fit_explicit_staff_spacing, ExplicitSystemSize};
-use crate::model::Score;
 use crate::render::PageLayout;
 
 pub(super) struct ExplicitPagination {
@@ -22,7 +20,6 @@ pub(super) struct ExplicitPagination {
 /// Compute heights, page breaks, system Y positions, and total document height.
 #[allow(clippy::too_many_arguments)] // Authored pagination consumes the complete page/system geometry input tuple.
 pub(super) fn paginate_explicit_pages(
-    score: &Score,
     config: &LayoutConfig,
     sp: f64,
     staff_height: f64,
@@ -36,7 +33,7 @@ pub(super) fn paginate_explicit_pages(
     system_flat_staves: &[(Vec<FlatStaff>, Vec<GroupRange>)],
     system_sizes: &[ExplicitSystemSize],
     forced_page_starts: &[usize],
-    part_score_name: Option<&str>,
+    title_height_px: f64,
 ) -> ExplicitPagination {
     let compute_system_height = |staves: &[FlatStaff], groups: &[GroupRange]| -> f64 {
         if staves.is_empty() {
@@ -79,9 +76,6 @@ pub(super) fn paginate_explicit_pages(
         content_right + base_margin_r_sp * sp
     });
 
-    let title_height_px = title_block_height(score.metadata(), config).max(
-        super::super::page::part_score_name_height(part_score_name, config),
-    );
     let extras: Vec<_> = system_sizes
         .iter()
         .map(|size| (size.above, size.below))
