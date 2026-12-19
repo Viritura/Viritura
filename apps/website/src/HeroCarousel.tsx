@@ -1,19 +1,10 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { FeaturePreview } from "./FeaturePreview";
+import { useEffect, useRef, useState } from "react";
+import { FeaturePreview, FeaturePreviewImage } from "./FeaturePreview";
+import { useReducedMotion } from "./useReducedMotion";
 
 const ROTATION_INTERVAL_MS = 6500;
-const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+const SWIPE_THRESHOLD_PX = 50;
 const PREVIEW_ID = "hero-workflow-preview";
-
-function subscribeToReducedMotion(onChange: () => void) {
-  const query = window.matchMedia(REDUCED_MOTION_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
-function prefersReducedMotion() {
-  return window.matchMedia(REDUCED_MOTION_QUERY).matches;
-}
 
 const slides = [
   {
@@ -47,19 +38,39 @@ const slides = [
 ] as const;
 
 export function HeroCarousel() {
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [slide, setSlide] = useState({ index: 0, previousIndex: 0, direction: 1, sequence: 0 });
   const [rotationOverride, setRotationOverride] = useState<boolean>();
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
-  const reducedMotion = useSyncExternalStore(subscribeToReducedMotion, prefersReducedMotion, () => true);
+  const pointerStart = useRef<{ id: number; x: number; y: number } | null>(null);
+  const reducedMotion = useReducedMotion();
   const rotationEnabled = rotationOverride ?? !reducedMotion;
   const rotating = rotationEnabled && !hovered && !focused;
-  const active = slides[activeIndex]!;
+  const active = slides[slide.index]!;
+  const previous = slides[slide.previousIndex]!;
+
+  function navigate(index: number, direction?: number) {
+    setSlide((current) =>
+      current.index === index
+        ? current
+        : {
+            index,
+            previousIndex: current.index,
+            direction: direction ?? (index > current.index ? 1 : -1),
+            sequence: current.sequence + 1,
+          },
+    );
+  }
 
   useEffect(() => {
     if (!rotating) return;
     const timer = window.setInterval(() => {
-      setActiveIndex((index) => (index + 1) % slides.length);
+      setSlide((current) => ({
+        index: (current.index + 1) % slides.length,
+        previousIndex: current.index,
+        direction: 1,
+        sequence: current.sequence + 1,
+      }));
     }, ROTATION_INTERVAL_MS);
     return () => window.clearInterval(timer);
   }, [rotating]);
@@ -85,6 +96,53 @@ export function HeroCarousel() {
         captionLive={rotating ? "off" : "polite"}
         href={active.href}
         priority={active === slides[0]}
+        imageContent={
+          <div
+            id={PREVIEW_ID}
+            className="hero-carousel-viewport"
+            onPointerDown={(event) => {
+              if (!event.isPrimary || event.button !== 0) return;
+              pointerStart.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerUp={(event) => {
+              const start = pointerStart.current;
+              if (!start || start.id !== event.pointerId) return;
+              pointerStart.current = null;
+              const dx = event.clientX - start.x;
+              const dy = event.clientY - start.y;
+              if (Math.abs(dx) < SWIPE_THRESHOLD_PX || Math.abs(dx) <= Math.abs(dy)) return;
+              const direction = dx < 0 ? 1 : -1;
+              navigate((slide.index + direction + slides.length) % slides.length, direction);
+              setRotationOverride(false);
+            }}
+            onPointerCancel={(event) => {
+              if (pointerStart.current?.id === event.pointerId) pointerStart.current = null;
+            }}
+          >
+            <div
+              key={slide.sequence}
+              className="hero-carousel-frame"
+              data-direction={slide.direction > 0 ? "forward" : "backward"}
+              data-transition={slide.sequence > 0}
+            >
+              {slide.sequence > 0 && (
+                <div className="hero-carousel-outgoing" aria-hidden="true">
+                  <FeaturePreviewImage image={previous.image} alt="" loading="eager" draggable={false} />
+                </div>
+              )}
+              <div className="hero-carousel-incoming">
+                <FeaturePreviewImage
+                  image={active.image}
+                  alt={active.alt}
+                  priority={active === slides[0]}
+                  loading="eager"
+                  draggable={false}
+                />
+              </div>
+            </div>
+          </div>
+        }
         captionActions={
           <div className="hero-carousel-controls">
             <div className="hero-carousel-slides" role="group" aria-label="Choose a workflow">
@@ -96,7 +154,7 @@ export function HeroCarousel() {
                   aria-label={slide.title}
                   aria-pressed={slide === active}
                   onClick={() => {
-                    setActiveIndex(index);
+                    navigate(index);
                     setRotationOverride(false);
                   }}
                 />

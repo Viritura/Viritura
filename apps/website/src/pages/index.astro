@@ -2,16 +2,13 @@
 import { HeroCarousel } from "../HeroCarousel";
 import { HeroSection } from "../HeroSection";
 import {
-  CollaborationValueStrip,
   FinalCtaSection,
   FeatureHighlightsSection,
   InputSection,
   LiveShareSection,
   OpenApproachSection,
   PageTurnsSection,
-  PartsSection,
   ReviewSection,
-  WorkflowSection,
 } from "../siteSections";
 import { HomeScoreDemo } from "../homeScoreDemo";
 import SiteLayout from "../layouts/SiteLayout.astro";
@@ -40,11 +37,8 @@ const jsonLd = softwareApplicationJsonLd();
     <HeroSection links={links}>
       <HeroCarousel client:idle />
     </HeroSection>
-    <CollaborationValueStrip />
-    <WorkflowSection />
     <InputSection links={links} />
-    <PartsSection links={links} />
-    <HomeScoreDemo client:visible={{ rootMargin: "400px" }} />
+    <HomeScoreDemo editorUrl={links.app} client:visible={{ rootMargin: "400px" }} />
     <PageTurnsSection client:visible />
     <ReviewSection />
     <LiveShareSection />

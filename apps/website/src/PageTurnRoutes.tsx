@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import example from "./pageTurnExample.json";
+import { usePageTurnComparison } from "./usePageTurnComparison";
 
 // Illustrative fit model from the example's engraved widths and page capacity, not a planner trace.
 const edges: ReadonlyArray<readonly [number, number]> = [
@@ -34,6 +35,25 @@ function routesFrom(node: number): number[][] {
 }
 
 const routes = routesFrom(0).sort((a, b) => a.length - b.length);
+const isChosen = (route: number[]) =>
+  route.length === chosen.length && route.every((node, index) => node === chosen[index]);
+const comparisonRoutes = [...routes.filter((route) => !isChosen(route)), chosen];
+const routeLabel = (route: number[]) =>
+  route
+    .slice(1, -1)
+    .map((node) => nodes[node].label)
+    .join(" → ");
+
+function routeTradeoff(route: number[]) {
+  if (isChosen(route)) {
+    const seconds = example.planned.turns.map((turn) => turn.seconds).join(" and ");
+    return `Selected: ${seconds} seconds to turn.`;
+  }
+  if (route.length > chosen.length) return "One extra turn.";
+  const turn = route[1] !== chosen[1] ? "first" : "final";
+  return `An earlier ${turn} turn can make pages harder to balance.`;
+}
+
 const x = (node: number) => 16 + (608 * nodes[node].measure) / example.measureCount;
 const baseline = 188;
 const arcs = edges
@@ -60,7 +80,17 @@ export function PageTurnRoutes() {
   const [focus, setFocus] = useState<GraphTarget>();
   const [pinned, setPinned] = useState<GraphTarget>();
   const target = hover ?? focus ?? pinned;
-  const route = target?.arc?.selected ? chosen : target?.arc?.route;
+  const {
+    figureRef,
+    index: comparisonIndex,
+    playing,
+    pause,
+    previous,
+    next,
+    toggle,
+  } = usePageTurnComparison(comparisonRoutes.length, Boolean(target));
+  const comparisonRoute = comparisonIndex < 0 ? chosen : comparisonRoutes[comparisonIndex];
+  const route = target ? (target.arc?.selected ? chosen : target.arc?.route) : comparisonRoute;
 
   const visibleArcs = arcs.map((arc) => ({
     ...arc,
@@ -93,7 +123,12 @@ export function PageTurnRoutes() {
   };
 
   return (
-    <figure>
+    <figure
+      ref={figureRef}
+      onFocus={(event) => {
+        if (event.target.closest("svg")) pause();
+      }}
+    >
       <svg
         className="page-turn-route-graph"
         viewBox="0 0 640 220"
@@ -114,7 +149,17 @@ export function PageTurnRoutes() {
             className="page-turn-route-line"
             data-from={from}
             data-to={to}
-            data-tone={active ? "highlight" : target ? "muted" : selected ? "chosen" : undefined}
+            data-tone={
+              active
+                ? isChosen(route ?? [])
+                  ? "chosen"
+                  : "highlight"
+                : target || comparisonIndex >= 0
+                  ? "muted"
+                  : selected
+                    ? "chosen"
+                    : undefined
+            }
           />
         ))}
         {nodes.map(({ label }, node) => {
@@ -131,7 +176,7 @@ export function PageTurnRoutes() {
             <g
               key={label}
               className="page-turn-route-node"
-              data-selected={target ? nextStops.has(node) : chosen.includes(node)}
+              data-selected={target || comparisonIndex >= 0 ? nextStops.has(node) : chosen.includes(node)}
               role={next.length ? "button" : "img"}
               aria-pressed={next.length ? pinned?.node === node : undefined}
               tabIndex={next.length ? 0 : undefined}
@@ -165,13 +210,46 @@ export function PageTurnRoutes() {
         })}
       </svg>
       <figcaption id="turn-graph-caption">
-        <strong>{routes.length} layout options in this example.</strong> Each arc shows where the next turn could land.
-        Hover, focus or select a rest to preview possible next turns. The highlighted layout turns at{" "}
-        {chosen
-          .slice(1, -1)
-          .map((node) => nodes[node].label)
-          .join(" and ")}
-        .
+        <p>Illustrative routes. Select a rest to see possible next turns.</p>
+        <div className="page-turn-comparison-controls" role="group" aria-label="Layout comparison">
+          <button
+            type="button"
+            aria-label="Previous layout"
+            onClick={() => {
+              setPinned(undefined);
+              previous();
+            }}
+          >
+            Previous
+          </button>
+          <button
+            type="button"
+            aria-label={playing ? "Pause comparison" : "Play comparison"}
+            onClick={() => {
+              if (!playing) setPinned(undefined);
+              toggle();
+            }}
+          >
+            {playing ? "Pause" : "Play"}
+          </button>
+          <button
+            type="button"
+            aria-label="Next layout"
+            onClick={() => {
+              setPinned(undefined);
+              next();
+            }}
+          >
+            Next
+          </button>
+        </div>
+        <p className="page-turn-comparison-result" aria-live={playing ? "off" : "polite"} aria-atomic="true">
+          {target
+            ? "Exploring possible turns."
+            : comparisonIndex < 0
+              ? `Selected layout: ${routeLabel(chosen)}.`
+              : `${comparisonIndex + 1}/${comparisonRoutes.length}: ${routeLabel(comparisonRoute)}. ${routeTradeoff(comparisonRoute)}`}
+        </p>
       </figcaption>
     </figure>
   );

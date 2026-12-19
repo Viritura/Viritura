@@ -7,37 +7,6 @@ import { SCORE_PAGE_HEIGHT, SCORE_PAGE_WIDTH, usePageTurnScoreZoom } from "./pag
 import type { SiteLinks } from "./siteLinks";
 import { VirituraLogo } from "./siteShared";
 
-const workflowOutcomes = [
-  {
-    context: "Across revisions",
-    title: "Know exactly what changed.",
-    desc: "Git-backed history and visual score comparison keep every revision readable, recoverable, and in musical context.",
-  },
-  {
-    context: "Across collaborators",
-    title: "Discuss the music inside the music.",
-    desc: "Live rooms, shared presence, and selections keep feedback attached to the passage instead of scattered across messages.",
-  },
-  {
-    context: "Across deliverables",
-    title: "Keep every view in agreement.",
-    desc: "Full score, condensed score, and part layouts stay connected to one musical source through rehearsal and export.",
-  },
-];
-
-const scorePartsSteps = [
-  "Write directly into the full score, condensed score, or an individual part.",
-  "See every edit resolve back to the same musical source.",
-  "Let condensing and staff visibility adapt independently by system.",
-  "Prepare and export every layout without reconciling duplicate files.",
-];
-
-const inputHighlights = [
-  "Radial commands keep the next musical choice near the insertion point.",
-  "Filter-first search gets you to the exact marking without browsing.",
-  "Mode-aware shortcuts reduce hand travel across repeated edits.",
-];
-
 interface SiteNavProps {
   links: SiteLinks;
 }
@@ -117,45 +86,6 @@ export function SiteNav({ links }: SiteNavProps) {
   );
 }
 
-export function CollaborationValueStrip() {
-  return (
-    <section className="value-strip" aria-label="Viritura workflow">
-      <span>Draft</span>
-      <i />
-      <span>Refine</span>
-      <i />
-      <span>Review</span>
-      <i />
-      <span>Prepare</span>
-      <i />
-      <span>Publish</span>
-    </section>
-  );
-}
-
-export function WorkflowSection() {
-  return (
-    <section className="workflow" id="for-your-work">
-      <div className="section-heading section-heading-wide">
-        <h2>Keep the work around the score connected.</h2>
-        <p>
-          Revisions, feedback, and parts often split into separate files and conversations. Viritura keeps them anchored
-          to the same music.
-        </p>
-      </div>
-      <div className="audience-outcomes">
-        {workflowOutcomes.map((outcome) => (
-          <article key={outcome.context} className="audience-outcome">
-            <span>{outcome.context}</span>
-            <h3>{outcome.title}</h3>
-            <p>{outcome.desc}</p>
-          </article>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 export function InputSection({ links }: { links: SiteLinks }) {
   return (
     <section className="input-section" id="input">
@@ -163,69 +93,20 @@ export function InputSection({ links }: { links: SiteLinks }) {
         <FeaturePreview
           image="fast-workflow-preview"
           alt="A wheel of dynamic markings, from pianississimo to fortississimo, surrounds the selected note."
-          title="Fast note entry"
-          caption="Reach common markings without leaving the passage."
+          title="Dynamics at your fingertips"
+          caption="Pick a dynamic right on the score."
         />
       </div>
       <div className="input-copy">
-        <h2>Stay in the passage.</h2>
+        <h2>The score is the menu.</h2>
         <p>
-          Notation is hundreds of small decisions made in sequence. Viritura keeps common commands near the selection,
-          lets you filter directly to the exact marking, and gives repeated work a keyboard rhythm.
+          Radial menus bring dynamics, articulations, and other markings right to the note you&rsquo;re editing. Open a
+          category with one shortcut, then pick what you need or type to narrow the choices. No trip to a toolbar. No
+          shortcut to memorize for every marking.
         </p>
-        <div className="input-highlights" aria-label="Fast input workflow highlights">
-          {inputHighlights.map((highlight) => (
-            <div key={highlight} className="input-highlight">
-              <span className="status-dot" />
-              <span>{highlight}</span>
-            </div>
-          ))}
-        </div>
-        <div className="mcp-note">
-          <strong>Connect your tools to the score.</strong>
-          <span>
-            Connect an MCP-compatible client to inspect music, analyze harmony, and propose changes. Every proposal
-            returns for visual review, never a silent direct write.
-          </span>
-        </div>
         <a href={links.app} className="btn btn-primary">
           Try the writing flow
         </a>
-      </div>
-    </section>
-  );
-}
-
-export function PartsSection({ links }: { links: SiteLinks }) {
-  return (
-    <section className="parts-section" id="parts">
-      <div className="parts-copy">
-        <p className="parts-claim">An industry first in music notation</p>
-        <h2>Edit any view. Keep one score.</h2>
-        <p>
-          Viritura&rsquo;s bidirectional condensing lets you write directly into the condensed conductor score or an
-          individual part. Every edit changes the same underlying music, so neither view becomes a disposable output or
-          a disconnected copy.
-        </p>
-        <a href={links.app} className="btn btn-primary">
-          Try bidirectional condensing
-        </a>
-      </div>
-      <div className="parts-visual">
-        <FeaturePreview
-          image="condensing-preview"
-          alt="A condensed horn staff above separate Horn 1 and Horn 2 staves in the score editor."
-          title="Score and parts"
-          caption="Edit either view and keep both in sync."
-        />
-        <div className="steps-panel parts-steps" aria-label="Score and parts workflow">
-          {scorePartsSteps.map((step, index) => (
-            <div key={step} className="step-row">
-              <span className="step-number">{index + 1}</span>
-              <span>{step}</span>
-            </div>
-          ))}
-        </div>
       </div>
     </section>
   );
@@ -319,15 +200,13 @@ export function PageTurnsSection() {
         <h3>01 / Start with the whole part</h3>
         <p>The opening page stands alone. Filling pages in order leaves the first turn in the middle of a passage.</p>
         <p>The lettered markers show rests of {comfortableSeconds} seconds or more at the marked tempo.</p>
-        <p>Open any page to see the full-size score.</p>
+        <p>Touch and hold a page to preview it, then release to close. You can also hover or focus a page.</p>
         <PageTurnFacingPages variant="baseline" />
       </div>
 
       <div className="page-turn-step page-turn-planner">
         <h3>02 / Compare possible layouts</h3>
-        <p>
-          One turn changes what&rsquo;s possible at the next. Viritura weighs sequences of turns, not just nearby rests.
-        </p>
+        <p>Viritura compares sequences of page turns.</p>
         <PageTurnRoutes />
         <dl>
           <div>
@@ -409,6 +288,13 @@ export function ReviewSection() {
             <h3>Keep the history</h3>
             <p>Git-backed projects preserve drafts so creative decisions stay comparable and recoverable.</p>
           </div>
+          <div>
+            <h3>Connect your tools</h3>
+            <p>
+              <a href="/docs/mcp/">Connect an MCP client</a> to inspect the score and propose edits. You review each
+              proposal before it changes the music.
+            </p>
+          </div>
         </div>
       </div>
     </section>
@@ -438,9 +324,7 @@ export function FeatureHighlightsSection() {
   return (
     <section className="feature-highlights" id="more-workflows" aria-labelledby="feature-highlights-title">
       <div className="section-heading">
-        <p className="feature-highlights-kicker">More than notation</p>
-        <h2 id="feature-highlights-title">From spotting the scene to recording the take.</h2>
-        <p>Purpose-built workflows keep the score useful through picture, connected tools, and rehearsal.</p>
+        <h2 id="feature-highlights-title">Beyond the printed score</h2>
       </div>
       <div className="feature-highlights-grid">
         <a className="feature-highlight" href="/docs/scoring-to-picture/">
@@ -449,11 +333,14 @@ export function FeatureHighlightsSection() {
           <p>Sync music to local video, set timecode, mark story beats, and shape the musical timing between them.</p>
           <span className="feature-highlight-link">Explore scoring to picture →</span>
         </a>
-        <a className="feature-highlight" href="/docs/mcp/">
-          <span className="feature-highlight-number">02 / CONNECTED TOOLS</span>
-          <h3>MCP, with review built in</h3>
-          <p>Connect an MCP client to inspect the open score and propose notation-aware edits for your approval.</p>
-          <span className="feature-highlight-link">Explore MCP support →</span>
+        <a className="feature-highlight" href="/docs/playback-and-piano-roll/#spatial-stage">
+          <span className="feature-highlight-number">02 / PLAYBACK</span>
+          <h3>Place your ensemble on a virtual stage</h3>
+          <p>
+            Hear your score from the audience&rsquo;s perspective. Move instruments left, right, nearer, or farther
+            away, and save the stage setup with the score.
+          </p>
+          <span className="feature-highlight-link">Explore the spatial stage →</span>
         </a>
         <a className="feature-highlight" href="/docs/click/">
           <span className="feature-highlight-number">03 / RECORDING</span>
@@ -462,17 +349,6 @@ export function FeatureHighlightsSection() {
             Follow the score with countoffs, tempo control, and bar-by-bar navigation while your recording software
             captures the take.
           </p>
-          <picture className="feature-highlight-preview">
-            <source srcSet="/click-session-preview.webp" type="image/webp" />
-            <img
-              src="/click-session-preview.png"
-              alt="Click session setup with rehearsal marks, tempo, and count-off controls."
-              width={1600}
-              height={900}
-              loading="lazy"
-              decoding="async"
-            />
-          </picture>
           <span className="feature-highlight-link">Explore click sessions →</span>
         </a>
       </div>

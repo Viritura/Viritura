@@ -21,18 +21,16 @@ import {
 } from "@tanstack/react-router";
 import { HeroCarousel } from "./HeroCarousel";
 import { HeroSection } from "./HeroSection";
+import { HomeScoreDemo } from "./homeScoreDemo";
 import {
-  CollaborationValueStrip,
   FinalCtaSection,
   InputSection,
   LiveShareSection,
   OpenApproachSection,
   PageTurnsSection,
-  PartsSection,
   ReviewSection,
   SiteFooter,
   SiteNav,
-  WorkflowSection,
 } from "./siteSections";
 import { editorUrl, type SiteLinks } from "./siteLinks";
 import { readSensitiveLinkParam } from "./routes/auth/sensitiveLink";
@@ -148,10 +146,8 @@ const homeRoute = createRoute({
         <HeroSection links={links}>
           <HeroCarousel />
         </HeroSection>
-        <CollaborationValueStrip />
-        <WorkflowSection />
         <InputSection links={links} />
-        <PartsSection links={links} />
+        <HomeScoreDemo editorUrl={links.app} />
         <PageTurnsSection />
         <ReviewSection />
         <LiveShareSection />
