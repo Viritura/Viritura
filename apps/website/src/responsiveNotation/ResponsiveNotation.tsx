@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import readerLayouts from "./readerLayouts.json";
 import { useSharedScreenScale } from "./useSharedScreenScale";
+import { WipeDivider } from "./WipeDivider";
 
 const LARGEST = {
   width: Math.max(...readerLayouts.layouts.map(({ width }) => width)),
@@ -11,7 +12,7 @@ const PART = "Beethoven, Symphony No. 5, first movement, Horn in E-flat 1";
 
 export function ResponsiveNotation() {
   const [layout, setLayout] = useState(readerLayouts.layouts[0]!);
-  const [reflowShare, setReflowShare] = useState(50);
+  const [split, setSplit] = useState(50);
   const { stageRef, scale } = useSharedScreenScale(LARGEST);
   const scoreUrl = `/responsive-notation/${layout.id}.svg`;
   const [first, second, third] = layout.systemStarts.slice(1, 4).map((measure) => measure - 1);
@@ -50,52 +51,56 @@ export function ResponsiveNotation() {
         </div>
       </fieldset>
 
-      <label className="responsive-notation-wipe">
-        <span>Printed page</span>
-        <input
-          type="range"
-          min={0}
-          max={100}
-          value={reflowShare}
-          aria-valuetext={`${100 - reflowShare}% printed page, ${reflowShare}% reflowed`}
-          onChange={(event) => setReflowShare(Number(event.target.value))}
-        />
-        <span>Reflowed</span>
-      </label>
       <p className="responsive-notation-reading" role="status">
         {layout.model}: the printed page shrinks to a {layout.pdfStaffMm} mm staff. Reflowed at {readerLayouts.staffMm}{" "}
         mm, the first three lines end at measures {first}, {second}, and {third}.
       </p>
       <div ref={stageRef} className="responsive-notation-stage">
         <div
-          key={layout.id}
-          className="responsive-notation-screen"
-          role="region"
-          aria-label={`Scrollable score on ${layout.model}`}
-          tabIndex={0}
-          style={{ width: layout.width * scale, height: layout.height * scale }}
+          className="responsive-notation-device"
+          style={
+            {
+              width: layout.width * scale,
+              height: layout.height * scale,
+              "--screen-height": `${layout.height * scale}px`,
+            } as CSSProperties
+          }
         >
-          <div className="responsive-notation-layers">
-            <ol className="responsive-notation-print" aria-label={`Printed part pages, ${PART}`}>
-              {PRINT_PAGES.map((page) => (
-                <li key={page}>
-                  <img
-                    alt={`Printed page ${page}, Breitkopf & Härtel edition`}
-                    src={`/responsive-notation/print-${page}.png`}
-                    loading="lazy"
-                  />
-                </li>
-              ))}
-            </ol>
-            <img
-              className="responsive-notation-reflow"
-              alt={`Reflowed part, ${PART}`}
-              src={scoreUrl}
-              loading="lazy"
-              style={{ clipPath: `inset(0 0 0 ${100 - reflowShare}%)` }}
-            />
-            <span className="responsive-notation-divider" style={{ left: `${100 - reflowShare}%` }} />
+          <div
+            key={layout.id}
+            className="responsive-notation-screen"
+            role="region"
+            aria-label={`Scrollable score on ${layout.model}`}
+            tabIndex={0}
+          >
+            <div className="responsive-notation-layers">
+              <ol className="responsive-notation-print" aria-label={`Printed part pages, ${PART}`}>
+                {PRINT_PAGES.map((page) => (
+                  <li key={page}>
+                    <img
+                      alt={`Printed page ${page}, Breitkopf & Härtel edition`}
+                      src={`/responsive-notation/print-${page}.png`}
+                      loading="lazy"
+                    />
+                  </li>
+                ))}
+              </ol>
+              <img
+                className="responsive-notation-reflow"
+                alt={`Reflowed part, ${PART}`}
+                src={scoreUrl}
+                loading="lazy"
+                style={{ clipPath: `inset(0 0 0 ${split}%)` }}
+              />
+            </div>
           </div>
+          <span className="responsive-notation-tag responsive-notation-tag-print" aria-hidden="true">
+            Printed page
+          </span>
+          <span className="responsive-notation-tag responsive-notation-tag-reflow" aria-hidden="true">
+            Reflowed
+          </span>
+          <WipeDivider split={split} onSplit={setSplit} />
         </div>
       </div>
       <p className="responsive-notation-note">
