@@ -37,7 +37,6 @@ export function ResponsiveNotation() {
   const bezelRight = bodyWidth - screenWidth - bezelLeft;
   const { body } = layout;
   const notch = "notch" in body ? body.notch : undefined;
-  const percent = Math.round(scale * 100);
   const { print } = readerLayouts;
 
   return (
@@ -70,24 +69,6 @@ export function ResponsiveNotation() {
         </div>
       </fieldset>
 
-      <div className="responsive-notation-staff">
-        <label htmlFor="responsive-notation-staff">Reflowed staff size</label>
-        <span aria-hidden="true">Smaller</span>
-        <input
-          id="responsive-notation-staff"
-          type="range"
-          min={STAFF_RANGE.min}
-          max={STAFF_RANGE.max}
-          step={STAFF_RANGE.step}
-          value={staffMm}
-          aria-valuetext={`${staffMm.toFixed(1)} mm`}
-          onChange={(event) => setStaffMm(Number(event.target.value))}
-        />
-        <span aria-hidden="true">Larger</span>
-      </div>
-      <p className="responsive-notation-reading" role="status" aria-busy={live.pending}>
-        {live.error ? `Unable to reflow the part: ${live.error}` : ""}
-      </p>
       <div ref={stageRef} className="responsive-notation-stage">
         <div
           className="responsive-notation-device"
@@ -172,15 +153,26 @@ export function ResponsiveNotation() {
           </div>
         </div>
       </div>
+      <div className="responsive-notation-staff">
+        <label htmlFor="responsive-notation-staff">Reflowed staff size</label>
+        <span aria-hidden="true">Smaller</span>
+        <input
+          id="responsive-notation-staff"
+          type="range"
+          min={STAFF_RANGE.min}
+          max={STAFF_RANGE.max}
+          step={STAFF_RANGE.step}
+          value={staffMm}
+          aria-valuetext={`${staffMm.toFixed(1)} mm`}
+          onChange={(event) => setStaffMm(Number(event.target.value))}
+        />
+        <span aria-hidden="true">Larger</span>
+      </div>
+      <p className="responsive-notation-reading" role="status" aria-busy={live.pending}>
+        {live.error ? `Unable to reflow the part: ${live.error}` : ""}
+      </p>
       <p className="responsive-notation-note">
-        The printed page is the public-domain Breitkopf &amp; H&auml;rtel horn part,{" "}
-        <a href={print.source}>scanned on IMSLP</a>, scaled to fit the screen as a PDF reader would. The reflowed part
-        starts a little larger than that page on a 13-inch iPad Pro, and is engraved again live when you change it. All
-        three screens are shown at {percent === 100 ? "actual size" : `${percent}% of actual size`} on a standard
-        display, so they keep their real proportions. Scroll the score or{" "}
-        <a href={scoreUrl}>open the full-size reflowed part</a>. Screen and body sizes come from{" "}
-        <a href={layout.specs}>{layout.model} display specs</a>. Frames are drawn to scale, not product photos. This is
-        a viewport simulation, not a hardware test.
+        <a href={print.source}>Engraved part on IMSLP</a> compared with Viritura&rsquo;s responsive view.
       </p>
     </section>
   );

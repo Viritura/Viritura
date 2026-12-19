@@ -53,7 +53,7 @@ describe("static route rendering", () => {
     expect(section).toContain("Same part. Different screen.");
     expect(section?.match(/type="radio"/g)).toHaveLength(3);
     expect(section).toContain('src="/responsive-notation/ipad-pro.svg"');
-    expect(section).toContain("not a hardware test");
+    expect(section).toContain("Engraved part on IMSLP");
   });
 
   it("groups the unplanned pages into facing spreads and labels only the actual turns", async () => {
