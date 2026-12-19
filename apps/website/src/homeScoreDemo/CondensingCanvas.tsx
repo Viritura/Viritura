@@ -23,8 +23,8 @@ interface DemoLayout {
   readonly bands: readonly { readonly top: number; readonly bottom: number; readonly ink: string }[];
 }
 
-/** CSS pixels per layout unit; keeps a 10 px staff space at any window width. */
-const BOARD_SCALE = 1.25;
+/** A fixed reading scale keeps all six staves compact without fitting the viewport. */
+const BOARD_SCALE = 0.85;
 const MIN_QUARTER_SPACING = 5;
 const MAX_QUARTER_SPACING = 16;
 const CONDENSED_INK = "#1c2822";

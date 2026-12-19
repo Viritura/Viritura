@@ -61,7 +61,14 @@ async function openDemo(page: Page) {
   await demo.locator("#score-demo").scrollIntoViewIfNeeded();
   const bar = (staff: string, number = 6) => demo.getByRole("button", { name: `${staff}, bar ${number}`, exact: true });
   await expect(bar("Trombones 1.2")).toBeAttached({ timeout: 45_000 });
-  return { demo, bar };
+  // The bass trombone and tuba start bar six an octave apart.
+  const [upper, lower] = await heads(bar("B. Tbn. + Tuba"));
+  const pitchStep = Math.abs(upper!.y - lower!.y) / 7;
+  const notePosition = async (staff: Locator, pitchSteps = 0) => {
+    const note = (await heads(staff)).sort((a, b) => b.y - a.y)[0]!;
+    return { x: note.x + pitchStep, y: note.y - pitchSteps * pitchStep };
+  };
+  return { demo, bar, notePosition, pitchStep };
 }
 
 async function heads(staff: Locator, text = HALF_HEAD): Promise<Glyph[]> {
@@ -77,13 +84,10 @@ async function expectHeads(staves: Locator[], counts: number[], text = HALF_HEAD
     .toEqual(counts);
 }
 
-async function notePosition(staff: Locator, pitchSteps = 0) {
-  const note = (await heads(staff)).sort((a, b) => b.y - a.y)[0]!;
-  return { x: note.x + 5, y: note.y - pitchSteps * 5 };
-}
-
 test("the upper condensed staff supports all three routes and follows blue-staff edits", async ({ page }) => {
-  const { demo, bar } = await openDemo(page);
+  const { demo, bar, notePosition } = await openDemo(page);
+  const board = await demo.locator(".score-demo-board").boundingBox();
+  expect(board!.height).toBeLessThan(page.viewportSize()!.height * 0.85);
   const black = bar("Trombones 1.2");
   const first = bar("Trombone 1");
   const second = bar("Trombone 2");
@@ -128,7 +132,7 @@ test("the upper condensed staff supports all three routes and follows blue-staff
 });
 
 test("the lower condensed staff routes to bass trombone and tuba without touching the upper pair", async ({ page }) => {
-  const { demo, bar } = await openDemo(page);
+  const { demo, bar, notePosition } = await openDemo(page);
   const black = bar("B. Tbn. + Tuba");
   const bass = bar("Bass Trombone");
   const tuba = bar("Tuba");
@@ -148,7 +152,7 @@ test("the lower condensed staff routes to bass trombone and tuba without touchin
 });
 
 test("writing over a solo onset joins just that beat, and a blue edit splits it again", async ({ page }) => {
-  const { demo, bar } = await openDemo(page);
+  const { demo, bar, pitchStep } = await openDemo(page);
   const black = bar("Trombones 1.2", 7);
   const first = bar("Trombone 1", 7);
   const second = bar("Trombone 2", 7);
@@ -158,18 +162,18 @@ test("writing over a solo onset joins just that beat, and a blue edit splits it 
 
   await demo.getByRole("button", { name: "Quarter note", exact: true }).click();
   const solo = (await heads(black, BLACK_HEAD)).at(-1)!;
-  await black.click({ position: { x: solo.x + 5, y: solo.y } });
+  await black.click({ position: { x: solo.x + pitchStep, y: solo.y } });
   await expectHeads(staves, [4, 4, 4], BLACK_HEAD);
   await expect.poll(async () => (await heads(black, "2.")).length).toBe(0);
 
   const last = (await heads(first, BLACK_HEAD)).at(-1)!;
-  await first.click({ position: { x: last.x + 5, y: last.y - 5 } });
+  await first.click({ position: { x: last.x + pitchStep, y: last.y - pitchStep } });
   await expectHeads(staves, [5, 4, 4], BLACK_HEAD);
   await demo.getByRole("button", { name: "Select", exact: true }).click();
   const [upper, lower] = (await heads(black, BLACK_HEAD)).slice(-2).sort((a, b) => a.y - b.y);
-  await black.click({ position: { x: upper!.x + 5, y: upper!.y } });
+  await black.click({ position: { x: upper!.x + pitchStep, y: upper!.y } });
   await expect(demo.getByRole("status")).toContainText("Trombone 1");
-  await black.click({ position: { x: lower!.x + 5, y: lower!.y } });
+  await black.click({ position: { x: lower!.x + pitchStep, y: lower!.y } });
   await expect(demo.getByRole("status")).toContainText("Trombone 2");
   await black.press("Delete");
   await expectHeads(staves, [4, 4, 3], BLACK_HEAD);
