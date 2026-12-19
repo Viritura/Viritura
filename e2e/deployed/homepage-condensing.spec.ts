@@ -12,6 +12,7 @@ interface Glyph {
 
 interface DemoWindow extends Window {
   scoreDemoHeads: (button: HTMLElement) => Glyph[];
+  scoreDemoInk: (canvas: HTMLCanvasElement) => Glyph[];
 }
 
 async function openDemo(page: Page) {
@@ -40,6 +41,7 @@ async function openDemo(page: Page) {
         if (maxWidth === undefined) fillText.call(this, text, x, y);
         else fillText.call(this, text, x, y, maxWidth);
       };
+      (window as DemoWindow).scoreDemoInk = (canvas) => [...(heads.get(canvas)?.values() ?? [])];
       (window as DemoWindow).scoreDemoHeads = (button) => {
         const canvas = button.closest(".score-demo-board")!.querySelector("canvas")!;
         const board = canvas.getBoundingClientRect();
@@ -54,7 +56,7 @@ async function openDemo(page: Page) {
           .sort((a, b) => a.x - b.x || a.y - b.y);
       };
     },
-    [HALF_HEAD, BLACK_HEAD, "a 2", "1.", "2."],
+    [HALF_HEAD, BLACK_HEAD, "a 2", "1.", "2.", "Trombone", "1", "2", "Bass Trombone", "Tuba"],
   );
   await page.goto(WEBSITE_URL);
   const demo = page.getByRole("region", { name: "Edit any view. Keep one score." });
@@ -86,6 +88,9 @@ async function expectHeads(staves: Locator[], counts: number[], text = HALF_HEAD
 
 test("the upper condensed staff supports all three routes and follows blue-staff edits", async ({ page }) => {
   const { demo, bar, notePosition } = await openDemo(page);
+  await expect(demo.locator(".score-demo-copy")).toContainText(
+    "Pan with a middle-button drag, Shift-drag, or Shift-scroll.",
+  );
   const board = await demo.locator(".score-demo-board").boundingBox();
   expect(board!.height).toBeLessThan(page.viewportSize()!.height);
   const edgeInk = await demo.locator(".score-demo-board canvas").evaluate((canvas: HTMLCanvasElement) => {
@@ -96,13 +101,28 @@ test("the upper condensed staff supports all three routes and follows blue-staff
     return { top: hasInk(0), bottom: hasInk(height - 3) };
   });
   expect(edgeInk).toEqual({ top: false, bottom: false });
+  const labelInk = await demo
+    .locator(".score-demo-board canvas")
+    .evaluate((canvas: HTMLCanvasElement) => (window as DemoWindow).scoreDemoInk(canvas));
+  const name = labelInk.find(({ text }) => text === "Trombone")!;
+  const upperNumber = labelInk.find(({ text, x, y }) => text === "1" && x > name.x && y < name.y)!;
+  const lowerNumber = labelInk.find(({ text, x, y }) => text === "2" && x === upperNumber.x && y > name.y)!;
+  expect(name.y).toBeCloseTo((upperNumber.y + lowerNumber.y) / 2);
+  const bass = labelInk.find(({ text }) => text === "Bass Trombone")!;
+  const tuba = labelInk.find(({ text, y }) => text === "Tuba" && y > bass.y)!;
+  expect(tuba.x).toBe(bass.x);
   const black = bar("Trombones 1.2");
   const first = bar("Trombone 1");
   const second = bar("Trombone 2");
   const staves = [black, first, second];
   await expectHeads(staves, [2, 1, 1]);
 
-  await demo.getByRole("button", { name: "Dotted half note", exact: true }).click();
+  const dottedHalf = demo.getByRole("button", { name: "Dotted half note", exact: true });
+  const [noteIcon, dotIcon] = await dottedHalf
+    .locator("svg text")
+    .evaluateAll((glyphs) => glyphs.map((glyph) => glyph.getBoundingClientRect().toJSON()));
+  expect(dotIcon.x).toBeGreaterThan(noteIcon.right);
+  await dottedHalf.click();
   const position = await notePosition(black);
   await black.hover({ position });
   await expect(black.locator(".score-demo-ghost")).toBeVisible();
@@ -128,7 +148,10 @@ test("the upper condensed staff supports all three routes and follows blue-staff
 
   await demo.getByRole("button", { name: "Select", exact: true }).click();
   await second.click({ position: await notePosition(second) });
-  await expect(second.locator(".score-demo-note-selection")).toBeVisible();
+  const halo = second.locator(".score-demo-note-selection text");
+  await expect(halo).toHaveText(HALF_HEAD);
+  await expect(halo).toHaveCSS("fill", "rgb(66, 133, 244)");
+  await expect(halo).toHaveCSS("stroke", "rgba(66, 133, 244, 0.145)");
   await second.press("Delete");
   await expectHeads(staves, [1, 1, 0]);
 

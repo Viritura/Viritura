@@ -19,7 +19,7 @@ export const RULER_STEP = 3;
 export const BASE_STEPS: Readonly<Record<DurationBase, number>> = { half: 24, quarter: 12, eighth: 6, "16th": 3 };
 
 export const DURATIONS: readonly DemoDurationOption[] = [
-  { base: "half", dots: 1, label: "Dotted half", steps: 36, glyph: "\uECA3\uECB7" },
+  { base: "half", dots: 1, label: "Dotted half", steps: 36, glyph: "\uECA3" },
   { base: "half", dots: 0, label: "Half", steps: 24, glyph: "\uECA3" },
   { base: "quarter", dots: 0, label: "Quarter", steps: 12, glyph: "\uECA5" },
   { base: "eighth", dots: 0, label: "Eighth", steps: 6, glyph: "\uECA7" },
@@ -44,26 +44,28 @@ export const PARTS: readonly {
   readonly key: PartKey;
   readonly id: string;
   readonly name: string;
+  readonly instrumentName?: string;
   readonly clef: DemoClef;
 }[] = [
-  { key: "trombone1", id: "trombone-1", name: "Trombone 1", clef: TENOR_CLEF },
-  { key: "trombone2", id: "trombone-2", name: "Trombone 2", clef: TENOR_CLEF },
+  { key: "trombone1", id: "trombone-1", name: "Trombone 1", instrumentName: "Trombone", clef: TENOR_CLEF },
+  { key: "trombone2", id: "trombone-2", name: "Trombone 2", instrumentName: "Trombone", clef: TENOR_CLEF },
   { key: "bassTrombone", id: "trombone-3", name: "Bass Trombone", clef: BASS_CLEF },
   { key: "tuba", id: "tuba", name: "Tuba", clef: BASS_CLEF },
 ];
 
 export interface DemoStaffSpec {
   readonly label: string;
+  readonly engravedLabel?: string | null;
   readonly parts: readonly PartKey[];
   readonly clef: DemoClef;
 }
 
 /** Each condensed staff sits directly above the two parts it condenses. */
 export const STAVES: readonly DemoStaffSpec[] = [
-  { label: "Trombones 1.2", parts: ["trombone1", "trombone2"], clef: TENOR_CLEF },
+  { label: "Trombones 1.2", engravedLabel: null, parts: ["trombone1", "trombone2"], clef: TENOR_CLEF },
   { label: "Trombone 1", parts: ["trombone1"], clef: TENOR_CLEF },
   { label: "Trombone 2", parts: ["trombone2"], clef: TENOR_CLEF },
-  { label: "B. Tbn. + Tuba", parts: ["bassTrombone", "tuba"], clef: BASS_CLEF },
+  { label: "B. Tbn. + Tuba", engravedLabel: "Bass Trombone\nTuba", parts: ["bassTrombone", "tuba"], clef: BASS_CLEF },
   { label: "Bass Trombone", parts: ["bassTrombone"], clef: BASS_CLEF },
   { label: "Tuba", parts: ["tuba"], clef: BASS_CLEF },
 ];

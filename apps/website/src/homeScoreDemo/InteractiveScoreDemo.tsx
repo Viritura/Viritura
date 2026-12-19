@@ -121,7 +121,18 @@ export function InteractiveScoreDemo({ onSettled }: { readonly onSettled: () => 
                   setDuration(option);
                   startWriting();
                 }}
-              />
+              >
+                {option.dots > 0 && (
+                  <svg aria-hidden="true" width="0.68em" height="0.85em" viewBox="0 0 16.3 20.4" fontFamily="Bravura">
+                    <text y="16.7" fontSize="24" fill="currentColor">
+                      {option.glyph}
+                    </text>
+                    <text x="12" y="16.7" fontSize="24" fill="currentColor">
+                      {"\uECB7"}
+                    </text>
+                  </svg>
+                )}
+              </Button>
             ))}
           </div>
           <div className="score-demo-routing" role="group" aria-label="Condensed staff note routing">
@@ -164,7 +175,6 @@ export function InteractiveScoreDemo({ onSettled }: { readonly onSettled: () => 
         move in time and up and down arrows to change pitch. Press Enter or Space to select or write. Press Delete or
         Backspace to remove the selected note, or Escape to return to Select mode.
       </p>
-      <p className="score-demo-pan-hint">Pan with a middle-button drag, Shift-drag, or Shift-scroll.</p>
       <CondensingCanvas
         engine={engine}
         score={score}

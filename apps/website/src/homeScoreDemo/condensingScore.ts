@@ -261,11 +261,11 @@ export function condensingMnx(score: DemoScore) {
   return {
     mnx: { version: 1 },
     global: { measures: GLOBAL_MEASURES },
-    parts: PARTS.map(({ key, id, name }) => {
+    parts: PARTS.map(({ key, id, name, instrumentName }) => {
       const source = fixtureMeasures(id);
       return {
         id,
-        name,
+        name: instrumentName ?? name,
         measures: partMeasures(score[key], id).map((sequence, measure) => {
           const { clefs, dynamics } = source[measure]!;
           return { ...(clefs ? { clefs } : {}), ...(dynamics ? { dynamics } : {}), sequences: [sequence] };
@@ -275,9 +275,9 @@ export function condensingMnx(score: DemoScore) {
     layouts: [
       {
         id: "condensing-demo",
-        content: STAVES.map(({ label, parts }) => ({
+        content: STAVES.map(({ label, engravedLabel, parts }) => ({
           type: "staff",
-          label,
+          ...(engravedLabel === null ? { labelRef: { ref: "auto" } } : { label: engravedLabel ?? label }),
           sources: parts.map((key) => ({ part: PARTS.find((part) => part.key === key)!.id })),
         })),
       },
