@@ -62,10 +62,12 @@ export function ResponsiveNotation() {
         </div>
       </div>
       <p className="responsive-notation-note">
-        Every screen uses a 7 mm staff and is shown at {percent === 100 ? "actual size" : `${percent}% of actual size`}{" "}
-        on a standard display, so the three keep their real proportions. Scroll the score or{" "}
-        <a href={scoreUrl}>open the full-size part</a>. Screen sizes come from{" "}
-        <a href={layout.specs}>{layout.model} display specs</a>. This is a viewport simulation, not a hardware test.
+        Every screen uses a {readerLayouts.staffMm} mm staff, about the size of a printed Letter part on an 11-inch
+        tablet. A scaled PDF would keep the print line breaks and make the staff {layout.pdfStaffMm} mm on this screen.
+        All three screens are shown at {percent === 100 ? "actual size" : `${percent}% of actual size`} on a standard
+        display, so they keep their real proportions. Scroll the score or <a href={scoreUrl}>open the full-size part</a>
+        . Screen sizes come from <a href={layout.specs}>{layout.model} display specs</a>. This is a viewport simulation,
+        not a hardware test.
       </p>
     </section>
   );
