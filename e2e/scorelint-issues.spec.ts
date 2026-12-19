@@ -52,11 +52,15 @@ async function openOfflineEditor(page: Page, appOrigin: string): Promise<string[
   return wasmOrigins;
 }
 
-async function openScore(page: Page): Promise<void> {
+async function openScore(page: Page, source = FIXTURE): Promise<void> {
   const chooser = page.waitForEvent("filechooser");
   await page.keyboard.press("ControlOrMeta+Shift+O");
-  await (await chooser).setFiles({ name: "Scorelint.mnx", mimeType: "application/json", buffer: Buffer.from(FIXTURE) });
+  await (await chooser).setFiles({ name: "Scorelint.mnx", mimeType: "application/json", buffer: Buffer.from(source) });
   await expect(page.getByText("Laying out score")).toHaveCount(0, { timeout: 45_000 });
+}
+
+function latestRevision(page: Page): Promise<number> {
+  return page.evaluate(() => Math.max(...window.scorelintEvents.map((event) => event.revision)));
 }
 
 test("checks the live score offline and refreshes Issues after an unsaved edit", async ({ page, baseURL }) => {
@@ -92,19 +96,7 @@ test("checks the live score offline and refreshes Issues after an unsaved edit",
   await expect(panel.getByRole("button", { name: /Measure 3/ })).toBeVisible();
   await selectionFilter.uncheck({ force: true });
 
-  // Keyboard editing acts on the jumped-to selection while focus stays on the finding.
-  // Deleting the selected rest leaves it a rest, as it does when selected in the score,
-  // so move to the next note and delete that.
-  const latestRevision = () => page.evaluate(() => Math.max(...window.scorelintEvents.map((event) => event.revision)));
-  const jumpRevision = await latestRevision();
-  await panel.getByRole("button", { name: /Measure 3/ }).click();
-  await expect(panel.getByRole("button", { name: /Measure 3/ })).toBeFocused();
-  await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("Delete");
-  await expect.poll(latestRevision).toBeGreaterThan(jumpRevision);
-  await expect(toggle).toHaveText(/^Issues \(\d+\)$/, { timeout: 30_000 });
-
-  const before = await latestRevision();
+  const before = await latestRevision(page);
   // Clearing every bar leaves whole-measure rests with no beat-grouping issue.
   await page.locator('canvas[tabindex="0"]').focus();
   await page.keyboard.press("ControlOrMeta+A");
@@ -122,4 +114,27 @@ test("checks the live score offline and refreshes Issues after an unsaved edit",
   await page.getByRole("button", { name: "Engrave", exact: true }).click();
   await expect(panel).toBeVisible();
   await expect(page.getByRole("button", { name: "Issues (0)" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Delete right after jumping to a finding edits the selected note", async ({ page, baseURL }) => {
+  // Scorelint flags measure 2's Db5 for accidental churn; deleting that note removes the finding.
+  const source = readFileSync(resolve("mnx/upstream/examples/accidentals.mnx"), "utf8");
+  await openOfflineEditor(page, new URL(baseURL ?? "http://localhost:5173").origin);
+  await openScore(page, source);
+  await page.getByRole("button", { name: "Write", exact: true }).click();
+  const toggle = page.getByRole("button", { name: /^Issues(?: \(\d+\))?$/ });
+  await expect(toggle).toHaveText("Issues (1)", { timeout: 30_000 });
+  await toggle.click();
+
+  const panel = page.locator('[data-workspace-panel="scorelint-issues"]');
+  const finding = panel.getByRole("button", { name: /Measure 2/ });
+  const jumpRevision = await latestRevision(page);
+  await finding.click();
+  const details = panel.getByRole("region", { name: "Finding details" });
+  await expect(details.getByRole("heading", { name: "spelling/accidental-churn" })).toBeVisible();
+  await expect(details.getByRole("status")).toHaveCount(0);
+
+  await page.keyboard.press("Delete");
+  await expect.poll(() => latestRevision(page)).toBeGreaterThan(jumpRevision);
+  await expect(toggle).toHaveText("Issues (0)", { timeout: 30_000 });
 });
