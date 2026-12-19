@@ -49,8 +49,8 @@ const TABLETS = [
     specs: "https://www.microsoft.com/en-us/surface/devices/surface-pro",
   },
   {
-    id: "galaxy-tab-s12-ultra",
-    model: "Samsung Galaxy Tab S12 Ultra",
+    id: "galaxy-tab-s11-ultra",
+    model: "Samsung Galaxy Tab S11 Ultra",
     sizeLabel: "14.6-inch display",
     diagonal: 14.6,
     pixels: [1848, 2960] as const,
@@ -63,7 +63,7 @@ const TABLETS = [
       notch: { lengthMm: 11, depthMm: 2.6 },
       sensors: [{ offsetMm: 0, diameterMm: 2.2, kind: "camera" }],
     },
-    specs: "https://developer.samsung.com/galaxy-emulator-skin/galaxy-tab.html",
+    specs: "https://www.samsungmobilepress.com/media-assets/galaxy-tab-s11-ultra?tab=specs",
   },
 ];
 const websiteRoot = resolve(import.meta.dirname, "..");
@@ -84,6 +84,8 @@ const PRINT = {
   heightMm: 304.8,
   staffMm: (101.5 / 400) * 25.4,
 };
+// The 13-inch iPad Pro shows a scaled page closest to print. Reflow keeps that reading size on every screen.
+const REFERENCE_TABLET = "ipad-pro";
 
 const screens = TABLETS.map(({ diagonal, pixels: [pixelWidth, pixelHeight], bodyMm, frame, ...preset }) => {
   // Physical screen size from the manufacturer's diagonal and pixel grid, in CSS pixels at actual size.
@@ -115,9 +117,8 @@ const screens = TABLETS.map(({ diagonal, pixels: [pixelWidth, pixelHeight], body
   };
   return { ...preset, width, height, body, pdfStaffMm: PRINT.staffMm * fitPage };
 });
-// Default reflow staff: larger than the fitted page on every preset (the iPad Pro fits it at 5.6 mm),
-// and close to the 6.4 mm printed staff.
-const staffMm = 6;
+// Rounded to the staff-size slider's half-millimetre steps.
+const staffMm = Math.round(screens.find(({ id }) => id === REFERENCE_TABLET)!.pdfStaffMm * 2) / 2;
 const spatium = (staffMm / 4) * PX_PER_MM;
 
 const layouts = [];

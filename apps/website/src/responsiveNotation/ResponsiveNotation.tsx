@@ -170,7 +170,7 @@ export function ResponsiveNotation() {
       <p className="responsive-notation-note">
         The printed page is the public-domain Breitkopf &amp; H&auml;rtel horn part,{" "}
         <a href={print.source}>scanned on IMSLP</a>, scaled to fit the screen as a PDF reader would. The reflowed part
-        starts a little larger than that page on a 13-inch iPad Pro, and is engraved again live when you change it. All
+        starts at the staff size that page has on a 13-inch iPad Pro, and is engraved again live when you change it. All
         three screens are shown at {percent === 100 ? "actual size" : `${percent}% of actual size`} on a standard
         display, so they keep their real proportions. Scroll the score or{" "}
         <a href={scoreUrl}>open the full-size reflowed part</a>. Screen and body sizes come from{" "}
