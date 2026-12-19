@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { flushSync } from "react-dom";
+import { FeaturePreview } from "./FeaturePreview";
+import { PageTurnRoutes } from "./PageTurnRoutes";
+import pageTurnExample from "./pageTurnExample.json";
+import { SCORE_PAGE_HEIGHT, SCORE_PAGE_WIDTH, usePageTurnScoreZoom } from "./pageTurnScoreZoom";
 import type { SiteLinks } from "./siteLinks";
 import { VirituraLogo } from "./siteShared";
 
@@ -156,22 +160,12 @@ export function InputSection({ links }: { links: SiteLinks }) {
   return (
     <section className="input-section" id="input">
       <div className="input-visual">
-        <div className="input-preview">
-          <div className="preview-toolbar">
-            <span className="preview-dot" />
-            <span className="preview-title">Fast note entry</span>
-            <span className="preview-pill">Write</span>
-          </div>
-          <img
-            className="input-image"
-            src="/fast-workflow-preview.png"
-            alt="A radial command wheel over a score, with clef and instrument options close to the selected music."
-            width={792}
-            height={527}
-            loading="lazy"
-            decoding="async"
-          />
-        </div>
+        <FeaturePreview
+          image="fast-workflow-preview"
+          alt="A wheel of dynamic markings, from pianississimo to fortississimo, surrounds the selected note."
+          title="Fast note entry"
+          caption="Reach common markings without leaving the passage."
+        />
       </div>
       <div className="input-copy">
         <h2>Stay in the passage.</h2>
@@ -218,22 +212,12 @@ export function PartsSection({ links }: { links: SiteLinks }) {
         </a>
       </div>
       <div className="parts-visual">
-        <div className="condensing-preview">
-          <div className="preview-toolbar">
-            <span className="preview-dot" />
-            <span className="preview-title">Condensing workflow</span>
-            <span className="preview-pill">Score & parts</span>
-          </div>
-          <img
-            className="condensing-image"
-            src="/condensing-preview.png"
-            alt="A condensed horn staff above expanded Horn 1 and Horn 2 parts in the score editor."
-            width={982}
-            height={473}
-            loading="lazy"
-            decoding="async"
-          />
-        </div>
+        <FeaturePreview
+          image="condensing-preview"
+          alt="A condensed horn staff above separate Horn 1 and Horn 2 staves in the score editor."
+          title="Score and parts"
+          caption="Edit either view and keep both in sync."
+        />
         <div className="steps-panel parts-steps" aria-label="Score and parts workflow">
           {scorePartsSteps.map((step, index) => (
             <div key={step} className="step-row">
@@ -247,24 +231,169 @@ export function PartsSection({ links }: { links: SiteLinks }) {
   );
 }
 
-export function CollaborationSection() {
+function PageTurnScore({ src, label }: { src: string; label: string }) {
+  return (
+    <a className="page-turn-score-link" href={src} aria-label={`Open full-size score: ${label}`}>
+      <img
+        className="page-turn-score"
+        src={src}
+        alt=""
+        width={SCORE_PAGE_WIDTH}
+        height={SCORE_PAGE_HEIGHT}
+        loading="lazy"
+        decoding="async"
+      />
+    </a>
+  );
+}
+
+function PageTurnFacingPages({ variant }: { variant: "baseline" | "planned" }) {
+  const { pages, turns } = pageTurnExample[variant];
+  const planned = variant === "planned";
+  const layoutLabel = planned ? "Planned" : "Unplanned";
+  // The opening right-hand page stands alone; later pages pair as left/right facing pages,
+  // keeping any unpaired final page as its own group.
+  const spreads: string[][] = [pages.slice(0, 1)];
+  for (let index = 1; index < pages.length; index += 2) {
+    spreads.push(pages.slice(index, index + 2));
+  }
+
+  return (
+    <ol className="page-turn-facing-pages" aria-label={`${layoutLabel} facing pages`} role="list">
+      {spreads.map((spread, index) => {
+        const firstPage = index === 0 ? 1 : index * 2;
+        const lastPage = firstPage + spread.length - 1;
+        const turn = turns.find(({ page }) => page === lastPage);
+        const titlePage = planned && index === 0;
+        const label = titlePage
+          ? "Title page"
+          : firstPage === lastPage
+            ? `Page ${firstPage}`
+            : `Pages ${firstPage}–${lastPage}`;
+
+        return (
+          <li key={firstPage}>
+            <figure className={spread.length === 2 ? "page-turn-group page-turn-group--pair" : "page-turn-group"}>
+              <div className={spread.length === 2 ? "page-turn-spread" : undefined}>
+                {spread.map((src, offset) => (
+                  <PageTurnScore
+                    key={src}
+                    src={src}
+                    label={`${layoutLabel.toLowerCase()} layout, ${titlePage ? "title page" : `page ${firstPage + offset}`}`}
+                  />
+                ))}
+              </div>
+              <figcaption>{label}</figcaption>
+            </figure>
+            {index < spreads.length - 1 &&
+              (turn ? (
+                <p className={turn.seconds === 0 ? "page-turn-break page-turn-break--tight" : "page-turn-break"}>
+                  <span>Turn</span> <strong>{turn.seconds === 0 ? "no rest" : `${turn.seconds} sec`}</strong>
+                </p>
+              ) : (
+                <span className="page-turn-break" aria-hidden="true" />
+              ))}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+export function PageTurnsSection() {
+  const sectionRef = usePageTurnScoreZoom();
+  const { planned, comfortableSeconds, manualSpread, plannedSpread } = pageTurnExample;
+
+  return (
+    <section ref={sectionRef} className="page-turns-explainer" id="page-turns" aria-labelledby="page-turns-heading">
+      <header className="section-heading">
+        <h2 id="page-turns-heading">
+          Automatic page turns that <em>actually</em> make sense.
+        </h2>
+        <p>
+          Viritura plans turns across the whole part, so a good turn early on doesn&rsquo;t cost you a bad one later.
+        </p>
+      </header>
+
+      <div className="page-turn-step">
+        <h3>01 / Start with the whole part</h3>
+        <p>The opening page stands alone. Filling pages in order leaves the first turn in the middle of a passage.</p>
+        <p>The lettered markers show rests of {comfortableSeconds} seconds or more at the marked tempo.</p>
+        <p>Open any page to see the full-size score.</p>
+        <PageTurnFacingPages variant="baseline" />
+      </div>
+
+      <div className="page-turn-step page-turn-planner">
+        <h3>02 / Compare possible layouts</h3>
+        <p>
+          One turn changes what&rsquo;s possible at the next. Viritura weighs sequences of turns, not just nearby rests.
+        </p>
+        <PageTurnRoutes />
+        <dl>
+          <div>
+            <dt>Time to turn</dt>
+            <dd>How much rest the player gets at tempo, on every pass through a repeat.</dd>
+          </div>
+          <div>
+            <dt>Facing pages</dt>
+            <dd>Which breaks require the player to turn the sheet.</dd>
+          </div>
+          <div>
+            <dt>Room on the page</dt>
+            <dd>Whether each page has enough music without crowding the staves.</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div className="page-turn-step">
+        <h3>03 / Give the player time to turn</h3>
+        <p>
+          Same music, new breaks. A title page shifts which pages face each other, and both turns land in long rests.
+        </p>
+        <PageTurnFacingPages variant="planned" />
+      </div>
+
+      <div className="page-turn-step">
+        <h3>04 / Balance facing pages</h3>
+        <p>
+          The same turn can leave one page nearly empty. Planning ahead lets Viritura share the music across the spread.
+        </p>
+        <div className="page-turn-spreads">
+          <figure>
+            <div className="page-turn-spread">
+              {manualSpread.map((src, index) => (
+                <PageTurnScore key={src} src={src} label={`manual break, page ${index + 1}`} />
+              ))}
+            </div>
+            <figcaption>Manual break: one full page and two widely spaced lines on the other.</figcaption>
+          </figure>
+          <figure>
+            <div className="page-turn-spread">
+              {plannedSpread.map((page) => (
+                <PageTurnScore key={page} src={planned.pages[page - 1]} label={`balanced spread, page ${page}`} />
+              ))}
+            </div>
+            <figcaption>Viritura: a comfortably filled spread at the same turn.</figcaption>
+          </figure>
+        </div>
+      </div>
+      <p className="page-turn-credit">
+        Beethoven, <cite>Symphony No. 5</cite>, first movement, Horn in E-flat 1. Engraved by Viritura.
+      </p>
+      <div className="page-turn-score-zoom" popover="auto" aria-hidden="true" />
+    </section>
+  );
+}
+
+export function ReviewSection() {
   return (
     <section className="collaboration" id="review">
-      <div className="collaboration-visual">
-        <div className="preview-toolbar">
-          <span className="preview-dot" />
-          <span className="preview-title">Revision review</span>
-          <span className="preview-pill">Version 12</span>
-        </div>
-        <img
-          src="/diff-viewer-preview.png"
-          alt="Two versions of a score compared visually with notation changes highlighted."
-          width={602}
-          height={282}
-          loading="lazy"
-          decoding="async"
-        />
-      </div>
+      <FeaturePreview
+        image="version-history-preview"
+        alt="The Versions sidebar lists saved drafts beside side-by-side scores highlighting a change in the clarinet part."
+        title="Review a saved version"
+        caption="Pick a saved draft and see what changed."
+      />
       <div className="collaboration-copy">
         <h2>Review belongs in the score.</h2>
         <p className="collaboration-lede">
@@ -277,18 +406,30 @@ export function CollaborationSection() {
             <p>Visual score diff and measure-level review make revisions legible in context.</p>
           </div>
           <div>
-            <h3>Share the moment</h3>
-            <p>Peer-to-peer live rooms carry shared editing and presence without separating feedback from the score.</p>
-          </div>
-          <div>
             <h3>Keep the history</h3>
             <p>Git-backed projects preserve drafts so creative decisions stay comparable and recoverable.</p>
           </div>
         </div>
-        <p className="collaboration-note">
-          Live-room hosting currently requires a Chromium browser. Cloud-backed project sync remains in development.
+      </div>
+    </section>
+  );
+}
+
+export function LiveShareSection() {
+  return (
+    <section className="collaboration collaboration-live" id="live-share">
+      <div className="collaboration-copy">
+        <h2>Work in the same score.</h2>
+        <p className="collaboration-lede">
+          Share a live room to edit together and see where everyone is working, right on the staves.
         </p>
       </div>
+      <FeaturePreview
+        image="live-share-preview"
+        alt="Two collaborators' colored cursors mark different measures on the flute staves."
+        title="Live score room"
+        caption="Follow each other’s edits without leaving the score."
+      />
     </section>
   );
 }
@@ -299,6 +440,9 @@ export function OpenApproachSection() {
       <div className="open-approach-heading">
         <h2>Your scores should outlive the software that made them.</h2>
         <p>Open format. Git-backed. No dead-end files.</p>
+        <a className="btn btn-primary open-approach-action" href="/mnx/mxl-converter">
+          Convert MusicXML to MNX
+        </a>
       </div>
       <div className="open-approach-copy">
         <p>
