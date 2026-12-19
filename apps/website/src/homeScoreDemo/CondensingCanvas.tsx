@@ -19,6 +19,7 @@ interface DemoLayout {
   readonly measures: readonly MeasureGeometry[];
   readonly grids: ReadonlyMap<MeasureGeometry, readonly number[]>;
   readonly width: number;
+  readonly top: number;
   readonly height: number;
   readonly bands: readonly { readonly top: number; readonly bottom: number; readonly ink: string }[];
 }
@@ -51,19 +52,24 @@ function engraveDemo(engine: Engine, score: DemoScore, availableWidth: number): 
   const measures = engine.measures(displayList);
   const staves = STAVES.map((_, index) => measures.find((measure) => measure.staffIndex === index));
   if (staves.some((staff) => !staff)) throw new Error("The score did not produce every staff.");
-  const height = Math.ceil(Math.max(...measures.map((measure) => measure.y + measure.height))) + 60;
+  // Measure boxes cover staff lines, not ink such as slurs or dynamics.
+  const paper = engine.horizonPaper(displayList);
+  // Leave room for the ascenders of system text above its reported bounds.
+  const top = Math.floor(paper.y - staves[0]!.height);
+  const bottom = Math.ceil(paper.y + paper.height);
   const boundaries = staves.map((staff, index) =>
-    index === 0 ? 0 : (staves[index - 1]!.y + staves[index - 1]!.height + staff!.y) / 2,
+    index === 0 ? top : (staves[index - 1]!.y + staves[index - 1]!.height + staff!.y) / 2,
   );
   return {
     displayList,
     measures,
     grids: new Map(measures.map((bounds) => [bounds, measureGrid(measures, bounds)])),
     width: Math.ceil(displayList.width),
-    height,
+    top,
+    height: bottom - top,
     bands: boundaries.map((top, index) => ({
       top,
-      bottom: boundaries[index + 1] ?? height,
+      bottom: boundaries[index + 1] ?? bottom,
       ink: isCondensed(index) ? CONDENSED_INK : SOURCE_INK,
     })),
   };
@@ -77,15 +83,14 @@ function paintDemo(canvas: HTMLCanvasElement, engine: Engine, layout: DemoLayout
   canvas.width = Math.ceil(width * dpr);
   canvas.height = Math.ceil(height * dpr);
   ctx.setTransform(canvas.width / layout.width, 0, 0, canvas.height / layout.height, 0, 0);
+  ctx.translate(0, -layout.top);
 
   // Every staff shares one native layout; recolor each source staff's band.
   for (const { top, bottom, ink } of layout.bands) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, top, layout.width, bottom - top);
-    ctx.clip();
-    engine.paint(ctx, layout.displayList, { ink });
-    ctx.restore();
+    engine.paint(ctx, layout.displayList, {
+      ink,
+      region: { x: 0, y: top, width: layout.width, height: bottom - top },
+    });
   }
   return true;
 }
@@ -184,6 +189,7 @@ export function CondensingCanvas({
                 selection={selection?.staff === staff && selection.note.measure === bounds.index ? selection : null}
                 width={layout.width}
                 height={layout.height}
+                boardTop={layout.top}
                 duration={duration}
                 writing={writing}
                 onWrite={onWrite}

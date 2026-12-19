@@ -87,7 +87,15 @@ async function expectHeads(staves: Locator[], counts: number[], text = HALF_HEAD
 test("the upper condensed staff supports all three routes and follows blue-staff edits", async ({ page }) => {
   const { demo, bar, notePosition } = await openDemo(page);
   const board = await demo.locator(".score-demo-board").boundingBox();
-  expect(board!.height).toBeLessThan(page.viewportSize()!.height * 0.85);
+  expect(board!.height).toBeLessThan(page.viewportSize()!.height);
+  const edgeInk = await demo.locator(".score-demo-board canvas").evaluate((canvas: HTMLCanvasElement) => {
+    const ctx = canvas.getContext("2d")!;
+    const { width, height } = canvas;
+    const hasInk = (y: number) =>
+      ctx.getImageData(0, y, width, 3).data.some((value, index) => index % 4 === 3 && value > 0);
+    return { top: hasInk(0), bottom: hasInk(height - 3) };
+  });
+  expect(edgeInk).toEqual({ top: false, bottom: false });
   const black = bar("Trombones 1.2");
   const first = bar("Trombone 1");
   const second = bar("Trombone 2");

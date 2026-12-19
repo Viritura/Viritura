@@ -37,6 +37,7 @@ interface ScoreNoteTargetProps {
   readonly band: { readonly top: number; readonly bottom: number };
   readonly width: number;
   readonly height: number;
+  readonly boardTop: number;
   readonly duration: DemoDuration;
   readonly writing: boolean;
   readonly onWrite: (staff: DemoStaff, note: DemoNote) => void;
@@ -107,6 +108,7 @@ export function ScoreNoteTarget({
   band,
   width,
   height,
+  boardTop,
   duration,
   writing,
   onWrite,
@@ -246,7 +248,7 @@ export function ScoreNoteTarget({
       aria-describedby="score-demo-keyboard"
       style={{
         left: `${(bounds.contentX / width) * 100}%`,
-        top: `${(targetTop / height) * 100}%`,
+        top: `${((targetTop - boardTop) / height) * 100}%`,
         width: `${(contentWidth / width) * 100}%`,
         height: `${(targetHeight / height) * 100}%`,
       }}
