@@ -95,7 +95,9 @@ pub(super) fn resolve_voice_rest_conflicts(
             .filter(|el| !el.event.is_rest())
             .map(|el| el.beat_position)
             .reduce(f64::max);
-        if independent_sources && last_note_beat.is_some() {
+        if independent_sources
+            && (last_note_beat.is_some() || measure.resolved.part.uses_stemmed_solo())
+        {
             continue;
         }
         for el in vl.iter_mut() {

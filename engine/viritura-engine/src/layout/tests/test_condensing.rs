@@ -2907,13 +2907,21 @@ fn trevi_stemmed_solo_keeps_shared_stems_and_unison_labels() {
     ))
     .unwrap();
     let dl = layout_with_mnx_scores(&score, &LayoutConfig::default(), 1);
-    for (measure, note_count, solos, unison_labels) in [
-        (2, 4, &[3][..], 1),
-        (3, 2, &[0][..], 1),
-        (16, 2, &[0, 1][..], 0),
+    for (measure, note_count, solos, unison_labels, upper_rests) in [
+        (2, 4, &[3][..], 1, 1),
+        (3, 2, &[0][..], 1, 2),
+        (16, 2, &[0, 1][..], 0, 1),
     ] {
         let prefixes = [format!("p0/m{measure}/"), format!("p1/m{measure}/")];
         let on_staff = |id: &str| prefixes.iter().any(|prefix| id.starts_with(prefix));
+        let rests = dl
+            .element_shapes
+            .iter()
+            .filter(|shape| {
+                shape.kind == ElementKind::Rest && shape.element_id.starts_with(&prefixes[0])
+            })
+            .count();
+        assert_eq!(rests, upper_rests, "Trombone 1 rests in measure {measure}");
         let noteheads: Vec<_> = dl
             .element_shapes
             .iter()

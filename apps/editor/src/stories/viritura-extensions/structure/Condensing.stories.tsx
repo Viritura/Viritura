@@ -13,8 +13,7 @@ export const StemmedSolo: StoryObj = {
   parameters: {
     docs: {
       description: {
-        story:
-          "Flute 2 plays alone with a down-stem instead of a player number, then both flutes share the final note.",
+        story: "Flute 2 plays alone with a down-stem under Flute 1's rest, then both flutes share the final note.",
       },
     },
   },

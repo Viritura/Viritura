@@ -2556,10 +2556,11 @@ readable and retain their behavior during migration.
 
 Set `stemmedSolo` on the first source's part measure of a two-player condensed
 staff. It engraves solo notes for the first player stem-up and solo notes for
-the second player stem-down, both in full solo measures and in passages
-condensed to one voice with a solo/unison handoff. Explicit stem directions
-still take precedence. Shared stems, “a 2” markings, and instrument names
-are unchanged. The override does not affect the players' separate parts.
+the second player stem-down, with the other player's rests visible. This
+works in full solo measures and in passages with a solo/unison handoff.
+Explicit stem directions still take precedence. Shared notes still use a
+single stem, and “a 2” markings and instrument names remain visible.
+The override does not affect the players' separate parts.
 
 ### `condensingLabels`
 

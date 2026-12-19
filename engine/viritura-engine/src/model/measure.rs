@@ -280,6 +280,12 @@ pub struct CondensingLabelOverride {
 }
 
 impl PartMeasure {
+    pub(crate) const STEMMED_SOLO: &'static str = "stemmedSolo";
+
+    pub(crate) fn uses_stemmed_solo(&self) -> bool {
+        self.condensing_override.as_deref() == Some(Self::STEMMED_SOLO)
+    }
+
     /// The override for `slot`, when this measure stores one.
     pub fn condensing_label(&self, slot: CondensingLabelSlot) -> Option<&CondensingLabelOverride> {
         self.condensing_labels

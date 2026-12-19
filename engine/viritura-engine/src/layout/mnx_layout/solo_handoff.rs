@@ -3,18 +3,16 @@
 //! label ("1." / "2.") and each joined unison with "a 2", instead of splitting
 //! stems for a voice that is merely silent.
 
+use super::super::element_id::source_auto_event_id;
 use super::super::full_score::{FlatSource, FlatStaff};
 use super::super::spacing::{sequence_timeline, SpacingEvent};
+use super::empty_staves::collect_events;
 use super::incoming_connections::{connection_scope, has_incoming_slur, has_incoming_tie};
+use super::shared::filter_sequences_for_source;
 use crate::model::*;
 
-pub(super) const STEMMED_SOLO_OVERRIDE: &str = "stemmedSolo";
-
 pub(super) fn overrides_merge_mode(measure: &PartMeasure) -> bool {
-    measure
-        .condensing_override
-        .as_deref()
-        .is_some_and(|mode| mode != STEMMED_SOLO_OVERRIDE)
+    measure.condensing_override.is_some() && !measure.uses_stemmed_solo()
 }
 
 pub(super) fn uses_solo_stems(staff: &FlatStaff, score: &Score, measure: usize) -> bool {
@@ -25,8 +23,7 @@ pub(super) fn uses_solo_stems(staff: &FlatStaff, score: &Score, measure: usize) 
         && score.parts[first.part_index]
             .measures
             .get(measure)
-            .and_then(|pm| pm.condensing_override.as_deref())
-            == Some(STEMMED_SOLO_OVERRIDE)
+            .is_some_and(PartMeasure::uses_stemmed_solo)
 }
 
 pub(super) fn resumes_solo_number(staff: &FlatStaff, score: &Score, measure: usize) -> bool {
@@ -127,16 +124,16 @@ fn doubles(lead: &Event, other: &Event) -> bool {
         && other.notes().iter().all(|note| note.ties.is_none())
 }
 
-/// Keep only the carrying player's sequence; the other player's notes are
-/// unison copies and its rests are implied by the hand-off labels.
+/// Remove the doubled notes. A stemmed solo keeps the other player's rests;
+/// the default single voice implies those rests with the handoff labels.
 pub(super) fn merge_solo_handoff(
     part: &mut PartMeasure,
     staff: &FlatStaff,
     score: &Score,
     measure: usize,
-) {
+) -> bool {
     let Some(carrier) = single_voice_source(staff, score, measure) else {
-        return;
+        return false;
     };
     let carrier_part = staff.sources[carrier].part_index;
     if part.sequences.len() != 2
@@ -145,61 +142,107 @@ pub(super) fn merge_solo_handoff(
             .iter()
             .any(|sequence| sequence.source_part_index.is_none())
     {
+        return false;
+    }
+    if uses_solo_stems(staff, score, measure) {
+        let silent = &mut part.sequences[1 - carrier];
+        let part_index = staff.sources[1 - carrier].part_index;
+        let voice = silent.source_seq_index.unwrap_or(0);
+        project_rests(&mut silent.content, &mut 0, &|index| {
+            source_auto_event_id(part_index, &format!("__auto_m{measure}_v{voice}_e{index}"))
+        });
+        part.condensing_override = Some(PartMeasure::STEMMED_SOLO.into());
+    } else {
+        part.sequences
+            .retain(|sequence| sequence.source_part_index == Some(carrier_part));
+        for sequence in &mut part.sequences {
+            sequence.forced_stem_up = None;
+        }
+    }
+    true
+}
+
+pub(super) fn restore_solo_rests(
+    part: &mut PartMeasure,
+    staff: &FlatStaff,
+    score: &Score,
+    measure: usize,
+    player: usize,
+) {
+    if !uses_solo_stems(staff, score, measure) {
         return;
     }
-    let stemmed_solo = uses_solo_stems(staff, score, measure);
-    part.sequences
-        .retain(|sequence| sequence.source_part_index == Some(carrier_part));
     for sequence in &mut part.sequences {
-        sequence.forced_stem_up = None;
-        if stemmed_solo {
-            let other =
-                &score.parts[staff.sources[1 - carrier].part_index].measures[measure].sequences[0];
-            let doubled = sequence_timeline(other, 0, 1, 1.0).events;
-            let solo_events: Vec<_> = sequence_timeline(sequence, 0, 1, 1.0)
-                .events
-                .iter()
-                .map(|event| is_solo(event, &doubled))
-                .collect();
-            let direction = if carrier == 0 {
-                StemDirection::Up
-            } else {
-                StemDirection::Down
-            };
-            apply_solo_stems(
-                &mut sequence.content,
-                &mut solo_events.into_iter(),
-                direction,
-            );
-        }
+        sequence.forced_stem_up.get_or_insert(player == 0);
+    }
+    let other = &staff.sources[1 - player];
+    let Some(source_measure) = score.parts[other.part_index].measures.get(measure) else {
+        return;
+    };
+    let rests = filter_sequences_for_source(source_measure, other, 0)
+        .into_iter()
+        .filter_map(|mut sequence| {
+            let mut events = Vec::new();
+            collect_events(&sequence.content, &mut events);
+            if events.iter().any(|event| !event.is_rest()) {
+                return None;
+            }
+            sequence.source_part_index = Some(other.part_index);
+            sequence.forced_stem_up.get_or_insert(player != 0);
+            Some(sequence)
+        })
+        .collect::<Vec<_>>();
+    if !rests.is_empty() {
+        let index = if player == 0 { part.sequences.len() } else { 0 };
+        part.sequences.splice(index..index, rests);
+        part.condensing_override = Some(PartMeasure::STEMMED_SOLO.into());
     }
 }
 
-// Traverse timed events in the same order as the spacing timeline, excluding graces.
-fn apply_solo_stems(
-    content: &mut [SequenceContent],
-    solo: &mut impl Iterator<Item = bool>,
-    direction: StemDirection,
+fn project_rests(
+    content: &mut Vec<SequenceContent>,
+    event_index: &mut usize,
+    source_id: &impl Fn(usize) -> String,
 ) {
-    for item in content {
-        match item {
-            SequenceContent::Tuplet(tuplet) => {
-                apply_solo_stems(&mut tuplet.content, solo, direction)
-            }
-            other => {
-                let events = match other {
-                    SequenceContent::Event(event) => std::slice::from_mut(event),
-                    SequenceContent::MultiNoteTremolo(tremolo) => tremolo.content.as_mut_slice(),
-                    _ => continue,
-                };
-                for event in events {
-                    if solo.next() == Some(true) {
-                        event.stem_direction.get_or_insert(direction);
-                    }
+    content.retain_mut(|item| {
+        let duration = match item {
+            SequenceContent::Event(event) => {
+                let index = *event_index;
+                *event_index += 1;
+                if event.is_rest() {
+                    event.id.get_or_insert_with(|| source_id(index));
+                    return true;
+                }
+                TupletDuration {
+                    duration: event.duration.clone(),
+                    multiple: 1,
                 }
             }
-        }
-    }
+            SequenceContent::Tuplet(tuplet) => {
+                project_rests(&mut tuplet.content, event_index, source_id);
+                if !tuplet
+                    .content
+                    .iter()
+                    .all(|item| matches!(item, SequenceContent::Space(_)))
+                {
+                    return true;
+                }
+                tuplet.outer.clone()
+            }
+            SequenceContent::MultiNoteTremolo(tremolo) => {
+                *event_index += tremolo.content.len();
+                tremolo.outer.clone()
+            }
+            SequenceContent::Grace(_) => return false,
+            _ => return true,
+        };
+        *item = SequenceContent::Space(Space {
+            duration: (0, 1),
+            projected_duration: Some(duration),
+            grace_anchor: None,
+        });
+        true
+    });
 }
 
 pub(super) type HandoffLabel = (f64, String, usize, CondensingLabelSlot);
