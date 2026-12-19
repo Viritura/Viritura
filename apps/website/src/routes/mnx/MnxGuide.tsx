@@ -58,7 +58,7 @@ export function MnxGuide() {
           works in after import.
         </p>
         <div className="mnx-hub__guide-actions">
-          <a href="/mnx/mxl-converter">Compare the formats and convert a score</a>
+          <a href="/mnx/converter">Compare the formats and convert a score</a>
         </div>
       </div>
 

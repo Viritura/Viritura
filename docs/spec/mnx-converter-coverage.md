@@ -211,11 +211,12 @@ layout or a lossless native-document round trip.
 
 ### Public converter UI (`apps/website/src/routes/mnx-converter/`)
 
-Lazy-loaded and prerendered route at `/mnx/mxl-converter` on the website. Components:
+Lazy-loaded and prerendered route at `/mnx/converter` on the website. Components:
 
 - `MusicXmlConverterPage.tsx` — page shell
 - `useConverterFiles.ts` — per-file state machine (idle → converting → success/error), single + bulk download
-- `DropZone` (in `converterSections.tsx`) — drag-drop + `<input type="file">` filtered to `.musicxml/.xml/.mxl`
+- `DropZone` (in `converterSections.tsx`) — drag-drop + `<input type="file">` filtered to `.musicxml/.xml/.mxl/.musx`
+- `musxConversion.ts` — lazily loads the Denigma worker for Finale `.musx` files (assets staged under `/denigma/`), validates and recovers its MNX, and maps Denigma diagnostics and unhandled gaps into converter diagnostics
 - `MonacoMnxViewer.tsx` + `MnxPreview.tsx` — Monaco JSON viewer
 - `ValidationPanel.tsx` — schema validation against MNX 1.x JSON Schema (validator passed via `ParseMnxOptions.validate`)
 - `ImportDiagnosticsPanel.tsx` — DiagnosticCollector output bucketed by severity with badge counts
@@ -223,8 +224,9 @@ Lazy-loaded and prerendered route at `/mnx/mxl-converter` on the website. Compon
 - `preloadWasmEngine.ts` — warms the WASM engine for the renderer preview
 
 Build / deploy: the website prerender catalog writes
-`dist/mnx/mxl-converter/index.html`; the former `/mnx-converter` URL is not
-generated and returns 404 on the Cloudflare Pages website.
+`dist/mnx/converter/index.html`. The former `/mnx/mxl-converter` URL
+permanently redirects (301) to `/mnx/converter`; the older `/mnx-converter`
+URL is not generated and returns 404 on the Cloudflare Pages website.
 
 ### Already-verified-working MNX features (no further work needed)
 

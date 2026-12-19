@@ -2,11 +2,12 @@ import type { DisplayList, RenderCommand } from "@viritura/renderer";
 import type { Score, SequenceContent } from "@viritura/core";
 import { fractionToDuration, HIDDEN_REST_ID_PREFIX, hiddenRestPlaceholderSuffix } from "../hiddenRestMutations";
 import { canonicalChordSymbolId, chordSymbolId } from "../ElementPath";
+import { HIDDEN_ITEM_COLOR } from "@viritura/notation-controls";
 import { colorDisplayListElements } from "./displayListColors";
 
 export { colorDisplayListElements, type ColorTransition } from "./displayListColors";
 
-export const HIDDEN_ITEM_COLOR = "#777777";
+export { HIDDEN_ITEM_COLOR };
 
 interface JsonObject {
   [key: string]: unknown;

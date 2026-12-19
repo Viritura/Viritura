@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { AppProviders } from "../../App";
 import { UnsupportedFeaturesPanel } from "./UnsupportedFeaturesPanel";
 import {
   DownloadBar,
@@ -14,6 +15,14 @@ import type { TabId } from "./converterTypes";
 import { usePreloadOnInteraction, useConverterFiles } from "./useConverterFiles";
 
 export function MusicXmlConverterPage() {
+  return (
+    <AppProviders>
+      <ConverterWorkbench />
+    </AppProviders>
+  );
+}
+
+function ConverterWorkbench() {
   const [activeTab, setActiveTab] = useState<TabId>("preview");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -81,7 +90,7 @@ export function MusicXmlConverterPage() {
             ref={fileInputRef}
             type="file"
             className="file-input"
-            accept=".musicxml,.xml,.mxl"
+            accept=".musicxml,.xml,.mxl,.musx"
             multiple
             onChange={(e) => e.target.files && handleFiles(e.target.files)}
           />

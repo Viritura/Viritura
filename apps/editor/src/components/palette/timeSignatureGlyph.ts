@@ -1,5 +1,5 @@
 import type { TimeSignature } from "@viritura/core";
-import { SMUFL } from "./smuflGlyphs";
+import { SMUFL } from "@viritura/notation-controls";
 
 export function symbolicTimeSignatureGlyph(display: TimeSignature["display"]): string | null {
   if (display === "common") return SMUFL.timeSigCommon;

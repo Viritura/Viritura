@@ -1,11 +1,7 @@
 import { useCallback, useMemo, useRef } from "react";
 import { type ScoreCanvasHandle } from "../../components/ScoreCanvas";
 
-import { useNoteInput, type CursorPosition } from "../../store/noteInputStore";
-import { HistoryProvider } from "../../store/HistoryContext";
-
-import { useDocumentStore, useDocumentStoreApi } from "../../store/DocumentContext";
-import { parseMnx } from "@viritura/format";
+import { useDocumentStore } from "../../store/DocumentContext";
 import { useGitHubAccount } from "../../github/useGitHubAccount";
 import { useVirituraAccount } from "../../auth";
 import { useProjectStore } from "../../store/projectStore";
@@ -64,8 +60,6 @@ import { MidiControllerBridge } from "../../midiController";
 import { useNotePreview } from "../../hooks/useNotePreview";
 import { useSelectionPruner } from "../../store/useSelectionPruner";
 
-import { toast } from "sonner";
-
 const ignoreActivityChange = (_view: ActivityView): void => {};
 const NO_OVERFLOW_PAGES: number[] = [];
 
@@ -94,7 +88,7 @@ export function WriteView({
   onOpenActivity,
 }: WriteViewProps = {}) {
   return (
-    <HistoryBridge
+    <AppInner
       onMnxChange={onMnxChange}
       onFirstLoad={onFirstLoad}
       onVisiblePartsChange={onVisiblePartsChange}
@@ -104,72 +98,6 @@ export function WriteView({
       onOpenSetup={onOpenSetup}
       onOpenActivity={onOpenActivity}
     />
-  );
-}
-
-/**
- * Bridge component that sets up HistoryProvider with DocumentContext.
- * Needs to be inside DocumentProvider to access mnxJson for initial state.
- */
-function HistoryBridge({
-  onMnxChange,
-  onFirstLoad,
-  onVisiblePartsChange,
-  isActiveView,
-  mode,
-  onOpenPublish,
-  onOpenSetup,
-  onOpenActivity,
-}: {
-  onMnxChange?: ((s: string) => void) | undefined;
-  onFirstLoad?: ((s: string) => void) | undefined;
-  onVisiblePartsChange?: ((partIds: string[]) => void) | undefined;
-  isActiveView?: boolean;
-  mode?: WorkspaceModeKind;
-  onOpenPublish?: (() => void) | undefined;
-  onOpenSetup?: (() => void) | undefined;
-  onOpenActivity?: ((view: ActivityView) => void) | undefined;
-}) {
-  const store = useDocumentStoreApi();
-  const loadScore = useDocumentStore((s) => s.loadScore);
-  const { setCursor, clearCursor } = useNoteInput();
-  // Read initial mnxJson once — no subscription needed since HistoryProvider
-  // only uses it for the store's initial state (captured in a ref).
-  const initialMnxRef = useRef(store.getState().mnxJson);
-
-  const handleRestore = useCallback(
-    (restoredJson: string, cursorPosition?: CursorPosition | null) => {
-      try {
-        const score = parseMnx(JSON.parse(restoredJson));
-        loadScore(score, undefined, restoredJson, true);
-        // Restore cursor position from history entry
-        if (cursorPosition === null) {
-          clearCursor();
-        } else if (cursorPosition !== undefined) {
-          setCursor(cursorPosition);
-        }
-      } catch (err) {
-        console.error("Failed to restore from history:", err);
-        toast.error("Failed to restore from history");
-      }
-    },
-    [loadScore, setCursor, clearCursor],
-  );
-
-  return (
-    // eslint-disable-next-line react-hooks/refs -- intentional ref-bag pattern; refs hold stable identity, not render-time state
-    <HistoryProvider initialMnxJson={initialMnxRef.current || undefined} onRestore={handleRestore}>
-      <AppInner
-        onMnxChange={onMnxChange}
-        onFirstLoad={onFirstLoad}
-        onVisiblePartsChange={onVisiblePartsChange}
-        isActiveView={isActiveView ?? true}
-        mode={mode ?? "write"}
-        onOpenPublish={onOpenPublish}
-        onOpenSetup={onOpenSetup}
-        onOpenActivity={onOpenActivity}
-      />
-    </HistoryProvider>
   );
 }
 

@@ -60,6 +60,12 @@ the lane.
   Committed edits and deletions participate in ordinary undo/redo; canceling
   an entry does not change the document.
 
+Try it below. Click a beat, type a chord, and press `Enter`. Drag a chord to
+move it, or select it and press `Delete`. Changes aren't saved.
+
+:::interactive id="editor.chord-symbol-entry"
+:::
+
 The lane always displays and accepts **concert pitch**, including in a
 written-pitch view. Editing it does not change any instrument's chord-symbol
 visibility. Staff chord symbols are temporarily hidden while the lane is
@@ -182,6 +188,12 @@ String 1 is the rightmost string. To add a barre, choose **Start** on its
 higher-numbered string and **Stop** on its lower-numbered string at the same fret.
 Choose **Apply diagram** to save all fields together, or **Remove diagram** to
 remove only that instrument's diagram.
+
+This is the chord section of **Properties** for a sample guitar chord. Changes
+aren't saved.
+
+:::interactive id="editor.chord-diagram"
+:::
 
 Diagrams appear above the chord label wherever the instrument shows chord symbols.
 They move with the chord change and participate in undo/redo. Changing the chord

@@ -84,10 +84,17 @@ Guide pages can mount a live React snippet instead of embedding a screenshot:
 :::
 ```
 
-The ID resolves through the website's snippet registry. Snippets are lazy-loaded
-and can include their own state, keyboard handling, and demonstration animation.
-The first proof-of-concept snippet shows a simulated cursor and Space key; the
-animation stops as soon as a reader focuses or interacts with the control.
+The website's registry loads snippets by ID when needed. Snippets can manage
+their own state and keyboard input. The percussion example uses the editor's
+workbench without saving to a document.
+
+Snippets import the editor's own components from shared packages, so the guides
+change when the editor does. `@viritura/percussion-workbench` holds the
+percussion map. `@viritura/notation-controls` holds the chord track, chord
+properties, tempo properties, string tuning, and harp pedals. Each snippet edits
+a sample in memory and never saves. IDs: `editor.percussion-palette`,
+`editor.tempo-inspector`, `editor.chord-symbol-entry`, `editor.chord-diagram`,
+`editor.string-tuning`, and `editor.harp-pedals`.
 
 ## Rendered score samples
 

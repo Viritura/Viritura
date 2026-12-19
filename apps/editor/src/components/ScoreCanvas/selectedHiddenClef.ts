@@ -3,7 +3,7 @@ import { beatToX, type MeasureBounds } from "@viritura/renderer";
 import type { SelectionState } from "../../store/selectionStore";
 import { parseClefElementId } from "../../score/clefElementId";
 import { standardClefGlyphKey } from "../clefGlyph";
-import { SMUFL } from "../palette/smuflGlyphs";
+import { SMUFL } from "@viritura/notation-controls";
 import { partLocalStaffIndex } from "./hitTesting";
 
 export interface SelectedHiddenClefOverlay {

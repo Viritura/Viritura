@@ -1,4 +1,4 @@
-export { SMUFL } from "./smuflGlyphs";
+export { SMUFL } from "@viritura/notation-controls";
 export {
   type PaletteItem,
   ARTICULATION_ITEMS,

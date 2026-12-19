@@ -1,6 +1,6 @@
 import type { ArticulationType, DynamicValue } from "../../commands/articulationCommands";
 import type { BowDirection, OrnamentType, ClefSign, BarlineType } from "@viritura/core";
-import { SMUFL } from "./smuflGlyphs";
+import { SMUFL } from "@viritura/notation-controls";
 
 export interface PaletteItem {
   id: string;

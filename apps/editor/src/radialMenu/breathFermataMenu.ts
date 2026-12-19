@@ -4,7 +4,7 @@
 
 import type { RadialMenuItem } from "@viritura/ui";
 import type { BreathMarkSymbol, FermataSymbol, FermataDuration } from "@viritura/core";
-import { SMUFL } from "../components/palette/smuflGlyphs";
+import { SMUFL } from "@viritura/notation-controls";
 import { keys } from "./types";
 
 /** Resolved breath/fermata selection. */

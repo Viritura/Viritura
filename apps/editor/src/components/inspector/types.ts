@@ -1,7 +1,10 @@
 import type { CSSProperties } from "react";
 import type { Score } from "@viritura/core";
+import { sectionStyle } from "@viritura/notation-controls";
 import type { NotationSelectionTarget } from "../../commands/notationInspectorCommands";
 import type { InspectorSection } from "./notationInspectorMeta";
+
+export { labelStyle, legendStyle, sectionStyle } from "@viritura/notation-controls";
 
 /** Common props shared by all inspector section sub-components. */
 export interface InspectorSectionProps {
@@ -11,49 +14,6 @@ export interface InspectorSectionProps {
   focusedSection: InspectorSection | null;
   sectionRef: React.RefObject<HTMLFieldSetElement | null>;
 }
-
-// ═══════════════════════════════════════════
-// Shared inline styles used across sections
-//
-// Inspector lives inside a Panel glass surface (see
-// `PublishView.module.css .panel`). Sections are therefore flat groups
-// separated by a single hairline divider with PublishView-style
-// uppercase mini-labels — NOT nested raised cards.
-// ═══════════════════════════════════════════
-
-export const sectionStyle: CSSProperties = {
-  margin: 0,
-  padding: "8px 0 4px",
-  border: "none",
-  borderRadius: 0,
-  background: "transparent",
-  boxShadow: "none",
-  display: "flex",
-  flexDirection: "column",
-  gap: "0.5rem",
-  flexShrink: 0,
-  minInlineSize: 0,
-};
-
-export const legendStyle: CSSProperties = {
-  fontSize: "0.7rem",
-  color: "var(--text-muted)",
-  fontWeight: 700,
-  letterSpacing: "0.08em",
-  textTransform: "uppercase",
-  padding: 0,
-  marginBottom: "4px",
-  float: "left" as const,
-  width: "100%",
-};
-
-export const labelStyle: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: "0.25rem",
-  fontSize: "0.75rem",
-  color: "var(--text)",
-};
 
 // Focused-section indicator — subtle left accent stripe + soft tint.
 const focusedSectionStyle: CSSProperties = {

@@ -1,16 +1,21 @@
 import type React from "react";
+import { lazy, Suspense, useId, useState } from "react";
 import type { CSSProperties } from "react";
 import type { parseMnxWithDiagnostics } from "@viritura/format";
 import { PlaybackProvider, TransportBar } from "@viritura/playback";
 import { Tooltip } from "@viritura/ui";
-import { MonacoMnxViewer } from "./MonacoMnxViewer";
-import { MnxPreview } from "./MnxPreview";
+import { ConverterLoading } from "./ConverterLoading";
 import { ImportDiagnosticsPanel } from "./ImportDiagnosticsPanel";
 import { type ConvertedFile, type TabId, formatSize } from "./converterTypes";
+import { optionsMatch } from "./useConverterFiles";
 
 const MARGIN_LEFT_AUTO_STYLE: CSSProperties = { marginLeft: "auto" };
 const FLEX_COL_FULL_STYLE: CSSProperties = { display: "flex", flexDirection: "column", height: "100%" };
 const PREVIEW_FILL_STYLE: CSSProperties = { flex: 1, minHeight: 0 };
+const MnxPreview = lazy(() => import("./MnxPreview").then(({ MnxPreview }) => ({ default: MnxPreview })));
+const MonacoMnxViewer = lazy(() =>
+  import("./MonacoMnxViewer").then(({ MonacoMnxViewer }) => ({ default: MonacoMnxViewer })),
+);
 function progressBarStyle(successCount: number, errorCount: number, total: number): CSSProperties {
   return { width: `${((successCount + errorCount) / total) * 100}%` };
 }
@@ -19,8 +24,11 @@ export function PageHeader() {
   return (
     <div className="page-header">
       <div className="page-header-copy">
-        <h1>MusicXML to MNX</h1>
-        <p>Convert MusicXML and compressed MXL files to MNX in your browser. Your files stay on your device.</p>
+        <h1>Convert your files to MNX</h1>
+        <p>
+          Turn MusicXML and Finale scores into MNX, the open music notation format, right in your browser. No Finale
+          license needed, and your files stay on your device.
+        </p>
       </div>
     </div>
   );
@@ -45,7 +53,7 @@ export function DropZone({ dragOver, onClick, onDrop, onDragOver, onDragLeave }:
     >
       <span className="drop-zone-kicker">Source files</span>
       <div className="drop-zone-icon" aria-hidden="true">
-        XML <span>→</span> MNX
+        MusicXML · Finale <span>→</span> MNX
       </div>
       <h2>Drop scores here</h2>
       <p>Choose one score or convert a batch. Nothing is uploaded.</p>
@@ -53,6 +61,7 @@ export function DropZone({ dragOver, onClick, onDrop, onDragOver, onDragLeave }:
         <span className="format-badge">.musicxml</span>
         <span className="format-badge">.xml</span>
         <span className="format-badge">.mxl</span>
+        <span className="format-badge">.musx</span>
       </div>
     </div>
   );
@@ -86,7 +95,7 @@ export function OptionsBar({
       <div className="converter-options-header">
         <span className="converter-section-kicker">Output</span>
         <h2 id="conversion-settings-title">Conversion settings</h2>
-        <p>Choose how source-specific notation should carry into the MNX document.</p>
+        <p>Choose how MusicXML-specific notation should carry into the MNX document. Finale files use Denigma.</p>
       </div>
       <div className="converter-options-list">
         <label className="toggle-label">
@@ -281,23 +290,56 @@ interface ResultContentProps {
 }
 
 export function ResultContent({ activeTab, selected, parsedScore }: ResultContentProps) {
+  const [useWritten, setUseWritten] = useState(false);
+  const pitchGroup = useId();
   if (!selected.result) return null;
   if (activeTab === "preview") {
     return (
       <PlaybackProvider score={parsedScore}>
         <div style={FLEX_COL_FULL_STYLE}>
           <div className="preview-transport">
-            <TransportBar />
+            <div className="preview-playback">
+              <TransportBar />
+            </div>
+            <fieldset className="preview-pitch">
+              <legend className="vi-visually-hidden">Score preview pitch</legend>
+              <label>
+                <input
+                  type="radio"
+                  name={pitchGroup}
+                  value="concert"
+                  checked={!useWritten}
+                  onChange={() => setUseWritten(false)}
+                />
+                Concert pitch
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name={pitchGroup}
+                  value="written"
+                  checked={useWritten}
+                  onChange={() => setUseWritten(true)}
+                />
+                Written pitch
+              </label>
+            </fieldset>
           </div>
           <div style={PREVIEW_FILL_STYLE}>
-            <MnxPreview document={selected.result} />
+            <Suspense fallback={<ConverterLoading>Preparing the score preview</ConverterLoading>}>
+              <MnxPreview document={selected.result} useWritten={useWritten} />
+            </Suspense>
           </div>
         </div>
       </PlaybackProvider>
     );
   }
   if (activeTab === "diagnostics") return <ImportDiagnosticsPanel diagnostics={selected.diagnostics} />;
-  return <MonacoMnxViewer data={selected.result} />;
+  return (
+    <Suspense fallback={<ConverterLoading>Preparing MNX output</ConverterLoading>}>
+      <MonacoMnxViewer data={selected.result} />
+    </Suspense>
+  );
 }
 
 interface ErrorDisplayProps {
@@ -337,10 +379,7 @@ export function DownloadBar({
   onDownloadAll,
 }: DownloadBarProps) {
   const selectedStale =
-    selected?.status === "success" &&
-    (selected.vendorExtUsed !== includeVendorExt ||
-      selected.discardStemsUsed !== discardStems ||
-      selected.hideMetronomeUsed !== hideMetronome);
+    selected?.status === "success" && !optionsMatch(selected, includeVendorExt, discardStems, hideMetronome);
   return (
     <div className="download-bar">
       <div className="download-info">

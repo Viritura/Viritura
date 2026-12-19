@@ -6,6 +6,7 @@
   "scripts": {
     "check-design-tokens": "tsx scripts/check-design-tokens.ts",
     "copy-assets": "tsx scripts/copy-assets.ts",
+    "generate:page-turn-explainer": "tsx scripts/generate-page-turn-explainer.ts && prettier --write src/pageTurnExample.json",
     "predev": "pnpm run check-design-tokens && pnpm run copy-assets",
     "prebuild": "pnpm run check-design-tokens && pnpm run copy-assets",
     "dev": "astro dev",
@@ -16,9 +17,13 @@
   },
   "dependencies": {
     "@tanstack/react-router": "^1.171.0",
+    "@viritura/core": "workspace:*",
     "@viritura/format": "workspace:*",
     "@viritura/monaco-react": "workspace:*",
     "@viritura/musicxml": "workspace:*",
+    "@viritura/musx-import": "workspace:*",
+    "@viritura/notation-controls": "workspace:*",
+    "@viritura/percussion-workbench": "workspace:*",
     "@viritura/playback": "workspace:*",
     "@viritura/score-engine": "0.2.6",
     "@viritura/score-viewer-react": "0.1.1",
@@ -39,6 +44,7 @@
     "astro": "7.5.1",
     "babel-plugin-react-compiler": "^1.0.0",
     "happy-dom": "^21.0.4",
+    "svgo": "4.1.0",
     "typescript": "^5.7.0",
     "vite": "^8.4.3",
     "vitest": "^5.1.2"

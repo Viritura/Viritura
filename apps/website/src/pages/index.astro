@@ -1,13 +1,16 @@
 ---
+import { HeroCarousel } from "../HeroCarousel";
 import { HeroSection } from "../HeroSection";
 import {
-  CollaborationSection,
   CollaborationValueStrip,
   FinalCtaSection,
   FeatureHighlightsSection,
   InputSection,
+  LiveShareSection,
   OpenApproachSection,
+  PageTurnsSection,
   PartsSection,
+  ReviewSection,
   WorkflowSection,
 } from "../siteSections";
 import { HomeScoreDemo } from "../homeScoreDemo";
@@ -34,13 +37,17 @@ const jsonLd = softwareApplicationJsonLd();
 >
   <script slot="head" is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
   <main id="top" class="marketing-home">
-    <HeroSection links={links} client:load />
+    <HeroSection links={links}>
+      <HeroCarousel client:idle />
+    </HeroSection>
     <CollaborationValueStrip />
     <WorkflowSection />
     <InputSection links={links} />
     <PartsSection links={links} />
     <HomeScoreDemo client:visible={{ rootMargin: "400px" }} />
-    <CollaborationSection />
+    <PageTurnsSection client:visible />
+    <ReviewSection />
+    <LiveShareSection />
     <FeatureHighlightsSection />
     <OpenApproachSection />
     <FinalCtaSection links={links} />

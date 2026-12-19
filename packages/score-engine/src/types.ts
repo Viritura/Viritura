@@ -220,6 +220,11 @@ export interface MeasureGeometry {
   readonly contentX: number;
   /** Measure length in quarter-note beats. */
   readonly totalBeats: number;
+  /**
+   * Rhythmic onsets as `[beat in measure, x]`, in beat order: the positions
+   * the layout used to place notes, without playhead smoothing.
+   */
+  readonly beatAnchors: readonly (readonly [beat: number, x: number])[];
 }
 
 /**

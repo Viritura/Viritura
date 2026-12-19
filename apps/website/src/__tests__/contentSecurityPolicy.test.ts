@@ -1,5 +1,8 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { scopeContentSecurityPolicy } from "../../scripts/scope-content-security-policy";
+import { DOC_PAGES } from "../routes/docs/docsManifest";
+import { renderDoc } from "../routes/docs/renderDoc";
 
 const policy =
   "<meta http-equiv=\"content-security-policy\" content=\"default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-example='; style-src-elem 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline';\">";
@@ -14,9 +17,47 @@ describe("generated website CSP", () => {
   });
 
   it("retains WASM and Monaco runtime styles on the converter", () => {
-    const result = scopeContentSecurityPolicy(policy, "mnx/mxl-converter/index.html");
+    const result = scopeContentSecurityPolicy(policy, "mnx/converter/index.html");
     expect(result).toContain("'wasm-unsafe-eval'");
     expect(result).toContain("style-src-elem 'self' 'unsafe-inline'");
+  });
+
+  it("allows the engine and runtime styles on pages that host a score sample or snippet", () => {
+    for (const marker of [
+      '<figure class="docs-score" data-doc-score="fixtures/notation/tablature.mnx">',
+      '<div data-doc-embed="editor.percussion-palette" aria-label="Interactive example"></div>',
+    ]) {
+      const result = scopeContentSecurityPolicy(`${policy}${marker}`, "docs/any-guide/index.html");
+      expect(result).toContain("'wasm-unsafe-eval'");
+      expect(result).toContain("style-src-elem 'self' 'unsafe-inline'");
+    }
+  });
+
+  it("strips both allowances from guides without engine content", () => {
+    const result = scopeContentSecurityPolicy(`${policy}<p>data-doc-score is prose here</p>`, "docs/index.html");
+    expect(result).not.toContain("'wasm-unsafe-eval'");
+    expect(result).not.toContain("style-src-elem 'self' 'unsafe-inline'");
+  });
+
+  it("allows the page's own inline styles by hash when 'unsafe-inline' is removed", () => {
+    const css = "astro-island,astro-slot,astro-static-slot{display:contents}";
+    const hash = createHash("sha256").update(css).digest("base64");
+    const result = scopeContentSecurityPolicy(`${policy}<body><style>${css}</style></body>`, "docs/index.html");
+    expect(result).toContain(`style-src-elem 'self' 'sha256-${hash}'`);
+    expect(result).not.toContain("style-src-elem 'self' 'unsafe-inline'");
+  });
+
+  it("keeps the engine allowed on every guide that renders a score sample or snippet", () => {
+    const hosts = DOC_PAGES.filter((page) => {
+      const { scores, embeds } = renderDoc(page.raw);
+      return scores.length > 0 || embeds.length > 0;
+    });
+    expect(hosts.length).toBeGreaterThan(0);
+    for (const page of hosts) {
+      const result = scopeContentSecurityPolicy(`${policy}${renderDoc(page.raw).html}`, `docs/${page.slug}/index.html`);
+      expect(result, page.slug).toContain("'wasm-unsafe-eval'");
+      expect(result, page.slug).toContain("style-src-elem 'self' 'unsafe-inline'");
+    }
   });
 
   it("retains only WASM on the MNX hub", () => {

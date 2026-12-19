@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { MnxDocument } from "@viritura/musicxml";
 import { ScoreViewer } from "@viritura/score-viewer-react";
 import { SCORE_ENGINE_ASSET_BASE_URL } from "../../scoreEngineAssets";
+import { ConverterLoading } from "./ConverterLoading";
 
 const MNX_PREVIEW_ROOT_STYLE: CSSProperties = {
   position: "relative",
@@ -23,8 +24,7 @@ const MNX_PREVIEW_ROOT_STYLE: CSSProperties = {
   background: "#1e1e2e",
 };
 const MNX_PREVIEW_VIEWER_STYLE: CSSProperties = { background: "#1e1e2e" };
-const MNX_PREVIEW_VIEWPORT_STYLE: CSSProperties = { padding: 20 };
-const MNX_PREVIEW_LOADING_STYLE: CSSProperties = { color: "#a6adc8", padding: 24 };
+const MNX_PREVIEW_VIEWPORT_STYLE: CSSProperties = { padding: "clamp(0px, 4vw - 16px, 20px)" };
 const MNX_PREVIEW_ERROR_STYLE: CSSProperties = { color: "#f38ba8", padding: 24 };
 function mnxPreviewBannerStyle(hasError: boolean): CSSProperties {
   return {
@@ -46,6 +46,7 @@ function mnxPreviewBannerStyle(hasError: boolean): CSSProperties {
 
 interface MnxPreviewProps {
   document: MnxDocument;
+  useWritten: boolean;
 }
 
 function sanitizeNotes(notes: Array<Record<string, unknown>>): Array<Record<string, unknown>> {
@@ -104,7 +105,7 @@ function sanitizeForWasm(doc: MnxDocument): MnxDocument {
   return clone as unknown as MnxDocument;
 }
 
-export function MnxPreview({ document: doc }: MnxPreviewProps) {
+export function MnxPreview({ document: doc, useWritten }: MnxPreviewProps) {
   const [useSanitized, setUseSanitized] = useState(false);
   const [warning, setWarning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -117,19 +118,24 @@ export function MnxPreview({ document: doc }: MnxPreviewProps) {
     setError(null);
   }, [doc]);
 
-  // The MNX we feed to <ScoreView>: original first, sanitized on retry.
-  const mnxToRender = useMemo(() => (useSanitized ? sanitizeForWasm(doc) : doc), [doc, useSanitized]);
+  const mnxToRender = useMemo(() => {
+    const source = useSanitized ? sanitizeForWasm(doc) : doc;
+    const [score, ...otherScores] = source.scores ?? [];
+    if ((score?.useWritten ?? false) === useWritten) return source;
+    return {
+      ...source,
+      scores: [{ ...(score ?? { name: "Full score" }), useWritten }, ...otherScores],
+    };
+  }, [doc, useSanitized, useWritten]);
 
   return (
-    <div style={MNX_PREVIEW_ROOT_STYLE}>
+    <section aria-label="Engraved score preview" className="converter-score-preview" style={MNX_PREVIEW_ROOT_STYLE}>
       <ScoreViewer
         assetBaseUrl={SCORE_ENGINE_ASSET_BASE_URL}
         mnx={mnxToRender as unknown as object}
-        pageWidth={980}
-        defaultFitMode="width"
-        defaultViewMode="page"
-        availableViewModes={["page", "horizontal", "spread", "spread-horizontal"]}
-        controls={{ viewMode: true, zoom: true, fit: true }}
+        viewMode="horizon"
+        defaultFitMode="none"
+        controls={{ viewMode: false, fit: false, zoom: true }}
         controlSurface="floating-status"
         enableCtrlWheelZoom
         maxZoom={3}
@@ -147,7 +153,7 @@ export function MnxPreview({ document: doc }: MnxPreviewProps) {
         onReady={() => {
           setError(null);
         }}
-        loadingFallback={<div style={MNX_PREVIEW_LOADING_STYLE}>Loading score...</div>}
+        loadingFallback={<ConverterLoading>Loading the engraving engine</ConverterLoading>}
         errorFallback={(err) => (
           <div style={MNX_PREVIEW_ERROR_STYLE}>
             {useSanitized ? `Failed to render: ${err.message}` : "Preparing simplified preview..."}
@@ -156,6 +162,6 @@ export function MnxPreview({ document: doc }: MnxPreviewProps) {
       />
 
       {(warning || error) && <div style={mnxPreviewBannerStyle(Boolean(error))}>{error ?? warning}</div>}
-    </div>
+    </section>
   );
 }

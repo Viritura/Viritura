@@ -36,11 +36,11 @@ const publicRoutes: readonly SeoRoute[] = [
     indexable: true,
   },
   {
-    path: "/mnx/mxl-converter",
-    title: "MusicXML to MNX Converter: Convert MXL Online | Viritura",
+    path: "/mnx/converter",
+    title: "Convert MusicXML and Finale Files to MNX Online | Viritura",
     description:
-      "Convert MusicXML and compressed MXL files to MNX in your browser. Preview the score, review conversion details, and download the MNX document.",
-    canonicalPath: "/mnx/mxl-converter",
+      "Convert MusicXML, MXL, and Finale .musx files to the open MNX format in your browser, without Finale. Preview the engraved score and download MNX.",
+    canonicalPath: "/mnx/converter",
     indexable: true,
   },
   {

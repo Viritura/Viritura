@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Panel } from "@viritura/ui";
 import { withTempoSwing, withTempoText, type Tempo, type ResolvedTempoSwing, type TimeSignature } from "@viritura/core";
-import { TempoSection } from "../../components/inspector/TempoSection";
+import { TempoSection } from "@viritura/notation-controls";
 
 const meta: Meta = {
   title: "App/Inspectors/Tempo",

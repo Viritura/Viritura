@@ -2,7 +2,7 @@ import { Button, Select, type SelectOption } from "@viritura/ui";
 import type { MarkerText, MarkerTextPlacement } from "@viritura/core";
 import type { CSSProperties } from "react";
 import { labelStyle, legendStyle, sectionStyle } from "./types";
-import { TextContentEditor } from "./TextContentEditor";
+import { TextContentEditor } from "@viritura/notation-controls";
 import { MARKER_DEFINITIONS, MARKER_TEXT_INHERITED_STYLE, type NavigationMarkerKind } from "./markerText";
 
 const modeLabelStyle: CSSProperties = { ...labelStyle, gap: 6 };

@@ -33,7 +33,7 @@
 /mnx/playground
   Cache-Control: no-cache, must-revalidate
 
-/mnx-converter
+/mnx/converter
   Cache-Control: no-cache, must-revalidate
 
 /signup

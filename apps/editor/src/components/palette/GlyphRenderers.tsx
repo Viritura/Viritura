@@ -1,8 +1,8 @@
 import type { CSSProperties } from "react";
 import { DURATION_BEATS, type TempoNoteValue, type TimeSignatureRenderStyle } from "@viritura/core";
 import { standardClefGlyphKey } from "../clefGlyph";
-import { StaffLines } from "../StaffLines";
-import { SMUFL } from "./smuflGlyphs";
+import { StaffLines } from "@viritura/percussion-workbench";
+import { SMUFL } from "@viritura/notation-controls";
 
 const BLOCK_STYLE: CSSProperties = { display: "block" };
 const TIMESIG_SVG_STYLE: CSSProperties = { display: "block", margin: "0 auto" };

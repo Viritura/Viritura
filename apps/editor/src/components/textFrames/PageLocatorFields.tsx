@@ -5,7 +5,7 @@ import { useSelection } from "../../store/selectionStore";
 import { selectionMusicalContext } from "./textFrameContext";
 import type { TextFrameEditing } from "./useTextFrameEditing";
 import { textFrameLocatorMeasureIndex } from "../../score/textFrameMutations";
-import { CommitNumberField } from "./CommitNumberField";
+import { CommitNumberField } from "@viritura/notation-controls";
 import styles from "./TextFrames.module.css";
 
 export function PageLocatorFields({

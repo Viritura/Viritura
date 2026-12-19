@@ -1,0 +1,24 @@
+---
+import SiteLayout from "../../layouts/SiteLayout.astro";
+import { ConverterGuide } from "../../routes/mnx-converter/ConverterGuide";
+import { ConverterStartup } from "../../routes/mnx-converter/ConverterStartup";
+import { MusicXmlConverterPage } from "../../routes/mnx-converter/MusicXmlConverterPage";
+import { findSeoRoute } from "../../seo/routeCatalog";
+
+const route = findSeoRoute("/mnx/converter");
+---
+
+<SiteLayout
+  title={route.title}
+  description={route.description}
+  canonicalPath={route.canonicalPath}
+  indexable={route.indexable}
+>
+  <main id="top" class="route-main converter-route">
+    <MusicXmlConverterPage client:only="react">
+      <ConverterStartup slot="fallback" />
+    </MusicXmlConverterPage>
+    <ConverterGuide />
+  </main>
+</SiteLayout>
+

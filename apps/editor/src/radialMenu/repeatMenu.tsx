@@ -4,7 +4,7 @@
 
 import React from "react";
 import type { RadialMenuItem } from "@viritura/ui";
-import { SMUFL } from "../components/palette/smuflGlyphs";
+import { SMUFL } from "@viritura/notation-controls";
 import { BarlineGlyph } from "../components/palette/GlyphRenderers";
 import { MEASURE_REPEAT_PALETTE_ITEMS } from "../components/palette/paletteItems";
 import { JUMP_LABELS } from "../commands/navigationMarkers";
