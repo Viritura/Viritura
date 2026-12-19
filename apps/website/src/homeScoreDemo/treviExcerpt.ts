@@ -5,7 +5,6 @@ import {
   PARTS,
   PITCH_STEPS,
   STEPS_PER_BEAT,
-  withDot,
   type DemoDuration,
   type DemoNote,
   type DemoScore,
@@ -80,11 +79,12 @@ export function fixtureMeasures(partId: string): readonly FixtureMeasure[] {
 }
 
 function durationOf({ base, dots = 0 }: FixtureDuration, scale: number): DemoDuration {
-  const duration = withDot(
-    DURATIONS.find((option) => option.base === base)!,
-    dots > 0,
-  );
-  return scale === 1 ? duration : { ...duration, label: `Triplet ${base}`, steps: duration.steps * scale };
+  const steps = BASE_STEPS[base] * (dots ? 1.5 : 1) * scale;
+  const known = DURATIONS.find((option) => option.base === base && option.dots === dots && option.steps === steps);
+  if (known) return known;
+  const name = base === "16th" ? "16th" : base;
+  const label = scale !== 1 ? `Triplet ${name}` : `${dots ? "Dotted " : ""}${name}`;
+  return { base, dots: dots ? 1 : 0, label: label[0]!.toUpperCase() + label.slice(1), steps };
 }
 
 function sideSteps({ duration, multiple }: FixtureTupletSide): number {

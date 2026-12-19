@@ -4,38 +4,27 @@ export interface DemoDuration {
   readonly base: DurationBase;
   readonly dots: 0 | 1;
   readonly label: string;
-  /** Length in ticks; a beat is 24 ticks so dotted 16ths and eighth triplets both stay integral. */
+  /** Length in ticks; a beat is twelve ticks so 16ths and eighth triplets both land on the grid. */
   readonly steps: number;
 }
 
 export interface DemoDurationOption extends DemoDuration {
-  readonly dots: 0;
   readonly glyph: string;
 }
 
-export const STEPS_PER_BEAT = 24;
-/** A 32nd-note grid allows entry immediately after a dotted 16th. */
-export const RULER_STEP = STEPS_PER_BEAT / 8;
+export const STEPS_PER_BEAT = 12;
+/** Finest input grid: a 16th note. */
+export const RULER_STEP = 3;
 
-export const BASE_STEPS: Readonly<Record<DurationBase, number>> = {
-  half: STEPS_PER_BEAT * 2,
-  quarter: STEPS_PER_BEAT,
-  eighth: STEPS_PER_BEAT / 2,
-  "16th": STEPS_PER_BEAT / 4,
-};
+export const BASE_STEPS: Readonly<Record<DurationBase, number>> = { half: 24, quarter: 12, eighth: 6, "16th": 3 };
 
-export const DURATIONS = [
-  { base: "half", dots: 0, label: "Half", steps: BASE_STEPS.half, glyph: "\uECA3" },
-  { base: "quarter", dots: 0, label: "Quarter", steps: BASE_STEPS.quarter, glyph: "\uECA5" },
-  { base: "eighth", dots: 0, label: "Eighth", steps: BASE_STEPS.eighth, glyph: "\uECA7" },
-  { base: "16th", dots: 0, label: "16th", steps: BASE_STEPS["16th"], glyph: "\uECA9" },
-] as const satisfies readonly DemoDurationOption[];
-
-export function withDot(duration: DemoDurationOption, dotted: boolean): DemoDuration {
-  if (!dotted) return duration;
-  const { base, label, steps } = duration;
-  return { base, dots: 1, label: `Dotted ${label.toLowerCase()}`, steps: steps * 1.5 };
-}
+export const DURATIONS: readonly DemoDurationOption[] = [
+  { base: "half", dots: 1, label: "Dotted half", steps: 36, glyph: "\uECA3" },
+  { base: "half", dots: 0, label: "Half", steps: 24, glyph: "\uECA3" },
+  { base: "quarter", dots: 0, label: "Quarter", steps: 12, glyph: "\uECA5" },
+  { base: "eighth", dots: 0, label: "Eighth", steps: 6, glyph: "\uECA7" },
+  { base: "16th", dots: 0, label: "16th", steps: 3, glyph: "\uECA9" },
+];
 
 export type PartKey = "trombone1" | "trombone2" | "bassTrombone" | "tuba";
 
