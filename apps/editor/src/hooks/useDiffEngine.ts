@@ -98,6 +98,7 @@ export interface UseDiffEngineResult {
   modifiedText: string;
   wasmReady: boolean;
   layoutError: string | null;
+  layoutPending: boolean;
   diffTree: DiffNode | null;
   leafCount: number;
   measureDiff: MeasureDiffResult | null;
@@ -146,8 +147,8 @@ export function useDiffEngine({
   useWritten,
   showSource = true,
 }: UseDiffEngineOptions): UseDiffEngineResult {
-  const [originalText, setOriginalText] = useState(originalJson);
-  const [modifiedText, setModifiedText] = useState(modifiedJson);
+  const originalText = originalJson;
+  const modifiedText = modifiedJson;
   const [viewMode, setViewMode] = useState<"side" | "inline">("side");
   const [diffMode, setDiffMode] = useState<"full" | "snippets">("snippets");
   const [focusedMeasure, setFocusedMeasure] = useState<number | null>(null);
@@ -162,12 +163,6 @@ export function useDiffEngine({
   const rightCanvasRef = useRef<HTMLCanvasElement>(null);
   const leftPerfRef = useRef(new PerfTracker());
   const rightPerfRef = useRef(new PerfTracker());
-
-  // Sync props
-  useEffect(() => {
-    setOriginalText(originalJson);
-    setModifiedText(modifiedJson);
-  }, [originalJson, modifiedJson]);
 
   // Defer the JSON strings for the expensive derived computations (semantic
   // diff, measure diff, layout). The Monaco editor stays bound to the
@@ -233,14 +228,19 @@ export function useDiffEngine({
   const {
     ready: wasmReady,
     error: layoutError,
-    originalDl,
-    modifiedDl,
+    pending,
+    originalDl: laidOutOriginal,
+    modifiedDl: laidOutModified,
   } = useDiffLayouts({
     originalText: deferredOriginalText,
     modifiedText: deferredModifiedText,
     useWritten,
     oversized,
   });
+  const awaitingDeferredText = deferredOriginalText !== originalText || deferredModifiedText !== modifiedText;
+  const layoutPending = pending || awaitingDeferredText;
+  const originalDl = awaitingDeferredText ? null : laidOutOriginal;
+  const modifiedDl = awaitingDeferredText ? null : laidOutModified;
 
   // Derived display-list data
   const originalBounds = useMemo(() => (originalDl ? computeMeasureBounds(originalDl) : []), [originalDl]);
@@ -519,6 +519,7 @@ export function useDiffEngine({
     modifiedText,
     wasmReady,
     layoutError,
+    layoutPending,
     diffTree,
     leafCount,
     measureDiff,

@@ -60,7 +60,7 @@ function ReviewStory({ metadataOnly = false }: { metadataOnly?: boolean }) {
   );
 }
 
-const meta = {
+const meta: Meta<typeof ReviewStory> = {
   title: "App/Score Proposal Review",
   component: ReviewStory,
   parameters: { layout: "fullscreen" },
@@ -71,7 +71,7 @@ const meta = {
       </TooltipPrimitives.Provider>
     ),
   ],
-} satisfies Meta<typeof ReviewStory>;
+};
 export default meta;
 type Story = StoryObj<typeof meta>;
 
