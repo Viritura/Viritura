@@ -381,6 +381,22 @@ export function PageTurnsSection() {
         Beethoven, <cite>Symphony No. 5</cite>, first movement, Horn in E-flat 1. Engraved by Viritura.
       </p>
       <div className="page-turn-score-zoom" popover="auto" aria-hidden="true" />
+      <dialog className="page-turn-score-dialog" aria-labelledby="page-turn-score-dialog-title">
+        <div className="page-turn-score-dialog-header">
+          <div>
+            <h3 id="page-turn-score-dialog-title" className="page-turn-score-dialog-title">
+              Score preview
+            </h3>
+            <p>Scroll to explore the page.</p>
+          </div>
+          <button type="button" className="page-turn-score-dialog-close">
+            Close
+          </button>
+        </div>
+        <div className="page-turn-score-dialog-scroll">
+          <img className="page-turn-score-dialog-image" alt="" width={SCORE_PAGE_WIDTH} height={SCORE_PAGE_HEIGHT} />
+        </div>
+      </dialog>
     </section>
   );
 }

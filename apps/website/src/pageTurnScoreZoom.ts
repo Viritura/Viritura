@@ -39,6 +39,67 @@ export function usePageTurnScoreZoom() {
 
   useEffect(() => {
     const section = sectionRef.current;
+    const dialog = section?.querySelector<HTMLDialogElement>(".page-turn-score-dialog");
+    const title = dialog?.querySelector<HTMLElement>(".page-turn-score-dialog-title");
+    const image = dialog?.querySelector<HTMLImageElement>(".page-turn-score-dialog-image");
+    const closeButton = dialog?.querySelector<HTMLButtonElement>(".page-turn-score-dialog-close");
+    const scrollArea = dialog?.querySelector<HTMLElement>(".page-turn-score-dialog-scroll");
+    if (
+      !section ||
+      !dialog ||
+      !title ||
+      !image ||
+      !closeButton ||
+      !scrollArea ||
+      typeof dialog.showModal !== "function"
+    )
+      return;
+
+    let opener: HTMLAnchorElement | undefined;
+    const listeners = new AbortController();
+    const { signal } = listeners;
+    section.addEventListener(
+      "click",
+      (event) => {
+        if (
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        )
+          return;
+        if (!(event.target instanceof Element)) return;
+        const link = event.target.closest<HTMLAnchorElement>(SCORE_LINK);
+        if (!link || dialog.open) return;
+        const label = link.getAttribute("aria-label")?.replace("Open full-size score: ", "") ?? "score";
+        title.textContent = `Score preview: ${label}`;
+        image.src = link.href;
+        image.alt = `Full-size score: ${label}`;
+        opener = link;
+        dialog.showModal();
+        event.preventDefault();
+        scrollArea.scrollTop = 0;
+        scrollArea.scrollLeft = 0;
+        closeButton.focus();
+      },
+      { signal },
+    );
+    closeButton.addEventListener("click", () => dialog.close(), { signal });
+    dialog.addEventListener(
+      "click",
+      (event) => {
+        if (event.target === dialog) dialog.close();
+      },
+      { signal },
+    );
+    dialog.addEventListener("close", () => opener?.focus({ preventScroll: true }), { signal });
+    return () => listeners.abort();
+  }, []);
+
+  useEffect(() => {
+    const section = sectionRef.current;
     const preview = section?.querySelector<HTMLElement>(".page-turn-score-zoom");
     if (!section || !preview || typeof preview.showPopover !== "function") return;
 
