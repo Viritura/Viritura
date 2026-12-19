@@ -533,26 +533,62 @@
   width: 100%;
 }
 
-/* Unbranded frame: the bezel is drawn to scale from each maker's body size. */
+/* Unbranded frames drawn to scale: black cover glass inside a metal band, with each
+   maker's front sensors on the landscape-top edge (the right bezel in portrait). */
 .responsive-notation-device {
-  background: color-mix(in srgb, var(--site-ink) 82%, white);
-  box-shadow: var(--site-shadow-surface);
+  --frame-metal: #3b3d40, #6b6e72, #2c2e31;
+
+  background:
+    linear-gradient(#0c0d0e, #0c0d0e) padding-box,
+    linear-gradient(135deg, var(--frame-metal)) border-box;
+  border-color: transparent;
+  border-style: solid;
+  box-shadow:
+    var(--site-shadow-surface),
+    inset 0 0 0 1px rgb(255 255 255 / 6%);
   box-sizing: border-box;
   margin: 0 auto;
   position: relative;
 }
 
-.responsive-notation-camera {
-  background: var(--site-ink);
+.responsive-notation-device[data-finish="platinum"] {
+  --frame-metal: #c9cbcd, #f1f2f3, #a9acaf;
+}
+
+.responsive-notation-device[data-finish="graphite"] {
+  --frame-metal: #4a4c50, #7d8085, #35373a;
+}
+
+.responsive-notation-sensor {
+  background: radial-gradient(circle at 35% 35%, #2a3140, #08090b 70%);
   border-radius: 50%;
-  height: 5px;
+  display: block;
+  flex: none;
+}
+
+.responsive-notation-device > .responsive-notation-sensor {
   position: absolute;
   right: calc(var(--bezel-right) / 2);
   top: 50%;
   transform: translate(50%, -50%);
-  width: 5px;
 }
 
+.responsive-notation-sensor[data-kind="sensor"] {
+  background: #15171a;
+}
+
+.responsive-notation-notch {
+  align-items: center;
+  background: #0c0d0e;
+  border-radius: 50% 0 0 50% / 30% 0 0 30%;
+  display: flex;
+  justify-content: center;
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+}
 .responsive-notation-viewport {
   background: var(--site-ink);
   height: var(--screen-height);

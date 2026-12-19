@@ -12,7 +12,18 @@ const TABLETS = [
     diagonal: 13,
     pixels: [2064, 2752] as const,
     bodyMm: [215.5, 281.6] as const,
-    cornerMm: { screen: 3.5, body: 12 },
+    // Front: space black glass, aluminium band; camera and Face ID sensors on the landscape edge.
+    frame: {
+      finish: "space-black",
+      rimMm: 0.7,
+      screenCornerMm: 3.5,
+      sensors: [
+        { offsetMm: -7, diameterMm: 1.2, kind: "sensor" },
+        { offsetMm: 0, diameterMm: 2.4, kind: "camera" },
+        { offsetMm: 5, diameterMm: 1.2, kind: "sensor" },
+        { offsetMm: 8, diameterMm: 1.6, kind: "sensor" },
+      ],
+    },
     specs: "https://www.apple.com/ipad-pro/specs/",
   },
   {
@@ -22,7 +33,19 @@ const TABLETS = [
     diagonal: 13,
     pixels: [1920, 2880] as const,
     bodyMm: [209, 287] as const,
-    cornerMm: { screen: 3, body: 8 },
+    // Front: wide landscape-top bezel carrying the camera, Windows Hello IR pair and light sensor.
+    frame: {
+      finish: "platinum",
+      rimMm: 1.4,
+      screenCornerMm: 2.5,
+      bodyCornerMm: 7,
+      sensors: [
+        { offsetMm: -12, diameterMm: 1.4, kind: "sensor" },
+        { offsetMm: -7, diameterMm: 2, kind: "sensor" },
+        { offsetMm: 0, diameterMm: 2.6, kind: "camera" },
+        { offsetMm: 7, diameterMm: 1.2, kind: "sensor" },
+      ],
+    },
     specs: "https://www.microsoft.com/en-us/surface/devices/surface-pro",
   },
   {
@@ -32,7 +55,14 @@ const TABLETS = [
     diagonal: 14.6,
     pixels: [1848, 2960] as const,
     bodyMm: [208.5, 326.3] as const,
-    cornerMm: { screen: 4, body: 12 },
+    // Front: symmetric bezels and a droplet notch for the single ultrawide camera.
+    frame: {
+      finish: "graphite",
+      rimMm: 0.9,
+      screenCornerMm: 5,
+      notch: { lengthMm: 11, depthMm: 2.6 },
+      sensors: [{ offsetMm: 0, diameterMm: 2.2, kind: "camera" }],
+    },
     specs: "https://www.samsungmobilepress.com/media-assets/galaxy-tab-s11-ultra?tab=specs",
   },
 ];
@@ -57,19 +87,33 @@ const PRINT = {
 // The 13-inch iPad Pro shows a scaled page closest to print. Reflow keeps that reading size on every screen.
 const REFERENCE_TABLET = "ipad-pro";
 
-const screens = TABLETS.map(({ diagonal, pixels: [pixelWidth, pixelHeight], bodyMm, cornerMm, ...preset }) => {
+const screens = TABLETS.map(({ diagonal, pixels: [pixelWidth, pixelHeight], bodyMm, frame, ...preset }) => {
   // Physical screen size from the manufacturer's diagonal and pixel grid, in CSS pixels at actual size.
   const pxPerDevicePixel = (diagonal * 96) / Math.hypot(pixelWidth, pixelHeight);
   const width = Math.round(pixelWidth * pxPerDevicePixel);
   const height = Math.round(pixelHeight * pxPerDevicePixel);
   // A PDF reader fits the whole page on screen.
   const fitPage = Math.min(width / PX_PER_MM / PRINT.widthMm, height / PX_PER_MM / PRINT.heightMm);
-  // Unbranded frame drawn from the published body size; corner radii are approximate.
+  // Unbranded frame drawn from the published body size. Corners are concentric with the
+  // screen unless a maker rounds the body differently; front geometry is approximate.
+  const px = (mm: number) => Math.round(mm * PX_PER_MM * 10) / 10;
+  const bodyWidth = Math.round(bodyMm[0] * PX_PER_MM);
+  const bodyHeight = Math.round(bodyMm[1] * PX_PER_MM);
+  const sideBezelMm = (bodyMm[0] - width / PX_PER_MM) / 2;
+  const endBezelMm = (bodyMm[1] - height / PX_PER_MM) / 2;
   const body = {
-    width: Math.round(bodyMm[0] * PX_PER_MM),
-    height: Math.round(bodyMm[1] * PX_PER_MM),
-    radius: Math.round(cornerMm.body * PX_PER_MM),
-    screenRadius: Math.round(cornerMm.screen * PX_PER_MM),
+    width: bodyWidth,
+    height: bodyHeight,
+    radius: px(frame.bodyCornerMm ?? frame.screenCornerMm + Math.min(sideBezelMm, endBezelMm)),
+    screenRadius: px(frame.screenCornerMm),
+    finish: frame.finish,
+    rim: px(frame.rimMm),
+    sensors: frame.sensors.map(({ offsetMm, diameterMm, kind }) => ({
+      offset: px(offsetMm),
+      size: px(diameterMm),
+      kind,
+    })),
+    notch: frame.notch && { length: px(frame.notch.lengthMm), depth: px(frame.notch.depthMm) },
   };
   return { ...preset, width, height, body, pdfStaffMm: PRINT.staffMm * fitPage };
 });

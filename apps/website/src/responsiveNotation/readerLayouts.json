@@ -17,8 +17,32 @@
       "body": {
         "width": 814,
         "height": 1064,
-        "radius": 45,
-        "screenRadius": 13
+        "radius": 46,
+        "screenRadius": 13.2,
+        "finish": "space-black",
+        "rim": 2.6,
+        "sensors": [
+          {
+            "offset": -26.5,
+            "size": 4.5,
+            "kind": "sensor"
+          },
+          {
+            "offset": 0,
+            "size": 9.1,
+            "kind": "camera"
+          },
+          {
+            "offset": 18.9,
+            "size": 4.5,
+            "kind": "sensor"
+          },
+          {
+            "offset": 30.2,
+            "size": 6,
+            "kind": "sensor"
+          }
+        ]
       },
       "systemStarts": [
         1, 23, 46, 60, 75, 95, 107, 118, 143, 161, 172, 196, 234, 247, 280, 297, 313, 345, 358, 371, 383, 396, 417, 430,
@@ -35,8 +59,32 @@
       "body": {
         "width": 790,
         "height": 1085,
-        "radius": 30,
-        "screenRadius": 11
+        "radius": 26.5,
+        "screenRadius": 9.4,
+        "finish": "platinum",
+        "rim": 5.3,
+        "sensors": [
+          {
+            "offset": -45.4,
+            "size": 5.3,
+            "kind": "sensor"
+          },
+          {
+            "offset": -26.5,
+            "size": 7.6,
+            "kind": "sensor"
+          },
+          {
+            "offset": 0,
+            "size": 9.8,
+            "kind": "camera"
+          },
+          {
+            "offset": 26.5,
+            "size": 4.5,
+            "kind": "sensor"
+          }
+        ]
       },
       "systemStarts": [
         1, 22, 44, 57, 70, 89, 101, 112, 122, 147, 163, 174, 197, 234, 246, 279, 294, 308, 322, 351, 362, 374, 387, 402,
@@ -53,8 +101,21 @@
       "body": {
         "width": 788,
         "height": 1233,
-        "radius": 45,
-        "screenRadius": 15
+        "radius": 41,
+        "screenRadius": 18.9,
+        "finish": "graphite",
+        "rim": 3.4,
+        "sensors": [
+          {
+            "offset": 0,
+            "size": 8.3,
+            "kind": "camera"
+          }
+        ],
+        "notch": {
+          "length": 41.6,
+          "depth": 9.8
+        }
       },
       "systemStarts": [
         1, 23, 46, 60, 75, 95, 107, 118, 143, 161, 172, 196, 234, 247, 280, 296, 311, 343, 355, 367, 379, 392, 413, 425,

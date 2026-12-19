@@ -28,6 +28,9 @@ export function ResponsiveNotation() {
   const bodyHeight = Math.round(layout.body.height * scale);
   const bezelLeft = Math.round((bodyWidth - screenWidth) / 2);
   const bezelTop = Math.round((bodyHeight - screenHeight) / 2);
+  const bezelRight = bodyWidth - screenWidth - bezelLeft;
+  const { body } = layout;
+  const notch = "notch" in body ? body.notch : undefined;
   const percent = Math.round(scale * 100);
   const { print } = readerLayouts;
 
@@ -83,19 +86,49 @@ export function ResponsiveNotation() {
         <div
           className="responsive-notation-device"
           data-pending={live.pending || undefined}
+          data-finish={body.finish}
           style={
             {
               width: bodyWidth,
               height: bodyHeight,
-              padding: `${bezelTop}px ${bodyWidth - screenWidth - bezelLeft}px ${bodyHeight - screenHeight - bezelTop}px ${bezelLeft}px`,
-              borderRadius: layout.body.radius * scale,
+              borderWidth: body.rim * scale,
+              borderRadius: body.radius * scale,
+              // Border-box padding is measured inside the rim.
+              padding: [bezelTop, bezelRight, bodyHeight - screenHeight - bezelTop, bezelLeft]
+                .map((bezel) => `${bezel - body.rim * scale}px`)
+                .join(" "),
               "--screen-height": `${screenHeight}px`,
-              "--bezel-right": `${bodyWidth - screenWidth - bezelLeft}px`,
+              "--bezel-right": `${bezelRight - body.rim * scale}px`,
             } as CSSProperties
           }
         >
-          <span className="responsive-notation-camera" aria-hidden="true" />
-          <div className="responsive-notation-viewport" style={{ borderRadius: layout.body.screenRadius * scale }}>
+          {!notch &&
+            body.sensors.map(({ offset, size, kind }) => (
+              <span
+                key={offset}
+                className="responsive-notation-sensor"
+                data-kind={kind}
+                aria-hidden="true"
+                style={{ width: size * scale, height: size * scale, marginTop: offset * scale }}
+              />
+            ))}
+          <div className="responsive-notation-viewport" style={{ borderRadius: body.screenRadius * scale }}>
+            {notch && (
+              <span
+                className="responsive-notation-notch"
+                aria-hidden="true"
+                style={{ width: notch.depth * scale, height: notch.length * scale }}
+              >
+                {body.sensors.map(({ offset, size, kind }) => (
+                  <span
+                    key={offset}
+                    className="responsive-notation-sensor"
+                    data-kind={kind}
+                    style={{ width: size * scale, height: size * scale }}
+                  />
+                ))}
+              </span>
+            )}
             <div
               key={layout.id}
               className="responsive-notation-screen"
