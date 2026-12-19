@@ -1100,13 +1100,6 @@
   visibility: hidden;
 }
 
-.score-demo-pan-hint {
-  color: var(--site-text-muted);
-  font-size: 0.75rem;
-  margin: 0;
-  padding: var(--site-space-2) var(--site-space-3) 0;
-}
-
 .score-demo-board {
   position: relative;
 }
@@ -1143,19 +1136,19 @@
 
 .score-demo-ghost,
 .score-demo-note-selection {
-  pointer-events: none;
-  position: absolute;
-}
-
-.score-demo-ghost {
-  color: var(--site-green);
   fill: currentColor;
   font-family: Bravura, serif;
   height: 100%;
   inset: 0;
-  opacity: 0.55;
   overflow: visible;
+  pointer-events: none;
+  position: absolute;
   width: 100%;
+}
+
+.score-demo-ghost {
+  color: var(--site-green);
+  opacity: 0.55;
 }
 
 .score-demo-ghost[data-keyboard="true"] {
@@ -1171,10 +1164,12 @@
 }
 
 .score-demo-note-selection {
-  background: rgba(var(--site-green-rgb), 0.15);
-  border: 2px solid var(--site-green);
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
+  /* Match the editor's voice-one ink and shape-conformal halo. */
+  color: #4285f4;
+  paint-order: stroke fill;
+  stroke: #4285f425;
+  stroke-linejoin: round;
+  stroke-width: 7;
 }
 
 .score-demo-status {

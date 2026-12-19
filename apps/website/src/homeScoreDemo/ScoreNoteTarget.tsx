@@ -135,11 +135,6 @@ export function ScoreNoteTarget({
         ? { step: stepAtX(grid, pointer.x - noteheadWidth(bounds) / 2, duration), pitch: pitchAtY(bounds, pointer.y) }
         : { step: snapStep(cursor.step, duration, bounds.index), pitch: cursor.pitch }
       : null;
-  const leftAt = (step: number, offset = 0) => `${((grid[step]! + offset - bounds.contentX) / contentWidth) * 100}%`;
-  const position = ({ step, pitch }: { step: number; pitch: number }) => ({
-    left: leftAt(step),
-    top: `${((pitchY(bounds, pitch) - targetTop) / targetHeight) * 100}%`,
-  });
 
   function pointFromEvent(event: MouseEvent<HTMLButtonElement>): ScorePoint {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -274,19 +269,19 @@ export function ScoreNoteTarget({
         />
       )}
       {selection && (
-        <span
-          className="score-demo-note-selection"
-          aria-hidden="true"
-          style={{
-            ...position(selection.note),
-            left: leftAt(
-              selection.note.step,
-              noteheadWidth(bounds) / 2 + (pickedHead?.note === selection.note ? pickedHead.offset : 0),
-            ),
-            width: `${((noteheadWidth(bounds) + staffSpace * 0.65) / contentWidth) * 100}%`,
-            height: `${((staffSpace * 1.5) / targetHeight) * 100}%`,
-          }}
-        />
+        <svg className="score-demo-note-selection" aria-hidden="true" viewBox={`0 0 ${contentWidth} ${targetHeight}`}>
+          <text
+            x={
+              grid[selection.note.step]! -
+              bounds.contentX +
+              (pickedHead?.note === selection.note ? pickedHead.offset : 0)
+            }
+            y={pitchY(bounds, selection.note.pitch) - targetTop}
+            fontSize={4 * staffSpace}
+          >
+            {selection.note.duration.base === "half" ? "\uE0A3" : "\uE0A4"}
+          </text>
+        </svg>
       )}
     </button>
   );
