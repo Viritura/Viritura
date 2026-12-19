@@ -19,7 +19,7 @@ it("switches the same horn part to each tablet layout and wipes between print an
     expect(pages[0]).toBe("/responsive-notation/print-1.png");
     const openingBreaks = new Set<string>();
 
-    for (const [index, id] of ["ipad-mini", "ipad-air", "ipad-pro", "ipad-mini"].entries()) {
+    for (const [index, id] of ["galaxy-tab-s11", "surface-pro", "ipad-pro", "galaxy-tab-s11"].entries()) {
       act(() => inputs[index % inputs.length]?.click());
       expect(inputs.filter((input) => input.checked)).toEqual([inputs[index % inputs.length]]);
       expect(reflow().getAttribute("src")).toBe(`/responsive-notation/${id}.svg`);

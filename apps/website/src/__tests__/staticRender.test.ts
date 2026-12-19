@@ -52,7 +52,7 @@ describe("static route rendering", () => {
     expect(html.indexOf(id)).toBeGreaterThan(html.indexOf('id="page-turns"'));
     expect(section).toContain("Same part. Different screen.");
     expect(section?.match(/type="radio"/g)).toHaveLength(3);
-    expect(section).toContain('src="/responsive-notation/ipad-mini.svg"');
+    expect(section).toContain('src="/responsive-notation/galaxy-tab-s11.svg"');
     expect(section).toContain("not a hardware test");
   });
 
