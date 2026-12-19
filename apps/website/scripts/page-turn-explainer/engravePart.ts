@@ -153,10 +153,13 @@ function exportPages(wasm: WasmEngine, json: string, width: number, height: numb
   ) as { svg: string }[];
 }
 
+/** Reader margins as a share of the screen width, like 15 mm on A4. */
+export const READER_MARGIN_RATIO = 15 / 210;
+
 /** Lay out one continuous reader view. All lengths are CSS pixels (96 per inch). */
 export async function engraveReader(mnx: string, scoreIndex: number, width: number, height: number, spatium: number) {
   const wasm = await loadEngine();
-  const margin = (width * (15 / 210)) / spatium;
+  const margin = (width * READER_MARGIN_RATIO) / spatium;
   const setup = JSON.stringify({
     continuous_vertical: true,
     page_height: height / spatium,

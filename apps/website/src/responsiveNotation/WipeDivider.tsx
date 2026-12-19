@@ -3,6 +3,8 @@ import type { KeyboardEvent, PointerEvent } from "react";
 interface WipeDividerProps {
   /** Divider position as a percentage of the screen width; the printed page shows to its left. */
   split: number;
+  /** Divider position in whole CSS pixels, matching the wipe edge. */
+  left: number;
   onSplit: (split: number) => void;
 }
 
@@ -19,7 +21,7 @@ const KEY_STEPS: Record<string, (split: number) => number> = {
 
 const clamp = (split: number) => Math.min(100, Math.max(0, Math.round(split)));
 
-export function WipeDivider({ split, onSplit }: WipeDividerProps) {
+export function WipeDivider({ split, left, onSplit }: WipeDividerProps) {
   const dragTo = (event: PointerEvent<HTMLDivElement>) => {
     const bounds = event.currentTarget.parentElement!.getBoundingClientRect();
     onSplit(clamp(((event.clientX - bounds.left) / bounds.width) * 100));
@@ -42,7 +44,7 @@ export function WipeDivider({ split, onSplit }: WipeDividerProps) {
       aria-valuemax={100}
       aria-valuenow={split}
       aria-valuetext={`${split}% printed page, ${100 - split}% reflowed`}
-      style={{ left: `${split}%` }}
+      style={{ left }}
       onKeyDown={onKeyDown}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);

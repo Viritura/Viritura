@@ -16,3 +16,17 @@ export function readBeethovenHorn(websiteRoot: string) {
   if (!score || !partId) throw new Error(`No single-part score named ${PART_NAME}`);
   return { mnx, doc, scoreIndex, score, partId };
 }
+
+/**
+ * The horn part alone, small enough to engrave in the browser. Other parts stay
+ * as measure-less stubs so the engine still labels this as an extracted part.
+ */
+export function hornPartMnx(websiteRoot: string): string {
+  const { doc, score, partId } = readBeethovenHorn(websiteRoot);
+  return JSON.stringify({
+    ...doc,
+    parts: doc.parts.map((part) => (part.id === partId ? part : { ...part, measures: [] })),
+    scores: [score],
+    layouts: doc.layouts.filter((layout) => layout.id === score.layout),
+  });
+}

@@ -547,6 +547,36 @@
 .responsive-notation-screen {
   height: 100%;
   overflow: hidden auto;
+  scrollbar-width: none;
+}
+
+.responsive-notation-device[data-pending] .responsive-notation-reflow {
+  opacity: 0.55;
+}
+
+.responsive-notation-staff {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--site-type-small-size);
+  gap: var(--site-space-2);
+  justify-content: center;
+  margin-top: var(--site-space-4);
+}
+
+.responsive-notation-staff label {
+  font-weight: 700;
+}
+
+.responsive-notation-staff input {
+  accent-color: var(--site-green);
+  flex: 0 1 14rem;
+  min-width: 0;
+}
+
+.responsive-notation-staff output {
+  font-variant-numeric: tabular-nums;
+  min-width: 3.5em;
 }
 
 .responsive-notation-screen img {
