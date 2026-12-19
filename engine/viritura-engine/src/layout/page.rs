@@ -7,6 +7,7 @@ use crate::render::{DisplayList, RenderCommand, TextAlign, TextBaseline};
 
 mod containment;
 mod copyright;
+mod first_page_header;
 mod ink;
 mod instrument_names;
 mod key_in_name;
@@ -17,13 +18,14 @@ pub use containment::{page_overflows, validate_page_fit};
 pub(crate) use copyright::{
     copyright_footer_height, render_copyright_footer, render_first_page_copyright,
 };
+pub(crate) use first_page_header::FirstPageHeader;
 pub(crate) use ink::vertical_ink_extent;
 pub(crate) use instrument_names::{
     initial_instrument_instruction, instrument_change_name, resolve_part_display_names,
     resolve_part_display_names_at, resolve_required_part_display_names, PartDisplayInfo,
 };
 pub use part_score_name::render_part_score_name;
-pub(crate) use part_score_name::{part_score_name_height, resolve_part_score_name};
+pub(crate) use part_score_name::resolve_part_score_name;
 
 pub use packing::{
     compute_page_breaks, compute_page_breaks_with_extras, compute_page_breaks_with_forced,
@@ -664,62 +666,6 @@ pub fn spread_partners(n_pages: usize, first_page_recto: bool) -> Vec<Option<usi
 // Title block rendering
 // ═══════════════════════════════════════════
 
-/// Spacing between title elements (in spatium).
-const TITLE_GAP_SP: f64 = 0.5;
-
-/// Compute the height (in pixels) of the title block for the given metadata.
-/// Returns 0.0 if no metadata is present.
-pub fn title_block_height(metadata: Option<&ScoreMetadata>, config: &LayoutConfig) -> f64 {
-    let meta = match metadata {
-        Some(m)
-            if m.title.is_some()
-                || m.composer.is_some()
-                || m.subtitle.is_some()
-                || m.lyricist.is_some()
-                || m.arranger.is_some() =>
-        {
-            m
-        }
-        _ => return 0.0,
-    };
-    let sp = config.sp;
-    let styles = &config.text_styles;
-    let mut h: f64 = 0.0;
-
-    if meta.title.is_some() {
-        h += styles.resolve(TextRole::Title).size_px(sp); // title text height
-        h += TITLE_GAP_SP * sp; // gap below title
-    }
-    if meta.subtitle.is_some() {
-        h += styles.resolve(TextRole::Subtitle).size_px(sp);
-        h += TITLE_GAP_SP * sp;
-    }
-    // Composer/arranger occupy a right-hand column stacked from the top margin
-    // (composer first, arranger beneath). The lyricist occupies a single line
-    // in the mirror-image left-hand column. Reserve the tallest of the centered
-    // title/subtitle stack, the right-hand credit column, and the left-hand
-    // lyricist line.
-    let mut right_h: f64 = 0.0;
-    if meta.composer.is_some() {
-        right_h += styles.resolve(TextRole::Composer).size_px(sp);
-        right_h += TITLE_GAP_SP * sp;
-    }
-    if meta.arranger.is_some() {
-        right_h += styles.resolve(TextRole::Arranger).size_px(sp);
-        right_h += TITLE_GAP_SP * sp;
-    }
-    h = h.max(right_h);
-    let mut left_h: f64 = 0.0;
-    if meta.lyricist.is_some() {
-        left_h += styles.resolve(TextRole::Lyricist).size_px(sp);
-        left_h += TITLE_GAP_SP * sp;
-    }
-    h = h.max(left_h);
-    // Final gap before first system
-    h += 2.0 * sp;
-    h
-}
-
 /// Emit a page number at the top of each page (except page 1).
 ///
 /// Convention (standard practice: page numbers alternate between
@@ -791,133 +737,6 @@ pub(crate) fn render_page_numbers_excluding(
     }
 }
 
-/// Emit DrawText render commands for the title block.
-/// `y_start` is the top of the title area (page top margin).
-/// `page_width` is the full page width in pixels.
-/// Returns the list of commands.
-pub fn render_title_block(
-    metadata: Option<&ScoreMetadata>,
-    config: &LayoutConfig,
-    y_start: f64,
-    page_width: f64,
-) -> Vec<RenderCommand> {
-    let meta = match metadata {
-        Some(m)
-            if m.title.is_some()
-                || m.composer.is_some()
-                || m.subtitle.is_some()
-                || m.lyricist.is_some()
-                || m.arranger.is_some() =>
-        {
-            m
-        }
-        _ => return Vec::new(),
-    };
-    let sp = config.sp;
-    let center_x = page_width / 2.0;
-    let margin_left_px = config.page_margin_left * sp;
-    let margin_right_px = config.page_margin_right * sp;
-    let mut commands = Vec::new();
-    let mut y = y_start;
-
-    // Title (centered, large font)
-    if let Some(title) = &meta.title {
-        let style = config.text_styles.resolve(TextRole::Title);
-        let size = style.size_px(sp);
-        y += size;
-        commands.push(RenderCommand::DrawText {
-            x: center_x,
-            y,
-            text: title.clone(),
-            font: style.font_string(),
-            size,
-            color: style.color.clone(),
-            align: style.align.into(),
-            baseline: TextBaseline::Alphabetic,
-        });
-        y += TITLE_GAP_SP * sp;
-    }
-
-    // Subtitle (centered, medium font)
-    if let Some(subtitle) = &meta.subtitle {
-        let style = config.text_styles.resolve(TextRole::Subtitle);
-        let size = style.size_px(sp);
-        y += size;
-        commands.push(RenderCommand::DrawText {
-            x: center_x,
-            y,
-            text: subtitle.clone(),
-            font: style.font_string(),
-            size,
-            color: style.color.clone(),
-            align: style.align.into(),
-            baseline: TextBaseline::Alphabetic,
-        });
-    }
-
-    // Composer (top of the right-hand column, aligned to the top margin) with
-    // the arranger stacked directly beneath it. Both are right-aligned to the
-    // right margin. Standard engraving practice: the composer credit sits at
-    // the top-right corner level with the top margin, and any
-    // arranger/orchestrator credit follows on the next line, also right-aligned.
-    let right_x = page_width - margin_right_px;
-    let mut y_right = y_start;
-    if let Some(composer) = &meta.composer {
-        let style = config.text_styles.resolve(TextRole::Composer);
-        let size = style.size_px(sp);
-        y_right += size;
-        commands.push(RenderCommand::DrawText {
-            x: right_x,
-            y: y_right,
-            text: composer.clone(),
-            font: style.font_string(),
-            size,
-            color: style.color.clone(),
-            align: TextAlign::Right,
-            baseline: TextBaseline::Alphabetic,
-        });
-        y_right += TITLE_GAP_SP * sp;
-    }
-    if let Some(arranger) = &meta.arranger {
-        let style = config.text_styles.resolve(TextRole::Arranger);
-        let size = style.size_px(sp);
-        y_right += size;
-        commands.push(RenderCommand::DrawText {
-            x: right_x,
-            y: y_right,
-            text: arranger.clone(),
-            font: style.font_string(),
-            size,
-            color: style.color.clone(),
-            align: TextAlign::Right,
-            baseline: TextBaseline::Alphabetic,
-        });
-    }
-
-    // Lyricist (top-left corner, left-aligned to the left margin), mirroring
-    // the composer on the right. Standard engraving practice for songs: the
-    // lyricist/librettist credit sits opposite the composer credit.
-    let left_x = margin_left_px;
-    let mut y_left = y_start;
-    if let Some(lyricist) = &meta.lyricist {
-        let style = config.text_styles.resolve(TextRole::Lyricist);
-        let size = style.size_px(sp);
-        y_left += size;
-        commands.push(RenderCommand::DrawText {
-            x: left_x,
-            y: y_left,
-            text: lyricist.clone(),
-            font: style.font_string(),
-            size,
-            color: style.color.clone(),
-            align: TextAlign::Left,
-            baseline: TextBaseline::Alphabetic,
-        });
-    }
-
-    commands
-}
-
 /// `true` when the metadata carries at least one printable credit.
 fn metadata_has_credits(metadata: Option<&ScoreMetadata>) -> bool {
     matches!(
@@ -934,7 +753,7 @@ fn metadata_has_credits(metadata: Option<&ScoreMetadata>) -> bool {
 /// Render a full-page, vertically-spread title layout for a DEDICATED title
 /// page (a cover page that precedes the first music page).
 ///
-/// Unlike [`render_title_block`] — which packs the credits into a compact band
+/// Unlike [`FirstPageHeader`] — which packs the credits into a compact band
 /// at the top of the first music page — this centers the title/subtitle in the
 /// upper third of an otherwise blank page and stacks the composer/arranger
 /// credits beneath, following the traditional cover-page convention.

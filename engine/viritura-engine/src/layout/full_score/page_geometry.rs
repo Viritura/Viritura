@@ -1,9 +1,7 @@
 //! Page and system geometry for the legacy full-score layout path.
 
 use super::super::config::LayoutConfig;
-use super::super::page::{
-    compute_page_breaks_with_extras, compute_system_y_positions, title_block_height,
-};
+use super::super::page::{compute_page_breaks_with_extras, compute_system_y_positions};
 use super::super::render_annotations::global_tempo_widths;
 use super::super::system::{break_into_systems, enforce_tempo_system_breaks};
 use super::super::types::ResolvedOttavaRange;
@@ -129,6 +127,7 @@ pub(super) fn compute_full_score_page_layout(
     resolved: &[Vec<ResolvedMeasure>],
     ottavas: &[Vec<ResolvedOttavaRange>],
     shortest_beats: f64,
+    title_height_px: f64,
 ) -> FullScorePageLayout {
     let has_names = score.parts.iter().any(|part| !part.name.is_empty());
     let has_grand_staff = score.parts.iter().any(|part| part.staves >= 2);
@@ -234,7 +233,6 @@ pub(super) fn compute_full_score_page_layout(
     let single_system_height = visual_staff_count as f64 * staff_height
         + (visual_staff_count - 1) as f64 * inter_staff_gap
         + last_staff_extra;
-    let title_height_px = title_block_height(score.metadata(), config);
     let system_heights_px: Vec<_> = extras
         .iter()
         .map(|(above, below)| single_system_height + above + below)

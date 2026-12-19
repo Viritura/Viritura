@@ -1646,8 +1646,11 @@ fn test_composer_and_arranger_stack_right_aligned_at_top() {
     use crate::model::score::ScoreMetadata;
     use crate::render::{RenderCommand, TextAlign};
 
-    let config = LayoutConfig::default();
-    let page_w = 1000.0_f64;
+    let page_w = 1400.0_f64;
+    let config = LayoutConfig {
+        page_width: Some(page_w),
+        ..LayoutConfig::default()
+    };
     let y_start = config.page_margin_top * config.sp;
     let meta = ScoreMetadata {
         title: Some("Rhapsody in Blue".into()),
@@ -1658,12 +1661,13 @@ fn test_composer_and_arranger_stack_right_aligned_at_top() {
         copyright: None,
     };
 
-    let cmds = render_title_block(Some(&meta), &config, y_start, page_w);
+    let mut dl = crate::render::DisplayList::new(page_w, 1400.0);
+    FirstPageHeader::new(Some(&meta), None, &config).render(&mut dl);
 
     let right_x = page_w - config.page_margin_right * config.sp;
     let mut composer_y = None;
     let mut arranger_y = None;
-    for c in &cmds {
+    for c in &dl.commands {
         if let RenderCommand::DrawText {
             x, y, text, align, ..
         } = c
@@ -1793,7 +1797,7 @@ fn test_part_score_name_multiline_frame_matches_widest_line_and_reserve() {
     assert!((lines[0].2 - lines[0].0 - expected_width).abs() < 0.01);
     assert!((lines[1].1 - lines[0].1 - (size * 2.2 + 0.8 * config.sp)).abs() < 0.01);
     assert!(
-        (part_score_name_height(Some(title), &config)
+        (FirstPageHeader::new(None, Some(title), &config).height()
             - (lines[1].1 - lines[0].1 + 2.0 * config.sp))
             .abs()
             < 0.01
@@ -1811,6 +1815,179 @@ fn test_part_score_name_multiline_frame_matches_widest_line_and_reserve() {
     assert_eq!(texts[1].1, "Clarinet in A 1");
     assert!((texts[1].0 - texts[0].0 - size * 1.2).abs() < 0.01);
     assert!(texts[1].0 < lines[1].1);
+}
+
+#[test]
+fn narrow_beethoven_horn_part_header_clears_credits_frame_and_first_staff() {
+    use crate::layout::layout_with_mnx_scores;
+    use crate::layout::text_styles::TextRole;
+    use crate::parse::parse_mnx;
+    use crate::render::RenderCommand;
+
+    let score = parse_mnx(include_str!(
+        "../../../../../mnx/scores/beethoven-symphony-5-movement-1.mnx"
+    ))
+    .unwrap();
+    let name = "Horn in E\u{266d} 1";
+    let index = score
+        .scores
+        .iter()
+        .position(|view| view.name.as_deref() == Some(name))
+        .unwrap();
+    let title = score.metadata().unwrap().title.as_deref().unwrap();
+    let composer = score.metadata().unwrap().composer.as_deref().unwrap();
+    for page_width in [560.0, 437.0] {
+        let sp = 5.3;
+        let margin = page_width * (15.0 / 210.0) / sp;
+        let config = LayoutConfig {
+            sp,
+            page_width: Some(page_width),
+            page_height: page_width * 297.0 / 210.0 / sp,
+            page_margin_top: margin,
+            page_margin_bottom: margin,
+            page_margin_left: margin,
+            page_margin_right: margin,
+            continuous_vertical: true,
+            emit_layout_debug: true,
+            ..LayoutConfig::default()
+        };
+        let dl = layout_with_mnx_scores(&score, &config, index);
+        let (_, title_size) = header_text_position(&dl, title);
+        let (name_y, _) = header_text_position(&dl, name);
+        let frame = dl
+            .commands
+            .iter()
+            .find_map(|command| match command {
+                RenderCommand::DrawLine { x1, x2, y1, y2, .. }
+                    if (*x1 - margin * sp).abs() < 0.01 && y1 == y2 && *y1 > name_y =>
+                {
+                    Some(crate::render::BoundingBox::new(
+                        *x1,
+                        margin * sp,
+                        x2 - x1,
+                        y1 - margin * sp,
+                    ))
+                }
+                _ => None,
+            })
+            .expect("framed horn name");
+        let title_ink = header_text_ink(&dl, title);
+        let composer_ink = header_text_ink(&dl, composer);
+        assert_header_boxes_clear(&title_ink, &frame);
+        assert_header_boxes_clear(&composer_ink, &frame);
+        assert_header_boxes_clear(&composer_ink, &title_ink);
+        assert_eq!(
+            title_size,
+            config.text_styles.resolve(TextRole::Title).size_px(sp)
+        );
+        let first_staff_y = dl.layout_debug.as_ref().unwrap().systems[0].staff_top_y;
+        let header = title_ink.union(&composer_ink).union(&frame);
+        assert!(
+            first_staff_y > header.y + header.height,
+            "width {page_width}"
+        );
+    }
+}
+
+fn header_text_position(dl: &crate::render::DisplayList, content: &str) -> (f64, f64) {
+    dl.commands
+        .iter()
+        .find_map(|command| match command {
+            crate::render::RenderCommand::DrawText { y, size, text, .. } if text == content => {
+                Some((*y, *size))
+            }
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("missing header text: {content}"))
+}
+
+fn header_text_ink(dl: &crate::render::DisplayList, content: &str) -> crate::render::BoundingBox {
+    dl.commands
+        .iter()
+        .find_map(|command| match command {
+            crate::render::RenderCommand::DrawText {
+                x,
+                y,
+                size,
+                text,
+                font,
+                align,
+                ..
+            } if text == content => {
+                let mut ink =
+                    crate::render::text_fonts::ink_bounds(text, font, *size, align).unwrap();
+                ink.x += x;
+                ink.y += y;
+                Some(ink)
+            }
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("missing header text: {content}"))
+}
+
+fn assert_header_boxes_clear(a: &crate::render::BoundingBox, b: &crate::render::BoundingBox) {
+    assert!(
+        a.x + a.width < b.x || b.x + b.width < a.x || a.y + a.height < b.y || b.y + b.height < a.y,
+        "overlapping header boxes: {a:?} and {b:?}"
+    );
+}
+
+#[test]
+fn first_page_header_stacks_all_roles_and_fits_oversized_text_within_margins() {
+    use crate::layout::text_styles::TextRole;
+    use crate::model::score::ScoreMetadata;
+    use crate::render::DisplayList;
+    let config = LayoutConfig {
+        sp: 5.3,
+        page_width: Some(200.0),
+        page_margin_left: 8.0,
+        page_margin_right: 4.0,
+        ..LayoutConfig::default()
+    };
+    let meta = ScoreMetadata {
+        title: Some("A very long title that cannot fit on a single line at full size".into()),
+        subtitle: Some("A subtitle for the miniature edition".into()),
+        composer: Some("A composer with a very long credit".into()),
+        lyricist: Some("A lyricist with a very long credit".into()),
+        arranger: Some("An arranger with a very long credit".into()),
+        copyright: None,
+    };
+    let header = FirstPageHeader::new(
+        Some(&meta),
+        Some("Long Part Name\nSecond Instrument"),
+        &config,
+    );
+    let mut dl = DisplayList::new(200.0, 300.0);
+    let reserved_bottom = config.page_margin_top * config.sp + header.height();
+    header.render(&mut dl);
+    let left_margin = config.page_margin_left * config.sp;
+    let right_margin = dl.width - config.page_margin_right * config.sp;
+    let mut bounds = Vec::new();
+    for text in [
+        meta.title.as_deref().unwrap(),
+        meta.subtitle.as_deref().unwrap(),
+        meta.lyricist.as_deref().unwrap(),
+        meta.composer.as_deref().unwrap(),
+        meta.arranger.as_deref().unwrap(),
+    ] {
+        let ink = header_text_ink(&dl, text);
+        assert!(
+            ink.x >= left_margin - 0.01 && ink.x + ink.width <= right_margin + 0.01,
+            "{text}: {ink:?} exceeds margins {left_margin}..{right_margin}"
+        );
+        assert!(ink.y + ink.height < reserved_bottom, "{text}");
+        for other in &bounds {
+            assert_header_boxes_clear(&ink, other);
+        }
+        bounds.push(ink);
+    }
+    let (_, size) = header_text_position(&dl, meta.title.as_deref().unwrap());
+    assert!(
+        size < config
+            .text_styles
+            .resolve(TextRole::Title)
+            .size_px(config.sp)
+    );
 }
 
 #[test]
