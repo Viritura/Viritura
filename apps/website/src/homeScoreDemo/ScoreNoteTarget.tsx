@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent, type MouseEvent } from "react";
 import type { MeasureGeometry } from "@viritura/score-engine";
+import { BeatRuler } from "./BeatRuler";
 import {
   RULER_STEP,
   STAVES,
@@ -257,16 +258,30 @@ export function ScoreNoteTarget({
       onPointerLeave={() => setPointer(null)}
     >
       {ghost && (
-        <GhostNote
-          bounds={bounds}
-          duration={duration}
-          height={targetHeight}
-          keyboard={!pointer}
-          pitch={ghost.pitch}
-          top={targetTop}
-          width={contentWidth}
-          x={grid[ghost.step]! - bounds.contentX}
-        />
+        <>
+          <BeatRuler
+            grid={grid}
+            notes={notes}
+            activeStep={ghost.step}
+            durationSteps={duration.steps}
+            contentX={bounds.contentX}
+            width={contentWidth}
+            top={bounds.y + bounds.height + staffSpace * 1.5 - targetTop}
+            height={targetHeight}
+            spatium={staffSpace}
+            keyboard={!pointer}
+          />
+          <GhostNote
+            bounds={bounds}
+            duration={duration}
+            height={targetHeight}
+            keyboard={!pointer}
+            pitch={ghost.pitch}
+            top={targetTop}
+            width={contentWidth}
+            x={grid[ghost.step]! - bounds.contentX}
+          />
+        </>
       )}
       {selection && (
         <svg className="score-demo-note-selection" aria-hidden="true" viewBox={`0 0 ${contentWidth} ${targetHeight}`}>

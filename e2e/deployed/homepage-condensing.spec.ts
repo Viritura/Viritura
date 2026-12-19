@@ -61,7 +61,8 @@ async function openDemo(page: Page) {
   await page.goto(WEBSITE_URL);
   const demo = page.getByRole("region", { name: "Edit any view. Keep one score." });
   await demo.locator("#score-demo").scrollIntoViewIfNeeded();
-  const bar = (staff: string, number = 6) => demo.getByRole("button", { name: `${staff}, bar ${number}`, exact: true });
+  const bar = (staff: string, number = 6) =>
+    demo.getByRole("button", { name: `${staff}, ${number ? `bar ${number}` : "the pickup"}`, exact: true });
   await expect(bar("Trombones 1.2")).toBeAttached({ timeout: 45_000 });
   // The bass trombone and tuba start bar six an octave apart.
   const [upper, lower] = await heads(bar("B. Tbn. + Tuba"));
@@ -85,6 +86,41 @@ async function expectHeads(staves: Locator[], counts: number[], text = HALF_HEAD
     .poll(async () => Promise.all(staves.map(async (staff) => (await heads(staff, text)).length)))
     .toEqual(counts);
 }
+
+test("the bass trombone and tuba share stems in the opening octave chords", async ({ page }) => {
+  const { bar, pitchStep } = await openDemo(page);
+  for (const [measure, headType] of [
+    [0, BLACK_HEAD],
+    [6, HALF_HEAD],
+    [6, BLACK_HEAD],
+  ] as const) {
+    const staff = bar("B. Tbn. + Tuba", measure);
+    const pair = await heads(staff, headType);
+    expect(pair).toHaveLength(2);
+    const [upper, lower] = pair.sort((a, b) => a.y - b.y);
+    expect(lower!.y - upper!.y).toBeCloseTo(pitchStep * 7);
+    const sharedStem = await staff.evaluate(
+      (button, { upper, lower, pitchStep }) => {
+        const canvas = button.closest(".score-demo-board")!.querySelector("canvas")!;
+        const board = canvas.getBoundingClientRect();
+        const bar = button.getBoundingClientRect();
+        const scaleX = canvas.width / board.width;
+        const scaleY = canvas.height / board.height;
+        const x = Math.floor((bar.left - board.left + upper!.x - 1) * scaleX);
+        const y = Math.ceil((bar.top - board.top + upper!.y + pitchStep) * scaleY);
+        const width = Math.ceil(pitchStep * 3 * scaleX);
+        const height = Math.floor((lower!.y - upper!.y - 2 * pitchStep) * scaleY);
+        const pixels = canvas.getContext("2d")!.getImageData(x, y, width, height).data;
+        // One ink column must bridge the noteheads; horizontal staff lines alone cannot do it.
+        return Array.from({ length: width }, (_, col) =>
+          Array.from({ length: height }, (_, row) => pixels[(row * width + col) * 4 + 3]! > 32).every(Boolean),
+        ).some(Boolean);
+      },
+      { upper, lower, pitchStep },
+    );
+    expect(sharedStem, `shared stem in ${measure ? `bar ${measure}` : "the pickup"}`).toBe(true);
+  }
+});
 
 test("the upper condensed staff supports all three routes and follows blue-staff edits", async ({ page }) => {
   const { demo, bar, notePosition } = await openDemo(page);
@@ -182,6 +218,57 @@ test("the lower condensed staff routes to bass trombone and tuba without touchin
   await black.click({ position: await notePosition(black) });
   await black.press("Backspace");
   await expectHeads(staves, [1, 1, 0, 2]);
+});
+
+test("the augmentation dot adds and removes a dot without changing the selected note length", async ({ page }) => {
+  const { demo, bar, notePosition, pitchStep } = await openDemo(page);
+  const blue = bar("Trombone 1");
+  const quarter = demo.getByRole("button", { name: "Quarter note", exact: true });
+  const dot = demo.getByRole("button", { name: "Augmentation dot", exact: true });
+  await quarter.click();
+  await dot.click();
+  await blue.click({ position: await notePosition(blue) });
+  await expectHeads([blue], [1], AUGMENTATION_DOT);
+
+  await dot.click();
+  await expect(dot).toHaveAttribute("aria-pressed", "false");
+  await expect(quarter).toHaveAttribute("aria-pressed", "true");
+  const [head] = await heads(blue, BLACK_HEAD);
+  await blue.click({ position: { x: head!.x + pitchStep, y: head!.y } });
+  await expectHeads([blue], [0], AUGMENTATION_DOT);
+  await expectHeads([blue], [1], BLACK_HEAD);
+
+  await dot.click();
+  await demo.getByRole("button", { name: "Eighth note", exact: true }).click();
+  await expect(dot).toHaveAttribute("aria-pressed", "false");
+});
+
+test("the note-entry ruler highlights the ghost note’s writable position", async ({ page }) => {
+  const { demo, bar, notePosition } = await openDemo(page);
+  const staff = bar("Trombones 1.2");
+  await demo.getByRole("button", { name: "Quarter note", exact: true }).click();
+  await staff.hover({ position: await notePosition(staff) });
+  const ruler = staff.locator(".score-demo-ruler");
+  await expect(ruler).toBeVisible();
+  const tick = await ruler.evaluate((canvas: HTMLCanvasElement) => {
+    const ghost = canvas.parentElement!.querySelector<SVGTextElement>(".score-demo-ghost text")!;
+    const noteX = new DOMPoint(ghost.x.baseVal[0]!.value, 0).matrixTransform(ghost.getScreenCTM()!).x;
+    const rect = canvas.getBoundingClientRect();
+    const { width, height } = canvas;
+    const pixels = canvas.getContext("2d")!.getImageData(0, 0, width, height).data;
+    let activeX: number | undefined;
+    let grayInk = false;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i + 3]! < 24) continue;
+      if (pixels[i + 2]! > pixels[i]! * 2) activeX ??= rect.left + ((i / 4) % width) * (rect.width / width);
+      else grayInk = true;
+    }
+    return { delta: activeX === undefined ? Infinity : Math.abs(noteX - activeX), grayInk };
+  });
+  expect(tick.grayInk).toBe(true);
+  expect(tick.delta).toBeLessThan(2);
+  await demo.getByRole("button", { name: "Select", exact: true }).click();
+  await expect(ruler).toHaveCount(0);
 });
 
 test("writing over a solo onset joins just that beat, and a blue edit splits it again", async ({ page }) => {
