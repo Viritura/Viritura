@@ -502,27 +502,6 @@ main {
   margin-bottom: var(--site-space-5);
 }
 
-.input-highlights {
-  display: grid;
-  gap: var(--site-space-3);
-  margin-bottom: var(--site-space-5);
-}
-
-.input-highlight {
-  align-items: start;
-  color: var(--site-text);
-  display: grid;
-  font-size: var(--site-type-small-size);
-  font-weight: var(--site-type-small-weight);
-  gap: var(--site-space-3);
-  grid-template-columns: 18px 1fr;
-  line-height: 1.55;
-}
-
-.input-highlight .status-dot {
-  margin-top: var(--site-space-2);
-}
-
 .workflow-grid,
 .collab-grid {
   display: grid;

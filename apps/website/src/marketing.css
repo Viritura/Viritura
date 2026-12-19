@@ -869,17 +869,6 @@
   box-shadow: 0 18px 46px rgba(20, 20, 28, 0.1);
 }
 
-.marketing-home .input-highlight {
-  color: #34423d;
-  font-weight: 600;
-}
-
-.marketing-home .input-highlight .status-dot {
-  background: var(--site-green);
-  border-radius: 1px;
-  box-shadow: none;
-}
-
 .mcp-note {
   border-top: 1px solid var(--site-keyline);
   color: #53615c;

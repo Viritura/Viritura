@@ -14,12 +14,6 @@ const scorePartsSteps = [
   "Prepare and export every layout without reconciling duplicate files.",
 ];
 
-const inputHighlights = [
-  "Radial commands keep the next musical choice near the insertion point.",
-  "Filter-first search gets you to the exact marking without browsing.",
-  "Mode-aware shortcuts reduce hand travel across repeated edits.",
-];
-
 interface SiteNavProps {
   links: SiteLinks;
 }
@@ -122,24 +116,17 @@ export function InputSection({ links }: { links: SiteLinks }) {
         <FeaturePreview
           image="fast-workflow-preview"
           alt="A wheel of dynamic markings, from pianississimo to fortississimo, surrounds the selected note."
-          title="Fast note entry"
-          caption="Reach common markings without leaving the passage."
+          title="Dynamics at your fingertips"
+          caption="Pick a dynamic right on the score."
         />
       </div>
       <div className="input-copy">
-        <h2>Stay in the passage.</h2>
+        <h2>The score is the menu.</h2>
         <p>
-          Notation is hundreds of small decisions made in sequence. Viritura keeps common commands near the selection,
-          lets you filter directly to the exact marking, and gives repeated work a keyboard rhythm.
+          Radial menus bring dynamics, articulations, and other markings right to the note you&rsquo;re editing. Open a
+          category with one shortcut, then pick what you need or type to narrow the choices. No trip to a toolbar. No
+          shortcut to memorize for every marking.
         </p>
-        <div className="input-highlights" aria-label="Fast input workflow highlights">
-          {inputHighlights.map((highlight) => (
-            <div key={highlight} className="input-highlight">
-              <span className="status-dot" />
-              <span>{highlight}</span>
-            </div>
-          ))}
-        </div>
         <div className="mcp-note">
           <strong>Connect your tools to the score.</strong>
           <span>
