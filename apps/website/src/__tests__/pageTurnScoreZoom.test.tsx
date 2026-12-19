@@ -20,6 +20,7 @@ describe("page-turn score preview", () => {
   let root: Root;
 
   beforeEach(() => {
+    vi.useFakeTimers();
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(390);
     vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(844);
@@ -52,9 +53,10 @@ describe("page-turn score preview", () => {
     Reflect.deleteProperty(HTMLElement.prototype, "hidePopover");
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
-  function pointer(target: EventTarget, type: string, id = 1) {
+  function pointer(target: EventTarget, type: string, id = 1, x = 0, y = 0) {
     const event = new PointerEvent(type, {
       bubbles: true,
       cancelable: true,
@@ -62,6 +64,8 @@ describe("page-turn score preview", () => {
       isPrimary: true,
       pointerId: id,
       button: 0,
+      clientX: x,
+      clientY: y,
     });
     act(() => target.dispatchEvent(event));
     return event;
@@ -71,6 +75,9 @@ describe("page-turn score preview", () => {
     const link = container.querySelector<HTMLAnchorElement>("a")!;
     const preview = container.querySelector<HTMLElement>(".page-turn-score-zoom")!;
     expect(pointer(link.querySelector("img")!, "pointerdown").defaultPrevented).toBe(true);
+    act(() => vi.advanceTimersByTime(299));
+    expect(preview.hasAttribute("data-test-open")).toBe(false);
+    act(() => vi.advanceTimersByTime(1));
     expect(preview.hasAttribute("data-test-open")).toBe(true);
     expect(preview.querySelector("img")?.getAttribute("src")).toContain("/page-turns/planned-2.svg");
     expect(preview.getAttribute("aria-hidden")).toBe("true");
@@ -82,6 +89,42 @@ describe("page-turn score preview", () => {
     const click = new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 });
     act(() => link.dispatchEvent(click));
     expect(click.defaultPrevented).toBe(true);
+  });
+
+  it("does not open for a brief tap or a gesture that moves or scrolls", () => {
+    const link = container.querySelector<HTMLAnchorElement>("a")!;
+    const preview = container.querySelector<HTMLElement>(".page-turn-score-zoom")!;
+    pointer(link, "pointerdown");
+    pointer(window, "pointerup");
+    act(() => vi.advanceTimersByTime(300));
+    expect(preview.hasAttribute("data-test-open")).toBe(false);
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 });
+    act(() => link.dispatchEvent(click));
+    expect(click.defaultPrevented).toBe(true);
+
+    pointer(link, "pointerdown");
+    pointer(window, "pointermove", 1, 0, 11);
+    act(() => vi.advanceTimersByTime(300));
+    expect(preview.hasAttribute("data-test-open")).toBe(false);
+    pointer(window, "pointerup");
+
+    pointer(link, "pointerdown");
+    act(() => window.dispatchEvent(new Event("scroll")));
+    act(() => vi.advanceTimersByTime(300));
+    expect(preview.hasAttribute("data-test-open")).toBe(false);
+    pointer(window, "pointerup");
+  });
+
+  it("allows small movements but closes when the held finger moves farther", () => {
+    const link = container.querySelector<HTMLAnchorElement>("a")!;
+    const preview = container.querySelector<HTMLElement>(".page-turn-score-zoom")!;
+    pointer(link, "pointerdown");
+    pointer(window, "pointermove", 1, 6, 8);
+    act(() => vi.advanceTimersByTime(300));
+    expect(preview.hasAttribute("data-test-open")).toBe(true);
+    pointer(window, "pointermove", 1, 0, 11);
+    expect(preview.hasAttribute("data-test-open")).toBe(false);
+    pointer(window, "pointerup");
   });
 
   it("closes on cancellation and keeps modified and keyboard clicks available", () => {

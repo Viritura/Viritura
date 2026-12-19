@@ -5,6 +5,8 @@ export const SCORE_PAGE_HEIGHT = 1056;
 
 const VIEWPORT_GUTTER = 16;
 const MAX_PAGE_PREVIEW_WIDTH = 440;
+const HOLD_DELAY_MS = 300;
+const HOLD_MOVEMENT_PX = 10;
 const SCORE_LINK = ".page-turn-score-link";
 
 function previewPosition(bounds: DOMRect, pageCount: number) {
@@ -43,12 +45,18 @@ export function usePageTurnScoreZoom() {
     if (!section || !preview || typeof preview.showPopover !== "function") return;
 
     let activeGroup: Element | undefined;
-    let activePointer: { id: number; link: HTMLAnchorElement } | undefined;
+    let activePointer: { id: number; link: HTMLAnchorElement; x: number; y: number; cancelled: boolean } | undefined;
+    let pressTimer: number | undefined;
     let suppressedLink: HTMLAnchorElement | undefined;
     let suppressTimer: number | undefined;
     const close = () => {
       activeGroup = undefined;
       if (preview.matches(":popover-open")) preview.hidePopover();
+    };
+    const cancelPress = () => {
+      window.clearTimeout(pressTimer);
+      if (activePointer) activePointer.cancelled = true;
+      close();
     };
 
     const show = (group: Element, centered = false) => {
@@ -125,14 +133,30 @@ export function usePageTurnScoreZoom() {
         )
           return;
         const link = event.target.closest<HTMLAnchorElement>(SCORE_LINK);
-        if (!link || !show(link, true)) return;
-        activePointer = { id: event.pointerId, link };
+        if (!link) return;
+        window.clearTimeout(pressTimer);
+        activePointer = { id: event.pointerId, link, x: event.clientX, y: event.clientY, cancelled: false };
+        pressTimer = window.setTimeout(() => {
+          if (activePointer?.id === event.pointerId && !activePointer.cancelled) show(link, true);
+        }, HOLD_DELAY_MS);
         event.preventDefault();
       },
       { signal },
     );
+    window.addEventListener(
+      "pointermove",
+      (event) => {
+        if (
+          event.pointerId === activePointer?.id &&
+          Math.hypot(event.clientX - activePointer.x, event.clientY - activePointer.y) > HOLD_MOVEMENT_PX
+        )
+          cancelPress();
+      },
+      { signal, passive: true },
+    );
     const finishPress = (event: PointerEvent) => {
       if (event.pointerId !== activePointer?.id) return;
+      window.clearTimeout(pressTimer);
       suppressedLink = activePointer.link;
       activePointer = undefined;
       window.clearTimeout(suppressTimer);
@@ -185,10 +209,11 @@ export function usePageTurnScoreZoom() {
       },
       { signal },
     );
-    window.addEventListener("resize", close, { signal });
-    window.addEventListener("scroll", close, { signal, passive: true });
-    window.addEventListener("blur", close, { signal });
+    window.addEventListener("resize", cancelPress, { signal });
+    window.addEventListener("scroll", cancelPress, { signal, passive: true });
+    window.addEventListener("blur", cancelPress, { signal });
     return () => {
+      window.clearTimeout(pressTimer);
       window.clearTimeout(suppressTimer);
       listeners.abort();
       close();
