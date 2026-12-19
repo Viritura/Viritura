@@ -19,9 +19,10 @@ export function HomeScoreDemo({ editorUrl }: { readonly editorUrl: string }) {
         </p>
         <p>
           Try it on Respighi&rsquo;s <cite>The Fountains of Rome</cite>. Pick a note length, then hover and click to
-          write. On a black staff, <strong>a 2</strong> writes to both players and <strong>1.</strong> or{" "}
-          <strong>2.</strong> writes to just one. To remove a note, switch to <strong>Select</strong>, click the note,
-          and press Delete. Pan with a middle-button drag, Shift-drag, or Shift-scroll.
+          write. Use the augmentation dot toggle to extend the chosen length. On a black staff, <strong>a 2</strong>{" "}
+          writes to both players and <strong>1.</strong> or <strong>2.</strong> writes to just one. To remove a note,
+          switch to <strong>Select</strong>, click the note, and press Delete. Pan with a middle-button drag,
+          Shift-drag, or Shift-scroll.
         </p>
       </div>
       <div className="score-demo-card" id="score-demo" data-ready={scoreSettled}>

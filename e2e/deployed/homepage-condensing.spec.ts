@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 const WEBSITE_URL = process.env.VIRITURA_WEBSITE_URL ?? "https://viritura.com";
 const BLACK_HEAD = "\uE0A4";
 const HALF_HEAD = "\uE0A3";
+const AUGMENTATION_DOT = "\uE1E7";
 
 interface Glyph {
   readonly text: string;
@@ -56,7 +57,7 @@ async function openDemo(page: Page) {
           .sort((a, b) => a.x - b.x || a.y - b.y);
       };
     },
-    [HALF_HEAD, BLACK_HEAD, "a 2", "1.", "2.", "Trombone", "1", "2", "Bass Trombone", "Tuba"],
+    [HALF_HEAD, BLACK_HEAD, AUGMENTATION_DOT, "a 2", "1.", "2.", "Trombone", "1", "2", "Bass Trombone", "Tuba"],
   );
   await page.goto(WEBSITE_URL);
   const demo = page.getByRole("region", { name: "Edit any view. Keep one score." });
@@ -153,19 +154,25 @@ test("the upper condensed staff supports all three routes and follows blue-staff
   const staves = [black, first, second];
   await expectHeads(staves, [2, 1, 1]);
 
-  const dottedHalf = demo.getByRole("button", { name: "Dotted half note", exact: true });
-  await expect(demo.getByRole("button", { name: "Half note", exact: true })).toHaveText("\uECA3");
+  const half = demo.getByRole("button", { name: "Half note", exact: true });
+  const dot = demo.getByRole("button", { name: "Augmentation dot", exact: true });
+  await expect(half).toHaveText("\uECA3");
   await expect(demo.getByRole("button", { name: "Quarter note", exact: true })).toHaveText("\uECA5");
-  const [noteIcon, dotIcon] = await dottedHalf
+  await expect(demo.getByRole("button", { name: "Dotted half note", exact: true })).toHaveCount(0);
+  const [noteIcon, dotIcon] = await dot
     .locator("svg text")
     .evaluateAll((glyphs) => glyphs.map((glyph) => glyph.getBoundingClientRect().toJSON()));
   expect(dotIcon.x).toBeGreaterThan(noteIcon.right);
-  await dottedHalf.click();
+  await half.click();
+  await dot.click();
+  await expect(half).toHaveAttribute("aria-pressed", "true");
+  await expect(dot).toHaveAttribute("aria-pressed", "true");
   const position = await notePosition(black);
   await black.hover({ position });
-  await expect(black.locator(".score-demo-ghost")).toBeVisible();
+  await expect(black.locator(".score-demo-ghost")).toContainText(AUGMENTATION_DOT);
   await black.click({ position });
   await expectHeads(staves, [1, 1, 1]);
+  await expectHeads(staves, [1, 1, 1], AUGMENTATION_DOT);
 
   await demo.getByRole("button", { name: "1. Write to the upper player", exact: true }).click();
   await black.click({ position: await notePosition(black, 2) });
@@ -208,7 +215,8 @@ test("the lower condensed staff routes to bass trombone and tuba without touchin
   const staves = [black, bass, tuba, bar("Trombones 1.2")];
   await expectHeads(staves, [2, 1, 1, 2]);
 
-  await demo.getByRole("button", { name: "Dotted half note", exact: true }).click();
+  await demo.getByRole("button", { name: "Half note", exact: true }).click();
+  await demo.getByRole("button", { name: "Augmentation dot", exact: true }).click();
   await black.click({ position: await notePosition(black, 4) });
   await expectHeads(staves, [1, 1, 1, 2]);
   await demo.getByRole("button", { name: "2. Write to the lower player", exact: true }).click();
