@@ -1,4 +1,4 @@
-import { SITE_ORIGIN, canonicalUrl, type SeoRoute } from "./routeCatalog";
+import { SITE_ORIGIN, canonicalUrl, findSeoRoute, type SeoRoute } from "./routeCatalog";
 
 /** Minimal JSON-LD shape shared by the schema.org objects this site emits. */
 export type JsonLd = Record<string, unknown>;
@@ -12,8 +12,7 @@ export function softwareApplicationJsonLd(): JsonLd {
     url: SITE_ORIGIN,
     applicationCategory: "MultimediaApplication",
     operatingSystem: "Web",
-    description:
-      "Write, revise, review, and publish in one connected music notation workspace built around an open score format.",
+    description: findSeoRoute("/").description,
   };
 }
 

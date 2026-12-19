@@ -13,9 +13,9 @@ export interface SeoRoute {
 const publicRoutes: readonly SeoRoute[] = [
   {
     path: "/",
-    title: "Viritura: Collaborative Music Notation Software",
+    title: "Free Music Notation Software for Scores & Parts | Viritura",
     description:
-      "Write, revise, review, and publish in one connected music notation workspace built around an open score format.",
+      "Write, engrave, and share music for free in your browser. Edit the conductor score or a player's part and keep both in sync.",
     canonicalPath: "/",
     indexable: true,
   },
