@@ -31,14 +31,16 @@ it("switches the same horn part to each tablet layout and wipes between print an
     }
     expect(openingBreaks.size).toBe(3);
 
-    const slider = container.querySelector<HTMLInputElement>("input[type=range]")!;
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-    act(() => {
-      setter.call(slider, "0");
-      slider.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    const divider = container.querySelector<HTMLElement>('[role="slider"]')!;
+    const press = (key: string) =>
+      act(() => divider.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
+    press("End");
+    expect(divider.style.left).toBe("100%");
     expect(reflow().style.clipPath).toBe("inset(0 0 0 100%)");
-    expect(slider.getAttribute("aria-valuetext")).toBe("100% printed page, 0% reflowed");
+    expect(divider.getAttribute("aria-valuetext")).toBe("100% printed page, 0% reflowed");
+    press("ArrowLeft");
+    expect(divider.getAttribute("aria-valuenow")).toBe("95");
+    expect(reflow().style.clipPath).toBe("inset(0 0 0 95%)");
   } finally {
     act(() => root.unmount());
     container.remove();

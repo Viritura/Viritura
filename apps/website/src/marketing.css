@@ -533,35 +533,25 @@
   width: 100%;
 }
 
-.responsive-notation-screen {
+.responsive-notation-device {
   background: white;
   border: 0.5rem solid var(--site-ink);
   border-radius: 1rem;
   box-shadow: var(--site-shadow-surface);
   box-sizing: content-box;
   margin: 0 auto;
+  overflow: hidden;
+  position: relative;
+}
+
+.responsive-notation-screen {
+  height: 100%;
   overflow: hidden auto;
 }
 
 .responsive-notation-screen img {
   display: block;
   width: 100%;
-}
-
-.responsive-notation-wipe {
-  align-items: center;
-  display: flex;
-  font-size: var(--site-type-small-size);
-  font-weight: 700;
-  gap: var(--site-space-2);
-  justify-content: center;
-  margin-top: var(--site-space-4);
-}
-
-.responsive-notation-wipe input {
-  accent-color: var(--site-green);
-  flex: 0 1 16rem;
-  min-width: 0;
 }
 
 .responsive-notation-layers {
@@ -574,12 +564,17 @@
 }
 
 .responsive-notation-print {
-  background: var(--site-keyline);
-  display: grid;
-  gap: 0.25rem;
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+/* Fit-page reading: one page per screen, centred between dark letterbox bars. */
+.responsive-notation-print li {
+  align-items: center;
+  background: var(--site-ink);
+  display: flex;
+  height: var(--screen-height);
 }
 
 .responsive-notation-screen .responsive-notation-reflow {
@@ -588,12 +583,78 @@
 }
 
 .responsive-notation-divider {
-  background: var(--site-green);
+  cursor: ew-resize;
   inset-block: 0;
-  pointer-events: none;
+  position: absolute;
+  touch-action: none;
+  transform: translateX(-50%);
+  width: 2.75rem;
+}
+
+.responsive-notation-divider::before {
+  background: var(--site-green);
+  content: "";
+  inset-block: 0;
+  left: 50%;
   position: absolute;
   transform: translateX(-50%);
   width: 2px;
+}
+
+.responsive-notation-handle {
+  align-items: center;
+  background: var(--site-green);
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: var(--site-shadow-surface);
+  color: white;
+  display: flex;
+  height: 2.5rem;
+  justify-content: center;
+  left: 50%;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 2.5rem;
+}
+
+.responsive-notation-handle svg {
+  fill: none;
+  height: 1.25rem;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+  width: 1.25rem;
+}
+
+.responsive-notation-divider:focus-visible {
+  outline: none;
+}
+
+.responsive-notation-divider:focus-visible .responsive-notation-handle {
+  outline: 3px solid var(--site-ink);
+  outline-offset: 2px;
+}
+
+.responsive-notation-tag {
+  background: rgb(255 255 255 / 90%);
+  border-radius: 999px;
+  bottom: var(--site-space-2);
+  color: var(--site-ink);
+  font-size: var(--site-type-small-size);
+  font-weight: 700;
+  padding: 0.125rem 0.5rem;
+  pointer-events: none;
+  position: absolute;
+}
+
+.responsive-notation-tag-print {
+  left: var(--site-space-2);
+}
+
+.responsive-notation-tag-reflow {
+  right: var(--site-space-2);
 }
 
 .responsive-notation-note a {
