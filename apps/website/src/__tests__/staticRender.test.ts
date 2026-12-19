@@ -23,9 +23,9 @@ describe("static route rendering", () => {
     expect(html).toMatch(
       /Pages 4–5<\/figcaption><\/figure><p class="page-turn-break"><span>Turn<\/span> <strong>5 sec<\/strong>/,
     );
-    expect(html).toContain('aria-labelledby="turn-graph-caption"');
-    expect(html).toContain('aria-label="A. Next: D, E"');
-    expect(html).toContain('aria-label="C. Next: E, F"');
+    expect(html).toContain('aria-label="Page-turn route graph"');
+    expect(html).toContain('aria-label="Rest A. Possible next turns: rest D, rest E."');
+    expect(html).toContain('aria-label="Rest C. Possible next turns: rest E, rest F."');
     expect(html).toMatch(/8(?:<!-- -->)? layout options in this example/);
     expect(html.replace(/<!-- -->/g, "")).toContain("The highlighted layout turns at C and F.");
     expect(html.match(/data-tone="chosen"/g)).toHaveLength(3);

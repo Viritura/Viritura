@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import example from "./pageTurnExample.json";
 
 // Illustrative fit model from the example's engraved widths and page capacity, not a planner trace.
@@ -25,6 +25,8 @@ const end = nodes.length - 1;
 const chosen = [0, ...example.candidates.flatMap(({ chosen }, index) => (chosen ? [index + 1] : [])), end];
 const includesEdge = (path: number[], from: number, to: number) =>
   path.some((node, index) => node === from && path[index + 1] === to);
+const describeNode = (node: number) =>
+  node === 0 ? "the opening page" : node === end ? "the end of the part" : `rest ${nodes[node].label}`;
 
 function routesFrom(node: number): number[][] {
   if (node === end) return [[end]];
@@ -33,7 +35,7 @@ function routesFrom(node: number): number[][] {
 
 const routes = routesFrom(0).sort((a, b) => a.length - b.length);
 const x = (node: number) => 16 + (608 * nodes[node].measure) / example.measureCount;
-const baseline = 139;
+const baseline = 188;
 const arcs = edges
   .map(([from, to]) => {
     const height = Math.min(163, (x(to) - x(from)) * 0.63);
@@ -56,7 +58,8 @@ interface GraphTarget {
 export function PageTurnRoutes() {
   const [hover, setHover] = useState<GraphTarget>();
   const [focus, setFocus] = useState<GraphTarget>();
-  const target = hover ?? focus;
+  const [pinned, setPinned] = useState<GraphTarget>();
+  const target = hover ?? focus ?? pinned;
   const route = target?.arc?.selected ? chosen : target?.arc?.route;
 
   const visibleArcs = arcs.map((arc) => ({
@@ -64,48 +67,92 @@ export function PageTurnRoutes() {
     active: target?.arc === arc || arc.from === target?.node || Boolean(route && includesEdge(route, arc.from, arc.to)),
   }));
   const nextStops = new Set(visibleArcs.filter(({ active }) => active).flatMap(({ from, to }) => [from, to]));
+  const previewArc = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (event.target instanceof Element && event.target.closest(".page-turn-route-node")) return;
+    const transform = event.currentTarget.getScreenCTM()?.inverse();
+    if (!transform) return;
+    const pointer = event.currentTarget.createSVGPoint();
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
+    const position = pointer.matrixTransform(transform);
+    let nearest: { arc: (typeof arcs)[number]; distance: number } | undefined;
+
+    for (const path of event.currentTarget.querySelectorAll<SVGPathElement>(".page-turn-route-line")) {
+      const arc = arcs.find(({ from, to }) => from === Number(path.dataset.from) && to === Number(path.dataset.to));
+      if (!arc) continue;
+      const length = path.getTotalLength();
+      for (let offset = 0; offset <= length; offset += 10) {
+        const point = path.getPointAtLength(Math.min(offset, length));
+        const distance = Math.hypot(position.x - point.x, position.y - point.y);
+        if (!nearest || distance < nearest.distance) nearest = { arc, distance };
+      }
+    }
+
+    const arc = nearest && nearest.distance <= 12 ? nearest.arc : undefined;
+    setHover((current) => (current && current.arc === arc && !current.node ? current : arc ? { arc } : undefined));
+  };
 
   return (
     <figure>
-      <svg className="page-turn-route-graph" viewBox="0 0 640 160" role="group" aria-labelledby="turn-graph-caption">
+      <svg
+        className="page-turn-route-graph"
+        viewBox="0 0 640 220"
+        role="group"
+        aria-label="Page-turn route graph"
+        onPointerMove={previewArc}
+        onPointerLeave={() => setHover(undefined)}
+        onKeyDown={(event: ReactKeyboardEvent<SVGSVGElement>) => {
+          if (event.key === "Escape") setPinned(undefined);
+        }}
+      >
+        <rect className="page-turn-route-pointer-surface" width="640" height="220" />
         <line x1={x(0)} x2={x(end)} y1={baseline} y2={baseline} className="page-turn-route-ruler" />
         {visibleArcs.map(({ from, to, path, active, selected }) => (
           <path
             key={`${from}-${to}`}
             d={path}
             className="page-turn-route-line"
+            data-from={from}
+            data-to={to}
             data-tone={active ? "highlight" : target ? "muted" : selected ? "chosen" : undefined}
-          />
-        ))}
-        {arcs.map((arc) => (
-          <path
-            key={`${arc.from}-${arc.to}`}
-            d={arc.path}
-            className="page-turn-route-hit"
-            aria-label={`From ${nodes[arc.from].label} to ${nodes[arc.to].label}`}
-            role="img"
-            tabIndex={0}
-            onPointerEnter={() => setHover({ arc })}
-            onPointerLeave={() => setHover(undefined)}
-            onFocus={() => setFocus({ arc })}
-            onBlur={() => setFocus(undefined)}
           />
         ))}
         {nodes.map(({ label }, node) => {
           const endpoint = node === 0 || node === end;
-          const next = edges.filter(([from]) => from === node).map(([, to]) => nodes[to].label);
+          const next = edges.filter(([from]) => from === node).map(([, to]) => to);
+          const nextLabels = next.map(describeNode);
+          const accessibleLabel =
+            node === 0
+              ? `Opening page. Possible first turns: ${nextLabels.join(", ")}.`
+              : endpoint
+                ? label
+                : `Rest ${label}. Possible next turns: ${nextLabels.join(", ")}.`;
           return (
             <g
               key={label}
               className="page-turn-route-node"
               data-selected={target ? nextStops.has(node) : chosen.includes(node)}
-              role="img"
+              role={next.length ? "button" : "img"}
+              aria-pressed={next.length ? pinned?.node === node : undefined}
               tabIndex={next.length ? 0 : undefined}
-              aria-label={next.length ? `${label}. Next: ${next.join(", ")}` : label}
+              aria-label={accessibleLabel}
               onPointerEnter={next.length ? () => setHover({ node }) : undefined}
               onPointerLeave={() => setHover(undefined)}
               onFocus={() => setFocus({ node })}
               onBlur={() => setFocus(undefined)}
+              onClick={
+                next.length ? () => setPinned((current) => (current?.node === node ? undefined : { node })) : undefined
+              }
+              onKeyDown={
+                next.length
+                  ? (event: ReactKeyboardEvent<SVGGElement>) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        setPinned((current) => (current?.node === node ? undefined : { node }));
+                      }
+                    }
+                  : undefined
+              }
             >
               <circle cx={x(node)} cy={baseline} r={endpoint ? 6 : 14} />
               {!endpoint && (
@@ -119,7 +166,7 @@ export function PageTurnRoutes() {
       </svg>
       <figcaption id="turn-graph-caption">
         <strong>{routes.length} layout options in this example.</strong> Each arc shows where the next turn could land.
-        The highlighted layout turns at{" "}
+        Hover, focus or select a rest to preview possible next turns. The highlighted layout turns at{" "}
         {chosen
           .slice(1, -1)
           .map((node) => nodes[node].label)

@@ -611,29 +611,15 @@
   vector-effect: non-scaling-stroke;
 }
 
-.page-turn-route-line[data-tone="muted"] {
-  opacity: 0.26;
-}
-
 .page-turn-route-line[data-tone="chosen"],
 .page-turn-route-line[data-tone="highlight"] {
   stroke: var(--site-paper-raised);
   stroke-width: 3px;
 }
 
-.page-turn-route-hit {
-  fill: none;
-  pointer-events: stroke;
-  stroke: transparent;
-  stroke-width: 10px;
-  vector-effect: non-scaling-stroke;
-}
-
-.page-turn-route-hit:focus-visible {
-  outline: none;
-  stroke: currentcolor;
-  stroke-dasharray: 2px 6px;
-  stroke-width: 3px;
+.page-turn-route-pointer-surface {
+  fill: transparent;
+  pointer-events: all;
 }
 
 .page-turn-route-node circle {
@@ -655,6 +641,11 @@
 
 .page-turn-route-node[data-selected="true"] text {
   fill: var(--site-green-dark);
+}
+
+.page-turn-route-node:focus-visible circle {
+  stroke: var(--site-paper-raised);
+  stroke-width: 3px;
 }
 
 .page-turn-planner dl {
