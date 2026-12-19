@@ -153,6 +153,28 @@ function exportPages(wasm: WasmEngine, json: string, width: number, height: numb
   ) as { svg: string }[];
 }
 
+/** Lay out the printed part on real paper. All lengths are CSS pixels (96 per inch). */
+export async function engravePrintPages(
+  mnx: string,
+  scoreIndex: number,
+  page: { width: number; height: number; margin: number },
+  spatium: number,
+) {
+  const wasm = await loadEngine();
+  const margin = page.margin / spatium;
+  const setup = JSON.stringify({
+    page_height: page.height / spatium,
+    page_margin_top: margin,
+    page_margin_right: margin,
+    page_margin_bottom: margin,
+    page_margin_left: margin,
+  });
+  const json = wasm.compute_mnx_score_layout(mnx, spatium, page.width, scoreIndex, setup);
+  return exportPages(wasm, json, page.width, page.height).map(
+    ({ svg }) => optimize(svg, { floatPrecision: 1, multipass: true }).data,
+  );
+}
+
 /** Lay out one continuous reader view. All lengths are CSS pixels (96 per inch). */
 export async function engraveReader(mnx: string, scoreIndex: number, width: number, height: number, spatium: number) {
   const wasm = await loadEngine();

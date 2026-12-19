@@ -6,13 +6,17 @@ const LARGEST = {
   width: Math.max(...readerLayouts.layouts.map(({ width }) => width)),
   height: Math.max(...readerLayouts.layouts.map(({ height }) => height)),
 };
+const PRINT_PAGES = Array.from({ length: readerLayouts.print.pageCount }, (_, index) => index + 1);
+const PART = "Beethoven, Symphony No. 5, first movement, Horn in E-flat 1";
 
 export function ResponsiveNotation() {
   const [layout, setLayout] = useState(readerLayouts.layouts[0]!);
+  const [reflowShare, setReflowShare] = useState(50);
   const { stageRef, scale } = useSharedScreenScale(LARGEST);
   const scoreUrl = `/responsive-notation/${layout.id}.svg`;
   const [first, second, third] = layout.systemStarts.slice(1, 4).map((measure) => measure - 1);
   const percent = Math.round(scale * 100);
+  const { print } = readerLayouts;
 
   return (
     <section className="responsive-notation" id="responsive-notation" aria-labelledby="responsive-notation-title">
@@ -20,7 +24,7 @@ export function ResponsiveNotation() {
         <h2 id="responsive-notation-title">Same part. Different screen.</h2>
         <p>
           Keep the print layout for paper. On a tablet, Viritura fits the music to the screen by changing where each
-          line breaks. Try the same Beethoven horn part on three portrait screens.
+          line breaks. Compare the printed page with the reflowed part on three portrait screens.
         </p>
       </header>
 
@@ -46,8 +50,21 @@ export function ResponsiveNotation() {
         </div>
       </fieldset>
 
+      <label className="responsive-notation-wipe">
+        <span>Printed page</span>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          value={reflowShare}
+          aria-valuetext={`${100 - reflowShare}% printed page, ${reflowShare}% reflowed`}
+          onChange={(event) => setReflowShare(Number(event.target.value))}
+        />
+        <span>Reflowed</span>
+      </label>
       <p className="responsive-notation-reading" role="status">
-        {layout.model}: first three lines end at measures {first}, {second}, and {third}.
+        {layout.model}: the printed page shrinks to a {layout.pdfStaffMm} mm staff. Reflowed at {readerLayouts.staffMm}{" "}
+        mm, the first three lines end at measures {first}, {second}, and {third}.
       </p>
       <div ref={stageRef} className="responsive-notation-stage">
         <div
@@ -58,15 +75,32 @@ export function ResponsiveNotation() {
           tabIndex={0}
           style={{ width: layout.width * scale, height: layout.height * scale }}
         >
-          <img alt="Beethoven, Symphony No. 5, first movement, Horn in E-flat 1" src={scoreUrl} loading="lazy" />
+          <div className="responsive-notation-layers">
+            <ol className="responsive-notation-print" aria-label={`Printed part pages, ${PART}`}>
+              {PRINT_PAGES.map((page) => (
+                <li key={page}>
+                  <img alt={`Printed page ${page}`} src={`/responsive-notation/print-${page}.svg`} loading="lazy" />
+                </li>
+              ))}
+            </ol>
+            <img
+              className="responsive-notation-reflow"
+              alt={`Reflowed part, ${PART}`}
+              src={scoreUrl}
+              loading="lazy"
+              style={{ clipPath: `inset(0 0 0 ${100 - reflowShare}%)` }}
+            />
+            <span className="responsive-notation-divider" style={{ left: `${100 - reflowShare}%` }} />
+          </div>
         </div>
       </div>
       <p className="responsive-notation-note">
-        Every screen uses a {readerLayouts.staffMm} mm staff, about the size of the printed Bärenreiter horn part on an
-        11-inch tablet. A scaled PDF of that part would keep its print line breaks and make the staff{" "}
-        {layout.pdfStaffMm} mm on this screen. All three screens are shown at{" "}
+        The printed page is Viritura&rsquo;s engraving of the part on the Bärenreiter Urtext part&rsquo;s{" "}
+        {print.widthCm} × {print.heightCm} cm paper with its {print.staffMm} mm staff, scaled to fit the screen as a PDF
+        reader would. The reflowed part uses a {readerLayouts.staffMm} mm staff on every screen, the size of that page
+        on a 13-inch iPad Pro. All three screens are shown at{" "}
         {percent === 100 ? "actual size" : `${percent}% of actual size`} on a standard display, so they keep their real
-        proportions. Scroll the score or <a href={scoreUrl}>open the full-size part</a>. Screen sizes come from{" "}
+        proportions. Scroll the score or <a href={scoreUrl}>open the full-size reflowed part</a>. Screen sizes come from{" "}
         <a href={layout.specs}>{layout.model} display specs</a>. This is a viewport simulation, not a hardware test.
       </p>
     </section>
