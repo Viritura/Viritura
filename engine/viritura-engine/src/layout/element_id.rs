@@ -33,11 +33,47 @@ pub fn event_suffix(mnx_id: Option<&str>, index: usize) -> String {
         .unwrap_or_else(|| format!("e{}", index))
 }
 
+const AUTO_EVENT_PREFIX: &str = "__auto_";
+
+/// Layout-internal ID for an anonymous event of one source on a shared staff.
+///
+/// Several sources can share a staff measure while each numbers its own
+/// sequences from zero, so `__auto_m{m}_v{s}_e{e}` alone collides between
+/// them. Qualifying it with the source part keeps beam, flag, and stem lookups
+/// on the right voice. [`event`] strips the qualifier again because the full
+/// element path already names the part.
+pub fn source_auto_event_id(part: usize, auto_id: &str) -> String {
+    match auto_id.strip_prefix(AUTO_EVENT_PREFIX) {
+        Some(rest) => format!("{AUTO_EVENT_PREFIX}p{part}_{rest}"),
+        None => auto_id.to_string(),
+    }
+}
+
+/// The editor-facing suffix for a layout event ID; see [`source_auto_event_id`].
+fn public_event_suffix(suffix: &str) -> std::borrow::Cow<'_, str> {
+    let Some(rest) = suffix.strip_prefix("__auto_p") else {
+        return suffix.into();
+    };
+    let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+    match rest[digits..].strip_prefix('_') {
+        Some(tail) if digits > 0 && tail.starts_with('m') => {
+            format!("{AUTO_EVENT_PREFIX}{tail}").into()
+        }
+        _ => suffix.into(),
+    }
+}
+
 // ── Events & sub-events ─────────────────────────────────────────────
 
 /// Full event ID: `p{part}/m{measure}/s{seq}/{suffix}`
 pub fn event(part: usize, measure: usize, seq: usize, suffix: &str) -> String {
-    format!("p{}/m{}/s{}/{}", part, measure, seq, suffix)
+    format!(
+        "p{}/m{}/s{}/{}",
+        part,
+        measure,
+        seq,
+        public_event_suffix(suffix)
+    )
 }
 
 /// Grace note: `p{part}/m{measure}/s{seq}/{event_suffix}/grace/{grace_suffix}`
@@ -50,7 +86,11 @@ pub fn grace(
 ) -> String {
     format!(
         "p{}/m{}/s{}/{}/grace/{}",
-        part, measure, seq, event_suffix, grace_suffix
+        part,
+        measure,
+        seq,
+        public_event_suffix(event_suffix),
+        grace_suffix
     )
 }
 

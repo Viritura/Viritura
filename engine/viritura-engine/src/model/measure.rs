@@ -217,7 +217,7 @@ pub struct PartMeasure {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expressions: Option<Vec<TextExpression>>,
     /// User-specified condensing override for this measure (Viritura extension `_x.viritura.condensingOverride`).
-    /// Values: "unison", "solo1", "solo2", "amalgamate", "divisi"
+    /// Values: "unison", "solo1", "solo2", "amalgamate", "divisi", "stemmedSolo"
     #[serde(skip_serializing_if = "Option::is_none", rename = "condensingOverride")]
     pub condensing_override: Option<String>,
     /// Per-staff grouping-display occurrence overrides for this measure
@@ -280,6 +280,12 @@ pub struct CondensingLabelOverride {
 }
 
 impl PartMeasure {
+    pub(crate) const STEMMED_SOLO: &'static str = "stemmedSolo";
+
+    pub(crate) fn uses_stemmed_solo(&self) -> bool {
+        self.condensing_override.as_deref() == Some(Self::STEMMED_SOLO)
+    }
+
     /// The override for `slot`, when this measure stores one.
     pub fn condensing_label(&self, slot: CondensingLabelSlot) -> Option<&CondensingLabelOverride> {
         self.condensing_labels

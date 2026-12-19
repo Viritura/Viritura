@@ -8,8 +8,10 @@
 
 mod beam_compatibility;
 mod conflicts;
+mod dynamics;
 mod labels;
 mod unison;
 
+pub(crate) use dynamics::append_source_dynamics;
 pub(crate) use labels::*;
 pub(crate) use unison::*;

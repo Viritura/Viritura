@@ -1,0 +1,1 @@
+export { HomeScoreDemo } from "./HomeScoreDemo";

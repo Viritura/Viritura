@@ -43,7 +43,7 @@ pub(super) fn dynamic_floor(
                         .iter()
                         .any(|source| source.part_index == part_index)
                 } else {
-                    super::staff_sources::shares_part(upper, lower)
+                    super::staff_sources::shares_lane(upper, lower)
                 };
             (dynamic.has_printed_marking() || dynamic.is_gradual())
                 && dynamic.staff_end.is_none()
@@ -217,7 +217,7 @@ pub(super) fn compute_staff_y_offsets_memoized(
                 .as_ref()
                 .is_some_and(|dynamics| !dynamics.is_empty())
         });
-        let has_between_annotations = super::staff_sources::shares_part(
+        let has_between_annotations = super::staff_sources::shares_lane(
             &flat_staves[staff_index - 1],
             &flat_staves[staff_index],
         ) && (has_between_annotation(

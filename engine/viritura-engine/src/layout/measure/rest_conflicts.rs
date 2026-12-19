@@ -79,32 +79,33 @@ pub(super) fn resolve_voice_rest_conflicts(
         }
     }
 
-    // Second pass: hide trailing rests in non-primary voices.
-    // After the last note in voice 1+, all remaining rests are suppressed
-    // since voice 0 already defines the measure's rhythmic structure.
+    // Independent players sharing a staff need the rests that end their lines.
+    // In ordinary multi-voice notation, the primary voice already shows the
+    // measure's rhythmic structure, so trailing secondary rests are redundant.
+    let mut source_parts = measure
+        .voice_layouts
+        .iter()
+        .filter_map(|voice| voice.part_index_override);
+    let independent_sources = source_parts
+        .next()
+        .is_some_and(|first| source_parts.any(|part| part != first));
     for vl in all.iter_mut().skip(1) {
         let last_note_beat = vl
             .iter()
             .filter(|el| !el.event.is_rest())
             .map(|el| el.beat_position)
-            .fold(f64::NEG_INFINITY, f64::max);
-        if last_note_beat == f64::NEG_INFINITY {
-            // Voice has no notes at all — hide all rests (full-measure rest
-            // in a secondary voice is redundant)
-            for el in vl.iter_mut() {
-                if el.event.is_rest() && super::super::enclosures::rest_symbol(&el.event).is_none()
-                {
-                    el.shared_rest = true;
-                }
-            }
-        } else {
-            for el in vl.iter_mut() {
-                if el.event.is_rest()
-                    && el.beat_position > last_note_beat + 0.001
-                    && super::super::enclosures::rest_symbol(&el.event).is_none()
-                {
-                    el.shared_rest = true;
-                }
+            .reduce(f64::max);
+        if independent_sources
+            && (last_note_beat.is_some() || measure.resolved.part.uses_stemmed_solo())
+        {
+            continue;
+        }
+        for el in vl.iter_mut() {
+            if el.event.is_rest()
+                && last_note_beat.is_none_or(|last| el.beat_position > last + 0.001)
+                && super::super::enclosures::rest_symbol(&el.event).is_none()
+            {
+                el.shared_rest = true;
             }
         }
     }

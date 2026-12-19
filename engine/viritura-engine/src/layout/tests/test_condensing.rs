@@ -2318,3 +2318,654 @@ fn condensing_label_overrides_reject_repeated_slots() {
     let error = parse_mnx(&document.to_string()).unwrap_err().to_string();
     assert!(error.contains("appears more than once"), "{error}");
 }
+
+// ────── Trevi low-brass regressions ──────
+
+#[test]
+fn trevi_octave_triplet_preserves_both_players_on_one_beam() {
+    let score = parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/notation/trevi-low-brass.mnx"
+    ))
+    .unwrap();
+    let dl = layout_with_mnx_scores(&score, &LayoutConfig::default(), 1);
+    for event in 4..=6 {
+        for part in 2..=3 {
+            assert!(
+                dl.element_shapes.iter().any(|shape| {
+                    shape.kind == ElementKind::Notehead
+                        && shape.element_id == format!("p{part}/m18/s0/e{event}/n0")
+                }),
+                "source {part} must keep its notehead in triplet event {event}"
+            );
+        }
+    }
+    assert!(dl.selection_groups.iter().any(|group| {
+        group.element_id.starts_with("p2/m18/beam")
+            && (4..=6).all(|event| {
+                (2..=3).all(|part| {
+                    group
+                        .member_ids
+                        .contains(&format!("p{part}/m18/s0/e{event}"))
+                })
+            })
+    }));
+    let triplets: std::collections::HashSet<_> = dl
+        .element_shapes
+        .iter()
+        .filter(|shape| {
+            shape.kind == ElementKind::Tuplet && shape.element_id.starts_with("p2/m18/")
+        })
+        .map(|shape| &shape.element_id)
+        .collect();
+    assert_eq!(triplets.len(), 1, "the shared triplet is marked once");
+    assert!(
+        !dl.element_shapes.iter().any(|shape| {
+            shape.kind == ElementKind::Notehead
+                && (0..=3).any(|event| shape.element_id == format!("p3/m18/s0/e{event}/n0"))
+        }),
+        "the opening unison still has only one notehead per event"
+    );
+}
+
+#[test]
+fn trevi_bass_trombone_and_tuba_share_the_marcato_octaves() {
+    let score = parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/notation/trevi-low-brass.mnx"
+    ))
+    .unwrap();
+    let dl = layout_with_mnx_scores(&score, &LayoutConfig::default(), 1);
+    for measure in [30, 34] {
+        let beams: Vec<_> = dl
+            .selection_groups
+            .iter()
+            .filter(|group| group.element_id.starts_with(&format!("p2/m{measure}/beam")))
+            .collect();
+        assert_eq!(beams.len(), 1, "the repeated octave figure shares one beam");
+        for part in 2..=3 {
+            assert!(beams[0]
+                .member_ids
+                .contains(&format!("p{part}/m{measure}/s0/e1")));
+            assert!(dl.element_shapes.iter().any(|shape| {
+                shape.kind == ElementKind::Notehead
+                    && shape.element_id == format!("p{part}/m{measure}/s0/e0/n0")
+            }));
+        }
+    }
+}
+
+#[test]
+fn trevi_bass_trombone_joins_tuba_on_one_beam_on_beat_three() {
+    let score = parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/notation/trevi-low-brass.mnx"
+    ))
+    .unwrap();
+    let dl = layout_with_mnx_scores(&score, &LayoutConfig::default(), 1);
+    let beams: Vec<_> = dl
+        .selection_groups
+        .iter()
+        .filter(|group| group.element_id.starts_with("p2/m36/beam"))
+        .collect();
+    assert_eq!(beams.len(), 1, "beat 3 uses one beam for both players");
+    for part in 2..=3 {
+        for event in 2..=3 {
+            assert!(beams[0]
+                .member_ids
+                .contains(&format!("p{part}/m36/s0/e{event}")));
+            assert!(dl.element_shapes.iter().any(|shape| {
+                shape.kind == ElementKind::Notehead
+                    && shape.element_id == format!("p{part}/m36/s0/e{event}/n0")
+            }));
+        }
+    }
+    for event in 0..=1 {
+        assert!(dl.element_shapes.iter().any(|shape| {
+            shape.kind == ElementKind::Rest
+                && shape.element_id == format!("p2/m36/s0/__auto_m36_v0_e{event}")
+        }));
+        assert!(dl.element_shapes.iter().any(|shape| {
+            shape.kind == ElementKind::Notehead
+                && shape.element_id == format!("p3/m36/s0/__auto_m36_v0_e{event}/n0")
+        }));
+    }
+}
+
+#[test]
+fn trevi_condensed_tuba_keeps_its_quarter_rest_in_the_third_displayed_bar() {
+    let score = parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/notation/trevi-low-brass.mnx"
+    ))
+    .unwrap();
+    let dl = layout_with_mnx_scores(&score, &LayoutConfig::default(), 1);
+    let tuba_rest = dl
+        .commands
+        .iter()
+        .zip(&dl.element_ids)
+        .find_map(|(command, id)| match command {
+            RenderCommand::DrawGlyph { codepoint, .. }
+                if *codepoint == smufl::REST_QUARTER
+                    && id.as_deref() == Some("p3/m2/s0/__auto_m2_v0_e3") =>
+            {
+                command.bbox()
+            }
+            _ => None,
+        })
+        .expect("Tuba's beat-3 quarter rest must be drawn on the condensed staff");
+    let bass_trombone_note = dl
+        .element_shapes
+        .iter()
+        .find(|shape| {
+            shape.kind == ElementKind::Notehead && shape.element_id == "p2/m2/s0/__auto_m2_v0_e3/n0"
+        })
+        .and_then(|shape| shape.bbox(&dl.commands))
+        .expect("Bass Trombone's beat-3 quarter note must be drawn");
+    assert!(tuba_rest.y > bass_trombone_note.y + bass_trombone_note.height);
+}
+
+#[test]
+fn trevi_trombones_keep_the_unison_until_beat_three_before_rehearsal_13() {
+    let score = parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/notation/trevi-low-brass.mnx"
+    ))
+    .unwrap();
+    let dl = layout_with_mnx_scores(&score, &LayoutConfig::default(), 1);
+    let noteheads = |part, first, last| {
+        dl.element_shapes
+            .iter()
+            .filter(|shape| {
+                shape.kind == ElementKind::Notehead
+                    && (first..=last).any(|event| {
+                        shape
+                            .element_id
+                            .starts_with(&format!("p{part}/m26/s0/__auto_m26_v0_e{event}/"))
+                    })
+            })
+            .count()
+    };
+    assert_eq!(noteheads(0, 0, 4), 5, "one voice through the triplet");
+    assert_eq!(noteheads(1, 0, 4), 0, "no doubled opening");
+    assert!(noteheads(0, 5, 5) > 0, "Trombone 1 has its beat-3 eighth");
+    assert_eq!(noteheads(1, 6, 7), 2, "Trombone 2 keeps its sixteenths");
+    assert!(
+        dl.selection_groups.iter().any(|group| {
+            group.element_id.starts_with("p0/m26/beam")
+                && group
+                    .member_ids
+                    .iter()
+                    .any(|id| id == "p1/m26/s0/__auto_m26_v0_e5")
+                && group.member_ids.iter().all(|id| id.starts_with("p1/"))
+        }),
+        "Trombone 2 starts its own beam on beat 3"
+    );
+    assert_eq!(
+        dl.element_shapes
+            .iter()
+            .filter(|shape| {
+                shape.kind == ElementKind::Tuplet
+                    && shape.element_id.contains("/m26/s0/tuplet")
+                    && (shape.element_id.starts_with("p0/") || shape.element_id.starts_with("p1/"))
+            })
+            .map(|shape| &shape.element_id)
+            .collect::<std::collections::HashSet<_>>()
+            .len(),
+        1,
+        "only one triplet marking"
+    );
+    assert!(
+        dl.element_shapes.iter().any(|shape| {
+            shape.kind == ElementKind::Tie && shape.element_id.ends_with("/trombone-1-31-1")
+        }),
+        "the common opening retains its incoming tie"
+    );
+}
+
+#[test]
+fn trevi_bass_trombone_and_tuba_share_beat_one_before_rehearsal_13() {
+    let score = parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/notation/trevi-low-brass.mnx"
+    ))
+    .unwrap();
+    let dl = layout_with_mnx_scores(&score, &LayoutConfig::default(), 1);
+    let on_beat_one = |part, group: &crate::render::SelectionGroup| {
+        group.member_ids.iter().any(|id| {
+            id == &format!("p{part}/m26/s0/__auto_m26_v0_e0")
+                || id == &format!("p{part}/m26/s0/__auto_m26_v0_e1")
+        })
+    };
+    let beams: Vec<_> = dl
+        .selection_groups
+        .iter()
+        .filter(|group| {
+            group.element_id.starts_with("p2/m26/beam")
+                && (on_beat_one(2, group) || on_beat_one(3, group))
+        })
+        .collect();
+    assert_eq!(beams.len(), 1, "both players use the same opening beam");
+    assert!(
+        dl.element_shapes.iter().any(|shape| {
+            shape.kind == ElementKind::Notehead
+                && shape.element_id == "p3/m26/s0/__auto_m26_v0_e4/n0"
+        }),
+        "the Tuba's diverging triplet still addresses its original note"
+    );
+    for (part, target) in [(0, "trombone-1-31-1"), (2, "trombone-3-31-1")] {
+        assert!(
+            dl.element_shapes.iter().any(|shape| {
+                shape.kind == ElementKind::Tie && shape.element_id.ends_with(target)
+            }),
+            "the shared opening retains its incoming tie"
+        );
+        assert!(
+            !dl.element_shapes.iter().any(|shape| {
+                shape.kind == ElementKind::Accidental
+                    && shape
+                        .element_id
+                        .starts_with(&format!("p{part}/m26/s0/__auto_m26_v0_e0/"))
+            }),
+            "the tied F does not repeat the natural sign"
+        );
+    }
+}
+
+/// The editor assigns an ID to every event and note when it opens a file.
+#[test]
+fn trevi_condensing_ignores_editor_assigned_ids() {
+    fn assign_ids(value: &mut serde_json::Value, next: &mut usize) {
+        match value {
+            serde_json::Value::Object(map) => {
+                let kind = map.get("type").and_then(|kind| kind.as_str());
+                if (kind == Some("event") || map.contains_key("pitch")) && !map.contains_key("id") {
+                    *next += 1;
+                    map.insert("id".into(), format!("editor-{next}").into());
+                }
+                map.values_mut().for_each(|child| assign_ids(child, next));
+            }
+            serde_json::Value::Array(items) => {
+                items.iter_mut().for_each(|child| assign_ids(child, next))
+            }
+            _ => {}
+        }
+    }
+    let mut document: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../mnx/fixtures/notation/trevi-low-brass.mnx"
+    ))
+    .unwrap();
+    assign_ids(&mut document["parts"], &mut 0);
+    let score = parse_mnx(&document.to_string()).unwrap();
+    let dl = layout_with_mnx_scores(&score, &LayoutConfig::default(), 1);
+    let shapes = |kind: ElementKind, measure: usize, parts: &[usize]| {
+        dl.element_shapes
+            .iter()
+            .filter(|shape| {
+                shape.kind == kind
+                    && parts.iter().any(|part| {
+                        shape
+                            .element_id
+                            .starts_with(&format!("p{part}/m{measure}/"))
+                    })
+            })
+            .map(|shape| shape.element_id.clone())
+            .collect::<std::collections::HashSet<_>>()
+    };
+    let beams = |prefix: &str| {
+        dl.selection_groups
+            .iter()
+            .filter(|group| group.element_id.starts_with(prefix))
+            .count()
+    };
+    // Before rehearsal 13: one shared voice until beat 3.
+    assert_eq!(shapes(ElementKind::Tuplet, 26, &[0, 1]).len(), 1);
+    assert_eq!(shapes(ElementKind::Articulation, 26, &[1]).len(), 1);
+    // The Bass Trombone's late entry joins the Tuba's beam.
+    assert_eq!(beams("p2/m36/beam"), 1);
+}
+
+fn condensed_pair_document(
+    first: &[serde_json::Value],
+    second: &[serde_json::Value],
+    explicit_sources: bool,
+) -> crate::model::Score {
+    use serde_json::json;
+    let measures = |all: &[serde_json::Value]| all.to_vec();
+    let globals: Vec<_> = (0..first.len())
+        .map(|index| {
+            if index == 0 {
+                json!({"id":"m0","time":{"count":3,"unit":4}})
+            } else {
+                json!({"id":format!("m{index}")})
+            }
+        })
+        .collect();
+    let mut staves = vec![json!({"type":"staff","sources":[{"part":"a"},{"part":"b"}]})];
+    if explicit_sources {
+        staves.push(json!({"type":"staff","sources":[{"part":"a"}]}));
+        staves.push(json!({"type":"staff","sources":[{"part":"b"}]}));
+    }
+    let document = json!({
+        "mnx":{"version":1},
+        "global":{"measures":globals},
+        "parts":[
+            {"id":"a","measures":measures(first)},
+            {"id":"b","measures":measures(second)}
+        ],
+        "layouts":[{"id":"condensed","content":staves}],
+        "scores":[{"name":"Condensed","layout":"condensed",
+            "pages":[{"systems":[{"measure":"m0","layout":"condensed"}]}]}]
+    });
+    parse_mnx(&document.to_string()).unwrap()
+}
+
+fn note_event(step: &str, octave: i32, alter: i32, base: &str, dots: u32) -> serde_json::Value {
+    serde_json::json!({
+        "type":"event",
+        "duration":{"base":base,"dots":dots},
+        "notes":[{"pitch":{"step":step,"octave":octave,"alter":alter}}]
+    })
+}
+
+fn dynamic_glyphs(dl: &DisplayList) -> Vec<(f64, f64)> {
+    dl.commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawGlyph {
+                x, y, codepoint, ..
+            } if (0xE520..0xE540).contains(codepoint) => Some((*x, *y)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn rest_event(base: &str) -> serde_json::Value {
+    serde_json::json!({"type":"event","duration":{"base":base},"rest":{}})
+}
+
+/// Bar 34 of the Trevi excerpt: an auto-beamed dotted rhythm over a tuba
+/// eighth and rest. Both sources use unnamed events, so their generated IDs
+/// must stay distinct, and the lower voice's rest must stay clear of the
+/// upper voice's beamed group.
+#[test]
+fn condensed_lower_voice_rest_clears_upper_beamed_group() {
+    use serde_json::json;
+    let upper = json!({"clefs":[{"clef":{"sign":"F","staffPosition":2}}],"sequences":[{"content":[
+        note_event("F", 2, 1, "eighth", 1),
+        note_event("G", 2, 1, "16th", 0),
+        note_event("F", 2, 1, "quarter", 0),
+        note_event("C", 3, 1, "quarter", 0)
+    ]}]});
+    let lower = json!({"clefs":[{"clef":{"sign":"F","staffPosition":2}}],"sequences":[{"content":[
+        note_event("F", 1, 1, "eighth", 0),
+        rest_event("eighth"),
+        note_event("F", 1, 1, "quarter", 0),
+        note_event("C", 2, 1, "quarter", 0)
+    ]}]});
+    let score = condensed_pair_document(&[upper], &[lower], false);
+    let config = default_config();
+    let dl = layout_with_mnx_scores(&score, &config, 0);
+    let rest = dl
+        .commands
+        .iter()
+        .find(|command| {
+            matches!(command, RenderCommand::DrawGlyph { codepoint, .. }
+                if *codepoint == smufl::REST_8TH)
+        })
+        .and_then(RenderCommand::bbox)
+        .expect("the tuba rest is visible");
+    let stem_w = config.stem_width * config.sp;
+    let crossing_stems: Vec<_> = dl
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawLine {
+                x1,
+                x2,
+                y1,
+                y2,
+                width,
+                ..
+            } if (x1 - x2).abs() < 0.01
+                && (y1 - y2).abs() > 1.0
+                && (*width - stem_w).abs() < 0.5 =>
+            {
+                Some((*x1, y1.min(*y2), y1.max(*y2)))
+            }
+            _ => None,
+        })
+        .filter(|&(_, top, bottom)| top < rest.y + rest.height && bottom > rest.y)
+        .collect();
+    let left = crossing_stems.iter().any(|&(x, _, _)| x < rest.x);
+    let right = crossing_stems
+        .iter()
+        .any(|&(x, _, _)| x > rest.x + rest.width && x < rest.x + 5.0 * config.sp);
+    assert!(
+        !(left && right),
+        "rest {rest:?} sits between beamed stems {crossing_stems:?}"
+    );
+}
+
+#[test]
+fn condensed_divisi_merges_identical_source_dynamics() {
+    use serde_json::json;
+    let measure = |notes: Vec<serde_json::Value>| {
+        json!({
+            "dynamics":[{"type":"immediate","value":"fff","position":{"fraction":[0,1]}}],
+            "sequences":[{"content":notes}]
+        })
+    };
+    let score = condensed_pair_document(
+        &[measure(vec![note_event("C", 4, 0, "half", 1)])],
+        &[measure(vec![
+            note_event("A", 3, 0, "quarter", 0),
+            note_event("G", 3, 0, "half", 0),
+        ])],
+        false,
+    );
+    let dl = layout_with_mnx_scores(&score, &default_config(), 0);
+    let glyphs = dynamic_glyphs(&dl);
+    let first_x = glyphs.first().expect("fff is drawn").0;
+    assert_eq!(
+        glyphs
+            .iter()
+            .filter(|(x, _)| (x - first_x).abs() < 0.01)
+            .count(),
+        1,
+        "one fff for both players: {glyphs:?}"
+    );
+}
+
+#[test]
+fn condensed_and_source_staff_dynamics_keep_their_own_lanes() {
+    use serde_json::json;
+    let measure = |step: &str| {
+        json!({
+            "dynamics":[{"type":"immediate","value":"fff","position":{"fraction":[0,1]}}],
+            "sequences":[{"content":[note_event(step, 4, 0, "half", 1)]}]
+        })
+    };
+    let score = condensed_pair_document(&[measure("C")], &[measure("A")], true);
+    let dl = layout_with_mnx_scores(&score, &default_config(), 0);
+    let glyphs = dynamic_glyphs(&dl);
+    for (index, (x, y)) in glyphs.iter().enumerate() {
+        for (other_x, other_y) in &glyphs[index + 1..] {
+            assert!(
+                (x - other_x).abs() > 0.01 || (y - other_y).abs() > 1.0,
+                "two dynamics are stacked at ({x}, {y}): {glyphs:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn explicit_system_unison_continuing_over_barline_keeps_one_a2() {
+    use serde_json::json;
+    let first = vec![
+        json!({"sequences":[{"content":[
+            note_event("C", 4, 0, "quarter", 0),
+            note_event("D", 4, 0, "half", 0)
+        ]}]}),
+        json!({"sequences":[{"content":[note_event("D", 4, 0, "half", 1)]}]}),
+    ];
+    let second = vec![
+        json!({"sequences":[{"content":[
+            note_event("A", 3, 0, "quarter", 0),
+            note_event("D", 4, 0, "half", 0)
+        ]}]}),
+        json!({"sequences":[{"content":[note_event("D", 4, 0, "half", 1)]}]}),
+    ];
+    let score = condensed_pair_document(&first, &second, true);
+    let labels = find_text_labels(&layout_with_mnx_scores(&score, &default_config(), 0));
+    assert_eq!(
+        labels
+            .iter()
+            .filter(|label| label.as_str() == "a 2")
+            .count(),
+        1,
+        "{labels:?}"
+    );
+}
+
+#[test]
+fn trevi_mid_bar_unison_labels_align_with_their_notes_in_three_four() {
+    let score = parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/notation/trevi-low-brass.mnx"
+    ))
+    .unwrap();
+    let dl = layout_with_mnx_scores(&score, &LayoutConfig::default(), 1);
+    for (label, note) in [
+        ("p0/m8/expr-condlabel-unison", "p0/m8/s0/e1/n0"),
+        ("p0/m19/expr-condlabel-unison", "p0/m19/s0/e1/n0"),
+        ("p2/m24/expr-condlabel-unison", "p2/m24/s0/e3/n0"),
+    ] {
+        let label_x = dl
+            .commands
+            .iter()
+            .zip(&dl.element_ids)
+            .find_map(|(command, id)| match command {
+                RenderCommand::DrawText { x, .. } if id.as_deref() == Some(label) => Some(*x),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{label} must be drawn"));
+        let note_x = dl
+            .element_shapes
+            .iter()
+            .find(|shape| shape.kind == ElementKind::Notehead && shape.element_id == note)
+            .and_then(|shape| shape.bbox(&dl.commands))
+            .unwrap_or_else(|| panic!("{note} must be drawn"))
+            .x;
+        assert!(
+            (label_x - note_x).abs() < 1.0,
+            "{label} at {label_x} must start at its note {note_x}"
+        );
+    }
+}
+
+#[test]
+fn trevi_second_trombone_solo_and_rejoin_are_written_as_one_voice() {
+    let mut score = parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/notation/trevi-low-brass.mnx"
+    ))
+    .unwrap();
+    for measure in [2, 3, 16] {
+        score.parts[0].measures[measure].condensing_override = None;
+    }
+    let dl = layout_with_mnx_scores(&score, &LayoutConfig::default(), 1);
+    let labels: Vec<_> = dl
+        .commands
+        .iter()
+        .zip(&dl.element_ids)
+        .filter_map(|(command, id)| match (command, id) {
+            (RenderCommand::DrawText { text, .. }, Some(id))
+                if id.contains("/expr-condlabel-")
+                    && (id.contains("/m2/") || id.contains("/m3/")) =>
+            {
+                Some((id.clone(), text.clone()))
+            }
+
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        labels,
+        [
+            ("p0/m2/expr-condlabel-unison".to_string(), "a 2".to_string()),
+            ("p1/m2/expr-condlabel-entry".to_string(), "2.".to_string()),
+            ("p0/m3/expr-condlabel-unison".to_string(), "a 2".to_string()),
+        ]
+    );
+    assert!(
+        !dl.element_shapes.iter().any(|shape| {
+            matches!(shape.kind, ElementKind::Notehead | ElementKind::Rest)
+                && (shape.element_id.starts_with("p0/m2/")
+                    || shape.element_id.starts_with("p0/m3/"))
+        }),
+        "the first trombone's rests and doubled notes are implied by the labels"
+    );
+}
+
+#[test]
+fn trevi_stemmed_solo_keeps_shared_stems_and_unison_labels() {
+    let score = parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/notation/trevi-low-brass.mnx"
+    ))
+    .unwrap();
+    let dl = layout_with_mnx_scores(&score, &LayoutConfig::default(), 1);
+    for (measure, note_count, solos, unison_labels, upper_rests) in [
+        (2, 4, &[3][..], 1, 1),
+        (3, 2, &[0][..], 1, 2),
+        (16, 2, &[0, 1][..], 0, 1),
+    ] {
+        let prefixes = [format!("p0/m{measure}/"), format!("p1/m{measure}/")];
+        let on_staff = |id: &str| prefixes.iter().any(|prefix| id.starts_with(prefix));
+        let rests = dl
+            .element_shapes
+            .iter()
+            .filter(|shape| {
+                shape.kind == ElementKind::Rest && shape.element_id.starts_with(&prefixes[0])
+            })
+            .count();
+        assert_eq!(rests, upper_rests, "Trombone 1 rests in measure {measure}");
+        let noteheads: Vec<_> = dl
+            .element_shapes
+            .iter()
+            .filter(|shape| shape.kind == ElementKind::Notehead && on_staff(&shape.element_id))
+            .filter_map(|shape| shape.bbox(&dl.commands))
+            .collect();
+        assert_eq!(
+            noteheads.len(),
+            note_count,
+            "noteheads in measure {measure}"
+        );
+
+        let labels: Vec<_> = dl
+            .commands
+            .iter()
+            .zip(&dl.element_ids)
+            .filter_map(|(command, id)| match (command, id) {
+                (RenderCommand::DrawText { text, .. }, Some(id))
+                    if on_staff(id) && id.contains("/expr-condlabel-") =>
+                {
+                    Some(text.as_str())
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            labels,
+            vec!["a 2"; unison_labels],
+            "labels in measure {measure}"
+        );
+
+        for &index in solos {
+            let note = &noteheads[index];
+            assert!(
+                dl.element_shapes.iter().any(|shape| {
+                    shape.kind == ElementKind::Stem
+                        && shape.bbox(&dl.commands).is_some_and(|stem| {
+                            (stem.x - note.x).abs() < note.width * 0.3
+                                && (stem.y - note.y).abs() < note.height
+                                && stem.height > note.height * 2.0
+                        })
+                }),
+                "note {index} in measure {measure} must have a down-stem"
+            );
+        }
+    }
+}

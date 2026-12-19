@@ -1067,8 +1067,8 @@
         },
         "condensingOverride": {
           "type": "string",
-          "enum": ["unison", "solo1", "solo2", "amalgamate", "divisi"],
-          "description": "User-specified condensing mode override for this measure."
+          "enum": ["unison", "solo1", "solo2", "amalgamate", "divisi", "stemmedSolo"],
+          "description": "User-specified condensing override for this measure. stemmedSolo keeps automatic condensing and indicates solo players with stem direction instead of player numbers."
         },
         "groupingDisplayOverrides": {
           "type": "array",

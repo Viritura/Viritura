@@ -459,6 +459,18 @@ describe("MNX round-trip (parse → serialize → parse)", () => {
     expect(serializeMnx(parsed).parts[0]!.measures[0]!._x).toEqual({ viritura: { condensingLabels } });
   });
 
+  it("preserves the stemmed solo condensing override", () => {
+    const viritura = { condensingOverride: "stemmedSolo" };
+    const source = {
+      mnx: { version: 1 },
+      global: { measures: [{ time: { count: 3, unit: 4 } }] },
+      parts: [{ measures: [{ sequences: [{ content: [] }], _x: { viritura } }] }],
+    };
+
+    expect(validateRawScore(source).ok).toBe(true);
+    expect(serializeMnx(parseMnx(source)).parts[0]!.measures[0]!._x).toEqual({ viritura });
+  });
+
   it("preserves all editable ottava properties", () => {
     const source = {
       mnx: { version: 1 },

@@ -118,6 +118,22 @@ pub(super) fn build_virtual_part_measure(
 ) -> (PartMeasure, Option<MergeMode>) {
     let (mut part, mode) =
         build_virtual_measure(flat_staff, measure_index, score, force_divisi, None);
+    if !force_divisi
+        && matches!(mode, Some(MergeMode::Divisi))
+        && !super::solo_handoff::merge_solo_handoff(&mut part, flat_staff, score, measure_index)
+    {
+        super::unison_opening::preserve_unison_opening(&mut part, flat_staff, score, measure_index);
+        super::amalgamated_entry::merge_aligned_entry(&mut part, flat_staff, score, measure_index);
+    }
+    if let Some(MergeMode::Solo(player)) = mode {
+        super::solo_handoff::restore_solo_rests(
+            &mut part,
+            flat_staff,
+            score,
+            measure_index,
+            player,
+        );
+    }
     super::source_engraving::restore_solo_clef(
         &mut part,
         flat_staff,
@@ -367,7 +383,8 @@ pub(super) fn build_virtual_measure(
                 Some(n) => dir_staff.unwrap_or(1) == n,
             };
             if let Some(ref d) = pm.dynamics {
-                dynamics.get_or_insert_with(Vec::new).extend(
+                super::super::condensing::append_source_dynamics(
+                    dynamics.get_or_insert_with(Vec::new),
                     d.iter()
                         .filter(|group| match source.staff_number {
                             None => true,
@@ -395,7 +412,8 @@ pub(super) fn build_virtual_measure(
                                     staff,
                                 );
                             group
-                        }),
+                        })
+                        .collect(),
                 );
             }
             if let Some(ref e) = pm.expressions {
@@ -571,7 +589,6 @@ pub(super) fn append_partial_unison_label(
     flat_staff: &FlatStaff,
     score: &Score,
     measure_index: usize,
-    active_time: &TimeSignature,
 ) -> bool {
     let source_count = flat_staff.sources.len() as u32;
     if source_count < 2 {
@@ -585,6 +602,29 @@ pub(super) fn append_partial_unison_label(
     if cur_pms.len() < 2 {
         return false;
     }
+    if matches!(mode, Some(MergeMode::Divisi))
+        && (virtual_pm.sequences.len() == 1 || virtual_pm.uses_stemmed_solo())
+    {
+        if let Some((labels, ends_in_unison)) =
+            super::solo_handoff::handoff_labels(flat_staff, score, measure_index)
+        {
+            for (beat, text, owner, slot) in labels {
+                if let Some(expression) = super::source_engraving::apply_label_override(
+                    condensing_label_expression(text, unison_onset_position(beat)),
+                    score,
+                    owner,
+                    measure_index,
+                    slot,
+                ) {
+                    virtual_pm
+                        .expressions
+                        .get_or_insert_with(Vec::new)
+                        .push(expression);
+                }
+            }
+            return ends_in_unison;
+        }
+    }
     let onset_beat = match mode {
         Some(MergeMode::Amalgamate) => find_unison_onset_beat(&cur_pms),
         Some(MergeMode::Divisi) => find_partial_unison_onset_beat(&cur_pms),
@@ -597,7 +637,7 @@ pub(super) fn append_partial_unison_label(
     if let Some(expression) = super::source_engraving::apply_label_override(
         condensing_label_expression(
             format!("a {source_count}"),
-            unison_onset_position(onset_beat, active_time),
+            unison_onset_position(onset_beat),
         ),
         score,
         flat_staff.sources[0].part_index,

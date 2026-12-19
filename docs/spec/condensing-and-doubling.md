@@ -379,7 +379,12 @@ Merge analysis evaluates the **full musical content**, not just pitch and rhythm
 1. **All identical** (same notes, same markings) → **a2** — render once, shared markings.
 2. **Same rhythm + compatible markings** → **Amalgamate** — combined chord, shared markings.
 3. **Same rhythm + conflicting markings** → **Divisi** — pitches could amalgamate, but markings force separation.
-4. **Different rhythms** → **Divisi** regardless of markings.
+4. **Different rhythms** → **Divisi**. When two players are already in unison and
+   start the next bar together, a matching opening (including a complete
+   triplet) can stay on one stem until their rhythms split at a beat boundary
+   that does not break a beam. Conversely, when one player begins with rests
+   and then joins the other in the same rhythm at a new beam group, retain the
+   opening rests and amalgamate the compatible notes where the players join.
 
 ### Key principle
 
@@ -390,6 +395,8 @@ System-level markings (tempo, rehearsal marks, time/key signatures) are not part
 ### Amalgamation with shared markings
 
 When sources amalgamate (same rhythm, different pitches, same markings), the marking renders **once** on the combined chord — not duplicated.
+Matching tuplets retain one tuplet group, with both players' pitches on each
+shared stem.
 
 - Fl 1: C5 staccato, _ff_
 - Fl 2: E5 staccato, _ff_
@@ -421,6 +428,7 @@ unison entry remain attached to the point where the players join.
 In divisi mode, only entirely resting sequences are suppressed. Notes inside
 tuplets (including nested tuplets) and multi-note tremolos count as active music;
 a sequence containing those notes plus ordinary rests must remain visible.
+This includes trailing rests when one player stops while the other continues.
 
 Visible rests use the same clearance rules as ordinary multi-voice staves:
 upper-voice rests move upward and lower-voice rests downward in staff-line
@@ -531,7 +539,10 @@ clef changes, and chord-symbol ownership follow the active sources.
 
 ### Beam-break-granularity merge analysis
 
-Merge mode is currently evaluated once per measure. Re-evaluate at automatic
+Merge mode is currently evaluated once per measure. An established two-player
+unison can keep its shared opening when the players split at a beat boundary,
+including at the start of a triplet that needs separate voices. Generalizing
+this to other passages would require re-evaluation at automatic
 beam-break boundaries so an identical opening beat group can render `a 2` before
 diverging into amalgamated or divisi voices later in the same measure. This
 requires segment-level merge analysis, mid-measure transition markers, and
@@ -551,7 +562,10 @@ Retain measure-level behavior for passages with no within-measure transition.
 
 Manual overrides currently live on
 `parts[].measures[]._x.viritura.condensingOverride`, even though the decision
-belongs to a multi-source layout staff rather than one source part. Replace it
+belongs to a multi-source layout staff rather than one source part. Use
+[`stemmedSolo`](viritura-extensions.md#condensingoverride) when stem direction
+should identify a solo player without forcing divisi or splitting a shared
+unison. Replace the whole-measure representation
 with `global.measures[]._x.viritura.condensingChanges[]`, where each entry has a
 rhythmic `position`, stable layout-staff reference, and mode.
 

@@ -1,185 +1,47 @@
-//! Unison condensing draws several sources as one voice: notes sounding at
-//! the same beat become a single chord on the first source's rhythm.
+//! Align simultaneous events on a condensed staff and engrave their notes as chords.
 
-use super::super::element_id;
+use super::super::{element_id, spacing::sequence_timeline};
 use crate::model::*;
 
-/// Merge events from multiple sequences into a single sequence by combining notes
-/// at the same rhythmic position into chords. Events are aligned by cumulative beat
-/// position. When multiple sources have events at the same beat, their notes are merged.
-/// Rests are dropped when a note event exists at the same position from another source.
+/// Keep the first sequence's written structure, including tuplets, and merge
+/// events from the other sequences at matching rhythmic positions.
 pub(super) fn merge_sequences_as_chords(
     sequences: &[Sequence],
     measure_index: usize,
 ) -> Vec<Sequence> {
-    if sequences.is_empty() {
+    let [template, others @ ..] = sequences else {
         return Vec::new();
-    }
-    if sequences.len() == 1 {
+    };
+    if others.is_empty() {
         return sequences.to_vec();
     }
 
-    // Use the first sequence as a structural template (preserving Grace, Space, Tuplet nodes).
-    // Merge notes from other sequences at each Event beat position.
-    // This ensures grace notes, tuplets, etc. survive the merge.
-
-    struct BeatEvent {
-        beat: f64,
-        event_index: usize,
-        event: Event,
-    }
-
-    let template = &sequences[0];
-    let any_full_measure = sequences.iter().find_map(|s| s.full_measure.clone());
-
-    // Extract beat-positioned events from non-template sequences for merging
-    let mut other_beat_events: Vec<Vec<BeatEvent>> = Vec::new();
-    for seq in &sequences[1..] {
-        let mut beat_cursor = 0.0;
-        let mut beat_events = Vec::new();
-        let mut event_index = 0;
-        for item in &seq.content {
-            match item {
-                SequenceContent::Event(ev) => {
-                    beat_events.push(BeatEvent {
-                        beat: beat_cursor,
-                        event_index,
-                        event: ev.clone(),
-                    });
-                    event_index += 1;
-                    beat_cursor += ev.duration.total_beats();
-                }
-                SequenceContent::Space(sp) => {
-                    beat_cursor += sp.total_beats();
-                }
-                SequenceContent::Tuplet(tuplet) => {
-                    let outer_beats =
-                        tuplet.outer.duration.total_beats() * tuplet.outer.multiple as f64;
-                    beat_cursor += outer_beats;
-                }
-                _ => {} // Grace doesn't advance beat
-            }
-        }
-        other_beat_events.push(beat_events);
-    }
-
-    // Walk the template, merging notes from other sources at each Event
-    let mut merged_content: Vec<SequenceContent> = Vec::new();
-    let mut beat_cursor = 0.0;
-    let mut template_event_index = 0;
-
-    for item in &template.content {
-        match item {
-            SequenceContent::Event(ev) => {
-                let beat_pos = beat_cursor;
-                beat_cursor += ev.duration.total_beats();
-                let event_suffix = element_id::event_suffix(ev.id.as_deref(), template_event_index);
-                template_event_index += 1;
-
-                let mut merged_notes: Vec<Note> = Vec::new();
-                let mut base_event = ev.clone();
-                let mut merged_slurs: Vec<Slur> = Vec::new();
-
-                // Collect notes from template event
-                if !ev.is_rest() {
-                    if let Some(notes) = &ev.notes {
-                        let src_part = template.source_part_index;
-                        for (ni, note) in notes.iter().enumerate() {
-                            let mut n = note.clone();
-                            n.source_part_index = src_part;
-                            n.source_event_id =
-                                src_part
-                                    .zip(template.source_seq_index)
-                                    .map(|(part, sequence)| {
-                                        element_id::event(
-                                            part,
-                                            measure_index,
-                                            sequence,
-                                            &event_suffix,
-                                        )
-                                    });
-                            n.source_note_index = Some(ni);
-                            merged_notes.push(n);
-                        }
-                    }
-                }
-                if let Some(ref slurs) = ev.slurs {
-                    merged_slurs.extend(slurs.iter().cloned());
-                }
-
-                // Merge from other sources
-                for (src_idx, source_events) in other_beat_events.iter().enumerate() {
-                    let src_part = sequences[src_idx + 1].source_part_index;
-                    for be in source_events {
-                        if (be.beat - beat_pos).abs() < 1e-9 {
-                            if !be.event.is_rest() {
-                                if let Some(notes) = &be.event.notes {
-                                    for (ni, note) in notes.iter().enumerate() {
-                                        let mut n = note.clone();
-                                        n.source_part_index = src_part;
-                                        n.source_event_id = src_part
-                                            .zip(sequences[src_idx + 1].source_seq_index)
-                                            .map(|(part, sequence)| {
-                                                element_id::event(
-                                                    part,
-                                                    measure_index,
-                                                    sequence,
-                                                    &element_id::event_suffix(
-                                                        be.event.id.as_deref(),
-                                                        be.event_index,
-                                                    ),
-                                                )
-                                            });
-                                        n.source_note_index = Some(ni);
-                                        merged_notes.push(n);
-                                    }
-                                }
-                            }
-                            if let Some(ref slurs) = be.event.slurs {
-                                merged_slurs.extend(slurs.iter().cloned());
-                            }
-                            break;
-                        }
-                    }
-                }
-
-                if !merged_notes.is_empty() {
-                    // Deduplicate notes by pitch ΓÇö in unison mode, all sources play the same
-                    // pitches, so we only need one notehead per pitch.
-                    merged_notes.sort_by_key(|n| n.pitch.diatonic_position());
-                    merged_notes.dedup_by(|a, b| a.pitch == b.pitch);
-                    base_event.notes = Some(merged_notes);
-                    base_event.rest = None;
-                }
-                if !merged_slurs.is_empty() {
-                    base_event.slurs = Some(merged_slurs);
-                } else {
-                    base_event.slurs = None;
-                }
-                merged_content.push(SequenceContent::Event(base_event));
-            }
-            SequenceContent::Space(sp) => {
-                beat_cursor += sp.total_beats();
-                merged_content.push(item.clone());
-            }
-            SequenceContent::Tuplet(tuplet) => {
-                let outer_beats =
-                    tuplet.outer.duration.total_beats() * tuplet.outer.multiple as f64;
-                beat_cursor += outer_beats;
-                merged_content.push(item.clone());
-            }
-            // Grace, MultiNoteTremolo, Other ΓÇö pass through from template
-            _ => {
-                merged_content.push(item.clone());
-            }
-        }
-    }
+    let timelines: Vec<_> = sequences
+        .iter()
+        .map(|sequence| sequence_timeline(sequence, 0, 1, 1.0).events)
+        .collect();
+    let mut content = template.content.clone();
+    let mut index = 0;
+    merge_content(&mut content, &mut index, &|index| {
+        let event = timelines[0][index];
+        let sources = std::iter::once((template, index, event.event)).chain(
+            others
+                .iter()
+                .zip(&timelines[1..])
+                .filter_map(|(source, timeline)| {
+                    let i = timeline.binary_search_by_key(&event.key, |e| e.key).ok()?;
+                    let other = timeline[i];
+                    Some((source, other.event_index, other.event))
+                }),
+        );
+        merge_chord_event(event.event, sources, measure_index)
+    });
 
     vec![Sequence {
-        content: merged_content,
-        full_measure: any_full_measure,
+        content,
+        full_measure: sequences.iter().find_map(|s| s.full_measure.clone()),
         staff: None,
-        voice: if sequences
+        voice: if others
             .iter()
             .all(|sequence| sequence.voice == template.voice)
         {
@@ -192,4 +54,70 @@ pub(super) fn merge_sequences_as_chords(
         source_part_index: None,
         source_seq_index: None,
     }]
+}
+
+fn merge_content(
+    content: &mut [SequenceContent],
+    index: &mut usize,
+    merge: &impl Fn(usize) -> Event,
+) {
+    for item in content {
+        match item {
+            SequenceContent::Event(event) => {
+                *event = merge(*index);
+                *index += 1;
+            }
+            SequenceContent::Tuplet(tuplet) => merge_content(&mut tuplet.content, index, merge),
+            // Alternating tremolos keep their template events.
+            SequenceContent::MultiNoteTremolo(tremolo) => *index += tremolo.content.len(),
+            _ => {}
+        }
+    }
+}
+
+pub(super) fn merge_chord_event<'a>(
+    template: &Event,
+    sources: impl IntoIterator<Item = (&'a Sequence, usize, &'a Event)>,
+    measure_index: usize,
+) -> Event {
+    let mut chord = template.clone();
+    let mut notes = Vec::new();
+    let mut slurs = Vec::new();
+    for (sequence, index, event) in sources {
+        let source_id = sequence
+            .source_part_index
+            .zip(sequence.source_seq_index)
+            .map(|(part, sequence)| {
+                element_id::event(
+                    part,
+                    measure_index,
+                    sequence,
+                    &element_id::event_suffix(event.id.as_deref(), index),
+                )
+            });
+        if !event.is_rest() {
+            notes.extend(
+                event
+                    .notes()
+                    .iter()
+                    .cloned()
+                    .enumerate()
+                    .map(|(index, mut note)| {
+                        note.source_part_index = sequence.source_part_index;
+                        note.source_event_id.clone_from(&source_id);
+                        note.source_note_index = Some(index);
+                        note
+                    }),
+            );
+        }
+        slurs.extend(event.slurs.iter().flatten().cloned());
+    }
+    if !notes.is_empty() {
+        notes.sort_by_key(|note| note.pitch.diatonic_position());
+        notes.dedup_by(|a, b| a.pitch == b.pitch);
+        chord.notes = Some(notes);
+        chord.rest = None;
+    }
+    chord.slurs = (!slurs.is_empty()).then_some(slurs);
+    chord
 }

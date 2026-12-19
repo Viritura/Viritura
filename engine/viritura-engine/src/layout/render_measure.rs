@@ -907,6 +907,7 @@ pub(crate) fn render_measure(
             staff_y_offsets,
             &grace_ink,
         );
+        clear_articulations_from_beams(dl, measure_event_cmd_start, config, sp);
         beams
     };
 

@@ -94,6 +94,7 @@ pub(super) fn note_ink(
                         })
                 })
                 .collect();
+            ink.extend(beamed_group_hulls(events, &beams, sp, config));
             let Some(first) = events.iter().find(|event| !event.event.is_rest()) else {
                 return ink;
             };
@@ -119,6 +120,38 @@ pub(super) fn note_ink(
             ink
         })
         .collect()
+}
+
+/// The region a beamed group occupies, from its noteheads to its beam.
+///
+/// Standard engraving practice places another voice's rest outside a beamed
+/// group, never between its stems, so the group acts as one solid obstacle.
+fn beamed_group_hulls<'a>(
+    events: &'a [EventLayout],
+    beams: &'a [crate::model::Beam],
+    sp: f64,
+    config: &'a LayoutConfig,
+) -> impl Iterator<Item = StaffInk> + 'a {
+    beams.iter().filter_map(move |beam| {
+        let members: Vec<_> = events
+            .iter()
+            .filter(|event| {
+                !event.event.is_rest()
+                    && event.id.as_ref().is_some_and(|id| beam.events.contains(id))
+            })
+            .collect();
+        if members.len() < 2 {
+            return None;
+        }
+        let bounds = members
+            .iter()
+            .flat_map(|event| laid_out_rhythmic_ink(event, true, sp, config))
+            .reduce(|left, right| left.union(&right))?;
+        Some(StaffInk {
+            staff: members[0].event.staff.unwrap_or(members[0].sequence_staff),
+            bounds,
+        })
+    })
 }
 
 pub(super) fn rest_ink(event: &EventLayout, position: i32, centered: bool, sp: f64) -> BoundingBox {
