@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-/** Bezel on each side of the simulated screen, matching `.responsive-notation-screen`. */
+/** Bezel on each side of the simulated screen, matching `.responsive-notation-device`. */
 const BEZEL_PX = 8;
 /** Leave room for the controls above the screen. */
 const VIEWPORT_HEIGHT_SHARE = 0.85;

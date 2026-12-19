@@ -1,8 +1,8 @@
 /** Run with `pnpm --filter @viritura/website generate:responsive-notation`. */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { readBeethovenHorn } from "./page-turn-explainer/beethovenHorn";
-import { engraveReader } from "./page-turn-explainer/engravePart";
+import { hornPartMnx, readBeethovenHorn } from "./page-turn-explainer/beethovenHorn";
+import { READER_MARGIN_RATIO, engraveReader } from "./page-turn-explainer/engravePart";
 
 const TABLETS = [
   {
@@ -35,6 +35,7 @@ const websiteRoot = resolve(import.meta.dirname, "..");
 const { mnx, scoreIndex, doc } = readBeethovenHorn(websiteRoot);
 const outputPath = resolve(websiteRoot, "public/responsive-notation");
 mkdirSync(outputPath, { recursive: true });
+writeFileSync(resolve(outputPath, "horn-part.mnx"), hornPartMnx(websiteRoot));
 
 const PX_PER_MM = 96 / 25.4;
 // The printed comparison is the public-domain Breitkopf & Härtel horn part
@@ -85,6 +86,7 @@ writeFileSync(
     {
       measureCount: doc.global.measures.length,
       staffMm: Math.round(staffMm * 10) / 10,
+      marginRatio: READER_MARGIN_RATIO,
       print: {
         source: PRINT.source,
         pageCount: PRINT.pages,

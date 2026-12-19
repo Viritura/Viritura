@@ -34,16 +34,67 @@ it("switches the same horn part to each tablet layout and wipes between print an
     const divider = container.querySelector<HTMLElement>('[role="slider"]')!;
     const press = (key: string) =>
       act(() => divider.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
+    const clipEdge = () => reflow().style.clipPath.match(/inset\(0(?:px)? 0(?:px)? 0(?:px)? (\d+)px\)/)?.[1];
     press("End");
-    expect(divider.style.left).toBe("100%");
-    expect(reflow().style.clipPath).toBe("inset(0 0 0 100%)");
     expect(divider.getAttribute("aria-valuetext")).toBe("100% printed page, 0% reflowed");
+    expect(`${clipEdge()}px`).toBe(divider.style.left);
     press("ArrowLeft");
     expect(divider.getAttribute("aria-valuenow")).toBe("95");
-    expect(reflow().style.clipPath).toBe("inset(0 0 0 95%)");
+    expect(`${clipEdge()}px`).toBe(divider.style.left);
   } finally {
     act(() => root.unmount());
     container.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("engraves the horn part live at a custom staff size", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const layoutCalls: { pageWidth: number; spatium?: number }[] = [];
+  vi.doMock("@viritura/score-engine", () => ({
+    loadEngine: () =>
+      Promise.resolve({
+        layout: (_mnx: string, options: { pageWidth: number; spatium?: number }) => {
+          layoutCalls.push(options);
+          return {};
+        },
+        measures: () => [0, 1, 2, 3, 4, 5, 6, 7].map((index) => ({ index, systemIndex: Math.floor(index / 2) })),
+        toSvg: () => Promise.resolve("<svg/>"),
+      }),
+  }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => Promise.resolve(new Response("{}"))),
+  );
+  URL.createObjectURL = vi.fn(() => "blob:reflow");
+  URL.revokeObjectURL = vi.fn();
+  vi.useFakeTimers();
+  const { ResponsiveNotation: Live } = await import("../responsiveNotation");
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  try {
+    act(() => root.render(<Live />));
+    const staff = container.querySelector<HTMLInputElement>("#responsive-notation-staff")!;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    act(() => {
+      setter.call(staff, "7");
+      staff.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+    await vi.waitFor(() =>
+      expect(container.querySelector(".responsive-notation-reflow")?.getAttribute("src")).toBe("blob:reflow"),
+    );
+    expect(layoutCalls[layoutCalls.length - 1]?.spatium).toBeCloseTo((7 / 4) * (96 / 25.4));
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      "Reflowed at 7.0 mm, the first three lines end at measures 2, 4, and 6.",
+    );
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.useRealTimers();
+    vi.doUnmock("@viritura/score-engine");
     vi.unstubAllGlobals();
   }
 });
