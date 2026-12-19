@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import type { DisplayList, Engine, MeasureGeometry } from "@viritura/score-engine";
 import {
   STAVES,
@@ -127,6 +127,8 @@ export function CondensingCanvas({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [availableWidth, setAvailableWidth] = useState(0);
+  const pan = useRef<{ pointerId: number; x: number; scrollLeft: number } | null>(null);
+  const [panning, setPanning] = useState(false);
 
   useEffect(() => {
     const scroller = scrollRef.current;
@@ -138,6 +140,43 @@ export function CondensingCanvas({
     observer.observe(scroller);
     return () => observer.disconnect();
   }, []);
+
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const shiftWheel = (event: WheelEvent) => {
+      if (!event.shiftKey || event.ctrlKey || event.metaKey || event.deltaX || !event.deltaY) return;
+      if (scroller.scrollWidth <= scroller.clientWidth) return;
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? scroller.clientWidth : 1;
+      scroller.scrollLeft += event.deltaY * unit;
+      event.preventDefault();
+    };
+    scroller.addEventListener("wheel", shiftWheel, { passive: false });
+    return () => scroller.removeEventListener("wheel", shiftWheel);
+  }, []);
+
+  function startPan(event: PointerEvent<HTMLDivElement>) {
+    const scroller = event.currentTarget;
+    const onCanvas = event.target === canvasRef.current;
+    const primaryPan = event.button === 0 && !event.ctrlKey && !event.metaKey && (event.shiftKey || onCanvas);
+    if (event.pointerType !== "mouse" || pan.current || (!primaryPan && event.button !== 1)) return;
+    event.preventDefault();
+    scroller.setPointerCapture(event.pointerId);
+    pan.current = { pointerId: event.pointerId, x: event.clientX, scrollLeft: scroller.scrollLeft };
+    setPanning(true);
+  }
+
+  function movePan(event: PointerEvent<HTMLDivElement>) {
+    const start = pan.current;
+    if (start?.pointerId !== event.pointerId) return;
+    event.currentTarget.scrollLeft = start.scrollLeft + start.x - event.clientX;
+  }
+
+  function endPan(event: PointerEvent<HTMLDivElement>) {
+    if (pan.current?.pointerId !== event.pointerId) return;
+    pan.current = null;
+    setPanning(false);
+  }
 
   const result = useMemo(() => {
     if (!availableWidth) return null;
@@ -168,7 +207,19 @@ export function CondensingCanvas({
 
   const layout = result?.ok ? result.layout : null;
   return (
-    <div className="score-demo-scroll" ref={scrollRef}>
+    <div
+      className="score-demo-scroll"
+      ref={scrollRef}
+      data-panning={panning}
+      onPointerDown={startPan}
+      onPointerMove={movePan}
+      onPointerUp={endPan}
+      onLostPointerCapture={endPan}
+      onPointerCancel={endPan}
+      onAuxClick={(event) => {
+        if (event.button === 1) event.preventDefault();
+      }}
+    >
       {layout && (
         <div
           className="score-demo-board"

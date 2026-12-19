@@ -164,6 +164,7 @@ export function InteractiveScoreDemo({ onSettled }: { readonly onSettled: () => 
         move in time and up and down arrows to change pitch. Press Enter or Space to select or write. Press Delete or
         Backspace to remove the selected note, or Escape to return to Select mode.
       </p>
+      <p className="score-demo-pan-hint">Pan with a middle-button drag, Shift-drag, or Shift-scroll.</p>
       <CondensingCanvas
         engine={engine}
         score={score}
