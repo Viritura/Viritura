@@ -400,17 +400,6 @@ export function FeatureHighlightsSection() {
             Follow the score with countoffs, tempo control, and bar-by-bar navigation while your recording software
             captures the take.
           </p>
-          <picture className="feature-highlight-preview">
-            <source srcSet="/click-session-preview.webp" type="image/webp" />
-            <img
-              src="/click-session-preview.png"
-              alt="Click session setup with rehearsal marks, tempo, and count-off controls."
-              width={1600}
-              height={900}
-              loading="lazy"
-              decoding="async"
-            />
-          </picture>
           <span className="feature-highlight-link">Explore click sessions →</span>
         </a>
       </div>

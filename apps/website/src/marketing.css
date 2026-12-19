@@ -1203,19 +1203,6 @@
   padding-top: var(--site-space-4);
 }
 
-.feature-highlight-preview {
-  background: #fff;
-  border: 1px solid var(--site-keyline);
-  display: block;
-  margin-top: var(--site-space-4);
-}
-
-.feature-highlight-preview img {
-  display: block;
-  height: auto;
-  width: 100%;
-}
-
 .marketing-home .collaboration-live {
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
 }
