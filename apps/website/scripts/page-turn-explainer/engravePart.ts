@@ -43,6 +43,7 @@ interface DebugSystem {
 }
 
 interface DisplayList {
+  height: number;
   pages: { systemIndices: number[]; yOffset: number }[];
   measure_bounds: MeasureBound[];
   layout_debug: {
@@ -137,22 +138,53 @@ function unionBox(box: Box | undefined, bound: MeasureBound): Box {
   };
 }
 
-export async function engravePart(mnx: string, scoreIndex: number, variant: LayoutVariant): Promise<EngravedPart> {
-  const wasm = await loadEngine();
-  const json = wasm.compute_mnx_score_layout(mnx, SPATIUM, PAGE_WIDTH, scoreIndex, pageSetup(variant));
-  const list = JSON.parse(json) as DisplayList;
+function exportPages(wasm: WasmEngine, json: string, width: number, height: number): { svg: string }[] {
   const fonts = resolve(engineDist, "fonts");
-  const exported = JSON.parse(
+  return JSON.parse(
     wasm.export_svg(
       json,
       readFileSync(resolve(fonts, "Bravura.otf")),
       readFileSync(resolve(fonts, "LibertinusSerif-Regular.otf")),
       MM_PER_PX,
       1,
-      PAGE_WIDTH * MM_PER_PX,
-      PAGE_HEIGHT * MM_PER_PX,
+      width * MM_PER_PX,
+      height * MM_PER_PX,
     ),
   ) as { svg: string }[];
+}
+
+export async function engraveReader(mnx: string, scoreIndex: number, width: number, height: number) {
+  const wasm = await loadEngine();
+  const spatium = 7;
+  const margin = (width * (15 / 210)) / spatium;
+  const setup = JSON.stringify({
+    continuous_vertical: true,
+    page_height: height / spatium,
+    page_margin_top: margin,
+    page_margin_right: margin,
+    page_margin_bottom: margin,
+    page_margin_left: margin,
+  });
+  const json = wasm.compute_mnx_score_layout(mnx, spatium, width, scoreIndex, setup);
+  const list = JSON.parse(json) as DisplayList;
+  const [page, ...rest] = exportPages(wasm, json, width, list.height);
+  if (!page || rest.length > 0) throw new Error("Expected one continuous reader page");
+
+  const startsBySystem = new Map<number, number>();
+  let lastMeasure = -1;
+  for (const { index, system_index: system } of list.measure_bounds) {
+    startsBySystem.set(system, Math.min(startsBySystem.get(system) ?? index, index));
+    lastMeasure = Math.max(lastMeasure, index);
+  }
+  const systemStarts = [...startsBySystem.values()].sort((a, b) => a - b);
+  return { svg: optimize(page.svg, { floatPrecision: 1, multipass: true }).data, systemStarts, lastMeasure };
+}
+
+export async function engravePart(mnx: string, scoreIndex: number, variant: LayoutVariant): Promise<EngravedPart> {
+  const wasm = await loadEngine();
+  const json = wasm.compute_mnx_score_layout(mnx, SPATIUM, PAGE_WIDTH, scoreIndex, pageSetup(variant));
+  const list = JSON.parse(json) as DisplayList;
+  const exported = exportPages(wasm, json, PAGE_WIDTH, PAGE_HEIGHT);
   const debug = list.layout_debug.pagination;
   const systems = new Map(debug.systems.map((system) => [system.systemIndex, system]));
   const pageOfSystem = new Map(

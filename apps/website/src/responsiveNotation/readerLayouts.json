@@ -1,0 +1,42 @@
+{
+  "measureCount": 502,
+  "layouts": [
+    {
+      "id": "ipad-mini",
+      "model": "Apple iPad mini",
+      "sizeLabel": "8.3-inch display",
+      "specs": "https://support.apple.com/en-us/121456",
+      "width": 501,
+      "height": 763,
+      "systemStarts": [
+        1, 18, 23, 34, 46, 53, 60, 67, 74, 87, 94, 100, 106, 112, 117, 123, 143, 150, 161, 166, 172, 191, 197, 205, 235,
+        242, 248, 268, 282, 292, 299, 307, 314, 321, 345, 351, 357, 363, 370, 376, 383, 389, 396, 406, 416, 422, 429,
+        436, 449, 456, 463, 469, 476, 482, 494, 500
+      ]
+    },
+    {
+      "id": "ipad-air",
+      "model": "Apple iPad Air",
+      "sizeLabel": "11-inch display",
+      "specs": "https://www.apple.com/ipad-air/specs/",
+      "width": 682,
+      "height": 981,
+      "systemStarts": [
+        1, 19, 32, 46, 56, 65, 75, 91, 99, 107, 115, 122, 143, 158, 165, 173, 193, 204, 236, 245, 253, 282, 295, 306,
+        316, 343, 351, 359, 367, 375, 384, 392, 405, 418, 427, 436, 452, 460, 469, 479, 493, 501
+      ]
+    },
+    {
+      "id": "galaxy-tab",
+      "model": "Samsung Galaxy Tab S10 Ultra",
+      "sizeLabel": "14.6-inch display",
+      "specs": "https://www.samsung.com/uk/business/tablets/galaxy-tab-s/galaxy-tab-s10-ultra-silver-512gb-5g-sm-x926bzspeub/",
+      "width": 851,
+      "height": 1362,
+      "systemStarts": [
+        1, 21, 36, 53, 64, 83, 95, 105, 115, 125, 148, 163, 173, 195, 209, 242, 251, 287, 299, 312, 342, 352, 362, 373,
+        384, 395, 414, 424, 436, 454, 465, 477, 494
+      ]
+    }
+  ]
+}

@@ -44,6 +44,18 @@ describe("static route rendering", () => {
     expect(plannedSpreads).toContain("<figcaption>Page 6</figcaption></figure></li>");
   });
 
+  it("renders the tablet comparison after the print example, with an initial score", async () => {
+    const { html } = await renderRoute("/");
+    const id = 'id="responsive-notation"';
+    const section = html.slice(html.indexOf(id)).split("</section>")[0];
+
+    expect(html.indexOf(id)).toBeGreaterThan(html.indexOf('id="page-turns"'));
+    expect(section).toContain("Same part. Different screen.");
+    expect(section?.match(/type="radio"/g)).toHaveLength(3);
+    expect(section).toContain('src="/responsive-notation/ipad-mini.svg"');
+    expect(section).toContain("not a hardware test");
+  });
+
   it("groups the unplanned pages into facing spreads and labels only the actual turns", async () => {
     const { html } = await renderRoute("/");
     const baseline = html.match(/<ol[^>]*aria-label="Unplanned facing pages"[\s\S]*?<\/ol>/)?.[0] ?? "";
