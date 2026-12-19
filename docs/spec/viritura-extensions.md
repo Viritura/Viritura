@@ -2534,7 +2534,10 @@ Text attached grammatically to a dynamic uses the standard dynamic-group
 
 ### `condensingOverride`
 
-User-specified condensing-mode override for a part-measure on a condensed staff. Forces the engine to render this measure in the named mode instead of the auto-computed merge analysis (see [`spec/condensing-and-doubling.md`](./condensing-and-doubling.md)).
+User-specified override for a part measure on a condensed staff. The mode
+overrides replace the auto-computed mode; `stemmedSolo` changes how solo notes
+are engraved without changing that mode (see
+[Condensing & Instrument Doubling](./condensing-and-doubling.md)).
 
 This is the currently supported whole-measure representation. A
 position-bearing, layout-staff-scoped replacement is planned in
@@ -2542,13 +2545,21 @@ position-bearing, layout-staff-scoped replacement is planned in
 it is not yet part of the extension schema. Existing overrides must remain
 readable and retain their behavior during migration.
 
-| Value        | Meaning                                                                         |
-| ------------ | ------------------------------------------------------------------------------- |
-| `unison`     | Force **a2** rendering even if pitches/markings differ                          |
-| `solo1`      | Render only source 1 ("1." label); source 2 stays silent on the condensed staff |
-| `solo2`      | Render only source 2 ("2." label)                                               |
-| `amalgamate` | Force chord amalgamation even if markings differ                                |
-| `divisi`     | Force split-stem divisi even if pitches/markings would amalgamate               |
+| Value         | Meaning                                                                           |
+| ------------- | --------------------------------------------------------------------------------- |
+| `unison`      | Force **a2** rendering even if pitches/markings differ                            |
+| `solo1`       | Render only source 1 ("1." label); source 2 stays silent on the condensed staff   |
+| `solo2`       | Render only source 2 ("2." label)                                                 |
+| `amalgamate`  | Force chord amalgamation even if markings differ                                  |
+| `divisi`      | Force split-stem divisi even if pitches/markings would amalgamate                 |
+| `stemmedSolo` | Keep automatic condensing, but use stem direction instead of a solo player number |
+
+Set `stemmedSolo` on the first source's part measure of a two-player condensed
+staff. It engraves solo notes for the first player stem-up and solo notes for
+the second player stem-down, both in full solo measures and in passages
+condensed to one voice with a solo/unison handoff. Explicit stem directions
+still take precedence. Shared stems, “a 2” markings, and instrument names
+are unchanged. The override does not affect the players' separate parts.
 
 ### `condensingLabels`
 

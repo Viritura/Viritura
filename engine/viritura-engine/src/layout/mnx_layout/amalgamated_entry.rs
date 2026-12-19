@@ -29,7 +29,7 @@ pub(super) fn merge_aligned_entry(
         .any(|source| source.staff_number.unwrap_or(1) != 1 || source.voice_filter.is_some())
         || [a_measure, b_measure].iter().any(|measure| {
             measure.sequences.len() != 1
-                || measure.condensing_override.is_some()
+                || super::solo_handoff::overrides_merge_mode(measure)
                 || measure
                     .beams
                     .as_ref()

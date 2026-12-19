@@ -217,7 +217,7 @@ pub struct PartMeasure {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expressions: Option<Vec<TextExpression>>,
     /// User-specified condensing override for this measure (Viritura extension `_x.viritura.condensingOverride`).
-    /// Values: "unison", "solo1", "solo2", "amalgamate", "divisi"
+    /// Values: "unison", "solo1", "solo2", "amalgamate", "divisi", "stemmedSolo"
     #[serde(skip_serializing_if = "Option::is_none", rename = "condensingOverride")]
     pub condensing_override: Option<String>,
     /// Per-staff grouping-display occurrence overrides for this measure

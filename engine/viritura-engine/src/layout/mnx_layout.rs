@@ -57,6 +57,7 @@ mod inter_staff_barlines;
 mod shared;
 mod slur_list_reuse;
 mod slur_tie_collection;
+mod solo_handoff;
 mod source_engraving;
 mod staff_changes;
 mod unison_opening;

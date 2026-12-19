@@ -531,10 +531,10 @@ export interface components {
             /** @description Part-wide double-action harp pedal snapshots, independent of piano pedal spans. */
             harpPedals?: components["schemas"]["harp-pedal-setting"][];
             /**
-             * @description User-specified condensing mode override for this measure.
+             * @description User-specified condensing override for this measure. stemmedSolo keeps automatic condensing and indicates solo players with stem direction instead of player numbers.
              * @enum {string}
              */
-            condensingOverride?: "unison" | "solo1" | "solo2" | "amalgamate" | "divisi";
+            condensingOverride?: "unison" | "solo1" | "solo2" | "amalgamate" | "divisi" | "stemmedSolo";
             /** @description Per-staff grouping-display occurrence overrides, presentation-only and taking precedence over the time signature's own occurrence override and the document house style. */
             groupingDisplayOverrides?: components["schemas"]["staff-grouping-display-override"][];
             /** @description Per-staff synchronous local meter changes/resets, effective from this measure onward until changed or reset. Each staff either follows the global meter (the default, no entry needed) or a declared staff-local meter that still shares the global barline grid (`sharedDuration` or `fitMeasure` synchronization). Non-aligning/independent polymeter is out of scope. */

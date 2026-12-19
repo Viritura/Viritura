@@ -519,7 +519,13 @@ pub(super) fn build_explicit_system_layouts<'a>(
                 // starts. A unison that began late in the previous bar simply
                 // continues across the bar line and is not labelled again.
                 let continues_unison = trailing_unison && matches!(mode, MergeMode::Unison);
-                if changed && !continues_unison {
+                let resumes_solo_number = matches!(mode, MergeMode::Solo(_))
+                    && super::solo_handoff::resumes_solo_number(
+                        effective_staff,
+                        score,
+                        measure_index,
+                    );
+                if (changed || resumes_solo_number) && !continues_unison {
                     if let Some(label) = super::source_engraving::entry_label(
                         mode,
                         previous_condensing.as_ref(),

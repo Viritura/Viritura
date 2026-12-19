@@ -119,8 +119,17 @@ pub(super) fn build_virtual_part_measure(
     let (mut part, mode) =
         build_virtual_measure(flat_staff, measure_index, score, force_divisi, None);
     if !force_divisi && matches!(mode, Some(MergeMode::Divisi)) {
+        super::solo_handoff::merge_solo_handoff(&mut part, flat_staff, score, measure_index);
         super::unison_opening::preserve_unison_opening(&mut part, flat_staff, score, measure_index);
         super::amalgamated_entry::merge_aligned_entry(&mut part, flat_staff, score, measure_index);
+    }
+    if let Some(MergeMode::Solo(player)) = mode
+        .as_ref()
+        .filter(|_| super::solo_handoff::uses_solo_stems(flat_staff, score, measure_index))
+    {
+        for sequence in &mut part.sequences {
+            sequence.forced_stem_up.get_or_insert(*player == 0);
+        }
     }
     super::source_engraving::restore_solo_clef(
         &mut part,
@@ -589,6 +598,27 @@ pub(super) fn append_partial_unison_label(
         .collect();
     if cur_pms.len() < 2 {
         return false;
+    }
+    if matches!(mode, Some(MergeMode::Divisi)) && virtual_pm.sequences.len() == 1 {
+        if let Some((labels, ends_in_unison)) =
+            super::solo_handoff::handoff_labels(flat_staff, score, measure_index)
+        {
+            for (beat, text, owner, slot) in labels {
+                if let Some(expression) = super::source_engraving::apply_label_override(
+                    condensing_label_expression(text, unison_onset_position(beat)),
+                    score,
+                    owner,
+                    measure_index,
+                    slot,
+                ) {
+                    virtual_pm
+                        .expressions
+                        .get_or_insert_with(Vec::new)
+                        .push(expression);
+                }
+            }
+            return ends_in_unison;
+        }
     }
     let onset_beat = match mode {
         Some(MergeMode::Amalgamate) => find_unison_onset_beat(&cur_pms),

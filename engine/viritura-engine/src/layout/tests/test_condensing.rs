@@ -2856,3 +2856,108 @@ fn trevi_mid_bar_unison_labels_align_with_their_notes_in_three_four() {
         );
     }
 }
+
+#[test]
+fn trevi_second_trombone_solo_and_rejoin_are_written_as_one_voice() {
+    let mut score = parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/notation/trevi-low-brass.mnx"
+    ))
+    .unwrap();
+    for measure in [2, 3, 16] {
+        score.parts[0].measures[measure].condensing_override = None;
+    }
+    let dl = layout_with_mnx_scores(&score, &LayoutConfig::default(), 1);
+    let labels: Vec<_> = dl
+        .commands
+        .iter()
+        .zip(&dl.element_ids)
+        .filter_map(|(command, id)| match (command, id) {
+            (RenderCommand::DrawText { text, .. }, Some(id))
+                if id.contains("/expr-condlabel-")
+                    && (id.contains("/m2/") || id.contains("/m3/")) =>
+            {
+                Some((id.clone(), text.clone()))
+            }
+
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        labels,
+        [
+            ("p0/m2/expr-condlabel-unison".to_string(), "a 2".to_string()),
+            ("p1/m2/expr-condlabel-entry".to_string(), "2.".to_string()),
+            ("p0/m3/expr-condlabel-unison".to_string(), "a 2".to_string()),
+        ]
+    );
+    assert!(
+        !dl.element_shapes.iter().any(|shape| {
+            matches!(shape.kind, ElementKind::Notehead | ElementKind::Rest)
+                && (shape.element_id.starts_with("p0/m2/")
+                    || shape.element_id.starts_with("p0/m3/"))
+        }),
+        "the first trombone's rests and doubled notes are implied by the labels"
+    );
+}
+
+#[test]
+fn trevi_stemmed_solo_keeps_shared_stems_and_unison_labels() {
+    let score = parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/notation/trevi-low-brass.mnx"
+    ))
+    .unwrap();
+    let dl = layout_with_mnx_scores(&score, &LayoutConfig::default(), 1);
+    for (measure, note_count, solos, unison_labels) in [
+        (2, 4, &[3][..], 1),
+        (3, 2, &[0][..], 1),
+        (16, 2, &[0, 1][..], 0),
+    ] {
+        let prefixes = [format!("p0/m{measure}/"), format!("p1/m{measure}/")];
+        let on_staff = |id: &str| prefixes.iter().any(|prefix| id.starts_with(prefix));
+        let noteheads: Vec<_> = dl
+            .element_shapes
+            .iter()
+            .filter(|shape| shape.kind == ElementKind::Notehead && on_staff(&shape.element_id))
+            .filter_map(|shape| shape.bbox(&dl.commands))
+            .collect();
+        assert_eq!(
+            noteheads.len(),
+            note_count,
+            "noteheads in measure {measure}"
+        );
+
+        let labels: Vec<_> = dl
+            .commands
+            .iter()
+            .zip(&dl.element_ids)
+            .filter_map(|(command, id)| match (command, id) {
+                (RenderCommand::DrawText { text, .. }, Some(id))
+                    if on_staff(id) && id.contains("/expr-condlabel-") =>
+                {
+                    Some(text.as_str())
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            labels,
+            vec!["a 2"; unison_labels],
+            "labels in measure {measure}"
+        );
+
+        for &index in solos {
+            let note = &noteheads[index];
+            assert!(
+                dl.element_shapes.iter().any(|shape| {
+                    shape.kind == ElementKind::Stem
+                        && shape.bbox(&dl.commands).is_some_and(|stem| {
+                            (stem.x - note.x).abs() < note.width * 0.3
+                                && (stem.y - note.y).abs() < note.height
+                                && stem.height > note.height * 2.0
+                        })
+                }),
+                "note {index} in measure {measure} must have a down-stem"
+            );
+        }
+    }
+}

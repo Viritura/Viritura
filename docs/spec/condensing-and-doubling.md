@@ -562,7 +562,10 @@ Retain measure-level behavior for passages with no within-measure transition.
 
 Manual overrides currently live on
 `parts[].measures[]._x.viritura.condensingOverride`, even though the decision
-belongs to a multi-source layout staff rather than one source part. Replace it
+belongs to a multi-source layout staff rather than one source part. Use
+[`stemmedSolo`](viritura-extensions.md#condensingoverride) when stem direction
+should identify a solo player without forcing divisi or splitting a shared
+unison. Replace the whole-measure representation
 with `global.measures[]._x.viritura.condensingChanges[]`, where each entry has a
 rhythmic `position`, stable layout-staff reference, and mode.
 

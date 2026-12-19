@@ -10136,14 +10136,15 @@ for PartExtensionsTranspositionInName {
 ///      }
 ///    },
 ///    "condensingOverride": {
-///      "description": "User-specified condensing mode override for this measure.",
+///      "description": "User-specified condensing override for this measure. stemmedSolo keeps automatic condensing and indicates solo players with stem direction instead of player numbers.",
 ///      "type": "string",
 ///      "enum": [
 ///        "unison",
 ///        "solo1",
 ///        "solo2",
 ///        "amalgamate",
-///        "divisi"
+///        "divisi",
+///        "stemmedSolo"
 ///      ]
 ///    },
 ///    "groupingDisplayOverrides": {
@@ -10196,7 +10197,7 @@ pub struct PartMeasureExtensions {
         skip_serializing_if = "::std::vec::Vec::is_empty"
     )]
     pub condensing_labels: ::std::vec::Vec<CondensingLabelOverride>,
-    ///User-specified condensing mode override for this measure.
+    ///User-specified condensing override for this measure. stemmedSolo keeps automatic condensing and indicates solo players with stem direction instead of player numbers.
     #[serde(
         rename = "condensingOverride",
         default,
@@ -10255,20 +10256,21 @@ impl ::std::default::Default for PartMeasureExtensions {
         }
     }
 }
-///User-specified condensing mode override for this measure.
+///User-specified condensing override for this measure. stemmedSolo keeps automatic condensing and indicates solo players with stem direction instead of player numbers.
 ///
 /// <details><summary>JSON schema</summary>
 ///
 /// ```json
 ///{
-///  "description": "User-specified condensing mode override for this measure.",
+///  "description": "User-specified condensing override for this measure. stemmedSolo keeps automatic condensing and indicates solo players with stem direction instead of player numbers.",
 ///  "type": "string",
 ///  "enum": [
 ///    "unison",
 ///    "solo1",
 ///    "solo2",
 ///    "amalgamate",
-///    "divisi"
+///    "divisi",
+///    "stemmedSolo"
 ///  ]
 ///}
 /// ```
@@ -10296,6 +10298,8 @@ pub enum PartMeasureExtensionsCondensingOverride {
     Amalgamate,
     #[serde(rename = "divisi")]
     Divisi,
+    #[serde(rename = "stemmedSolo")]
+    StemmedSolo,
 }
 impl ::std::convert::From<&Self> for PartMeasureExtensionsCondensingOverride {
     fn from(value: &PartMeasureExtensionsCondensingOverride) -> Self {
@@ -10310,6 +10314,7 @@ impl ::std::fmt::Display for PartMeasureExtensionsCondensingOverride {
             Self::Solo2 => f.write_str("solo2"),
             Self::Amalgamate => f.write_str("amalgamate"),
             Self::Divisi => f.write_str("divisi"),
+            Self::StemmedSolo => f.write_str("stemmedSolo"),
         }
     }
 }
@@ -10324,6 +10329,7 @@ impl ::std::str::FromStr for PartMeasureExtensionsCondensingOverride {
             "solo2" => Ok(Self::Solo2),
             "amalgamate" => Ok(Self::Amalgamate),
             "divisi" => Ok(Self::Divisi),
+            "stemmedSolo" => Ok(Self::StemmedSolo),
             _ => Err("invalid value".into()),
         }
     }

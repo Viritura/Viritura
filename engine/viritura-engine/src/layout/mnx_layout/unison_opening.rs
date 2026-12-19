@@ -37,7 +37,7 @@ pub(super) fn preserve_unison_opening(
     };
     if [a_prev, b_prev, a_now, b_now]
         .iter()
-        .any(|pm| pm.sequences.len() != 1 || pm.condensing_override.is_some())
+        .any(|pm| pm.sequences.len() != 1 || super::solo_handoff::overrides_merge_mode(pm))
         || a_prev.clefs != b_prev.clefs
         || [a_now, b_now].iter().any(|pm| {
             pm.beams.as_ref().is_some_and(|beams| !beams.is_empty())

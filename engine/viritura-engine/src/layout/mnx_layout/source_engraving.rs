@@ -340,6 +340,9 @@ pub(super) fn entry_label(
                 });
             }
         }
+        if super::solo_handoff::uses_solo_stems(staff, score, measure) {
+            return None;
+        }
     }
     let owner = match mode {
         MergeMode::Solo(index) => staff.sources.get(*index),

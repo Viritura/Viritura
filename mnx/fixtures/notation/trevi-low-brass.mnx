@@ -163,7 +163,8 @@
                 { "type": "event", "duration": { "base": "quarter" }, "rest": {} }
               ]
             }
-          ]
+          ],
+          "_x": { "viritura": { "condensingOverride": "stemmedSolo" } }
         },
         {
           "sequences": [
@@ -178,7 +179,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "_x": { "viritura": { "condensingOverride": "stemmedSolo" } }
         },
         {
           "sequences": [
@@ -479,7 +481,10 @@
             }
           ]
         },
-        { "sequences": [{ "content": [], "fullMeasure": {} }] },
+        {
+          "sequences": [{ "content": [], "fullMeasure": {} }],
+          "_x": { "viritura": { "condensingOverride": "stemmedSolo" } }
+        },
         {
           "sequences": [
             {

@@ -785,7 +785,10 @@ pub(super) fn apply_condensing_labels(
         let mode = condensing_modes[mi].as_ref();
         let is_condensing_change = if let Some(m) = mode {
             let mode_changed = prev_mode != Some(m);
-            if mode_changed {
+            if mode_changed
+                || (matches!(m, MergeMode::Solo(_))
+                    && super::solo_handoff::resumes_solo_number(flat_staff, score, mi))
+            {
                 if let Some(label) = super::source_engraving::entry_label(
                     m,
                     prev_mode,
