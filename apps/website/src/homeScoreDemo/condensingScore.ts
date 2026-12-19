@@ -5,6 +5,7 @@ import {
   RULER_STEP,
   STAVES,
   STEPS_PER_BEAT,
+  withDot,
   type DemoDuration,
   type DemoNote,
   type DemoNoteSelection,
@@ -157,7 +158,7 @@ export function deleteNote(score: DemoScore, selection: DemoNoteSelection): Demo
 
 interface MnxEvent {
   readonly type: "event";
-  readonly duration: { readonly base: DemoDuration["base"]; readonly dots?: number };
+  readonly duration: { readonly base: DemoDuration["base"] | "32nd"; readonly dots?: number };
   readonly [key: string]: unknown;
 }
 
@@ -168,22 +169,28 @@ interface MnxTuplet {
   readonly content: readonly MnxEvent[];
 }
 
-function mnxDuration({ base, dots }: DemoDuration): MnxEvent["duration"] {
+function mnxDuration({ base, dots }: MnxEvent["duration"]): MnxEvent["duration"] {
   return dots ? { base, dots } : { base };
 }
+
+const REST_DURATIONS = [
+  withDot(DURATIONS[0], true),
+  ...DURATIONS,
+  { base: "32nd", dots: 0, steps: RULER_STEP },
+] as const;
 
 // Standard engraving practice: a rest that fills the bar stands alone,
 // otherwise each rest stays within a single beat.
 function fillRests(content: (MnxEvent | MnxTuplet)[], start: number, end: number): void {
   let step = start;
   while (step < end) {
-    const duration = DURATIONS.find(
+    const duration = REST_DURATIONS.find(
       (value) =>
         step % value.steps === 0 &&
         step + value.steps <= end &&
         (value.steps <= STEPS_PER_BEAT || (start === 0 && value.steps === end)),
     );
-    if (!duration) return;
+    if (!duration) throw new Error(`Cannot fill a rhythm gap at tick ${step} through tick ${end}.`);
     content.push({ type: "event", duration: mnxDuration(duration), rest: {} });
     step += duration.steps;
   }
