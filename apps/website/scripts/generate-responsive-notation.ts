@@ -38,34 +38,41 @@ const outputPath = resolve(websiteRoot, "public/responsive-notation");
 mkdirSync(outputPath, { recursive: true });
 
 const PX_PER_MM = 96 / 25.4;
-// A 7 mm staff, a common size for printed instrumental parts, on every screen.
-const STAFF_SPACE_PX = (7 / 4) * PX_PER_MM;
+// A printed part uses a 7 mm staff on Letter paper (the page-turn example's page).
+// A tablet PDF reader scales that page to fit the screen, shrinking the staff.
+const PRINT_STAFF_MM = 7;
+const LETTER_MM = { width: 215.9, height: 279.4 };
 
-const layouts = [];
-for (const {
-  diagonal,
-  pixels: [pixelWidth, pixelHeight],
-  ...preset
-} of TABLETS) {
+const screens = TABLETS.map(({ diagonal, pixels: [pixelWidth, pixelHeight], ...preset }) => {
   // Physical screen size from the manufacturer's diagonal and pixel grid, in CSS pixels at actual size.
   const pxPerDevicePixel = (diagonal * 96) / Math.hypot(pixelWidth, pixelHeight);
   const width = Math.round(pixelWidth * pxPerDevicePixel);
   const height = Math.round(pixelHeight * pxPerDevicePixel);
-  const { svg, systemStarts, lastMeasure } = await engraveReader(mnx, scoreIndex, width, height, STAFF_SPACE_PX);
+  const fitPage = Math.min(width / PX_PER_MM / LETTER_MM.width, height / PX_PER_MM / LETTER_MM.height);
+  return { ...preset, width, height, pdfStaffMm: PRINT_STAFF_MM * fitPage };
+});
+// Scaling each PDF keeps the print line breaks. Reflow instead keeps one tablet
+// reading size everywhere: the middle device's fit-to-screen staff.
+const staffMm = screens.map(({ pdfStaffMm }) => pdfStaffMm).sort((a, b) => a - b)[Math.floor(screens.length / 2)]!;
+const spatium = (staffMm / 4) * PX_PER_MM;
+
+const layouts = [];
+for (const { pdfStaffMm, ...screen } of screens) {
+  const { width, height } = screen;
+  const { svg, systemStarts, lastMeasure } = await engraveReader(mnx, scoreIndex, width, height, spatium);
   if (systemStarts[0] !== 0 || lastMeasure !== doc.global.measures.length - 1 || systemStarts.length < 4) {
-    throw new Error(`Unexpected Beethoven horn part range for ${preset.model}`);
+    throw new Error(`Unexpected Beethoven horn part range for ${screen.model}`);
   }
-  writeFileSync(resolve(outputPath, `${preset.id}.svg`), `${svg}\n`);
+  writeFileSync(resolve(outputPath, `${screen.id}.svg`), `${svg}\n`);
   layouts.push({
-    ...preset,
-    width,
-    height,
+    ...screen,
     widthMm: Math.round(width / PX_PER_MM),
     heightMm: Math.round(height / PX_PER_MM),
+    pdfStaffMm: Math.round(pdfStaffMm * 10) / 10,
     systemStarts: systemStarts.map((start) => start + 1),
   });
 }
 writeFileSync(
   resolve(websiteRoot, "src/responsiveNotation/readerLayouts.json"),
-  `${JSON.stringify({ measureCount: doc.global.measures.length, layouts }, null, 2)}\n`,
+  `${JSON.stringify({ measureCount: doc.global.measures.length, staffMm: Math.round(staffMm * 10) / 10, layouts }, null, 2)}\n`,
 );
