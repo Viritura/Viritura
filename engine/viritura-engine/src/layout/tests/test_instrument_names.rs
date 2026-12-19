@@ -222,7 +222,7 @@ fn instrument_names_group_policy_uses_one_configured_name_per_system() {
 
 #[test]
 fn instrument_names_part_header_is_multiline_on_authored_inline_and_title_pages() {
-    use crate::layout::page::part_score_name_height;
+    use crate::layout::page::FirstPageHeader;
     use crate::layout::page_turn::TitlePagePolicy;
 
     for (authored, credits, cover) in [
@@ -293,8 +293,12 @@ fn instrument_names_part_header_is_multiline_on_authored_inline_and_title_pages(
         if cover {
             assert!(first_system.staff_top_y > config.page_height * config.sp);
         } else {
-            let reserved =
-                part_score_name_height(Some("Clarinet in B\u{266d} 1\nClarinet in A 1"), &config);
+            let reserved = FirstPageHeader::new(
+                score.metadata(),
+                Some("Clarinet in B\u{266d} 1\nClarinet in A 1"),
+                &config,
+            )
+            .height();
             assert!(first_system.staff_top_y >= config.page_margin_top * config.sp + reserved);
         }
     }
