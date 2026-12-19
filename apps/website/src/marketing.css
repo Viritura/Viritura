@@ -689,6 +689,44 @@
   stroke-width: 3px;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .page-turn-route-line {
+    transition:
+      stroke 200ms ease,
+      stroke-width 200ms ease;
+  }
+}
+
+.page-turn-comparison-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--site-space-2);
+  justify-content: center;
+  margin: var(--site-space-3) 0;
+}
+
+.page-turn-comparison-controls button {
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: var(--site-radius-panel);
+  color: inherit;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 0 var(--site-space-3);
+}
+
+.page-turn-comparison-controls button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.page-turn-comparison-result {
+  font-weight: 700;
+}
+
+.page-turn-comparison-note {
+  font-size: var(--site-type-small-size);
+}
+
 .page-turn-route-pointer-surface {
   fill: transparent;
   pointer-events: all;

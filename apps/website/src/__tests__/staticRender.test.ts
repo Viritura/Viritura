@@ -26,8 +26,8 @@ describe("static route rendering", () => {
     expect(html).toContain('aria-label="Page-turn route graph"');
     expect(html).toContain('aria-label="Rest A. Possible next turns: rest D, rest E."');
     expect(html).toContain('aria-label="Rest C. Possible next turns: rest E, rest F."');
-    expect(html).toMatch(/8(?:<!-- -->)? layout options in this example/);
-    expect(html.replace(/<!-- -->/g, "")).toContain("The highlighted layout turns at C and F.");
+    expect(html).toMatch(/8(?:<!-- -->)? illustrative layout options/);
+    expect(html.replace(/<!-- -->/g, "")).toContain("Selected layout: C → F.");
     expect(html.match(/data-tone="chosen"/g)).toHaveLength(3);
 
     const plannedSpreads = html.match(/<ol[^>]*aria-label="Planned facing pages"[\s\S]*?<\/ol>/)?.[0] ?? "";

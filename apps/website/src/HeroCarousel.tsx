@@ -1,20 +1,10 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FeaturePreview, FeaturePreviewImage } from "./FeaturePreview";
+import { useReducedMotion } from "./useReducedMotion";
 
 const ROTATION_INTERVAL_MS = 6500;
 const SWIPE_THRESHOLD_PX = 50;
-const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 const PREVIEW_ID = "hero-workflow-preview";
-
-function subscribeToReducedMotion(onChange: () => void) {
-  const query = window.matchMedia(REDUCED_MOTION_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
-function prefersReducedMotion() {
-  return window.matchMedia(REDUCED_MOTION_QUERY).matches;
-}
 
 const slides = [
   {
@@ -53,7 +43,7 @@ export function HeroCarousel() {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const pointerStart = useRef<{ id: number; x: number; y: number } | null>(null);
-  const reducedMotion = useSyncExternalStore(subscribeToReducedMotion, prefersReducedMotion, () => true);
+  const reducedMotion = useReducedMotion();
   const rotationEnabled = rotationOverride ?? !reducedMotion;
   const rotating = rotationEnabled && !hovered && !focused;
   const active = slides[slide.index]!;
