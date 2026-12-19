@@ -823,14 +823,13 @@
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
 }
 
-/* The score needs every horizontal pixel: copy stays in the content column,
-   while the card spans the window and scrolls its staves horizontally. */
 .marketing-home .score-demo {
   border-bottom: 1px solid var(--site-keyline);
   border-top: 1px solid var(--site-keyline);
-  padding: clamp(5.5rem, 9vw, 9rem) 0;
+  padding: clamp(3.5rem, 6vw, 6rem) 0;
 }
 
+.marketing-home .score-demo-card,
 .marketing-home .score-demo-copy,
 .marketing-home .score-demo-footer {
   margin-inline: auto;
@@ -873,8 +872,6 @@
     100% 100%,
     240% 240%;
   border: 3px solid transparent;
-  border-left: 0;
-  border-right: 0;
   box-shadow: 0 18px 46px rgba(20, 20, 28, 0.1);
   min-width: 0;
   overflow: hidden;
@@ -1253,6 +1250,7 @@
     width: min(100% - 2rem, 640px);
   }
 
+  .marketing-home .score-demo-card,
   .marketing-home .score-demo-copy,
   .marketing-home .score-demo-footer {
     width: min(100% - 2rem, 640px);
