@@ -1,5 +1,6 @@
 #![allow(clippy::too_many_arguments, unused_imports)]
 
+use super::super::page::{render_part_score_name, FirstPageHeader};
 use super::super::*;
 use super::shared::*;
 use crate::model::*;
@@ -14,31 +15,27 @@ pub(super) fn render_head(
     pages: &[PageLayout],
     page_width: f64,
     dedicated_title_page: bool,
-    sp: f64,
+    header: FirstPageHeader,
+    part_score_name: Option<&str>,
     intentional_blank_pages: &[usize],
 ) {
     let _split = crate::timing::split_scope("pass2.render_head");
     if config.page_width.is_none() {
         return;
     }
-    let commands = if dedicated_title_page {
-        super::super::page::render_title_page(
+    if dedicated_title_page {
+        dl.extend_page_furniture(super::super::page::render_title_page(
             score.metadata(),
             config,
             0.0,
-            config.page_height * sp,
+            config.page_height * config.sp,
             page_width,
-        )
+        ));
+        if let Some(label) = part_score_name {
+            render_part_score_name(dl, label, config, page_width);
+        }
     } else {
-        render_title_block(
-            score.metadata(),
-            config,
-            config.page_margin_top * sp,
-            page_width,
-        )
-    };
-    dl.extend_page_furniture(commands);
-    if !dedicated_title_page {
+        header.render(dl);
         dl.extend_page_furniture(super::super::page::render_first_page_copyright(
             score.metadata(),
             config,

@@ -232,9 +232,9 @@ pub(super) fn layout_auto_flow_mnx_score(
         &facts.setup.change_indices,
         cache.as_deref_mut(),
     );
-    let title_height_px = title_block_height(score.metadata(), config).max(
-        super::super::page::part_score_name_height(part_score_name, config),
-    );
+    let header =
+        super::super::page::FirstPageHeader::new(score.metadata(), part_score_name, config);
+    let title_height_px = header.height();
     let tempo_demands = tempo_fit_demands(&all_staff_resolved, &budget, &mmr, config);
     let natural_part_plan = layout_breaks
         .is_empty()
@@ -487,7 +487,8 @@ pub(super) fn layout_auto_flow_mnx_score(
         &pages,
         page_w,
         dedicated_title_page,
-        sp,
+        header,
+        part_score_name,
         &intentional_blank_pages,
     );
 

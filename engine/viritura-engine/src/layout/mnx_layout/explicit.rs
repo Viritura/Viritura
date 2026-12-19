@@ -15,7 +15,6 @@ use super::super::full_score::{
 };
 use super::super::measure::*;
 use super::super::page::*;
-use super::super::page::{render_page_numbers, render_title_block, title_block_height};
 use super::super::render_barlines::render_barline_connector;
 use super::super::resolve::*;
 use super::super::spacing::LogSpacing;
@@ -55,25 +54,22 @@ use super::system_connectors::{
 fn render_explicit_chrome(
     dl: &mut DisplayList,
     score: &Score,
-    part_score_name: Option<&str>,
+    header: FirstPageHeader,
     config: &LayoutConfig,
-    sp: f64,
     page_w: f64,
     pages: &[PageLayout],
 ) {
     if config.page_width.is_none() {
         return;
     }
-    let title_y = config.page_margin_top * sp;
-    let metadata = score.metadata();
-    dl.extend_page_furniture(render_title_block(metadata, config, title_y, page_w));
-
-    if let Some(label) = part_score_name {
-        render_part_score_name(dl, label, config, page_w);
-    }
-
+    header.render(dl);
     render_page_numbers(dl, pages, config, page_w);
-    dl.extend_page_furniture(render_first_page_copyright(metadata, config, page_w, pages));
+    dl.extend_page_furniture(render_first_page_copyright(
+        score.metadata(),
+        config,
+        page_w,
+        pages,
+    ));
 }
 
 /// Capture one system's layout-debug snapshot for the explicit-pages path.
@@ -472,7 +468,7 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
             cache.score_setup = Some(Arc::clone(&setup));
             cache.lyric_dependency(score, &setup, reuse_lyrics);
         }
-        let mut dl = layout_auto_flow_mnx_score(
+        let dl = layout_auto_flow_mnx_score(
             score,
             auto_config,
             &auto.staves,
@@ -492,22 +488,6 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
             reuse_repeat,
             cache.as_deref_mut(),
         );
-
-        // Add instrument name header in top-left for part scores
-        if config.page_width.is_some() {
-            if let Some(label) = part_score_name {
-                let w = dl.width;
-                // Render into a temporary segment so the same commands can be
-                // folded into any pending patch-frame overlay (keeping the
-                // delta reconstruction byte-identical to this full layout).
-                let mut name_seg = DisplayList::new(w, dl.height);
-                render_part_score_name(&mut name_seg, label, config, w);
-                if let Some(c) = cache.as_deref_mut() {
-                    c.fold_into_pending_overlay(name_seg.clone());
-                }
-                dl.append(name_seg);
-            }
-        }
 
         return dl.with_raised_text_frames();
     }
@@ -768,6 +748,7 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
         ));
         prepared_systems.push((prepared, persistent_state.clone()));
     }
+    let header = FirstPageHeader::new(score.metadata(), part_score_name.as_deref(), config);
     let ExplicitPagination {
         page_w,
         total_height,
@@ -776,7 +757,6 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
         justified_gaps,
         intra_clearances,
     } = paginate_explicit_pages(
-        score,
         config,
         sp,
         staff_height,
@@ -790,21 +770,13 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
         &system_flat_staves,
         &system_sizes,
         &forced_page_starts,
-        part_score_name.as_deref(),
+        header.height(),
     );
 
     let mut dl = DisplayList::new(page_w, total_height);
     dl.set_parts(score, 0..score.parts.len());
 
-    render_explicit_chrome(
-        &mut dl,
-        score,
-        part_score_name.as_deref(),
-        config,
-        sp,
-        page_w,
-        &pages,
-    );
+    render_explicit_chrome(&mut dl, score, header, config, page_w, &pages);
 
     // Debug capture for the explicit-pages/systems path. Each entry is built
     // inside the system loop (where we have access to per-system content) and

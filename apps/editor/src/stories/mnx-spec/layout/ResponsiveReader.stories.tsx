@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { EditorScorePreview } from "../../storyFixtures/EditorScorePreview";
+import beethovenMnx from "../../../../../../mnx/scores/beethoven-symphony-5-movement-1.mnx?raw";
 
 const mnxJson = JSON.stringify({
   mnx: { version: 1 },
@@ -39,6 +40,20 @@ export const TwoColumns: Story = {
 };
 export const VerticalGalley: Story = {
   args: { viewMode: "reader-scroll", readerView: { responsive: true, columns: 1, navigation: "scroll" } },
+};
+export const NarrowPartHeader: Story = {
+  args: {
+    ...VerticalGalley.args,
+    mnxJson: beethovenMnx,
+    selectedScoreIndex: 10,
+  },
+  decorators: [
+    (Story) => (
+      <div style={{ width: "min(100%, 437px)" }}>
+        <Story />
+      </div>
+    ),
+  ],
 };
 export const TwoColumnsWithCover: Story = {
   args: { viewMode: "reader-spread", readerView: { responsive: true, columns: 2, coverPage: "on" } },
