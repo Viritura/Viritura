@@ -445,6 +445,7 @@
 
 .marketing-home .input-section,
 .marketing-home .page-turns-explainer,
+.marketing-home .responsive-notation,
 .marketing-home .collaboration,
 .marketing-home .feature-highlights,
 .marketing-home .open-approach,
@@ -469,6 +470,83 @@
 
 .page-turns-explainer h2 em {
   color: var(--site-green);
+}
+
+.marketing-home .responsive-notation .section-heading {
+  margin-bottom: var(--site-space-5);
+}
+
+.responsive-notation-presets {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.responsive-notation-presets legend {
+  font-weight: 700;
+  margin-bottom: var(--site-space-2);
+}
+
+.responsive-notation-presets > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--site-space-2);
+}
+
+.responsive-notation-presets label {
+  align-items: center;
+  background: var(--site-paper-raised);
+  border: 1px solid var(--site-keyline);
+  border-radius: 0.75rem;
+  cursor: pointer;
+  display: flex;
+  flex: 1 1 13rem;
+  gap: var(--site-space-2);
+  padding: var(--site-space-3);
+}
+
+.responsive-notation-presets label:has(:checked) {
+  border-color: var(--site-green);
+}
+
+.responsive-notation-presets input {
+  accent-color: var(--site-green);
+  flex-shrink: 0;
+}
+
+.responsive-notation-presets label span span {
+  color: var(--site-text-muted);
+  display: block;
+  font-size: var(--site-type-small-size);
+}
+
+.responsive-notation-reading,
+.responsive-notation-note {
+  color: var(--site-text-muted);
+  font-size: var(--site-type-small-size);
+  margin: var(--site-space-3) 0;
+  text-align: center;
+}
+
+.responsive-notation-screen {
+  background: white;
+  border: 0.5rem solid var(--site-ink);
+  border-radius: 1rem;
+  box-shadow: var(--site-shadow-surface);
+  margin: 0 auto;
+  max-width: 100%;
+  overflow: hidden auto;
+}
+
+.responsive-notation-screen img {
+  display: block;
+  width: 100%;
+}
+
+.responsive-notation-note a {
+  color: var(--site-green);
+  text-decoration: underline;
 }
 
 .page-turn-step {
@@ -1288,6 +1366,7 @@
   .marketing-home .hero,
   .marketing-home .input-section,
   .marketing-home .page-turns-explainer,
+  .marketing-home .responsive-notation,
   .marketing-home .collaboration,
   .marketing-home .feature-highlights,
   .marketing-home .open-approach,
