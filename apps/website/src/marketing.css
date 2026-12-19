@@ -869,22 +869,6 @@
   box-shadow: 0 18px 46px rgba(20, 20, 28, 0.1);
 }
 
-.mcp-note {
-  border-top: 1px solid var(--site-keyline);
-  color: #53615c;
-  display: grid;
-  font-size: 0.88rem;
-  gap: 0.4rem;
-  line-height: 1.55;
-  margin: 0 0 1.5rem;
-  padding-top: 1.25rem;
-}
-
-.mcp-note strong {
-  color: var(--site-green);
-  font-size: 0.95rem;
-}
-
 .marketing-home .parts-steps {
   grid-template-columns: 1fr;
 }
@@ -1168,7 +1152,7 @@
 .feature-highlights-grid {
   border-top: 1px solid var(--site-keyline);
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .feature-highlight {
@@ -1266,6 +1250,11 @@
 .collaboration-points p {
   font-size: 0.88rem;
   line-height: 1.55;
+}
+
+.collaboration-points a {
+  color: var(--site-green);
+  text-decoration: underline;
 }
 
 .marketing-home .open-approach {
