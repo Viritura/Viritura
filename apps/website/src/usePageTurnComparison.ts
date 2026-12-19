@@ -9,7 +9,7 @@ export function usePageTurnComparison(count: number, exploring: boolean) {
   const [inView, setInView] = useState(false);
   const figureRef = useRef<HTMLElement>(null);
   const reducedMotion = useReducedMotion();
-  const playing = (playOverride ?? !reducedMotion) && index < count - 1;
+  const playing = playOverride ?? !reducedMotion;
 
   useEffect(() => {
     const figure = figureRef.current;
@@ -21,9 +21,12 @@ export function usePageTurnComparison(count: number, exploring: boolean) {
 
   useEffect(() => {
     if (!playing || (!inView && typeof IntersectionObserver !== "undefined") || exploring) return;
-    const timer = window.setTimeout(() => setIndex((current) => current + 1), index < 0 ? 0 : COMPARISON_INTERVAL_MS);
+    const timer = window.setTimeout(
+      () => setIndex((current) => (current + 1) % count),
+      index < 0 ? 0 : COMPARISON_INTERVAL_MS,
+    );
     return () => window.clearTimeout(timer);
-  }, [playing, inView, exploring, index]);
+  }, [playing, inView, exploring, index, count]);
 
   return {
     figureRef,
@@ -38,12 +41,6 @@ export function usePageTurnComparison(count: number, exploring: boolean) {
       setPlayOverride(false);
       setIndex((current) => (current + 1) % count);
     },
-    toggle: () => {
-      if (playing) setPlayOverride(false);
-      else {
-        setPlayOverride(true);
-        if (index === count - 1) setIndex(0);
-      }
-    },
+    toggle: () => setPlayOverride(!playing),
   };
 }

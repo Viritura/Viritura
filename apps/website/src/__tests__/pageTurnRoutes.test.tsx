@@ -83,7 +83,7 @@ describe("page-turn route comparison", () => {
     )!;
   }
 
-  it("compares all eight routes once when visible and finishes on the selected layout", () => {
+  it("loops through all eight routes while visible", () => {
     render();
     act(() => vi.advanceTimersByTime(9000));
     expect(result()).toContain("Selected layout: C → F");
@@ -101,12 +101,16 @@ describe("page-turn route comparison", () => {
     expect(results[3]).toContain("extra turn");
     expect(results[7]).toContain("C → F");
     expect(results[7]).toContain("13 and 5 seconds");
-    expect(button("Play comparison")).toBeTruthy();
-    act(() => vi.advanceTimersByTime(9000));
+    expect(button("Pause comparison")).toBeTruthy();
+    act(() => vi.advanceTimersByTime(2999));
     expect(result()).toBe(results[7]);
+    act(() => vi.advanceTimersByTime(1));
+    expect(result()).toBe(results[0]);
+    act(() => vi.advanceTimersByTime(3000));
+    expect(result()).toBe(results[1]);
   });
 
-  it("pauses while offscreen and allows manual navigation and replay", () => {
+  it("pauses while offscreen and allows manual navigation and resuming", () => {
     render();
     act(() => setVisible(true));
     act(() => vi.advanceTimersByTime(0));
