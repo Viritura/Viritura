@@ -6,20 +6,20 @@ import { engraveReader } from "./page-turn-explainer/engravePart";
 
 const TABLETS = [
   {
-    id: "ipad-mini",
-    model: "Apple iPad mini",
-    sizeLabel: "8.3-inch display",
-    diagonal: 8.3,
-    pixels: [1488, 2266] as const,
-    specs: "https://support.apple.com/en-us/121456",
+    id: "galaxy-tab-s11",
+    model: "Samsung Galaxy Tab S11",
+    sizeLabel: "11-inch display",
+    diagonal: 11,
+    pixels: [1600, 2560] as const,
+    specs: "https://www.samsungmobilepress.com/media-assets/galaxy-tab-s11-ultra?tab=specs",
   },
   {
-    id: "ipad-air",
-    model: "Apple iPad Air",
-    sizeLabel: "11-inch display",
-    diagonal: 10.86,
-    pixels: [1640, 2360] as const,
-    specs: "https://www.apple.com/ipad-air/specs/",
+    id: "surface-pro",
+    model: "Microsoft Surface Pro",
+    sizeLabel: "13-inch display",
+    diagonal: 13,
+    pixels: [1920, 2880] as const,
+    specs: "https://www.microsoft.com/en-us/surface/devices/surface-pro",
   },
   {
     id: "ipad-pro",
