@@ -364,7 +364,7 @@ mod tests {
               "parts":[
                 {"id":"a","measures":[{"sequences":[{"content":[
                   {"duration":{"base":"half"},"notes":[{"pitch":{"step":"C","octave":4}}]},
-                  {"duration":{"base":"half"},"notes":[{"pitch":{"step":"D","octave":4}}]}
+                  {"duration":{"base":"half"},"notes":[{"pitch":{"step":"D","octave":5}}]}
                 ]}]}]},
                 {"id":"b","measures":[{"sequences":[{"content":[
                   {"duration":{"base":"quarter"},"notes":[{"pitch":{"step":"E","octave":4}}]},
