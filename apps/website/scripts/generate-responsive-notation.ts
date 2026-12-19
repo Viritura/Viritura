@@ -37,22 +37,33 @@ const { mnx, scoreIndex, doc } = readBeethovenHorn(websiteRoot);
 const outputPath = resolve(websiteRoot, "public/responsive-notation");
 mkdirSync(outputPath, { recursive: true });
 
+const PX_PER_MM = 96 / 25.4;
+// A 7 mm staff, a common size for printed instrumental parts, on every screen.
+const STAFF_SPACE_PX = (7 / 4) * PX_PER_MM;
+
 const layouts = [];
 for (const {
   diagonal,
   pixels: [pixelWidth, pixelHeight],
   ...preset
 } of TABLETS) {
-  // Use one simulated density to keep staff size fixed across physical screen sizes.
-  const scale = (110 * diagonal) / Math.hypot(pixelWidth, pixelHeight);
-  const width = Math.round(pixelWidth * scale);
-  const height = Math.round(pixelHeight * scale);
-  const { svg, systemStarts, lastMeasure } = await engraveReader(mnx, scoreIndex, width, height);
+  // Physical screen size from the manufacturer's diagonal and pixel grid, in CSS pixels at actual size.
+  const pxPerDevicePixel = (diagonal * 96) / Math.hypot(pixelWidth, pixelHeight);
+  const width = Math.round(pixelWidth * pxPerDevicePixel);
+  const height = Math.round(pixelHeight * pxPerDevicePixel);
+  const { svg, systemStarts, lastMeasure } = await engraveReader(mnx, scoreIndex, width, height, STAFF_SPACE_PX);
   if (systemStarts[0] !== 0 || lastMeasure !== doc.global.measures.length - 1 || systemStarts.length < 4) {
     throw new Error(`Unexpected Beethoven horn part range for ${preset.model}`);
   }
   writeFileSync(resolve(outputPath, `${preset.id}.svg`), `${svg}\n`);
-  layouts.push({ ...preset, width, height, systemStarts: systemStarts.map((start) => start + 1) });
+  layouts.push({
+    ...preset,
+    width,
+    height,
+    widthMm: Math.round(width / PX_PER_MM),
+    heightMm: Math.round(height / PX_PER_MM),
+    systemStarts: systemStarts.map((start) => start + 1),
+  });
 }
 writeFileSync(
   resolve(websiteRoot, "src/responsiveNotation/readerLayouts.json"),

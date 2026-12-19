@@ -153,9 +153,9 @@ function exportPages(wasm: WasmEngine, json: string, width: number, height: numb
   ) as { svg: string }[];
 }
 
-export async function engraveReader(mnx: string, scoreIndex: number, width: number, height: number) {
+/** Lay out one continuous reader view. All lengths are CSS pixels (96 per inch). */
+export async function engraveReader(mnx: string, scoreIndex: number, width: number, height: number, spatium: number) {
   const wasm = await loadEngine();
-  const spatium = 7;
   const margin = (width * (15 / 210)) / spatium;
   const setup = JSON.stringify({
     continuous_vertical: true,
