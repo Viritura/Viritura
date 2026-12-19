@@ -79,7 +79,11 @@ export function ResponsiveNotation() {
             <ol className="responsive-notation-print" aria-label={`Printed part pages, ${PART}`}>
               {PRINT_PAGES.map((page) => (
                 <li key={page}>
-                  <img alt={`Printed page ${page}`} src={`/responsive-notation/print-${page}.svg`} loading="lazy" />
+                  <img
+                    alt={`Printed page ${page}, Breitkopf & Härtel edition`}
+                    src={`/responsive-notation/print-${page}.png`}
+                    loading="lazy"
+                  />
                 </li>
               ))}
             </ol>
@@ -95,9 +99,9 @@ export function ResponsiveNotation() {
         </div>
       </div>
       <p className="responsive-notation-note">
-        The printed page is Viritura&rsquo;s engraving of the part on the Bärenreiter Urtext part&rsquo;s{" "}
-        {print.widthCm} × {print.heightCm} cm paper with its {print.staffMm} mm staff, scaled to fit the screen as a PDF
-        reader would. The reflowed part uses a {readerLayouts.staffMm} mm staff on every screen, the size of that page
+        The printed page is the public-domain Breitkopf &amp; H&auml;rtel horn part,{" "}
+        <a href={print.source}>scanned on IMSLP</a>, with a {print.staffMm} mm staff, scaled to fit the screen as a PDF
+        reader would. The reflowed part uses a {readerLayouts.staffMm} mm staff on every screen, the size of that page{" "}
         on a 13-inch iPad Pro. All three screens are shown at{" "}
         {percent === 100 ? "actual size" : `${percent}% of actual size`} on a standard display, so they keep their real
         proportions. Scroll the score or <a href={scoreUrl}>open the full-size reflowed part</a>. Screen sizes come from{" "}

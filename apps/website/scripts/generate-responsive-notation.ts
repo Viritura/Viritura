@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { readBeethovenHorn } from "./page-turn-explainer/beethovenHorn";
-import { engravePrintPages, engraveReader } from "./page-turn-explainer/engravePart";
+import { engraveReader } from "./page-turn-explainer/engravePart";
 
 const TABLETS = [
   {
@@ -37,12 +37,18 @@ const outputPath = resolve(websiteRoot, "public/responsive-notation");
 mkdirSync(outputPath, { recursive: true });
 
 const PX_PER_MM = 96 / 25.4;
-// The Bärenreiter Urtext horn part (BA 9005-65) is printed on 25.5 x 32.5 cm paper
-// with a staff of about 7.4 mm and 16 mm margins, measured from the IMSLP scan.
-const PRINT_STAFF_MM = 7.4;
-const PART_PAGE_MM = { width: 255, height: 325, margin: 16 };
-// Musicians most often read parts on a 13-inch iPad Pro, where a scaled page is
-// closest to print. Reflow keeps that reading size on every screen.
+// The printed comparison is the public-domain Breitkopf & Härtel horn part
+// (plate Orch.-B. 10, Kalmus reprint), IMSLP #35621. Its 400 dpi scan has
+// 3600 x 4800 px pages (9 x 12 in) with 101.5 px staves; movement 1 fills
+// pages 1 and 2, exported to public/responsive-notation/print-*.png.
+const PRINT = {
+  source: "https://imslp.org/wiki/Special:ImagefromIndex/35621",
+  pages: 2,
+  widthMm: 228.6,
+  heightMm: 304.8,
+  staffMm: (101.5 / 400) * 25.4,
+};
+// The 13-inch iPad Pro shows a scaled page closest to print. Reflow keeps that reading size on every screen.
 const REFERENCE_TABLET = "ipad-pro";
 
 const screens = TABLETS.map(({ diagonal, pixels: [pixelWidth, pixelHeight], ...preset }) => {
@@ -51,23 +57,11 @@ const screens = TABLETS.map(({ diagonal, pixels: [pixelWidth, pixelHeight], ...p
   const width = Math.round(pixelWidth * pxPerDevicePixel);
   const height = Math.round(pixelHeight * pxPerDevicePixel);
   // A PDF reader fits the whole page on screen.
-  const fitPage = Math.min(width / PX_PER_MM / PART_PAGE_MM.width, height / PX_PER_MM / PART_PAGE_MM.height);
-  return { ...preset, width, height, pdfStaffMm: PRINT_STAFF_MM * fitPage };
+  const fitPage = Math.min(width / PX_PER_MM / PRINT.widthMm, height / PX_PER_MM / PRINT.heightMm);
+  return { ...preset, width, height, pdfStaffMm: PRINT.staffMm * fitPage };
 });
 const staffMm = screens.find(({ id }) => id === REFERENCE_TABLET)!.pdfStaffMm;
 const spatium = (staffMm / 4) * PX_PER_MM;
-
-const printPages = await engravePrintPages(
-  mnx,
-  scoreIndex,
-  {
-    width: PART_PAGE_MM.width * PX_PER_MM,
-    height: PART_PAGE_MM.height * PX_PER_MM,
-    margin: PART_PAGE_MM.margin * PX_PER_MM,
-  },
-  (PRINT_STAFF_MM / 4) * PX_PER_MM,
-);
-printPages.forEach((svg, index) => writeFileSync(resolve(outputPath, `print-${index + 1}.svg`), `${svg}\n`));
 
 const layouts = [];
 for (const { pdfStaffMm, ...screen } of screens) {
@@ -92,11 +86,9 @@ writeFileSync(
       measureCount: doc.global.measures.length,
       staffMm: Math.round(staffMm * 10) / 10,
       print: {
-        pageCount: printPages.length,
-        aspect: PART_PAGE_MM.width / PART_PAGE_MM.height,
-        staffMm: PRINT_STAFF_MM,
-        widthCm: PART_PAGE_MM.width / 10,
-        heightCm: PART_PAGE_MM.height / 10,
+        source: PRINT.source,
+        pageCount: PRINT.pages,
+        staffMm: Math.round(PRINT.staffMm * 10) / 10,
       },
       layouts,
     },
