@@ -55,13 +55,14 @@ const TABLETS = [
     diagonal: 14.6,
     pixels: [1848, 2960] as const,
     bodyMm: [208.5, 326.3] as const,
-    // Front: symmetric bezels and a droplet notch for the single ultrawide camera.
+    // Front: symmetric bezels and a droplet notch, measured from Samsung's product imagery against the 326.3 mm body:
+    // about 12 mm across at the screen edge and 2.8 mm deep, with the camera in the bezel 1 mm outside the screen.
     frame: {
       finish: "graphite",
       rimMm: 0.9,
       screenCornerMm: 5,
-      notch: { lengthMm: 11, depthMm: 2.6 },
-      sensors: [{ offsetMm: 0, diameterMm: 2.2, kind: "camera" }],
+      notch: { lengthMm: 12, depthMm: 2.8 },
+      sensors: [{ offsetMm: 0, diameterMm: 2.2, kind: "camera", edgeMm: 1 }],
     },
     specs: "https://developer.samsung.com/galaxy-emulator-skin/galaxy-tab.html",
   },
@@ -106,10 +107,12 @@ const screens = TABLETS.map(({ diagonal, pixels: [pixelWidth, pixelHeight], body
     screenRadius: px(frame.screenCornerMm),
     finish: frame.finish,
     rim: px(frame.rimMm),
-    sensors: frame.sensors.map(({ offsetMm, diameterMm, kind }) => ({
+    sensors: frame.sensors.map(({ offsetMm, diameterMm, kind, ...sensor }) => ({
       offset: px(offsetMm),
       size: px(diameterMm),
       kind,
+      // Distance from the screen edge to the sensor centre; omitted sensors centre in the bezel.
+      edge: "edgeMm" in sensor ? px(sensor.edgeMm) : null,
     })),
     notch: frame.notch && { length: px(frame.notch.lengthMm), depth: px(frame.notch.depthMm) },
   };

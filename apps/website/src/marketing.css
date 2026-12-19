@@ -578,11 +578,7 @@
 }
 
 .responsive-notation-notch {
-  align-items: center;
-  background: #0c0d0e;
-  border-radius: 50% 0 0 50% / 30% 0 0 30%;
-  display: flex;
-  justify-content: center;
+  fill: #0c0d0e;
   position: absolute;
   right: 0;
   top: 50%;

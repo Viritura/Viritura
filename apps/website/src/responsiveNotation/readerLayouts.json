@@ -25,22 +25,26 @@
           {
             "offset": -26.5,
             "size": 4.5,
-            "kind": "sensor"
+            "kind": "sensor",
+            "edge": null
           },
           {
             "offset": 0,
             "size": 9.1,
-            "kind": "camera"
+            "kind": "camera",
+            "edge": null
           },
           {
             "offset": 18.9,
             "size": 4.5,
-            "kind": "sensor"
+            "kind": "sensor",
+            "edge": null
           },
           {
             "offset": 30.2,
             "size": 6,
-            "kind": "sensor"
+            "kind": "sensor",
+            "edge": null
           }
         ]
       },
@@ -67,22 +71,26 @@
           {
             "offset": -45.4,
             "size": 5.3,
-            "kind": "sensor"
+            "kind": "sensor",
+            "edge": null
           },
           {
             "offset": -26.5,
             "size": 7.6,
-            "kind": "sensor"
+            "kind": "sensor",
+            "edge": null
           },
           {
             "offset": 0,
             "size": 9.8,
-            "kind": "camera"
+            "kind": "camera",
+            "edge": null
           },
           {
             "offset": 26.5,
             "size": 4.5,
-            "kind": "sensor"
+            "kind": "sensor",
+            "edge": null
           }
         ]
       },
@@ -109,12 +117,13 @@
           {
             "offset": 0,
             "size": 8.3,
-            "kind": "camera"
+            "kind": "camera",
+            "edge": 3.8
           }
         ],
         "notch": {
-          "length": 41.6,
-          "depth": 9.8
+          "length": 45.4,
+          "depth": 10.6
         }
       },
       "systemStarts": [
