@@ -10,6 +10,12 @@ const LARGEST = {
 };
 const PRINT_PAGES = Array.from({ length: readerLayouts.print.pageCount }, (_, index) => index + 1);
 const PART = "Beethoven, Symphony No. 5, first movement, Horn in E-flat 1";
+/** Droplet notch on the right screen edge: flared shoulders into a rounded tip. */
+function notchPath(depth: number, length: number): string {
+  const u = length / 12;
+  return `M${depth} 0C${depth} ${2.5 * u} 0 ${3 * u} 0 ${6 * u}S${depth} ${9.5 * u} ${depth} ${length}Z`;
+}
+
 const STAFF_RANGE = { min: 4, max: 8, step: 0.5 };
 
 export function ResponsiveNotation() {
@@ -102,32 +108,31 @@ export function ResponsiveNotation() {
             } as CSSProperties
           }
         >
-          {!notch &&
-            body.sensors.map(({ offset, size, kind }) => (
-              <span
-                key={offset}
-                className="responsive-notation-sensor"
-                data-kind={kind}
-                aria-hidden="true"
-                style={{ width: size * scale, height: size * scale, marginTop: offset * scale }}
-              />
-            ))}
+          {body.sensors.map(({ offset, size, kind, edge }) => (
+            <span
+              key={offset}
+              className="responsive-notation-sensor"
+              data-kind={kind}
+              aria-hidden="true"
+              style={{
+                width: size * scale,
+                height: size * scale,
+                marginTop: offset * scale,
+                ...(edge !== null && { right: `calc(var(--bezel-right) - ${edge * scale}px)` }),
+              }}
+            />
+          ))}
           <div className="responsive-notation-viewport" style={{ borderRadius: body.screenRadius * scale }}>
             {notch && (
-              <span
+              <svg
                 className="responsive-notation-notch"
+                viewBox={`0 0 ${notch.depth} ${notch.length}`}
+                preserveAspectRatio="none"
                 aria-hidden="true"
                 style={{ width: notch.depth * scale, height: notch.length * scale }}
               >
-                {body.sensors.map(({ offset, size, kind }) => (
-                  <span
-                    key={offset}
-                    className="responsive-notation-sensor"
-                    data-kind={kind}
-                    style={{ width: size * scale, height: size * scale }}
-                  />
-                ))}
-              </span>
+                <path d={notchPath(notch.depth, notch.length)} />
+              </svg>
             )}
             <div
               key={layout.id}
