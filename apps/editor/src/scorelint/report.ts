@@ -21,13 +21,13 @@ export interface Finding {
   excerpt?: string;
 }
 
-export interface Coverage {
+interface Coverage {
   ruleId: string;
   status: CoverageStatus;
   reasons?: string[];
 }
 
-export interface Limitation {
+interface Limitation {
   message: string;
   partId?: string;
 }

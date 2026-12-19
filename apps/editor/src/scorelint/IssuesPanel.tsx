@@ -8,7 +8,7 @@ import type { AnalysisState } from "./analysisSession";
 import type { CoverageStatus, Report } from "./report";
 import styles from "./IssuesPanel.module.css";
 
-export interface IssuesPanelProps {
+interface IssuesPanelProps {
   state: AnalysisState;
   score: Score | null;
   scope: MeasureRange | null;
