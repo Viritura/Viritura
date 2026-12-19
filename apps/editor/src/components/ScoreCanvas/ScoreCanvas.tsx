@@ -559,6 +559,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           docScoreRef,
           viewMode,
           readerResponsive: readerView?.responsive,
+          safeArea: { top: safeArea?.top, bottom: safeArea?.bottom, left: safeArea?.left, right: safeArea?.right },
         }),
       [
         setZoom,
@@ -572,6 +573,10 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         docScoreRef,
         viewMode,
         readerView?.responsive,
+        safeArea?.top,
+        safeArea?.bottom,
+        safeArea?.left,
+        safeArea?.right,
       ],
     );
 

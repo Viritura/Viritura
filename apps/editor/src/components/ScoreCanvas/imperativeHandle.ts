@@ -24,6 +24,8 @@ interface ImperativeHandleArgs {
   docScoreRef: { current: Score | null };
   viewMode: ViewMode;
   readerResponsive?: boolean;
+  /** Screen-pixel insets covered by floating chrome, such as bottom-docked panels. */
+  safeArea?: { left?: number; right?: number; top?: number; bottom?: number };
 }
 
 export interface ScoreCanvasHandle {
@@ -66,6 +68,7 @@ export function buildScoreCanvasHandle(args: ImperativeHandleArgs): ScoreCanvasH
     docScoreRef,
     viewMode,
     readerResponsive,
+    safeArea,
   } = args;
   const frameCentered =
     viewMode !== "reader-scroll" && (readerResponsive || viewMode === "reader-spread" || viewMode === "reader-page");
@@ -111,12 +114,17 @@ export function buildScoreCanvasHandle(args: ImperativeHandleArgs): ScoreCanvasH
       const y = area.y + area.height / 2;
       const { dx, dy } = measureProjection(dl, viewMode)(y, bounds.systemIndex);
       const container = containerRef.current;
-      const scroll = centeredScrollPosition(
+      // Center in the part of the canvas not covered by docked panels, so the
+      // jumped-to passage is never hidden behind the Issues panel.
+      const { left = 0, right = 0, top = 0, bottom = 0 } = safeArea ?? {};
+      const visibleWidth = Math.max(0, (container?.clientWidth ?? 0) - left - right) / viewport.zoom;
+      const visibleHeight = Math.max(0, (container?.clientHeight ?? 0) - top - bottom) / viewport.zoom;
+      const centered = centeredScrollPosition(
         { x: area.x + area.width / 2 + dx, y: y + dy },
-        (container?.clientWidth ?? 0) / viewport.zoom,
-        (container?.clientHeight ?? 0) / viewport.zoom,
+        visibleWidth,
+        visibleHeight,
       );
-      setScroll(scroll.x, scroll.y);
+      setScroll(Math.max(0, centered.x - left / viewport.zoom), Math.max(0, centered.y - top / viewport.zoom));
       return selectionPoint(dl, bounds, anchor.partIndex);
     },
     getCurrentPageIndex: () => currentPageIndex(displayListRef, containerRef, viewport, viewMode),
