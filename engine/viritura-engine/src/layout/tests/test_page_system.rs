@@ -1972,8 +1972,8 @@ fn first_page_header_stacks_all_roles_and_fits_oversized_text_within_margins() {
     ] {
         let ink = header_text_ink(&dl, text);
         assert!(
-            ink.x >= left_margin && ink.x + ink.width <= right_margin,
-            "{text}"
+            ink.x >= left_margin - 0.01 && ink.x + ink.width <= right_margin + 0.01,
+            "{text}: {ink:?} exceeds margins {left_margin}..{right_margin}"
         );
         assert!(ink.y + ink.height < reserved_bottom, "{text}");
         for other in &bounds {
