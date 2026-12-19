@@ -16,7 +16,7 @@ it("switches the same horn part to each tablet layout and wipes between print an
     const part = reflow().alt;
     const pages = printPages();
     expect(part).toContain("Horn in E-flat 1");
-    expect(pages[0]).toBe("/responsive-notation/print-1.svg");
+    expect(pages[0]).toBe("/responsive-notation/print-1.png");
     const openingBreaks = new Set<string>();
 
     for (const [index, id] of ["ipad-mini", "ipad-air", "ipad-pro", "ipad-mini"].entries()) {
