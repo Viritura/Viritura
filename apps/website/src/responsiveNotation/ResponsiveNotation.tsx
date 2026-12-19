@@ -5,8 +5,8 @@ import { useSharedScreenScale } from "./useSharedScreenScale";
 import { WipeDivider } from "./WipeDivider";
 
 const LARGEST = {
-  width: Math.max(...readerLayouts.layouts.map(({ width }) => width)),
-  height: Math.max(...readerLayouts.layouts.map(({ height }) => height)),
+  width: Math.max(...readerLayouts.layouts.map(({ body }) => body.width)),
+  height: Math.max(...readerLayouts.layouts.map(({ body }) => body.height)),
 };
 const PRINT_PAGES = Array.from({ length: readerLayouts.print.pageCount }, (_, index) => index + 1);
 const PART = "Beethoven, Symphony No. 5, first movement, Horn in E-flat 1";
@@ -25,6 +25,10 @@ export function ResponsiveNotation() {
   const screenWidth = Math.round(layout.width * scale);
   const screenHeight = Math.round(layout.height * scale);
   const splitPx = Math.round((split / 100) * screenWidth);
+  const bodyWidth = Math.round(layout.body.width * scale);
+  const bodyHeight = Math.round(layout.body.height * scale);
+  const bezelLeft = Math.round((bodyWidth - screenWidth) / 2);
+  const bezelTop = Math.round((bodyHeight - screenHeight) / 2);
   const percent = Math.round(scale * 100);
   const { print } = readerLayouts;
 
@@ -92,47 +96,53 @@ export function ResponsiveNotation() {
           data-pending={live.pending || undefined}
           style={
             {
-              width: screenWidth,
-              height: screenHeight,
+              width: bodyWidth,
+              height: bodyHeight,
+              padding: `${bezelTop}px ${bodyWidth - screenWidth - bezelLeft}px ${bodyHeight - screenHeight - bezelTop}px ${bezelLeft}px`,
+              borderRadius: layout.body.radius * scale,
               "--screen-height": `${screenHeight}px`,
+              "--bezel-right": `${bodyWidth - screenWidth - bezelLeft}px`,
             } as CSSProperties
           }
         >
-          <div
-            key={layout.id}
-            className="responsive-notation-screen"
-            role="region"
-            aria-label={`Scrollable score on ${layout.model}`}
-            tabIndex={0}
-          >
-            <div className="responsive-notation-layers">
-              <ol className="responsive-notation-print" aria-label={`Printed part pages, ${PART}`}>
-                {PRINT_PAGES.map((page) => (
-                  <li key={page}>
-                    <img
-                      alt={`Printed page ${page}, Breitkopf & Härtel edition`}
-                      src={`/responsive-notation/print-${page}.png`}
-                      loading="lazy"
-                    />
-                  </li>
-                ))}
-              </ol>
-              <img
-                className="responsive-notation-reflow"
-                alt={`Reflowed part, ${PART}`}
-                src={scoreUrl}
-                loading="lazy"
-                style={{ clipPath: `inset(0 0 0 ${splitPx}px)` }}
-              />
+          <span className="responsive-notation-camera" aria-hidden="true" />
+          <div className="responsive-notation-viewport" style={{ borderRadius: layout.body.screenRadius * scale }}>
+            <div
+              key={layout.id}
+              className="responsive-notation-screen"
+              role="region"
+              aria-label={`Scrollable score on ${layout.model}`}
+              tabIndex={0}
+            >
+              <div className="responsive-notation-layers">
+                <ol className="responsive-notation-print" aria-label={`Printed part pages, ${PART}`}>
+                  {PRINT_PAGES.map((page) => (
+                    <li key={page}>
+                      <img
+                        alt={`Printed page ${page}, Breitkopf & Härtel edition`}
+                        src={`/responsive-notation/print-${page}.png`}
+                        loading="lazy"
+                      />
+                    </li>
+                  ))}
+                </ol>
+                <img
+                  className="responsive-notation-reflow"
+                  alt={`Reflowed part, ${PART}`}
+                  src={scoreUrl}
+                  loading="lazy"
+                  style={{ clipPath: `inset(0 0 0 ${splitPx}px)` }}
+                />
+              </div>
             </div>
+            <span className="responsive-notation-tag responsive-notation-tag-print" aria-hidden="true">
+              Printed page
+            </span>
+            <span className="responsive-notation-tag responsive-notation-tag-reflow" aria-hidden="true">
+              Reflowed
+            </span>
+            <WipeDivider split={split} left={splitPx} onSplit={setSplit} />
           </div>
-          <span className="responsive-notation-tag responsive-notation-tag-print" aria-hidden="true">
-            Printed page
-          </span>
-          <span className="responsive-notation-tag responsive-notation-tag-reflow" aria-hidden="true">
-            Reflowed
-          </span>
-          <WipeDivider split={split} left={splitPx} onSplit={setSplit} />
         </div>
       </div>
       <p className="responsive-notation-note">
@@ -141,8 +151,9 @@ export function ResponsiveNotation() {
         reader would. The reflowed part starts at a {readerLayouts.staffMm} mm staff on every screen, the size of that
         page on a 13-inch iPad Pro. Change the staff size to engrave it again live. All three screens are shown at{" "}
         {percent === 100 ? "actual size" : `${percent}% of actual size`} on a standard display, so they keep their real
-        proportions. Scroll the score or <a href={scoreUrl}>open the full-size reflowed part</a>. Screen sizes come from{" "}
-        <a href={layout.specs}>{layout.model} display specs</a>. This is a viewport simulation, not a hardware test.
+        proportions. Scroll the score or <a href={scoreUrl}>open the full-size reflowed part</a>. Screen and body sizes
+        come from <a href={layout.specs}>{layout.model} display specs</a>. Frames are drawn to scale, not product
+        photos. This is a viewport simulation, not a hardware test.
       </p>
     </section>
   );
