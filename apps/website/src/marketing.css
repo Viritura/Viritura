@@ -295,6 +295,68 @@
   position: relative;
 }
 
+.hero-carousel-viewport {
+  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+
+.hero-carousel-frame {
+  position: relative;
+}
+
+.hero-carousel-outgoing {
+  display: none;
+  inset: 0;
+  position: absolute;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-carousel-frame[data-transition="true"] .hero-carousel-outgoing {
+    display: block;
+  }
+
+  .hero-carousel-frame[data-direction="forward"][data-transition="true"] .hero-carousel-incoming {
+    animation: hero-slide-in-forward 350ms ease both;
+  }
+
+  .hero-carousel-frame[data-direction="forward"][data-transition="true"] .hero-carousel-outgoing {
+    animation: hero-slide-out-forward 350ms ease both;
+  }
+
+  .hero-carousel-frame[data-direction="backward"][data-transition="true"] .hero-carousel-incoming {
+    animation: hero-slide-in-backward 350ms ease both;
+  }
+
+  .hero-carousel-frame[data-direction="backward"][data-transition="true"] .hero-carousel-outgoing {
+    animation: hero-slide-out-backward 350ms ease both;
+  }
+}
+
+@keyframes hero-slide-in-forward {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes hero-slide-out-forward {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes hero-slide-in-backward {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes hero-slide-out-backward {
+  to {
+    transform: translateX(100%);
+  }
+}
+
 .hero-carousel-controls {
   align-items: center;
   display: flex;
@@ -360,6 +422,12 @@
   display: block;
   height: 100%;
   transform-origin: left center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-carousel-progress span {
+    animation: none;
+  }
 }
 
 @keyframes hero-carousel-countdown {
