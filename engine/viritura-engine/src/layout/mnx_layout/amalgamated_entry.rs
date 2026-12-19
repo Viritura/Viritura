@@ -43,11 +43,11 @@ pub(super) fn merge_aligned_entry(
     {
         return;
     }
-    let (entering, playing) = match (first.content.first(), second.content.first()) {
+    let (entering, playing, upper_enters) = match (first.content.first(), second.content.first()) {
         (Some(SequenceContent::Event(a)), Some(SequenceContent::Event(b))) => {
             match (a.is_rest(), b.is_rest()) {
-                (true, false) => (first, second),
-                (false, true) => (second, first),
+                (true, false) => (first, second, true),
+                (false, true) => (second, first, false),
                 _ => return,
             }
         }
@@ -76,8 +76,11 @@ pub(super) fn merge_aligned_entry(
             .iter()
             .zip(&ongoing[entry..])
             .all(|(a, b)| {
-                can_share_stem(a, b)
-                    && !has_incoming_slur(&playing_scope, b)
+                (if upper_enters {
+                    can_share_stem(a, b)
+                } else {
+                    can_share_stem(b, a)
+                }) && !has_incoming_slur(&playing_scope, b)
                     && !has_incoming_tie(&playing_scope, b)
             })
     {
@@ -123,6 +126,7 @@ fn can_share_stem(a: &Event, b: &Event) -> bool {
         return false;
     };
     na.pitch != nb.pitch
+        && na.pitch.diatonic_position() >= nb.pitch.diatonic_position()
         && a.markings == b.markings
         && a.fermata == b.fermata
         && [a, b].iter().all(|event| {

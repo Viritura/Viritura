@@ -860,9 +860,15 @@ pub(super) fn apply_condensing_labels(
             resolved[mi].condensing_change = true;
         }
 
-        if !a2_placed.contains(&mi)
-            && append_partial_unison_label(&mut resolved[mi].part, mode, flat_staff, score, mi)
-        {
+        if a2_placed.contains(&mi) {
+            super::solo_handoff::label_split_opening(
+                &mut resolved[mi].part,
+                mode,
+                flat_staff,
+                score,
+                mi,
+            );
+        } else if append_partial_unison_label(&mut resolved[mi].part, mode, flat_staff, score, mi) {
             a2_placed.insert(mi);
         }
 

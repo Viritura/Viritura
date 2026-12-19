@@ -247,6 +247,69 @@ fn project_rests(
 
 pub(super) type HandoffLabel = (f64, String, usize, CondensingLabelSlot);
 
+/// A split bar can start with the other player before both voices enter.
+fn split_opening_solo(staff: &FlatStaff, score: &Score, measure: usize) -> Option<(usize, f64)> {
+    let [first, second] = staff.sources.as_slice() else {
+        return None;
+    };
+    let Sounding::Solo(previous) = ending_state(staff, score, measure.checked_sub(1)?)? else {
+        return None;
+    };
+    let first_onset = |source: &FlatSource| {
+        let pm = score.parts[source.part_index].measures.get(measure)?;
+        let [sequence] = pm.sequences.as_slice() else {
+            return None;
+        };
+        if source.staff_number.unwrap_or(1) != 1
+            || source.voice_filter.is_some()
+            || overrides_merge_mode(pm)
+        {
+            return None;
+        }
+        let event = sequence_timeline(sequence, 0, 1, 1.0)
+            .events
+            .into_iter()
+            .find(|event| !event.event.is_rest())?;
+        Some(event.end_beat - event.duration_beats)
+    };
+    let onsets = [first_onset(first)?, first_onset(second)?];
+    let next = 1 - previous;
+    (onsets[next] + 1e-9 < onsets[previous]).then_some((next, onsets[next]))
+}
+
+pub(super) fn label_split_opening(
+    part: &mut PartMeasure,
+    mode: Option<&super::super::condensing::MergeMode>,
+    staff: &FlatStaff,
+    score: &Score,
+    measure: usize,
+) {
+    use super::super::condensing::{condensing_label_expression, unison_onset_position, MergeMode};
+
+    if !matches!(mode, Some(MergeMode::Divisi))
+        || part.sequences.len() < 2
+        || part.uses_stemmed_solo()
+    {
+        return;
+    }
+    let Some((player, beat)) = split_opening_solo(staff, score, measure) else {
+        return;
+    };
+    let label =
+        condensing_label_expression(format!("{}.", player + 1), unison_onset_position(beat));
+    if let Some(expression) = super::source_engraving::apply_label_override(
+        label,
+        score,
+        staff.sources[player].part_index,
+        measure,
+        CondensingLabelSlot::Entry,
+    ) {
+        part.expressions
+            .get_or_insert_with(Vec::new)
+            .push(expression);
+    }
+}
+
 /// Labels for a bar written by [`merge_solo_handoff`], as (beat, text,
 /// owning source, slot). Returns `None` when the bar is not merged; otherwise
 /// also reports whether the bar ends in unison.

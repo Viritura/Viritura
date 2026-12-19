@@ -292,6 +292,11 @@ pub(crate) fn analyze_merge_mode(part_measures: &[&PartMeasure]) -> MergeMode {
     }
     if all_pitches_identical {
         MergeMode::Unison
+    } else if active_sources
+        .windows(2)
+        .any(|pair| voices_cross(&timelines[pair[0]], &timelines[pair[1]]))
+    {
+        MergeMode::Divisi
     } else {
         MergeMode::Amalgamate
     }
