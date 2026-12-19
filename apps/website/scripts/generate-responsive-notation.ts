@@ -11,6 +11,8 @@ const TABLETS = [
     sizeLabel: "11-inch display",
     diagonal: 11,
     pixels: [1600, 2560] as const,
+    bodyMm: [165.3, 253.8] as const,
+    cornerMm: { screen: 4, body: 12 },
     specs: "https://www.samsungmobilepress.com/media-assets/galaxy-tab-s11-ultra?tab=specs",
   },
   {
@@ -19,6 +21,8 @@ const TABLETS = [
     sizeLabel: "13-inch display",
     diagonal: 13,
     pixels: [1920, 2880] as const,
+    bodyMm: [209, 287] as const,
+    cornerMm: { screen: 3, body: 8 },
     specs: "https://www.microsoft.com/en-us/surface/devices/surface-pro",
   },
   {
@@ -27,6 +31,8 @@ const TABLETS = [
     sizeLabel: "13-inch display",
     diagonal: 13,
     pixels: [2064, 2752] as const,
+    bodyMm: [215.5, 281.6] as const,
+    cornerMm: { screen: 3.5, body: 12 },
     specs: "https://www.apple.com/ipad-pro/specs/",
   },
 ];
@@ -52,14 +58,21 @@ const PRINT = {
 // The 13-inch iPad Pro shows a scaled page closest to print. Reflow keeps that reading size on every screen.
 const REFERENCE_TABLET = "ipad-pro";
 
-const screens = TABLETS.map(({ diagonal, pixels: [pixelWidth, pixelHeight], ...preset }) => {
+const screens = TABLETS.map(({ diagonal, pixels: [pixelWidth, pixelHeight], bodyMm, cornerMm, ...preset }) => {
   // Physical screen size from the manufacturer's diagonal and pixel grid, in CSS pixels at actual size.
   const pxPerDevicePixel = (diagonal * 96) / Math.hypot(pixelWidth, pixelHeight);
   const width = Math.round(pixelWidth * pxPerDevicePixel);
   const height = Math.round(pixelHeight * pxPerDevicePixel);
   // A PDF reader fits the whole page on screen.
   const fitPage = Math.min(width / PX_PER_MM / PRINT.widthMm, height / PX_PER_MM / PRINT.heightMm);
-  return { ...preset, width, height, pdfStaffMm: PRINT.staffMm * fitPage };
+  // Unbranded frame drawn from the published body size; corner radii are approximate.
+  const body = {
+    width: Math.round(bodyMm[0] * PX_PER_MM),
+    height: Math.round(bodyMm[1] * PX_PER_MM),
+    radius: Math.round(cornerMm.body * PX_PER_MM),
+    screenRadius: Math.round(cornerMm.screen * PX_PER_MM),
+  };
+  return { ...preset, width, height, body, pdfStaffMm: PRINT.staffMm * fitPage };
 });
 const staffMm = screens.find(({ id }) => id === REFERENCE_TABLET)!.pdfStaffMm;
 const spatium = (staffMm / 4) * PX_PER_MM;

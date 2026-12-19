@@ -15,6 +15,12 @@
       "specs": "https://www.samsungmobilepress.com/media-assets/galaxy-tab-s11-ultra?tab=specs",
       "width": 560,
       "height": 895,
+      "body": {
+        "width": 625,
+        "height": 959,
+        "radius": 45,
+        "screenRadius": 15
+      },
       "widthMm": 148,
       "heightMm": 237,
       "pdfStaffMm": 4.2,
@@ -30,6 +36,12 @@
       "specs": "https://www.microsoft.com/en-us/surface/devices/surface-pro",
       "width": 692,
       "height": 1038,
+      "body": {
+        "width": 790,
+        "height": 1085,
+        "radius": 30,
+        "screenRadius": 11
+      },
       "widthMm": 183,
       "heightMm": 275,
       "pdfStaffMm": 5.2,
@@ -45,6 +57,12 @@
       "specs": "https://www.apple.com/ipad-pro/specs/",
       "width": 749,
       "height": 998,
+      "body": {
+        "width": 814,
+        "height": 1064,
+        "radius": 45,
+        "screenRadius": 13
+      },
       "widthMm": 198,
       "heightMm": 264,
       "pdfStaffMm": 5.6,

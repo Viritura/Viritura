@@ -533,13 +533,29 @@
   width: 100%;
 }
 
+/* Unbranded frame: the bezel is drawn to scale from each maker's body size. */
 .responsive-notation-device {
-  background: white;
-  border: 0.5rem solid var(--site-ink);
-  border-radius: 1rem;
+  background: color-mix(in srgb, var(--site-ink) 82%, white);
   box-shadow: var(--site-shadow-surface);
-  box-sizing: content-box;
+  box-sizing: border-box;
   margin: 0 auto;
+  position: relative;
+}
+
+.responsive-notation-camera {
+  background: var(--site-ink);
+  border-radius: 50%;
+  height: 5px;
+  position: absolute;
+  right: calc(var(--bezel-right) / 2);
+  top: 50%;
+  transform: translate(50%, -50%);
+  width: 5px;
+}
+
+.responsive-notation-viewport {
+  background: var(--site-ink);
+  height: var(--screen-height);
   overflow: hidden;
   position: relative;
 }
