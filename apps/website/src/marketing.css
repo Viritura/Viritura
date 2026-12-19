@@ -821,7 +821,6 @@
 .marketing-home .parts-copy p,
 .marketing-home .collaboration-copy p,
 .marketing-home .score-demo-copy > p:not(.score-demo-kicker),
-.marketing-home .feature-highlights > .section-heading > p:not(.feature-highlights-kicker),
 .marketing-home .open-approach p,
 .marketing-home .final-cta p {
   color: #53615c;
@@ -912,8 +911,7 @@
   font-size: clamp(2.5rem, 4vw, 4rem);
 }
 
-.score-demo-kicker,
-.feature-highlights-kicker {
+.score-demo-kicker {
   color: var(--site-green) !important;
   font-size: 0.74rem !important;
   font-weight: 800;
@@ -1152,7 +1150,7 @@
 .feature-highlights-grid {
   border-top: 1px solid var(--site-keyline);
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .feature-highlight {

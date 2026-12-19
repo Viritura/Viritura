@@ -382,9 +382,7 @@ export function FeatureHighlightsSection() {
   return (
     <section className="feature-highlights" id="more-workflows" aria-labelledby="feature-highlights-title">
       <div className="section-heading">
-        <p className="feature-highlights-kicker">More than notation</p>
-        <h2 id="feature-highlights-title">From spotting the scene to recording the take.</h2>
-        <p>Use the same score to time cues and guide the recording session.</p>
+        <h2 id="feature-highlights-title">Beyond the printed score</h2>
       </div>
       <div className="feature-highlights-grid">
         <a className="feature-highlight" href="/docs/scoring-to-picture/">
@@ -393,8 +391,17 @@ export function FeatureHighlightsSection() {
           <p>Sync music to local video, set timecode, mark story beats, and shape the musical timing between them.</p>
           <span className="feature-highlight-link">Explore scoring to picture →</span>
         </a>
+        <a className="feature-highlight" href="/docs/playback-and-piano-roll/#spatial-stage">
+          <span className="feature-highlight-number">02 / PLAYBACK</span>
+          <h3>Place your ensemble on a virtual stage</h3>
+          <p>
+            Hear your score from the audience&rsquo;s perspective. Move instruments left, right, nearer, or farther
+            away, and save the stage setup with the score.
+          </p>
+          <span className="feature-highlight-link">Explore the spatial stage →</span>
+        </a>
         <a className="feature-highlight" href="/docs/click/">
-          <span className="feature-highlight-number">02 / RECORDING</span>
+          <span className="feature-highlight-number">03 / RECORDING</span>
           <h3>Click sessions for recording</h3>
           <p>
             Follow the score with countoffs, tempo control, and bar-by-bar navigation while your recording software
