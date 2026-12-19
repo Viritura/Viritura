@@ -30,6 +30,8 @@ import { paintCanvasSelection } from "./selectionOverlays";
 import { paintCollaboratorCursors, type RemoteCollaboratorCursor } from "./collaboratorCursorOverlay";
 import { harpPedalWarningGlyphs, paintHarpPedalWarningGlyphs } from "./harpPedalWarningOverlay";
 import { paintEngraveAdornments, paintWriteSlurHandles } from "./paintEngraveAdornments";
+import { paintScorelintMarkers } from "./scorelintMarkers";
+import type { IssueMarker } from "../../scorelint";
 import { resolveSelectedHiddenClefOverlay } from "./selectedHiddenClef";
 import { useLayoutDebugStore } from "../../debug/layoutDebugStore";
 import { paintScoreDebug, usePaginationDebugStore } from "../../debug/pagination";
@@ -180,6 +182,8 @@ export interface PaintScoreFrameArgs {
   textExpressionDrag: TextExpressionDragState | null;
   spannerDrag: SpannerDragState | null;
   remoteCursors?: readonly RemoteCollaboratorCursor[];
+  scorelintMarkers?: readonly IssueMarker[];
+  selectedScoreIndex?: number;
   /** Mutated in place when the display-list version changes. */
   stickyClefCache: StickyClefCache;
 }
@@ -499,6 +503,13 @@ export function paintScoreFrame(args: PaintScoreFrameArgs): void {
       }
     };
 
+    const paintVisibleOverlays = (bounds: { minX: number; minY: number; maxX: number; maxY: number }): void => {
+      paintEngineOverlays(bounds);
+      if (!printPreview && score && args.scorelintMarkers?.length) {
+        paintScorelintMarkers(ctx, dl, score, args.selectedScoreIndex ?? 0, args.scorelintMarkers, bounds);
+      }
+    };
+
     // Engine-space overlays (selection, engrave adornments, spanner preview)
     // are authored in engine coordinates (pages stacked at x=0). For every
     // paginated view mode we paint them inside each page's placement transform
@@ -537,7 +548,7 @@ export function paintScoreFrame(args: PaintScoreFrameArgs): void {
         ctx.rect(pos.x, pos.y, PAGE_W_OV, page.height);
         ctx.clip();
         ctx.translate(dx, dy);
-        paintEngineOverlays({
+        paintVisibleOverlays({
           minX: Math.max(0, ovMinXc - dx),
           minY: Math.max(page.yOffset, ovMinYc - dy),
           maxX: Math.min(PAGE_W_OV, ovMaxXc - dx),
@@ -546,7 +557,7 @@ export function paintScoreFrame(args: PaintScoreFrameArgs): void {
         ctx.restore();
       }
     } else {
-      paintEngineOverlays({
+      paintVisibleOverlays({
         minX: viewport.scrollX,
         minY: viewport.scrollY,
         maxX: viewport.scrollX + vw / viewport.zoom,

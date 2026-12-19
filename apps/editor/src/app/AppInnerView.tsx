@@ -1,5 +1,7 @@
 import type { ComponentProps, CSSProperties, RefObject } from "react";
+import { Panel } from "@viritura/ui";
 import { ToolbarPortal } from "../components/AppShell";
+import { IssuesPanel, IssuesToolbar, useIssuesWorkspace } from "../scorelint";
 import type { WorkspaceMode } from "./workspaceMode";
 import { AppBanners } from "./AppBanners";
 import { AppWorkspace } from "./AppWorkspace";
@@ -50,6 +52,8 @@ export function AppInnerView({
   workspace,
   overlays,
 }: AppInnerViewProps) {
+  const issuesAvailable = mode.kind === "write" || mode.kind === "engrave";
+  const issues = useIssuesWorkspace(issuesAvailable, workspace.canvasRef);
   return (
     <div
       ref={dropRef}
@@ -60,10 +64,57 @@ export function AppInnerView({
     >
       {/* View toolbar — the active mode supplies its own content (MenuBar is
           global via AppShell). Only the active view paints into the portal. */}
-      {isActiveView && mode.toolbar && <ToolbarPortal>{mode.toolbar}</ToolbarPortal>}
+      {isActiveView && mode.toolbar && (
+        <ToolbarPortal>
+          {issuesAvailable ? (
+            <IssuesToolbar
+              count={issues.state.kind === "report" ? issues.issues.length : undefined}
+              open={issues.open}
+              onToggle={() => issues.setOpen(!issues.open)}
+            >
+              {mode.toolbar}
+            </IssuesToolbar>
+          ) : (
+            mode.toolbar
+          )}
+        </ToolbarPortal>
+      )}
 
       <AppBanners {...banners} />
-      <AppWorkspace {...workspace} keyboardActive={isActiveView ?? true} />
+      <AppWorkspace
+        {...workspace}
+        keyboardActive={isActiveView ?? true}
+        mode={
+          issuesAvailable
+            ? {
+                ...mode,
+                canvasProps: { ...mode.canvasProps, scorelintMarkers: issues.markers },
+                panels: issues.open
+                  ? [
+                      ...mode.panels,
+                      <Panel
+                        key="scorelint-issues"
+                        side="bottom"
+                        width={400}
+                        defaultBottomHeight={360}
+                        title="Issues"
+                        onClose={() => issues.setOpen(false)}
+                      >
+                        <IssuesPanel
+                          key={issues.documentGeneration}
+                          state={issues.state}
+                          score={issues.score}
+                          scope={issues.scope}
+                          issues={issues.issues}
+                          onReveal={issues.reveal}
+                        />
+                      </Panel>,
+                    ]
+                  : mode.panels,
+              }
+            : mode
+        }
+      />
       <AppOverlays {...overlays} />
     </div>
   );

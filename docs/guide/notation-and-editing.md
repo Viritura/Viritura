@@ -18,6 +18,24 @@ measure. `Alt+Left` and `Alt+Right` cycle through annotations attached to the
 current event. Hold `Shift` with an arrow to extend the selection by event or
 staff.
 
+## Review score issues
+
+Open **Issues** from the toolbar in **Write** or **Engrave**. The panel groups
+Scorelint findings by severity, rule, and instrument. Filter by measure or
+current selection. Choose a finding to read why it was flagged and jump to a
+marked note or measure when that location is available. If a location can't be
+matched reliably or is hidden in the current layout, the finding stays in the
+panel.
+
+Open **Check coverage** to see which rules ran, which checked only part of
+the score, and which did not run. External plug-ins and native-only checks are
+not checked. An empty list means the checks that ran reported no findings, not
+that every potential issue was checked.
+
+Scorelint runs on your device, including in the browser, and checks unsaved and
+collaborative edits as they arrive. It does not change the score or share your
+findings with collaborators.
+
 ## Apply common edits
 
 In **Write**, right-click a selection for its editing commands. Right-clicking

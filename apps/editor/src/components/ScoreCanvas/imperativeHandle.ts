@@ -5,6 +5,9 @@ import { measureProjection } from "./viewportMeasure";
 import { resolveScorePageSetup } from "@viritura/core";
 import type { PageSetup, Score } from "@viritura/core";
 import type { WriteViewMode as ViewMode } from "@viritura/ui";
+import type { IssueAnchor } from "../../scorelint";
+import type { MeasureSelectionPoint } from "../../store/selectionStore";
+import { scorelintGeometry, selectionPoint } from "./scorelintMarkers";
 
 interface ImperativeHandleArgs {
   setZoom: (z: number) => void;
@@ -40,6 +43,7 @@ export interface ScoreCanvasHandle {
   /** Scroll position that centers a page's Responsive frame, or null outside frame-centered modes. */
   getPageScroll: (index: number) => { x: number; y: number } | null;
   scrollToMeasure: (measureIndex: number) => void;
+  revealIssue: (anchor: IssueAnchor) => MeasureSelectionPoint | null;
   getCurrentPageIndex: () => number;
   fitPage: () => void;
   fitWidth: () => void;
@@ -97,6 +101,24 @@ export function buildScoreCanvasHandle(args: ImperativeHandleArgs): ScoreCanvasH
     getPageScroll: pageScroll,
     scrollToMeasure: (measureIndex: number) =>
       scrollToMeasure(measureIndex, displayListRef, containerRef, viewport, viewMode, setScroll),
+    revealIssue: (anchor) => {
+      const dl = displayListRef.current;
+      const score = docScoreRef.current;
+      const geometry = dl && score && scorelintGeometry(dl, score, selectedScoreIndex, anchor);
+      if (!dl || !geometry) return null;
+      const { bounds, bbox } = geometry;
+      const area = bbox ?? bounds;
+      const y = area.y + area.height / 2;
+      const { dx, dy } = measureProjection(dl, viewMode)(y, bounds.systemIndex);
+      const container = containerRef.current;
+      const scroll = centeredScrollPosition(
+        { x: area.x + area.width / 2 + dx, y: y + dy },
+        (container?.clientWidth ?? 0) / viewport.zoom,
+        (container?.clientHeight ?? 0) / viewport.zoom,
+      );
+      setScroll(scroll.x, scroll.y);
+      return selectionPoint(dl, bounds, anchor.partIndex);
+    },
     getCurrentPageIndex: () => currentPageIndex(displayListRef, containerRef, viewport, viewMode),
     fitPage: () =>
       fitScoreView({

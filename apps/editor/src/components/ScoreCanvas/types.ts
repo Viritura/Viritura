@@ -131,6 +131,7 @@ export interface EngraveClickModifiers {
 }
 
 export interface ScoreCanvasProps {
+  scorelintMarkers?: readonly import("../../scorelint").IssueMarker[];
   partIndex?: number;
   /** Render a source part independently of authored score layouts (written pitch by default). */
   sourcePartIndex?: number;

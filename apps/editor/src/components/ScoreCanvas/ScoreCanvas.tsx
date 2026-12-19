@@ -150,6 +150,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       onLayoutsChange,
       onPageCountChange,
       onPrintOverflowChange,
+      scorelintMarkers,
       viewMode = "horizon",
       initialZoom,
       printPreview = false,
@@ -1345,6 +1346,8 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           textExpressionDrag: textExpressionDragRef.current,
           spannerDrag: spannerDragRef.current,
           remoteCursors,
+          scorelintMarkers,
+          selectedScoreIndex,
           stickyClefCache: stickyClefCacheRef.current,
         });
       },
@@ -1361,6 +1364,8 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         partIdByIndexRef,
         safeArea?.left,
         remoteCursors,
+        scorelintMarkers,
+        selectedScoreIndex,
       ],
     );
 
@@ -1389,7 +1394,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         repaint();
       }
       return cancelRepaint;
-    }, [loading, repaint, selectedIds, cancelRepaint]);
+    }, [loading, repaint, selectedIds, cancelRepaint, scorelintMarkers]);
 
     // Repaint when theme changes so workspace background and tile cache refresh
     const theme = useThemeStore((s) => s.theme);
