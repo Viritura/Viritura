@@ -592,6 +592,7 @@ pub(super) fn append_partial_unison_label(
     score: &Score,
     measure_index: usize,
 ) -> bool {
+    super::solo_handoff::label_split_opening(virtual_pm, mode, flat_staff, score, measure_index);
     let source_count = flat_staff.sources.len() as u32;
     if source_count < 2 {
         return false;

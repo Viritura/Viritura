@@ -266,7 +266,7 @@ fn condensed_note_slides_preserve_conflicting_sources() {
             MergeMode::Divisi,
         ),
         (
-            ["C", "E", "G"],
+            ["G", "E", "C"],
             [None, Some("scoop"), Some("plop")],
             MergeMode::Amalgamate,
         ),
@@ -620,7 +620,7 @@ fn explicit_staff_changes_preserve_per_measure_source_identity() {
                             "type": "event",
                             "duration": {"base": "whole"},
                             "notes": [{"pitch": {
-                                "step": (["C", "E", "G"][index]), "octave": 4
+                                "step": (["G", "C", "E"][index]), "octave": 4
                             }}]
                         }]}]
                     })).collect::<Vec<_>>()
@@ -2227,7 +2227,7 @@ fn generated_condensing_labels_take_part_measure_overrides() {
         let mut fl1 = vec![
             bar(json!([whole("C")])),
             bar(json!([whole_rest.clone()])),
-            bar(json!([half("C"), half("E")])),
+            bar(json!([half("B"), half("E")])),
         ];
         let fl2 = vec![
             bar(json!([whole("C")])),
@@ -2679,6 +2679,87 @@ fn dynamic_glyphs(dl: &DisplayList) -> Vec<(f64, f64)> {
 
 fn rest_event(base: &str) -> serde_json::Value {
     serde_json::json!({"type":"event","duration":{"base":base},"rest":{}})
+}
+
+#[test]
+fn condensed_crossing_keeps_player_stems_split() {
+    let bar = |step| {
+        serde_json::json!({"sequences":[{"content":[
+            note_event(step, 4, 0, "half", 1)
+        ]}]})
+    };
+    for (second, expected) in [("C", 1), ("E", 2), ("D", 1)] {
+        let score = condensed_pair_document(&[bar("D")], &[bar(second)], false);
+        let dl = layout_with_mnx_scores(&score, &default_config(), 0);
+        let stems: Vec<_> = dl
+            .element_shapes
+            .iter()
+            .filter(|shape| shape.kind == ElementKind::Stem)
+            .collect();
+        assert_eq!(stems.len(), expected, "player 1 on D, player 2 on {second}");
+        if expected == 2 {
+            for (player, up) in [("p0/", true), ("p1/", false)] {
+                let note = dl
+                    .element_shapes
+                    .iter()
+                    .find(|shape| {
+                        shape.kind == ElementKind::Notehead && shape.element_id.starts_with(player)
+                    })
+                    .and_then(|shape| shape.bbox(&dl.commands))
+                    .unwrap();
+                assert!(
+                    stems.iter().any(|shape| {
+                        shape.bbox(&dl.commands).is_some_and(|stem| {
+                            let (note_edge, stem_end) = if up {
+                                (note.x + note.width, stem.y + stem.height)
+                            } else {
+                                (note.x, stem.y)
+                            };
+                            (stem.x - note_edge).abs() < note.width * 0.3
+                                && (stem_end - note.y).abs() < note.height
+                        })
+                    }),
+                    "{player} must keep its own {} stem",
+                    if up { "up" } else { "down" }
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn condensed_split_bar_marks_the_new_opening_solo_player() {
+    let bar = |notes: Vec<serde_json::Value>| serde_json::json!({"sequences":[{"content":notes}]});
+    let score = condensed_pair_document(
+        &[
+            bar(vec![rest_event("quarter"), rest_event("half")]),
+            bar(vec![
+                note_event("D", 4, 0, "quarter", 0),
+                note_event("C", 4, 0, "half", 0),
+            ]),
+        ],
+        &[
+            bar(vec![note_event("C", 4, 0, "half", 1)]),
+            bar(vec![
+                rest_event("quarter"),
+                note_event("E", 4, 0, "half", 0),
+            ]),
+        ],
+        false,
+    );
+    let dl = layout_with_mnx_scores(&score, &default_config(), 0);
+    let labels = condensing_label_texts(&dl);
+    for (id, number) in [
+        ("p1/m0/expr-condlabel-entry", "2."),
+        ("p0/m1/expr-condlabel-entry", "1."),
+    ] {
+        assert!(
+            labels
+                .iter()
+                .any(|(actual_id, text)| actual_id == id && text == number),
+            "{labels:?}"
+        );
+    }
 }
 
 /// Bar 34 of the Trevi excerpt: an auto-beamed dotted rhythm over a tuba

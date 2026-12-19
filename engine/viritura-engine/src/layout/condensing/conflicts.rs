@@ -173,6 +173,19 @@ pub(super) fn pitches_identical(a: &[BeatEvent], b: &[BeatEvent]) -> bool {
     all_aligned_sounding(a, b, same_sorted_pitches)
 }
 
+fn pitches_cross(upper: &[Pitch], lower: &[Pitch]) -> bool {
+    let position = Pitch::diatonic_position;
+    upper.iter().map(position).min() < lower.iter().map(position).max()
+}
+
+pub(super) fn voices_cross(upper: &[BeatEvent], lower: &[BeatEvent]) -> bool {
+    aligned_sounding_pairs(upper, lower).is_some_and(|mut pairs| {
+        pairs.any(|(a, b)| {
+            same_beat(a, b) && pitches_cross(&a.pitches, &b.pitches) && !same_sorted_pitches(a, b)
+        })
+    })
+}
+
 /// Check if per-event markings (articulations) match between two timelines.
 pub(super) fn event_markings_match(a: &[BeatEvent], b: &[BeatEvent]) -> bool {
     all_aligned_sounding(a, b, same_markings)
@@ -438,7 +451,8 @@ mod tests {
             make_note_event("G", 5, NoteValueBase::Quarter),
             make_note_event("A", 5, NoteValueBase::Quarter),
         ]);
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Amalgamate);
+        assert_eq!(analyze_merge_mode(&[&pm_b, &pm_a]), MergeMode::Amalgamate);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
     }
 
     #[test]
@@ -742,7 +756,7 @@ mod tests {
 
     #[test]
     fn test_matching_hairpins_not_divisi() {
-        let mut pm_a = make_pm(vec![make_note_event("C", 5, NoteValueBase::Whole)]);
+        let mut pm_a = make_pm(vec![make_note_event("C", 6, NoteValueBase::Whole)]);
         pm_a.dynamics = Some(vec![make_hairpin(WedgeType::Increasing)]);
         let mut pm_b = make_pm(vec![make_note_event("E", 5, NoteValueBase::Whole)]);
         pm_b.dynamics = Some(vec![make_hairpin(WedgeType::Increasing)]);
@@ -803,7 +817,7 @@ mod tests {
 
     #[test]
     fn test_matching_expressions_not_divisi() {
-        let mut pm_a = make_pm(vec![make_note_event("C", 5, NoteValueBase::Whole)]);
+        let mut pm_a = make_pm(vec![make_note_event("C", 6, NoteValueBase::Whole)]);
         pm_a.expressions = Some(vec![make_expression("dolce")]);
         let mut pm_b = make_pm(vec![make_note_event("E", 5, NoteValueBase::Whole)]);
         pm_b.expressions = Some(vec![make_expression("dolce")]);
@@ -1035,7 +1049,7 @@ mod tests {
             3,
             2,
         );
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Amalgamate);
+        assert_eq!(analyze_merge_mode(&[&pm_b, &pm_a]), MergeMode::Amalgamate);
     }
 
     #[test]
@@ -1187,7 +1201,7 @@ mod tests {
 
     #[test]
     fn test_matching_dynamics_and_hairpins_allows_amalgamate() {
-        let mut pm_a = make_pm(vec![make_note_event("C", 5, NoteValueBase::Whole)]);
+        let mut pm_a = make_pm(vec![make_note_event("C", 6, NoteValueBase::Whole)]);
         pm_a.dynamics = Some(vec![
             make_dynamic(DynamicValue::F),
             make_hairpin(WedgeType::Increasing),
@@ -1367,7 +1381,7 @@ mod tests {
 
     #[test]
     fn test_chord_different_pitches_is_amalgamate() {
-        // Part A: C+E, Part B: D+F
+        // Part A: C5+E5, Part B: D4+F4
         let ev_a = Event {
             duration: Duration {
                 base: NoteValueBase::Whole,
@@ -1437,7 +1451,7 @@ mod tests {
                 Note {
                     pitch: Pitch {
                         step: "D".to_string(),
-                        octave: 5,
+                        octave: 4,
                         alter: None,
                     },
                     id: None,
@@ -1458,7 +1472,7 @@ mod tests {
                 Note {
                     pitch: Pitch {
                         step: "F".to_string(),
-                        octave: 5,
+                        octave: 4,
                         alter: None,
                     },
                     id: None,
@@ -1828,7 +1842,7 @@ mod tests {
             make_note_event("B", 5, NoteValueBase::Quarter),
             make_note_event("C", 6, NoteValueBase::Quarter),
         ]);
-        assert_eq!(analyze_merge_mode(&[&a, &b, &c]), MergeMode::Amalgamate);
+        assert_eq!(analyze_merge_mode(&[&c, &a, &b]), MergeMode::Amalgamate);
     }
 
     #[test]
@@ -1863,7 +1877,7 @@ mod tests {
         ]);
         let rest = make_pm(vec![make_rest_event(NoteValueBase::Whole)]);
         assert_eq!(
-            analyze_merge_mode(&[&a, &b, &c, &rest]),
+            analyze_merge_mode(&[&c, &a, &b, &rest]),
             MergeMode::Amalgamate
         );
     }

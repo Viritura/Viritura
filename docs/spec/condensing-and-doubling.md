@@ -126,7 +126,7 @@ There is no synthesized condensed-parts data. The Rust layout engine computes me
 flowchart TD
     Start([Two sources playing at this measure]) --> Q1{Same pitches<br/>+ same rhythm<br/>+ same markings?}
     Q1 -->|Yes| A2["**a2**<br/>Single voice, 'a 2' label"]
-    Q1 -->|No| Q2{Same rhythm<br/>+ compatible markings?}
+    Q1 -->|No| Q2{Same rhythm<br/>+ compatible markings<br/>+ uncrossed pitches?}
     Q2 -->|Yes| Amalg["**Amalgamate**<br/>Single voice, combined chord<br/>'+2' courtesy label"]
     Q2 -->|No| Divisi["**Divisi**<br/>Two voices (stems up/down)<br/>'1.' / '2.' labels"]
 
@@ -135,11 +135,12 @@ flowchart TD
     style Divisi fill:#FFCCBC,stroke:#D84315
 ```
 
-| Music relationship             | Merge mode     | Rendering                          |
-| ------------------------------ | -------------- | ---------------------------------- |
-| Identical content              | **a2**         | Single voice, "a 2" text           |
-| Same rhythm, different pitches | **Amalgamate** | Single voice, combined chords      |
-| Different rhythms              | **Divisi**     | Two voices (stems up / stems down) |
+| Music relationship                                             | Merge mode     | Rendering                          |
+| -------------------------------------------------------------- | -------------- | ---------------------------------- |
+| Identical content                                              | **a2**         | Single voice, "a 2" text           |
+| Same rhythm, different pitches in player order                 | **Amalgamate** | Single voice, combined chords      |
+| A lower-numbered player crosses below a higher-numbered player | **Divisi**     | Separate player stems              |
+| Different rhythms                                              | **Divisi**     | Two voices (stems up / stems down) |
 
 Merge analysis considers the **full musical content** at each evaluation point — pitches, rhythms, dynamics, articulations, slurs, hairpins, text expressions, ornaments, and other markings. Conflicting markings force divisi even when pitches/rhythms would amalgamate. See [§8](#8-merge-analysis-non-note-content) for the full rules.
 
@@ -382,7 +383,7 @@ Merge analysis evaluates the **full musical content**, not just pitch and rhythm
 ### Decision rules
 
 1. **All identical** (same notes, same markings) → **a2** — render once, shared markings.
-2. **Same rhythm + compatible markings** → **Amalgamate** — combined chord, shared markings.
+2. **Same rhythm + compatible markings + uncrossed pitches** → **Amalgamate** — combined chord, shared markings.
 3. **Same rhythm + conflicting markings** → **Divisi** — pitches could amalgamate, but markings force separation.
 4. **Different rhythms** → **Divisi**. When two players are already in unison and
    start the next bar together, a matching opening (including a complete
