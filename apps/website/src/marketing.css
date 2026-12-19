@@ -937,22 +937,36 @@
 }
 
 .score-demo-kicker {
+  align-items: center;
   color: var(--site-green) !important;
+  display: flex;
+  flex-wrap: wrap;
   font-size: 0.74rem !important;
   font-weight: 800;
+  gap: var(--site-space-2);
   letter-spacing: 0.1em;
   line-height: 1.4 !important;
   text-transform: uppercase;
 }
 
+.score-demo-tag {
+  background: #d3eee2;
+  border: 1px solid #9ed5bc;
+  border-radius: 999px;
+  color: #174c3d;
+  letter-spacing: 0.02em;
+  padding: 0.25em 0.7em;
+  text-transform: none;
+}
+
 .score-demo-card {
   background:
     linear-gradient(#fff, #fff) padding-box,
-    linear-gradient(115deg, #287d69, #78c4a4, #68a6e8, #716cba, #e1ae67, #287d69) border-box;
+    linear-gradient(110deg, #008f72, #35bded, #624ce7, #e341a6, #ff9053, #ffd85c, #008f72) border-box;
   background-position: 0 0;
   background-size:
     100% 100%,
-    240% 240%;
+    220% 220%;
   border: 3px solid transparent;
   box-shadow: 0 18px 46px rgba(20, 20, 28, 0.1);
   min-width: 0;
@@ -962,7 +976,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .score-demo-card[data-ready="true"] {
-    animation: score-demo-border 7s ease-in-out 2 alternate;
+    animation: score-demo-border 4s ease-in-out 2 alternate;
   }
 }
 
