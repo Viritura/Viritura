@@ -140,6 +140,14 @@ The React editor coordinates user interactions, stores, and host capabilities (a
 - Explicit bar removal is separate from clearing bar contents and retains one empty bar when the entire document is selected. Physical note-input Delete/Backspace remains a retraction command. Jump Bar **Delete Selection** always acts on the score selection, including during note input. An active Engrave break marker owns an unmodified physical deletion key before ordinary score selection; text fields and dialogs retain their own key handling.
 - Add regression cases through actual selection dispatch when introducing a selectable kind: prove removal, parent/unrelated-content preservation, single/multi selection, stale-target no-op, and condensed/expanded scope. Registry membership alone is not a behavior test.
 
+**Score review with Scorelint (`apps/editor/src/scorelint/`):**
+
+- [Scorelint](https://github.com/Viritura/scorelint) stays an editor-agnostic analyzer. The editor runs the published `@viritura/scorelint-wasm` package in its own Dedicated Worker (`analysisWorker.ts`), separate from the layout worker. The worker initializes the module from the bundled `scorelint_wasm_bg.wasm` asset, which the PWA precaches, so checks also run offline in the browser.
+- `analysisSession.ts` debounces the live `workingScore`, including unsaved and collaborative edits, serializes it to MNX, and tags each request with a monotonically increasing revision. Responses for any revision other than the latest pending one are discarded, and a document switch invalidates all outstanding work.
+- `anchors.ts` resolves finding selectors against the exact MNX snapshot that was analyzed, not the current score. A finding that cannot be placed reliably stays in the Issues panel without a canvas marker. `ScoreCanvas/scorelintMarkers.ts` paints markers for placed findings, and click-to-jump scrolls to and selects the anchored note or measure.
+- The shared **Issues** panel is available in Write and Engrave. Its coverage summary reports rules that were checked, partially checked, not checked, or disabled. Rules that are unavailable in WASM, such as external plug-ins and native-only checks, appear as not checked rather than passed.
+- Findings are local UI state. They are never written into the score, Yjs/CRDT data, or history. This read-only phase does not apply fixes.
+
 ### 3. Layout Engine (`engine/viritura-engine` + `engine/viritura-wasm`)
 
 Engraving runs in a **Dedicated Worker** by default via Comlink, hosting a retained Rust-to-WASM `LayoutEngine` (with a main-thread fallback if worker initialization fails).

@@ -1,0 +1,113 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+
+// Scorelint reports one rhythm/strong-boundary finding on measure 3's dotted-half rest,
+// and some rules in its coverage are not checked for this score.
+const FIXTURE = readFileSync(resolve("mnx/fixtures/notation/glissando-repeat-return.mnx"), "utf8");
+
+interface LintEvent {
+  revision: number;
+  kind: string;
+}
+
+declare global {
+  interface Window {
+    scorelintEvents: LintEvent[];
+  }
+}
+
+async function openOfflineEditor(page: Page, appOrigin: string): Promise<string[]> {
+  const wasmOrigins: string[] = [];
+  await page.context().route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    const local = url.origin === appOrigin && !/^\/(?:api|__test-api)(?:\/|$)/.test(url.pathname);
+    return local ? route.continue() : route.abort("internetdisconnected");
+  });
+  page.context().on("response", (response) => {
+    if (response.url().includes("scorelint_wasm_bg") && response.ok()) wasmOrigins.push(new URL(response.url()).origin);
+  });
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(window, "showOpenFilePicker");
+    window.localStorage.setItem("viritura.startCenter.suppress", "1");
+    window.scorelintEvents = [];
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (this: Worker, request: unknown, ...rest: [StructuredSerializeOptions?]) {
+      const data = request as { revision?: unknown; source?: unknown } | null;
+      if (typeof data?.revision === "number" && typeof data.source === "string") {
+        const revision = data.revision;
+        window.scorelintEvents.push({ revision, kind: "request" });
+        const listener = (event: MessageEvent<{ revision?: number; kind?: string }>) => {
+          if (event.data?.revision !== revision) return;
+          window.scorelintEvents.push({ revision, kind: event.data.kind ?? "unknown" });
+          this.removeEventListener("message", listener);
+        };
+        this.addEventListener("message", listener);
+      }
+      return post.call(this, request, ...rest);
+    };
+  });
+  await page.goto("/");
+  await expect(page.locator('canvas[tabindex="0"]')).toBeVisible({ timeout: 45_000 });
+  return wasmOrigins;
+}
+
+async function openScore(page: Page): Promise<void> {
+  const chooser = page.waitForEvent("filechooser");
+  await page.keyboard.press("ControlOrMeta+Shift+O");
+  await (await chooser).setFiles({ name: "Scorelint.mnx", mimeType: "application/json", buffer: Buffer.from(FIXTURE) });
+  await expect(page.getByText("Laying out score")).toHaveCount(0, { timeout: 45_000 });
+}
+
+test("checks the live score offline and refreshes Issues after an unsaved edit", async ({ page, baseURL }) => {
+  const appOrigin = new URL(baseURL ?? "http://localhost:5173").origin;
+  const wasmOrigins = await openOfflineEditor(page, appOrigin);
+  await openScore(page);
+
+  await page.getByRole("button", { name: "Write", exact: true }).click();
+  const toggle = page.getByRole("button", { name: /^Issues(?: \(\d+\))?$/ });
+  await expect(toggle).toHaveText("Issues (1)", { timeout: 30_000 });
+  expect(wasmOrigins.length).toBeGreaterThan(0);
+  expect(new Set(wasmOrigins)).toEqual(new Set([appOrigin]));
+  await toggle.click();
+
+  const panel = page.locator('[data-workspace-panel="scorelint-issues"]');
+  await expect(panel.getByRole("status").first()).toHaveText("1 finding");
+  await panel.getByText(/^Check coverage:/).click();
+  await expect(panel.getByText(/^Check coverage: .*[1-9]\d* not checked/)).toBeVisible();
+  await expect(panel.locator("strong", { hasText: /^Not checked$/ }).first()).toBeVisible();
+  await expect(panel).toContainText("External plug-ins and native-only checks are not checked in this editor.");
+
+  await panel.getByRole("button", { name: /Measure 3/ }).click();
+  const details = panel.getByRole("region", { name: "Finding details" });
+  await expect(details.getByRole("heading", { name: "rhythm/strong-boundary" })).toBeVisible();
+  await expect(details).toContainText("info");
+  await expect(details).toContainText("Piano · Measure 3");
+  await expect(details).toContainText("This rest hides the beat grouping");
+  await expect(details).toContainText("conventional rest grouping");
+  await expect(details.getByRole("status")).toHaveCount(0);
+  // The jump selects the finding's measure, so the selection filter keeps it.
+  const selectionFilter = panel.getByLabel("Current selection");
+  await selectionFilter.check({ force: true });
+  await expect(panel.getByRole("button", { name: /Measure 3/ })).toBeVisible();
+  await selectionFilter.uncheck({ force: true });
+
+  const before = await page.evaluate(() => Math.max(...window.scorelintEvents.map((event) => event.revision)));
+  // Clearing every bar leaves whole-measure rests with no beat-grouping issue.
+  await page.locator('canvas[tabindex="0"]').focus();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.press("Delete");
+  await expect(toggle).toHaveText("Issues (0)", { timeout: 30_000 });
+  await expect(panel).toContainText(
+    "No findings from the checks that ran. See check coverage for what was not checked.",
+  );
+
+  const events = await page.evaluate(() => window.scorelintEvents);
+  const latest = Math.max(...events.map((event) => event.revision));
+  expect(latest).toBeGreaterThan(before);
+  expect(events).toContainEqual({ revision: latest, kind: "report" });
+
+  await page.getByRole("button", { name: "Engrave", exact: true }).click();
+  await expect(panel).toBeVisible();
+  await expect(page.getByRole("button", { name: "Issues (0)" })).toHaveAttribute("aria-pressed", "true");
+});
