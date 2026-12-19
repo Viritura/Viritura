@@ -520,6 +520,7 @@
   align-items: flex-start;
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   list-style: none;
   margin: var(--site-space-5) 0 0;
   padding: 0;
