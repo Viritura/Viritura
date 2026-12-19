@@ -1,32 +1,28 @@
 {
   "measureCount": 502,
-  "staffMm": 5.6,
+  "staffMm": 5.5,
   "marginRatio": 0.07142857142857142,
   "print": {
     "source": "https://imslp.org/wiki/Special:ImagefromIndex/35621",
-    "pageCount": 2,
-    "staffMm": 6.4
+    "pageCount": 2
   },
   "layouts": [
     {
-      "id": "galaxy-tab-s11",
-      "model": "Samsung Galaxy Tab S11",
-      "sizeLabel": "11-inch display",
-      "specs": "https://www.samsungmobilepress.com/media-assets/galaxy-tab-s11-ultra?tab=specs",
-      "width": 560,
-      "height": 895,
+      "id": "ipad-pro",
+      "model": "Apple iPad Pro",
+      "sizeLabel": "13-inch display",
+      "specs": "https://www.apple.com/ipad-pro/specs/",
+      "width": 749,
+      "height": 998,
       "body": {
-        "width": 625,
-        "height": 959,
+        "width": 814,
+        "height": 1064,
         "radius": 45,
-        "screenRadius": 15
+        "screenRadius": 13
       },
-      "widthMm": 148,
-      "heightMm": 237,
-      "pdfStaffMm": 4.2,
       "systemStarts": [
-        1, 20, 34, 49, 59, 69, 86, 96, 105, 113, 121, 143, 158, 166, 175, 196, 208, 240, 248, 279, 292, 302, 314, 343,
-        352, 361, 371, 380, 390, 403, 417, 426, 436, 453, 463, 473, 482, 496
+        1, 23, 46, 60, 75, 95, 107, 118, 143, 161, 172, 196, 234, 247, 280, 297, 313, 345, 358, 371, 383, 396, 417, 430,
+        450, 464, 477, 495
       ]
     },
     {
@@ -42,33 +38,27 @@
         "radius": 30,
         "screenRadius": 11
       },
-      "widthMm": 183,
-      "heightMm": 275,
-      "pdfStaffMm": 5.2,
       "systemStarts": [
-        1, 22, 43, 56, 68, 87, 99, 110, 120, 144, 161, 171, 194, 208, 242, 252, 288, 301, 316, 346, 357, 369, 380, 392,
-        413, 424, 436, 455, 467, 480, 496
+        1, 22, 44, 57, 70, 89, 101, 112, 122, 147, 163, 174, 197, 234, 246, 279, 294, 308, 322, 351, 362, 374, 387, 402,
+        418, 430, 449, 461, 474, 492, 501
       ]
     },
     {
-      "id": "ipad-pro",
-      "model": "Apple iPad Pro",
-      "sizeLabel": "13-inch display",
-      "specs": "https://www.apple.com/ipad-pro/specs/",
-      "width": 749,
-      "height": 998,
+      "id": "galaxy-tab-s11-ultra",
+      "model": "Samsung Galaxy Tab S11 Ultra",
+      "sizeLabel": "14.6-inch display",
+      "specs": "https://www.samsungmobilepress.com/media-assets/galaxy-tab-s11-ultra?tab=specs",
+      "width": 742,
+      "height": 1189,
       "body": {
-        "width": 814,
-        "height": 1064,
+        "width": 788,
+        "height": 1233,
         "radius": 45,
-        "screenRadius": 13
+        "screenRadius": 15
       },
-      "widthMm": 198,
-      "heightMm": 264,
-      "pdfStaffMm": 5.6,
       "systemStarts": [
-        1, 23, 46, 60, 74, 94, 106, 117, 129, 159, 170, 194, 209, 244, 269, 293, 308, 322, 352, 365, 377, 390, 407, 423,
-        436, 456, 469, 483, 500
+        1, 23, 46, 60, 75, 95, 107, 118, 143, 161, 172, 196, 234, 247, 280, 296, 311, 343, 355, 367, 379, 392, 413, 425,
+        438, 458, 470, 483, 500
       ]
     }
   ]

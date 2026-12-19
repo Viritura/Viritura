@@ -6,14 +6,14 @@ import { READER_MARGIN_RATIO, engraveReader } from "./page-turn-explainer/engrav
 
 const TABLETS = [
   {
-    id: "galaxy-tab-s11",
-    model: "Samsung Galaxy Tab S11",
-    sizeLabel: "11-inch display",
-    diagonal: 11,
-    pixels: [1600, 2560] as const,
-    bodyMm: [165.3, 253.8] as const,
-    cornerMm: { screen: 4, body: 12 },
-    specs: "https://www.samsungmobilepress.com/media-assets/galaxy-tab-s11-ultra?tab=specs",
+    id: "ipad-pro",
+    model: "Apple iPad Pro",
+    sizeLabel: "13-inch display",
+    diagonal: 13,
+    pixels: [2064, 2752] as const,
+    bodyMm: [215.5, 281.6] as const,
+    cornerMm: { screen: 3.5, body: 12 },
+    specs: "https://www.apple.com/ipad-pro/specs/",
   },
   {
     id: "surface-pro",
@@ -26,17 +26,16 @@ const TABLETS = [
     specs: "https://www.microsoft.com/en-us/surface/devices/surface-pro",
   },
   {
-    id: "ipad-pro",
-    model: "Apple iPad Pro",
-    sizeLabel: "13-inch display",
-    diagonal: 13,
-    pixels: [2064, 2752] as const,
-    bodyMm: [215.5, 281.6] as const,
-    cornerMm: { screen: 3.5, body: 12 },
-    specs: "https://www.apple.com/ipad-pro/specs/",
+    id: "galaxy-tab-s11-ultra",
+    model: "Samsung Galaxy Tab S11 Ultra",
+    sizeLabel: "14.6-inch display",
+    diagonal: 14.6,
+    pixels: [1848, 2960] as const,
+    bodyMm: [208.5, 326.3] as const,
+    cornerMm: { screen: 4, body: 12 },
+    specs: "https://www.samsungmobilepress.com/media-assets/galaxy-tab-s11-ultra?tab=specs",
   },
 ];
-
 const websiteRoot = resolve(import.meta.dirname, "..");
 const { mnx, scoreIndex, doc } = readBeethovenHorn(websiteRoot);
 const outputPath = resolve(websiteRoot, "public/responsive-notation");
@@ -74,11 +73,12 @@ const screens = TABLETS.map(({ diagonal, pixels: [pixelWidth, pixelHeight], body
   };
   return { ...preset, width, height, body, pdfStaffMm: PRINT.staffMm * fitPage };
 });
-const staffMm = screens.find(({ id }) => id === REFERENCE_TABLET)!.pdfStaffMm;
+// Rounded to the staff-size slider's half-millimetre steps.
+const staffMm = Math.round(screens.find(({ id }) => id === REFERENCE_TABLET)!.pdfStaffMm * 2) / 2;
 const spatium = (staffMm / 4) * PX_PER_MM;
 
 const layouts = [];
-for (const { pdfStaffMm, ...screen } of screens) {
+for (const { pdfStaffMm: _pdfStaffMm, ...screen } of screens) {
   const { width, height } = screen;
   const { svg, systemStarts, lastMeasure } = await engraveReader(mnx, scoreIndex, width, height, spatium);
   if (systemStarts[0] !== 0 || lastMeasure !== doc.global.measures.length - 1 || systemStarts.length < 4) {
@@ -87,9 +87,6 @@ for (const { pdfStaffMm, ...screen } of screens) {
   writeFileSync(resolve(outputPath, `${screen.id}.svg`), `${svg}\n`);
   layouts.push({
     ...screen,
-    widthMm: Math.round(width / PX_PER_MM),
-    heightMm: Math.round(height / PX_PER_MM),
-    pdfStaffMm: Math.round(pdfStaffMm * 10) / 10,
     systemStarts: systemStarts.map((start) => start + 1),
   });
 }
@@ -98,12 +95,11 @@ writeFileSync(
   `${JSON.stringify(
     {
       measureCount: doc.global.measures.length,
-      staffMm: Math.round(staffMm * 10) / 10,
+      staffMm,
       marginRatio: READER_MARGIN_RATIO,
       print: {
         source: PRINT.source,
         pageCount: PRINT.pages,
-        staffMm: Math.round(PRINT.staffMm * 10) / 10,
       },
       layouts,
     },
