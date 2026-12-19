@@ -548,6 +548,54 @@
   width: 100%;
 }
 
+.responsive-notation-wipe {
+  align-items: center;
+  display: flex;
+  font-size: var(--site-type-small-size);
+  font-weight: 700;
+  gap: var(--site-space-2);
+  justify-content: center;
+  margin-top: var(--site-space-4);
+}
+
+.responsive-notation-wipe input {
+  accent-color: var(--site-green);
+  flex: 0 1 16rem;
+  min-width: 0;
+}
+
+.responsive-notation-layers {
+  display: grid;
+  position: relative;
+}
+
+.responsive-notation-layers > * {
+  grid-area: 1 / 1;
+}
+
+.responsive-notation-print {
+  background: var(--site-keyline);
+  display: grid;
+  gap: 0.25rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.responsive-notation-screen .responsive-notation-reflow {
+  align-self: start;
+  background: white;
+}
+
+.responsive-notation-divider {
+  background: var(--site-green);
+  inset-block: 0;
+  pointer-events: none;
+  position: absolute;
+  transform: translateX(-50%);
+  width: 2px;
+}
+
 .responsive-notation-note a {
   color: var(--site-green);
   text-decoration: underline;
