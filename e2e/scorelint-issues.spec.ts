@@ -92,7 +92,19 @@ test("checks the live score offline and refreshes Issues after an unsaved edit",
   await expect(panel.getByRole("button", { name: /Measure 3/ })).toBeVisible();
   await selectionFilter.uncheck({ force: true });
 
-  const before = await page.evaluate(() => Math.max(...window.scorelintEvents.map((event) => event.revision)));
+  // Keyboard editing acts on the jumped-to selection while focus stays on the finding.
+  // Deleting the selected rest leaves it a rest, as it does when selected in the score,
+  // so move to the next note and delete that.
+  const latestRevision = () => page.evaluate(() => Math.max(...window.scorelintEvents.map((event) => event.revision)));
+  const jumpRevision = await latestRevision();
+  await panel.getByRole("button", { name: /Measure 3/ }).click();
+  await expect(panel.getByRole("button", { name: /Measure 3/ })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Delete");
+  await expect.poll(latestRevision).toBeGreaterThan(jumpRevision);
+  await expect(toggle).toHaveText(/^Issues \(\d+\)$/, { timeout: 30_000 });
+
+  const before = await latestRevision();
   // Clearing every bar leaves whole-measure rests with no beat-grouping issue.
   await page.locator('canvas[tabindex="0"]').focus();
   await page.keyboard.press("ControlOrMeta+A");
