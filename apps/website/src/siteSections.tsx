@@ -319,7 +319,7 @@ export function PageTurnsSection() {
         <h3>01 / Start with the whole part</h3>
         <p>The opening page stands alone. Filling pages in order leaves the first turn in the middle of a passage.</p>
         <p>The lettered markers show rests of {comfortableSeconds} seconds or more at the marked tempo.</p>
-        <p>Open any page to see the full-size score.</p>
+        <p>Touch and hold a page to preview it, then release to close. You can also hover or focus a page.</p>
         <PageTurnFacingPages variant="baseline" />
       </div>
 
@@ -381,22 +381,6 @@ export function PageTurnsSection() {
         Beethoven, <cite>Symphony No. 5</cite>, first movement, Horn in E-flat 1. Engraved by Viritura.
       </p>
       <div className="page-turn-score-zoom" popover="auto" aria-hidden="true" />
-      <dialog className="page-turn-score-dialog" aria-labelledby="page-turn-score-dialog-title">
-        <div className="page-turn-score-dialog-header">
-          <div>
-            <h3 id="page-turn-score-dialog-title" className="page-turn-score-dialog-title">
-              Score preview
-            </h3>
-            <p>Scroll to explore the page.</p>
-          </div>
-          <button type="button" className="page-turn-score-dialog-close">
-            Close
-          </button>
-        </div>
-        <div className="page-turn-score-dialog-scroll">
-          <img className="page-turn-score-dialog-image" alt="" width={SCORE_PAGE_WIDTH} height={SCORE_PAGE_HEIGHT} />
-        </div>
-      </dialog>
     </section>
   );
 }

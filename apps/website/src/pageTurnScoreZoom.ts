@@ -39,77 +39,55 @@ export function usePageTurnScoreZoom() {
 
   useEffect(() => {
     const section = sectionRef.current;
-    const dialog = section?.querySelector<HTMLDialogElement>(".page-turn-score-dialog");
-    const title = dialog?.querySelector<HTMLElement>(".page-turn-score-dialog-title");
-    const image = dialog?.querySelector<HTMLImageElement>(".page-turn-score-dialog-image");
-    const closeButton = dialog?.querySelector<HTMLButtonElement>(".page-turn-score-dialog-close");
-    const scrollArea = dialog?.querySelector<HTMLElement>(".page-turn-score-dialog-scroll");
-    if (
-      !section ||
-      !dialog ||
-      !title ||
-      !image ||
-      !closeButton ||
-      !scrollArea ||
-      typeof dialog.showModal !== "function"
-    )
-      return;
-
-    let opener: HTMLAnchorElement | undefined;
-    const listeners = new AbortController();
-    const { signal } = listeners;
-    section.addEventListener(
-      "click",
-      (event) => {
-        if (
-          event.defaultPrevented ||
-          event.button !== 0 ||
-          event.metaKey ||
-          event.ctrlKey ||
-          event.shiftKey ||
-          event.altKey
-        )
-          return;
-        if (!(event.target instanceof Element)) return;
-        const link = event.target.closest<HTMLAnchorElement>(SCORE_LINK);
-        if (!link || dialog.open) return;
-        const label = link.getAttribute("aria-label")?.replace("Open full-size score: ", "") ?? "score";
-        title.textContent = `Score preview: ${label}`;
-        image.src = link.href;
-        image.alt = `Full-size score: ${label}`;
-        opener = link;
-        dialog.showModal();
-        event.preventDefault();
-        scrollArea.scrollTop = 0;
-        scrollArea.scrollLeft = 0;
-        closeButton.focus();
-      },
-      { signal },
-    );
-    closeButton.addEventListener("click", () => dialog.close(), { signal });
-    dialog.addEventListener(
-      "click",
-      (event) => {
-        if (event.target === dialog) dialog.close();
-      },
-      { signal },
-    );
-    dialog.addEventListener("close", () => opener?.focus({ preventScroll: true }), { signal });
-    return () => listeners.abort();
-  }, []);
-
-  useEffect(() => {
-    const section = sectionRef.current;
     const preview = section?.querySelector<HTMLElement>(".page-turn-score-zoom");
     if (!section || !preview || typeof preview.showPopover !== "function") return;
 
     let activeGroup: Element | undefined;
+    let activePointer: { id: number; link: HTMLAnchorElement } | undefined;
+    let suppressedLink: HTMLAnchorElement | undefined;
+    let suppressTimer: number | undefined;
     const close = () => {
       activeGroup = undefined;
       if (preview.matches(":popover-open")) preview.hidePopover();
     };
 
-    const open = (event: PointerEvent) => {
+    const show = (group: Element, centered = false) => {
+      const links =
+        group instanceof HTMLAnchorElement ? [group] : [...group.querySelectorAll<HTMLAnchorElement>(SCORE_LINK)];
+      const { clientWidth, clientHeight } = document.documentElement;
+      const width = Math.min(
+        MAX_PAGE_PREVIEW_WIDTH,
+        clientWidth - 2 * VIEWPORT_GUTTER,
+        ((clientHeight - 2 * VIEWPORT_GUTTER) * SCORE_PAGE_WIDTH) / SCORE_PAGE_HEIGHT,
+      );
+      const position = centered
+        ? {
+            width,
+            left: (clientWidth - width) / 2,
+            top: (clientHeight - (width * SCORE_PAGE_HEIGHT) / SCORE_PAGE_WIDTH) / 2,
+            overlaps: true,
+          }
+        : previewPosition(group.getBoundingClientRect(), links.length);
+      if (!position || position.width <= 0) return false;
+      const { left, top, overlaps } = position;
+      activeGroup = group;
+      preview.replaceChildren(
+        ...links.map(({ href }) => {
+          const image = new Image(SCORE_PAGE_WIDTH, SCORE_PAGE_HEIGHT);
+          image.alt = "";
+          image.src = href;
+          return image;
+        }),
+      );
+      preview.style.width = `${position.width}px`;
+      preview.style.left = `${left}px`;
+      preview.style.top = `${top}px`;
+      preview.toggleAttribute("data-overlap", overlaps);
+      if (!preview.matches(":popover-open")) preview.showPopover();
+      return true;
+    };
+
+    const openOnHover = (event: PointerEvent) => {
       if (event.pointerType !== "mouse" || !(event.target instanceof Element)) return;
       if (preview.contains(event.target)) return;
       const group = event.target.closest("figure:has(> .page-turn-spread)") ?? event.target.closest(SCORE_LINK);
@@ -121,26 +99,7 @@ export function usePageTurnScoreZoom() {
       ) {
         return;
       }
-
-      const links =
-        group instanceof HTMLAnchorElement ? [group] : [...group.querySelectorAll<HTMLAnchorElement>(SCORE_LINK)];
-      const position = previewPosition(group.getBoundingClientRect(), links.length);
-      if (!position) return;
-      const { width, left, top, overlaps } = position;
-      activeGroup = group;
-      preview.replaceChildren(
-        ...links.map(({ href }) => {
-          const image = new Image(SCORE_PAGE_WIDTH, SCORE_PAGE_HEIGHT);
-          image.alt = "";
-          image.src = href;
-          return image;
-        }),
-      );
-      preview.style.width = `${width}px`;
-      preview.style.left = `${left}px`;
-      preview.style.top = `${top}px`;
-      preview.toggleAttribute("data-overlap", overlaps);
-      if (!preview.matches(":popover-open")) preview.showPopover();
+      show(group);
     };
 
     const closeOnExit = (event: PointerEvent) => {
@@ -153,11 +112,87 @@ export function usePageTurnScoreZoom() {
 
     const listeners = new AbortController();
     const { signal } = listeners;
-    section.addEventListener("pointerover", open, { signal });
+    section.addEventListener("pointerover", openOnHover, { signal });
     section.addEventListener("pointerout", closeOnExit, { signal });
+    section.addEventListener(
+      "pointerdown",
+      (event) => {
+        if (
+          event.pointerType === "mouse" ||
+          !event.isPrimary ||
+          event.button !== 0 ||
+          !(event.target instanceof Element)
+        )
+          return;
+        const link = event.target.closest<HTMLAnchorElement>(SCORE_LINK);
+        if (!link || !show(link, true)) return;
+        activePointer = { id: event.pointerId, link };
+        event.preventDefault();
+      },
+      { signal },
+    );
+    const finishPress = (event: PointerEvent) => {
+      if (event.pointerId !== activePointer?.id) return;
+      suppressedLink = activePointer.link;
+      activePointer = undefined;
+      window.clearTimeout(suppressTimer);
+      suppressTimer = window.setTimeout(() => {
+        suppressedLink = undefined;
+      }, 1000);
+      close();
+    };
+    window.addEventListener("pointerup", finishPress, { signal });
+    window.addEventListener("pointercancel", finishPress, { signal });
+    section.addEventListener(
+      "click",
+      (event) => {
+        if (
+          event.detail === 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey ||
+          !(event.target instanceof Node) ||
+          !suppressedLink?.contains(event.target)
+        )
+          return;
+        event.preventDefault();
+        suppressedLink = undefined;
+      },
+      { signal },
+    );
+    section.addEventListener(
+      "contextmenu",
+      (event) => {
+        if (activePointer && event.target instanceof Node && activePointer.link.contains(event.target))
+          event.preventDefault();
+      },
+      { signal },
+    );
+    section.addEventListener(
+      "focusin",
+      (event) => {
+        if (!(event.target instanceof Element)) return;
+        const link = event.target.closest<HTMLAnchorElement>(SCORE_LINK);
+        if (link) show(link, true);
+      },
+      { signal },
+    );
+    section.addEventListener(
+      "focusout",
+      (event) => {
+        if (activeGroup && event.target instanceof Node && activeGroup.contains(event.target)) close();
+      },
+      { signal },
+    );
     window.addEventListener("resize", close, { signal });
     window.addEventListener("scroll", close, { signal, passive: true });
-    return () => listeners.abort();
+    window.addEventListener("blur", close, { signal });
+    return () => {
+      window.clearTimeout(suppressTimer);
+      listeners.abort();
+      close();
+    };
   }, []);
 
   return sectionRef;
