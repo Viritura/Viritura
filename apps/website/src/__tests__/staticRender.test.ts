@@ -12,6 +12,13 @@ describe("static route rendering", () => {
     expect(result.injectedHtml).toBe("");
   });
 
+  it("leads from the condensing pitch through the live demo to the editor", async () => {
+    const { html } = await renderRoute("/");
+    const parts = html.match(/<section[^>]*id="parts"[^>]*>[\s\S]*?<\/section>/)?.[0];
+
+    expect(parts).toMatch(/Edit any view\. Keep one score\.[\s\S]*id="score-demo"[\s\S]*Open the editor/);
+  });
+
   it("renders the page-turn explanation as searchable HTML alongside its diagrams", async () => {
     const { html } = await renderRoute("/");
 

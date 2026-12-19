@@ -7,13 +7,6 @@ import { SCORE_PAGE_HEIGHT, SCORE_PAGE_WIDTH, usePageTurnScoreZoom } from "./pag
 import type { SiteLinks } from "./siteLinks";
 import { VirituraLogo } from "./siteShared";
 
-const scorePartsSteps = [
-  "Write directly into the full score, condensed score, or an individual part.",
-  "See every edit resolve back to the same musical source.",
-  "Let condensing and staff visibility adapt independently by system.",
-  "Prepare and export every layout without reconciling duplicate files.",
-];
-
 interface SiteNavProps {
   links: SiteLinks;
 }
@@ -130,41 +123,6 @@ export function InputSection({ links }: { links: SiteLinks }) {
         <a href={links.app} className="btn btn-primary">
           Try the writing flow
         </a>
-      </div>
-    </section>
-  );
-}
-
-export function PartsSection({ links }: { links: SiteLinks }) {
-  return (
-    <section className="parts-section" id="parts">
-      <div className="parts-copy">
-        <p className="parts-claim">An industry first in music notation</p>
-        <h2>Edit any view. Keep one score.</h2>
-        <p>
-          Viritura&rsquo;s bidirectional condensing lets you write directly into the condensed conductor score or an
-          individual part. Every edit changes the same underlying music, so neither view becomes a disposable output or
-          a disconnected copy.
-        </p>
-        <a href={links.app} className="btn btn-primary">
-          Try bidirectional condensing
-        </a>
-      </div>
-      <div className="parts-visual">
-        <FeaturePreview
-          image="condensing-preview"
-          alt="A condensed horn staff above separate Horn 1 and Horn 2 staves in the score editor."
-          title="Score and parts"
-          caption="Edit either view and keep both in sync."
-        />
-        <div className="steps-panel parts-steps" aria-label="Score and parts workflow">
-          {scorePartsSteps.map((step, index) => (
-            <div key={step} className="step-row">
-              <span className="step-number">{index + 1}</span>
-              <span>{step}</span>
-            </div>
-          ))}
-        </div>
       </div>
     </section>
   );

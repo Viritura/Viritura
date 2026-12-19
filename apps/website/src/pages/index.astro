@@ -9,7 +9,6 @@ import {
   LiveShareSection,
   OpenApproachSection,
   PageTurnsSection,
-  PartsSection,
   ReviewSection,
 } from "../siteSections";
 import { HomeScoreDemo } from "../homeScoreDemo";
@@ -41,8 +40,7 @@ const jsonLd = softwareApplicationJsonLd();
     </HeroSection>
     <CollaborationValueStrip />
     <InputSection links={links} />
-    <PartsSection links={links} />
-    <HomeScoreDemo client:visible={{ rootMargin: "400px" }} />
+    <HomeScoreDemo editorUrl={links.app} client:visible={{ rootMargin: "400px" }} />
     <PageTurnsSection client:visible />
     <ReviewSection />
     <LiveShareSection />

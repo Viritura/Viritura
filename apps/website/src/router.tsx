@@ -21,6 +21,7 @@ import {
 } from "@tanstack/react-router";
 import { HeroCarousel } from "./HeroCarousel";
 import { HeroSection } from "./HeroSection";
+import { HomeScoreDemo } from "./homeScoreDemo";
 import {
   CollaborationValueStrip,
   FinalCtaSection,
@@ -28,7 +29,6 @@ import {
   LiveShareSection,
   OpenApproachSection,
   PageTurnsSection,
-  PartsSection,
   ReviewSection,
   SiteFooter,
   SiteNav,
@@ -149,7 +149,7 @@ const homeRoute = createRoute({
         </HeroSection>
         <CollaborationValueStrip />
         <InputSection links={links} />
-        <PartsSection links={links} />
+        <HomeScoreDemo editorUrl={links.app} />
         <PageTurnsSection />
         <ReviewSection />
         <LiveShareSection />

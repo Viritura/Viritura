@@ -375,7 +375,6 @@ main {
 .hero p,
 .section-heading p,
 .input-copy p,
-.parts-copy p,
 .final-cta p {
   color: var(--site-text-muted);
   font-size: var(--site-type-heading-size);
@@ -456,7 +455,6 @@ main {
 }
 
 .input-section,
-.parts-section,
 .collaboration,
 .final-cta {
   margin: 0 auto;
@@ -476,7 +474,6 @@ main {
 
 .section-heading h2,
 .input-copy h2,
-.parts-copy h2,
 .final-cta h2 {
   color: var(--site-ink);
   font-size: var(--site-type-display-size);
@@ -510,8 +507,7 @@ main {
 }
 
 .feature-card,
-.collab-card,
-.steps-panel {
+.collab-card {
   backdrop-filter: blur(18px) saturate(150%);
   background: var(--site-surface);
   border: 1px solid rgba(255, 255, 255, 0.62);
@@ -547,64 +543,6 @@ main {
   color: var(--site-text-muted);
   font-size: var(--site-type-small-size);
   line-height: 1.65;
-}
-
-.parts-section {
-  align-items: center;
-  display: grid;
-  gap: var(--site-space-6);
-  grid-template-columns: minmax(0, 0.85fr) minmax(420px, 1.15fr);
-}
-
-.parts-copy p {
-  margin-bottom: var(--site-space-5);
-}
-
-.parts-visual {
-  display: grid;
-  gap: var(--site-space-4);
-  min-width: 0;
-}
-
-.steps-panel {
-  padding: var(--site-space-3);
-}
-
-.parts-steps {
-  display: grid;
-  gap: var(--site-space-1);
-  grid-template-columns: repeat(2, 1fr);
-}
-
-.step-row {
-  align-items: center;
-  border-radius: var(--site-radius-panel);
-  color: var(--site-text);
-  display: grid;
-  font-weight: var(--site-type-small-weight);
-  gap: var(--site-space-3);
-  grid-template-columns: 34px 1fr;
-  padding: var(--site-space-4);
-}
-
-.step-row + .step-row {
-  border-top: 1px solid var(--site-keyline);
-}
-.parts-steps .step-row + .step-row {
-  border-top: 0;
-}
-
-.step-number {
-  align-items: center;
-  background: rgba(var(--site-green-rgb), 0.1);
-  border-radius: 50%;
-  color: var(--site-green);
-  display: inline-flex;
-  font-size: var(--site-type-small-size);
-  font-weight: var(--site-type-hero-weight);
-  height: 28px;
-  justify-content: center;
-  width: 28px;
 }
 
 .collab-grid {
@@ -1763,8 +1701,7 @@ main {
   .hero h1 {
     font-size: var(--site-type-display-size);
   }
-  .input-section,
-  .parts-section {
+  .input-section {
     grid-template-columns: 1fr;
   }
 }
@@ -1775,7 +1712,6 @@ main {
   }
   .hero,
   .input-section,
-  .parts-section,
   .collaboration,
   .final-cta {
     width: min(100% - 2rem, 640px);
@@ -1790,14 +1726,7 @@ main {
   .collab-grid {
     grid-template-columns: 1fr;
   }
-  .parts-steps {
-    grid-template-columns: 1fr;
-  }
-  .parts-steps .step-row + .step-row {
-    border-top: 1px solid var(--site-keyline);
-  }
   .section-heading h2,
-  .parts-copy h2,
   .final-cta h2 {
     font-size: var(--site-type-display-size);
   }
