@@ -447,9 +447,6 @@ importers:
       '@viritura/playback':
         specifier: workspace:*
         version: link:../../packages/playback
-      '@viritura/renderer':
-        specifier: workspace:*
-        version: link:../../packages/renderer
       '@viritura/score-engine':
         specifier: 0.2.7
         version: 0.2.7

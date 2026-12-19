@@ -264,19 +264,6 @@ function partMeasures(part: readonly DemoNote[], partId: string) {
   });
 }
 
-function keepsAuthoredOctaves(score: DemoScore, measure: number): boolean {
-  // The pickup and bar 6 share rhythms and accent types. The opposite accent placement
-  // is for split stems only. Keep the written part markings and let later edits condense normally.
-  return (
-    measure < 2 &&
-    (["bassTrombone", "tuba"] as const).every((part) => {
-      const current = score[part].filter((note) => note.measure === measure);
-      const original = INITIAL_SCORE[part].filter((note) => note.measure === measure);
-      return current.length === original.length && current.every((note, index) => note === original[index]);
-    })
-  );
-}
-
 export function condensingMnx(score: DemoScore) {
   return {
     mnx: { version: 1 },
@@ -288,14 +275,7 @@ export function condensingMnx(score: DemoScore) {
         name: instrumentName ?? name,
         measures: partMeasures(score[key], id).map((sequence, measure) => {
           const { clefs, dynamics } = source[measure]!;
-          return {
-            ...(clefs ? { clefs } : {}),
-            ...(dynamics ? { dynamics } : {}),
-            ...(key === "bassTrombone" && keepsAuthoredOctaves(score, measure)
-              ? { _x: { viritura: { condensingOverride: "amalgamate" } } }
-              : {}),
-            sequences: [sequence],
-          };
+          return { ...(clefs ? { clefs } : {}), ...(dynamics ? { dynamics } : {}), sequences: [sequence] };
         }),
       };
     }),

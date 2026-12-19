@@ -1203,7 +1203,7 @@
   cursor: grabbing;
 }
 
-.score-demo-scroll[data-panning="true"] :is(.score-demo-ghost, .score-demo-ruler) {
+.score-demo-scroll[data-panning="true"] .score-demo-ghost {
   visibility: hidden;
 }
 
@@ -1211,7 +1211,7 @@
   position: relative;
 }
 
-.score-demo-board > canvas {
+.score-demo-board canvas {
   display: block;
   height: 100%;
   inset: 0;
@@ -1258,15 +1258,12 @@
   opacity: 0.55;
 }
 
-.score-demo-ruler {
-  left: 0;
-  pointer-events: none;
-  position: absolute;
-  width: 100%;
+.score-demo-ghost[data-keyboard="true"] {
+  display: none;
 }
 
-.score-demo-note-target:not(:focus-visible) :is(.score-demo-ghost, .score-demo-ruler)[data-keyboard="true"] {
-  visibility: hidden;
+.score-demo-note-target:focus-visible .score-demo-ghost[data-keyboard="true"] {
+  display: block;
 }
 
 .score-demo-ghost line {

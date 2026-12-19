@@ -161,16 +161,6 @@ describe("condensing demo editing", () => {
     expect(firstPitch(tubaOnly, 3)).toEqual({ step: "D", octave: 2, alter: 1 });
   });
 
-  it("keeps the authored opening octaves together without forcing edited measures to amalgamate", () => {
-    const openingModes = (score: DemoScore) =>
-      condensingMnx(score)
-        .parts[2]!.measures.slice(0, 3)
-        .map((measure) => measure._x?.viritura.condensingOverride);
-    expect(openingModes(INITIAL_SCORE)).toEqual(["amalgamate", "amalgamate", undefined]);
-    const changed = writeNote(INITIAL_SCORE, 5, newNote(1, 0, 16, QUARTER));
-    expect(openingModes(changed)).toEqual(["amalgamate", undefined, undefined]);
-  });
-
   it("spells new notes in the key signature in force", () => {
     const sharp = writeNote(INITIAL_SCORE, 1, newNote(BAR, 0, 24, HALF));
     expect(contentOf(sharp, 0, BAR)[0]!.notes![0]!.pitch).toEqual({ step: "F", octave: 3, alter: 1 });

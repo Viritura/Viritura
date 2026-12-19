@@ -26,7 +26,6 @@
     "@viritura/notation-controls": "workspace:*",
     "@viritura/percussion-workbench": "workspace:*",
     "@viritura/playback": "workspace:*",
-    "@viritura/renderer": "workspace:*",
     "@viritura/score-engine": "0.2.7",
     "@viritura/score-viewer-react": "0.1.1",
     "@viritura/ui": "workspace:*",
