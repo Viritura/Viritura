@@ -13,6 +13,7 @@ import {
   describeParts,
   noteEntryStaff,
   pitchLabel,
+  withDot,
   writeNote,
   type DemoDurationOption,
   type DemoNote,
@@ -28,7 +29,8 @@ export function InteractiveScoreDemo({ onSettled }: { readonly onSettled: () => 
   const [engine, setEngine] = useState<Engine | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [score, setScore] = useState(INITIAL_SCORE);
-  const [duration, setDuration] = useState<DemoDurationOption>(DURATIONS[2]!);
+  const [baseDuration, setBaseDuration] = useState<DemoDurationOption>(DURATIONS[1]);
+  const [dotted, setDotted] = useState(false);
   const [writing, setWriting] = useState(false);
   const [condensedRoute, setCondensedRoute] = useState<CondensedRoute>(0);
   const [selection, setSelection] = useState<DemoNoteSelection | null>(null);
@@ -114,26 +116,35 @@ export function InteractiveScoreDemo({ onSettled }: { readonly onSettled: () => 
                 key={option.label}
                 label={option.glyph}
                 ariaLabel={`${option.label} note`}
-                active={writing && option === duration}
+                active={writing && option === baseDuration}
                 useBravura
                 tooltip={`${option.label} note`}
                 onClick={() => {
-                  setDuration(option);
+                  setBaseDuration(option);
+                  setDotted(false);
                   startWriting();
                 }}
-              >
-                {option.dots > 0 ? (
-                  <svg aria-hidden="true" width="0.68em" height="0.85em" viewBox="0 0 16.3 20.4" fontFamily="Bravura">
-                    <text y="16.7" fontSize="24" fill="currentColor">
-                      {option.glyph}
-                    </text>
-                    <text x="12" y="16.7" fontSize="24" fill="currentColor">
-                      {"\uECB7"}
-                    </text>
-                  </svg>
-                ) : undefined}
-              </Button>
+              />
             ))}
+            <Button
+              ariaLabel="Augmentation dot"
+              active={dotted}
+              tooltip="Toggle augmentation dot"
+              useBravura
+              onClick={() => {
+                setDotted((isDotted) => !isDotted);
+                startWriting();
+              }}
+            >
+              <svg aria-hidden="true" width="0.68em" height="0.85em" viewBox="0 0 16.3 20.4" fontFamily="Bravura">
+                <text y="16.7" fontSize="24" fill="currentColor">
+                  {"\uECA5"}
+                </text>
+                <text x="12" y="16.7" fontSize="24" fill="currentColor">
+                  {"\uECB7"}
+                </text>
+              </svg>
+            </Button>
           </div>
           <div className="score-demo-routing" role="group" aria-label="Condensed staff note routing">
             <span>Condensed staves</span>
@@ -178,7 +189,7 @@ export function InteractiveScoreDemo({ onSettled }: { readonly onSettled: () => 
       <CondensingCanvas
         engine={engine}
         score={score}
-        duration={duration}
+        duration={withDot(baseDuration, dotted)}
         writing={writing}
         selection={selection}
         onWrite={addNote}
