@@ -1,10 +1,18 @@
 import { useState } from "react";
 import readerLayouts from "./readerLayouts.json";
+import { useSharedScreenScale } from "./useSharedScreenScale";
+
+const LARGEST = {
+  width: Math.max(...readerLayouts.layouts.map(({ width }) => width)),
+  height: Math.max(...readerLayouts.layouts.map(({ height }) => height)),
+};
 
 export function ResponsiveNotation() {
   const [layout, setLayout] = useState(readerLayouts.layouts[0]!);
+  const { stageRef, scale } = useSharedScreenScale(LARGEST);
   const scoreUrl = `/responsive-notation/${layout.id}.svg`;
   const [first, second, third] = layout.systemStarts.slice(1, 4).map((measure) => measure - 1);
+  const percent = Math.round(scale * 100);
 
   return (
     <section className="responsive-notation" id="responsive-notation" aria-labelledby="responsive-notation-title">
@@ -29,7 +37,9 @@ export function ResponsiveNotation() {
               />
               <span>
                 <strong>{option.model}</strong>
-                <span>{option.sizeLabel}</span>
+                <span>
+                  {option.sizeLabel}, {option.widthMm} × {option.heightMm} mm
+                </span>
               </span>
             </label>
           ))}
@@ -39,18 +49,22 @@ export function ResponsiveNotation() {
       <p className="responsive-notation-reading" role="status">
         {layout.model}: first three lines end at measures {first}, {second}, and {third}.
       </p>
-      <div
-        key={layout.id}
-        className="responsive-notation-screen"
-        role="region"
-        aria-label={`Scrollable score on ${layout.model}`}
-        tabIndex={0}
-        style={{ aspectRatio: `${layout.width} / ${layout.height}`, width: Math.round(layout.width * 0.62) }}
-      >
-        <img alt="Beethoven, Symphony No. 5, first movement, Horn in E-flat 1" src={scoreUrl} loading="lazy" />
+      <div ref={stageRef} className="responsive-notation-stage">
+        <div
+          key={layout.id}
+          className="responsive-notation-screen"
+          role="region"
+          aria-label={`Scrollable score on ${layout.model}`}
+          tabIndex={0}
+          style={{ width: layout.width * scale, height: layout.height * scale }}
+        >
+          <img alt="Beethoven, Symphony No. 5, first movement, Horn in E-flat 1" src={scoreUrl} loading="lazy" />
+        </div>
       </div>
       <p className="responsive-notation-note">
-        Scroll the score or <a href={scoreUrl}>open the full-size part</a>. Screen proportions come from{" "}
+        Every screen uses a 7 mm staff and is shown at {percent === 100 ? "actual size" : `${percent}% of actual size`}{" "}
+        on a standard display, so the three keep their real proportions. Scroll the score or{" "}
+        <a href={scoreUrl}>open the full-size part</a>. Screen sizes come from{" "}
         <a href={layout.specs}>{layout.model} display specs</a>. This is a viewport simulation, not a hardware test.
       </p>
     </section>

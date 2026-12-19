@@ -529,13 +529,17 @@
   text-align: center;
 }
 
+.responsive-notation-stage {
+  width: 100%;
+}
+
 .responsive-notation-screen {
   background: white;
   border: 0.5rem solid var(--site-ink);
   border-radius: 1rem;
   box-shadow: var(--site-shadow-surface);
+  box-sizing: content-box;
   margin: 0 auto;
-  max-width: 100%;
   overflow: hidden auto;
 }
 
