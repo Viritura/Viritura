@@ -11,6 +11,7 @@ import {
   ReviewSection,
 } from "../siteSections";
 import { HomeScoreDemo } from "../homeScoreDemo";
+import { ResponsiveNotation } from "../responsiveNotation";
 import SiteLayout from "../layouts/SiteLayout.astro";
 import { editorUrl, type SiteLinks } from "../siteLinks";
 import { findSeoRoute } from "../seo/routeCatalog";
@@ -40,6 +41,7 @@ const jsonLd = softwareApplicationJsonLd();
     <InputSection links={links} />
     <HomeScoreDemo editorUrl={links.app} client:visible={{ rootMargin: "400px" }} />
     <PageTurnsSection client:visible />
+    <ResponsiveNotation client:visible />
     <ReviewSection />
     <LiveShareSection />
     <FeatureHighlightsSection />
