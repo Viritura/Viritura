@@ -48,6 +48,7 @@ export function usePageTurnScoreZoom() {
     let activePointer: { id: number; link: HTMLAnchorElement; x: number; y: number; cancelled: boolean } | undefined;
     let pressTimer: number | undefined;
     let suppressedLink: HTMLAnchorElement | undefined;
+    let contextMenuLink: HTMLAnchorElement | undefined;
     let suppressTimer: number | undefined;
     const close = () => {
       activeGroup = undefined;
@@ -135,6 +136,9 @@ export function usePageTurnScoreZoom() {
         const link = event.target.closest<HTMLAnchorElement>(SCORE_LINK);
         if (!link) return;
         window.clearTimeout(pressTimer);
+        window.clearTimeout(suppressTimer);
+        suppressedLink = undefined;
+        contextMenuLink = link;
         activePointer = { id: event.pointerId, link, x: event.clientX, y: event.clientY, cancelled: false };
         pressTimer = window.setTimeout(() => {
           if (activePointer?.id === event.pointerId && !activePointer.cancelled) show(link, true);
@@ -162,6 +166,7 @@ export function usePageTurnScoreZoom() {
       window.clearTimeout(suppressTimer);
       suppressTimer = window.setTimeout(() => {
         suppressedLink = undefined;
+        contextMenuLink = undefined;
       }, 1000);
       close();
     };
@@ -188,7 +193,8 @@ export function usePageTurnScoreZoom() {
     section.addEventListener(
       "contextmenu",
       (event) => {
-        if (activePointer && event.target instanceof Node && activePointer.link.contains(event.target))
+        if ("pointerType" in event && event.pointerType === "mouse") return;
+        if (contextMenuLink && event.target instanceof Node && contextMenuLink.contains(event.target))
           event.preventDefault();
       },
       { signal },

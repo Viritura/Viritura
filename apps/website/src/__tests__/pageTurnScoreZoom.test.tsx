@@ -127,6 +127,32 @@ describe("page-turn score preview", () => {
     pointer(window, "pointerup");
   });
 
+  it("suppresses touch context menus during and after a hold without blocking mouse right-clicks", () => {
+    const link = container.querySelector<HTMLAnchorElement>("a")!;
+    const image = link.querySelector("img")!;
+    pointer(image, "pointerdown");
+    act(() => vi.advanceTimersByTime(300));
+    const during = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 });
+    act(() => image.dispatchEvent(during));
+    expect(during.defaultPrevented).toBe(true);
+
+    pointer(window, "pointercancel");
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 });
+    const after = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 });
+    const mouse = new PointerEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, pointerType: "mouse" });
+    act(() => {
+      image.dispatchEvent(click);
+      image.dispatchEvent(after);
+      image.dispatchEvent(mouse);
+    });
+    expect(after.defaultPrevented).toBe(true);
+    expect(mouse.defaultPrevented).toBe(false);
+    act(() => vi.advanceTimersByTime(1000));
+    const later = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 });
+    act(() => image.dispatchEvent(later));
+    expect(later.defaultPrevented).toBe(false);
+  });
+
   it("closes on cancellation and keeps modified and keyboard clicks available", () => {
     const link = container.querySelector<HTMLAnchorElement>("a")!;
     const preview = container.querySelector<HTMLElement>(".page-turn-score-zoom")!;
