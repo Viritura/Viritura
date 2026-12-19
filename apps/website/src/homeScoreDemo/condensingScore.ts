@@ -2,6 +2,7 @@ import {
   DURATIONS,
   PARTS,
   PITCH_STEPS,
+  RULER_STEP,
   STAVES,
   STEPS_PER_BEAT,
   type DemoDuration,
@@ -39,7 +40,7 @@ export function fits(duration: DemoDuration, measure: number): boolean {
 
 export function snapStep(step: number, duration: DemoDuration, measure: number): number {
   const last = measureSteps(measure) - duration.steps;
-  return Math.max(0, Math.min(last, Math.round(step / duration.steps) * duration.steps));
+  return Math.max(0, Math.min(last, Math.round(step / RULER_STEP) * RULER_STEP));
 }
 
 export function clampPitch(staff: DemoStaff, pitch: number): number {

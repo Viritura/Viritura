@@ -2,6 +2,7 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import type { MeasureGeometry } from "@viritura/score-engine";
 import {
   condensingMnx,
   deleteNote,
@@ -17,6 +18,7 @@ import {
   type DemoNote,
   type DemoScore,
 } from "./condensingScore";
+import { measureGrid, stepAtX } from "./scoreCoordinates";
 
 interface MnxEvent {
   readonly type: string;
@@ -101,6 +103,45 @@ describe("condensing demo excerpt", () => {
 });
 
 describe("condensing demo editing", () => {
+  it("uses physical staff anchors for offbeat notes and permits a half note on beat two in 3/4", () => {
+    const condensed: MeasureGeometry = {
+      index: BAR,
+      partId: "trombone-1",
+      staffIndex: 0,
+      systemIndex: 0,
+      page: 0,
+      x: 90,
+      y: 0,
+      width: 110,
+      height: 32,
+      contentX: 100,
+      totalBeats: 3,
+      beatAnchors: [
+        [0, 100],
+        [1, 136],
+        [2, 170],
+      ],
+    };
+    const player: MeasureGeometry = {
+      ...condensed,
+      staffIndex: 1,
+      y: 100,
+      beatAnchors: [
+        [0, 100],
+        [0.75, 120],
+        [1, 135],
+        [2, 170],
+      ],
+    };
+    const grid = measureGrid([condensed, player], condensed);
+    expect(grid[9]).toBe(120);
+    expect(grid[12]).toBe(136);
+    expect(measureGrid([condensed, player], player)[12]).toBe(135);
+    expect(stepAtX(grid, 136, HALF)).toBe(12);
+    expect(stepAtX(grid, 170, HALF)).toBe(12);
+    expect(snapStep(12, HALF, BAR)).toBe(12);
+  });
+
   it("writes a condensed edit to both parts and a blue-staff edit to just its part", () => {
     const unison = writeNote(INITIAL_SCORE, 0, firstBarNote);
     const split = writeNote(unison, 2, { ...firstBarNote, pitch: 23 });

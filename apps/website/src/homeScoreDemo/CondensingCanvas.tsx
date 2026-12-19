@@ -17,7 +17,7 @@ import { ScoreNoteTarget } from "./ScoreNoteTarget";
 interface DemoLayout {
   readonly displayList: DisplayList;
   readonly measures: readonly MeasureGeometry[];
-  readonly grids: ReadonlyMap<number, readonly number[]>;
+  readonly grids: ReadonlyMap<MeasureGeometry, readonly number[]>;
   readonly width: number;
   readonly height: number;
   readonly bands: readonly { readonly top: number; readonly bottom: number; readonly ink: string }[];
@@ -58,11 +58,7 @@ function engraveDemo(engine: Engine, score: DemoScore, availableWidth: number): 
   return {
     displayList,
     measures,
-    grids: new Map(
-      measures
-        .filter((bounds) => bounds.staffIndex === 0)
-        .map((bounds) => [bounds.index, measureGrid(engine, displayList, measures, bounds, score)]),
-    ),
+    grids: new Map(measures.map((bounds) => [bounds, measureGrid(measures, bounds)])),
     width: Math.ceil(displayList.width),
     height,
     bands: boundaries.map((top, index) => ({
@@ -98,10 +94,12 @@ interface CondensingCanvasProps {
   readonly engine: Engine;
   readonly score: DemoScore;
   readonly duration: DemoDuration;
+  readonly writing: boolean;
   readonly selection: DemoNoteSelection | null;
   readonly onWrite: (staff: DemoStaff, note: DemoNote) => void;
   readonly onSelect: (selection: DemoNoteSelection | null) => void;
   readonly onDelete: () => void;
+  readonly onEscape: () => void;
   readonly onMove: (message: string) => void;
   readonly onPaint: () => void;
   readonly onError: (message: string) => void;
@@ -111,10 +109,12 @@ export function CondensingCanvas({
   engine,
   score,
   duration,
+  writing,
   selection,
   onWrite,
   onSelect,
   onDelete,
+  onEscape,
   onMove,
   onPaint,
   onError,
@@ -176,7 +176,7 @@ export function CondensingCanvas({
             return (
               <ScoreNoteTarget
                 key={`${staff}-${bounds.index}`}
-                grid={layout.grids.get(bounds.index)!}
+                grid={layout.grids.get(bounds)!}
                 bounds={bounds}
                 staff={staff}
                 band={layout.bands[staff]!}
@@ -185,9 +185,11 @@ export function CondensingCanvas({
                 width={layout.width}
                 height={layout.height}
                 duration={duration}
+                writing={writing}
                 onWrite={onWrite}
                 onSelect={onSelect}
                 onDelete={onDelete}
+                onEscape={onEscape}
                 onMove={onMove}
               />
             );
