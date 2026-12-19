@@ -38,17 +38,18 @@ const outputPath = resolve(websiteRoot, "public/responsive-notation");
 mkdirSync(outputPath, { recursive: true });
 
 const PX_PER_MM = 96 / 25.4;
-// A printed part uses a 7 mm staff on Letter paper (the page-turn example's page).
-// A tablet PDF reader scales that page to fit the screen, shrinking the staff.
-const PRINT_STAFF_MM = 7;
-const LETTER_MM = { width: 215.9, height: 279.4 };
+// The Bärenreiter Urtext horn part (BA 9005-65) is printed on 25.5 x 32.5 cm paper
+// with a staff of about 7.4 mm, measured from the IMSLP scan. A tablet PDF reader
+// scales that page to fit the screen, shrinking the staff.
+const PRINT_STAFF_MM = 7.4;
+const PART_PAGE_MM = { width: 255, height: 325 };
 
 const screens = TABLETS.map(({ diagonal, pixels: [pixelWidth, pixelHeight], ...preset }) => {
   // Physical screen size from the manufacturer's diagonal and pixel grid, in CSS pixels at actual size.
   const pxPerDevicePixel = (diagonal * 96) / Math.hypot(pixelWidth, pixelHeight);
   const width = Math.round(pixelWidth * pxPerDevicePixel);
   const height = Math.round(pixelHeight * pxPerDevicePixel);
-  const fitPage = Math.min(width / PX_PER_MM / LETTER_MM.width, height / PX_PER_MM / LETTER_MM.height);
+  const fitPage = Math.min(width / PX_PER_MM / PART_PAGE_MM.width, height / PX_PER_MM / PART_PAGE_MM.height);
   return { ...preset, width, height, pdfStaffMm: PRINT_STAFF_MM * fitPage };
 });
 // Scaling each PDF keeps the print line breaks. Reflow instead keeps one tablet
