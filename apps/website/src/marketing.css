@@ -478,7 +478,7 @@
 
 .responsive-notation-presets {
   border: 0;
-  margin: 0;
+  margin: 0 0 var(--site-space-6);
   min-width: 0;
   padding: 0;
 }
@@ -527,6 +527,10 @@
   font-size: var(--site-type-small-size);
   margin: var(--site-space-3) 0;
   text-align: center;
+}
+
+.responsive-notation-reading:empty {
+  display: none;
 }
 
 .responsive-notation-stage {
