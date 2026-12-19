@@ -13,7 +13,6 @@ interface Screen {
 
 export interface Reflow {
   readonly src: string;
-  readonly systemStarts: readonly number[];
 }
 
 let resources: Promise<{ engine: Engine; mnx: string }> | undefined;
@@ -42,15 +41,8 @@ async function engrave({ width, height }: Screen, staffMm: number): Promise<Refl
     continuousVertical: true,
     pageSetup: { height, margins: { top: margin, right: margin, bottom: margin, left: margin } },
   });
-  const starts = new Map<number, number>();
-  for (const { systemIndex, index } of engine.measures(displayList)) {
-    starts.set(systemIndex, Math.min(starts.get(systemIndex) ?? index, index));
-  }
   const svg = await engine.toSvg(displayList);
-  return {
-    src: URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })),
-    systemStarts: [...starts.values()].sort((a, b) => a - b).map((start) => start + 1),
-  };
+  return { src: URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })) };
 }
 
 /**

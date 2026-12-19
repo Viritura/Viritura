@@ -590,11 +590,6 @@
   min-width: 0;
 }
 
-.responsive-notation-staff output {
-  font-variant-numeric: tabular-nums;
-  min-width: 3.5em;
-}
-
 .responsive-notation-screen img {
   display: block;
   width: 100%;
