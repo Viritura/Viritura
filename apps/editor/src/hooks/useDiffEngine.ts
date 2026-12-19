@@ -97,6 +97,7 @@ export interface UseDiffEngineResult {
   originalText: string;
   modifiedText: string;
   wasmReady: boolean;
+  layoutError: string | null;
   diffTree: DiffNode | null;
   leafCount: number;
   measureDiff: MeasureDiffResult | null;
@@ -190,12 +191,12 @@ export function useDiffEngine({
   );
 
   const parsedDocuments = useMemo(() => {
-    if (oversized || !deferredOriginalText || !deferredModifiedText) return null;
+    if (oversized || (!deferredOriginalText && !deferredModifiedText)) return null;
     try {
       type ParsedDocument = MnxDocument & Parameters<typeof computeMeasureDiff>[0];
       return {
-        original: JSON.parse(deferredOriginalText) as ParsedDocument,
-        modified: JSON.parse(deferredModifiedText) as ParsedDocument,
+        original: JSON.parse(deferredOriginalText || "{}") as ParsedDocument,
+        modified: JSON.parse(deferredModifiedText || "{}") as ParsedDocument,
       };
     } catch {
       return null;
@@ -231,6 +232,7 @@ export function useDiffEngine({
 
   const {
     ready: wasmReady,
+    error: layoutError,
     originalDl,
     modifiedDl,
   } = useDiffLayouts({
@@ -516,6 +518,7 @@ export function useDiffEngine({
     originalText,
     modifiedText,
     wasmReady,
+    layoutError,
     diffTree,
     leafCount,
     measureDiff,

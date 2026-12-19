@@ -30,6 +30,7 @@ interface UseDiffLayoutsOptions {
 
 interface UseDiffLayoutsResult {
   ready: boolean;
+  error: string | null;
   originalDl: DisplayList | null;
   modifiedDl: DisplayList | null;
 }
@@ -77,6 +78,7 @@ export function useDiffLayouts({
   oversized,
 }: UseDiffLayoutsOptions): UseDiffLayoutsResult {
   const [ready, setReady] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [originalDl, setOriginalDl] = useState<DisplayList | null>(null);
   const [modifiedDl, setModifiedDl] = useState<DisplayList | null>(null);
   const serviceRef = useRef<LayoutService | null>(null);
@@ -93,6 +95,7 @@ export function useDiffLayouts({
       service = createLayoutService(false);
     } catch (error) {
       console.error("Review layout worker could not be created:", error);
+      setError("The score preview could not start.");
       return;
     }
     serviceRef.current = service;
@@ -105,7 +108,9 @@ export function useDiffLayouts({
         drainRef.current();
       })
       .catch((error: unknown) => {
-        if (!disposed) console.error("Review layout initialization failed:", error);
+        if (disposed) return;
+        console.error("Review layout initialization failed:", error);
+        setError("The score preview could not start.");
       });
 
     const drain = async (): Promise<void> => {
@@ -114,6 +119,7 @@ export function useDiffLayouts({
       if (!request) return;
       pendingRef.current = null;
       runningRef.current = true;
+      setError(null);
 
       try {
         const cached = layoutCacheRef.current;
@@ -142,6 +148,7 @@ export function useDiffLayouts({
       } catch (error) {
         if (isCurrentRequest(disposed, request, requestIdRef.current)) {
           console.error("Review score layout failed:", error);
+          setError("This score excerpt could not be rendered.");
           setOriginalDl(null);
           setModifiedDl(null);
         }
@@ -175,5 +182,5 @@ export function useDiffLayouts({
     queueMicrotask(() => drainRef.current());
   }, [originalText, modifiedText, useWritten, oversized]);
 
-  return { ready, originalDl, modifiedDl };
+  return { ready, error, originalDl, modifiedDl };
 }

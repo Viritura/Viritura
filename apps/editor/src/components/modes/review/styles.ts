@@ -172,26 +172,6 @@ export const splitterStyle: CSSProperties = {
   transition: "background 0.15s",
 };
 
-export const canvasPlaceholderStyle: CSSProperties = {
-  padding: "1rem",
-  color: "var(--text-muted)",
-  fontSize: "0.8rem",
-};
-
-export const canvasLabelStyle: CSSProperties = {
-  position: "absolute",
-  top: 8,
-  left: 10,
-  fontSize: "0.62rem",
-  fontWeight: 600,
-  letterSpacing: "0.04em",
-  textTransform: "uppercase",
-  padding: "2px 9px",
-  borderRadius: 999,
-  border: "1px solid transparent",
-  pointerEvents: "none",
-};
-
 export const setupHintStyle: CSSProperties = {
   margin: 0,
   fontSize: "0.7rem",

@@ -29,8 +29,6 @@ import { previewPatches, previewRepairs } from "./patchPreview";
 import { executeIdempotentRequest } from "./idempotentRequests";
 import { getDocumentIdentity, getRevisionBase, patchesStillApplicable, rememberRevision } from "./patchRevisions";
 
-const MAX_WHOLE_DOCUMENT_PREVIEW_BYTES = 512 * 1024;
-
 export interface McpToolResult {
   readonly content: readonly { readonly type: "text"; readonly text: string }[];
   readonly structuredContent?: object;
@@ -475,9 +473,8 @@ function proposeMnx(documentStore: DocumentStore, args: unknown): McpToolResult 
     id: crypto.randomUUID(),
     summary,
     patches: [],
-    originalMnx: JSON.stringify(serializeMnx(currentScore)),
+    comparison: { current: structuredClone(currentScore), proposed: proposedScore },
     originalRevision: state.scoreRevision,
-    proposedMnx: null,
     document: { proposedMnx: canonicalMnx, diff },
     status: "pending",
   };
@@ -621,18 +618,15 @@ function stageProposal(
   const preview = previewPatches(score, patches);
   const repairFailure = rejectUnsafeRepairs(preview, allowRhythmTruncation);
   if (repairFailure) return repairFailure;
-  const proposedDocument = serializeMnx(preview.score);
-  const proposedJson = JSON.stringify(proposedDocument);
+  const current = structuredClone(score);
   const proposal: McpProposal = {
     id: crypto.randomUUID(),
     summary,
     patches: preview.effectivePatches,
-    originalMnx: JSON.stringify(serializeMnx(score)),
+    comparison: { current, proposed: preview.score },
     originalRevision: state.scoreRevision,
-    patchBase: { score: structuredClone(score), documentIdentity: getDocumentIdentity(documentStore) },
-    proposedMnx:
-      state.mnxJson.length <= MAX_WHOLE_DOCUMENT_PREVIEW_BYTES ? JSON.stringify(proposedDocument, null, 2) : null,
-    ...(preview.needsDocumentCommit ? { repairMnx: proposedJson } : {}),
+    patchBase: { score: current, documentIdentity: getDocumentIdentity(documentStore) },
+    ...(preview.needsDocumentCommit ? { repairMnx: JSON.stringify(serializeMnx(preview.score)) } : {}),
     status: "pending",
   };
   const status = registerProposal(documentStore, proposal);
