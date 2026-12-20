@@ -138,7 +138,13 @@ function orchestralFixAll() {
 const orchestra = orchestralFixAll();
 const fixAllScore = breakBeams([2, 3, 5, 12]);
 
-function ReviewStory({ variant = "pitch" }: { variant?: "pitch" | "metadata" | "beam" | "fixAll" | "orchestra" }) {
+function ReviewStory({
+  variant = "pitch",
+  acceptDisabledReason,
+}: {
+  variant?: "pitch" | "metadata" | "beam" | "fixAll" | "orchestra";
+  acceptDisabledReason?: string;
+}) {
   const [decision, setDecision] = useState<"Accepted" | "Rejected" | null>(null);
   if (decision) return <p role="status">{decision}</p>;
   const change =
@@ -165,6 +171,7 @@ function ReviewStory({ variant = "pitch" }: { variant?: "pitch" | "metadata" | "
         }[variant]
       }
       change={change}
+      acceptDisabledReason={acceptDisabledReason}
       onAccept={() => setDecision("Accepted")}
       onReject={() => setDecision("Rejected")}
     />
@@ -191,3 +198,9 @@ export const ScoreInformation: Story = { args: { variant: "metadata" } };
 export const BeamBreak: Story = { args: { variant: "beam" } };
 export const BeamFixAll: Story = { args: { variant: "fixAll" } };
 export const OrchestralFixAll: Story = { args: { variant: "orchestra" } };
+export const StaleProposal: Story = {
+  args: {
+    variant: "beam",
+    acceptDisabledReason: "The score changed after this fix was proposed. Run the check again to refresh it.",
+  },
+};

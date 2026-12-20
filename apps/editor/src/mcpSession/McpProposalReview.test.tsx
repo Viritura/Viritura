@@ -70,6 +70,18 @@ describe.each(["patch", "document", "repair"] as const)("%s MCP proposal review"
     expect(useMcpSessionStore.getState().proposals["proposal-1"]?.status).toBe("rejected");
   });
 
+  it("places Reject before Accept in the dialog footer, outside the excerpt toolbar", () => {
+    stage(mode);
+    renderProposal();
+
+    const reject = screen.getByRole("button", { name: "Reject" });
+    const accept = screen.getByRole("button", { name: "Accept" });
+    expect(reject.parentElement).toBe(accept.parentElement);
+    expect(reject.compareDocumentPosition(accept) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("dialog").lastElementChild).toBe(accept.parentElement);
+    expect(screen.queryByRole("toolbar")?.contains(accept) ?? false).toBe(false);
+  });
+
   it("retains Escape as explicit rejection", async () => {
     const user = userEvent.setup();
     stage(mode);
@@ -126,8 +138,9 @@ it("navigates distant changes without accepting the proposal", async () => {
   });
   renderProposal();
 
-  expect(screen.getByText("Before: Measures 11–13 · After: Measures 11–13")).toBeTruthy();
+  const toolbar = screen.getByRole("toolbar", { name: "Excerpt view" });
+  expect(toolbar.textContent).toContain("2 changed measures · Before Measures 11–13 · After Measures 11–13");
   await user.click(screen.getByRole("button", { name: "Next excerpt" }));
-  expect(screen.getByText("Before: Measures 37–39 · After: Measures 37–39")).toBeTruthy();
+  expect(toolbar.textContent).toContain("Before Measures 37–39 · After Measures 37–39");
   expect(useMcpSessionStore.getState().proposals["proposal-2"]?.status).toBe("pending");
 });
