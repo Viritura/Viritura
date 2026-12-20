@@ -16,6 +16,8 @@ import { TRANSPOSITION_IN_NAME_OPTIONS } from "../transpositionInName";
 export interface RosterPartRowProps {
   part: Part;
   info?: PartDisplayInfo;
+  /** Secondary header text, such as where a player switches to this instrument. */
+  detail?: string;
   expanded: boolean;
   onToggle: () => void;
   onContextMenu?: MouseEventHandler<HTMLButtonElement>;
@@ -31,6 +33,7 @@ export interface RosterPartRowProps {
 export function RosterPartRow({
   part,
   info,
+  detail,
   expanded,
   onToggle,
   onContextMenu,
@@ -84,6 +87,7 @@ export function RosterPartRow({
     <div className={styles.root}>
       <RosterPartHeader
         displayName={displayName}
+        detail={detail}
         expanded={expanded}
         onToggle={onToggle}
         onContextMenu={onContextMenu}
