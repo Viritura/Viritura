@@ -1,7 +1,10 @@
-import { applyPatchesToScore, type Score, type ScorePatch } from "@viritura/core";
+import { applyPatchesToScore, resolveScorePageSetup, type Score, type ScorePatch } from "@viritura/core";
 import { serializeMnx } from "@viritura/format";
+import type { ExcerptSpacing } from "../../diff/excerptSpacing";
 import { alignMeasures, stableStringify, type AlignmentEntry } from "../../diff/measureAlign";
 import { sliceSnapshot } from "../../score/excerpt";
+import { pageLayoutParameters } from "../ScoreCanvas/computeDisplayList";
+import { PX_PER_MM } from "../ScoreCanvas/constants";
 
 const MEASURES_PER_EXCERPT = 6;
 const MAX_ALIGNMENT_CELLS = 1_000_000;
@@ -139,6 +142,21 @@ export function serializeExcerpt(score: Score, range: Range | undefined): string
           end,
         );
   return JSON.stringify(serializeMnx(excerpt));
+}
+
+/**
+ * Page layout for an excerpt of `score`, spaced as the editor's page view
+ * spaces those measures. `referenceText` is the complete serialized score.
+ */
+export function excerptSpacing(score: Score, referenceText: string, measures: Range): ExcerptSpacing {
+  const setup = resolveScorePageSetup(score, 0);
+  const { sp, pageWidthPx, pageSetupJson } = pageLayoutParameters({ ...setup, continuousVertical: true }, "page");
+  return {
+    page: { spatium: sp, pageWidth: pageWidthPx, pageSetupJson },
+    referenceText,
+    measures,
+    marginRight: setup.margins.right * PX_PER_MM,
+  };
 }
 
 export function describeRange(range: Range | undefined): string {

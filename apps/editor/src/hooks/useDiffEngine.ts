@@ -25,6 +25,7 @@ import { computeMeasureDiff, type MeasureDiffResult } from "../diff/measureDiff"
 import { buildLineToMeasureMap, lineToMeasure } from "../diff/lineToMeasure";
 import { computeMeasureBounds } from "../diff/measureBounds";
 import { computeElementDiff } from "../diff/elementDiff";
+import type { ExcerptSpacing } from "../diff/excerptSpacing";
 import { configureMnxJsonDiagnostics, loadMnxSchema } from "../lib/monacoMnxSchema";
 import {
   ATLAS_FONT_SIZE,
@@ -91,6 +92,8 @@ export interface UseDiffEngineOptions {
   useWritten?: boolean;
   /** Whether Monaco source comparison is currently visible. */
   showSource?: boolean;
+  /** Page-mode spacing for excerpts; complete documents use horizon layout. */
+  spacing?: ExcerptSpacing;
 }
 
 export interface UseDiffEngineResult {
@@ -147,6 +150,7 @@ export function useDiffEngine({
   modifiedJson,
   useWritten,
   showSource = true,
+  spacing,
 }: UseDiffEngineOptions): UseDiffEngineResult {
   const originalText = originalJson;
   const modifiedText = modifiedJson;
@@ -237,6 +241,7 @@ export function useDiffEngine({
     modifiedText: deferredModifiedText,
     useWritten,
     oversized,
+    spacing,
   });
   const awaitingDeferredText = deferredOriginalText !== originalText || deferredModifiedText !== modifiedText;
   const layoutPending = pending || awaitingDeferredText;

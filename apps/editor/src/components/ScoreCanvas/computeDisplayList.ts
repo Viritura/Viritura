@@ -71,7 +71,14 @@ function resolvePageSetup(
 ): { sp: number; pageWidthPx: number; pageSetupJson: string } {
   const ps: LayoutPageSetup = pageSetupOverride ?? resolveScorePageSetup(score, scoreIdx);
   pageSetupRef.current = ps;
+  return pageLayoutParameters(ps, viewMode);
+}
 
+/** Derive the WASM layout parameters (spatium px, page width px, page-setup JSON) for a page setup. */
+export function pageLayoutParameters(
+  ps: LayoutPageSetup,
+  viewMode: ViewMode,
+): { sp: number; pageWidthPx: number; pageSetupJson: string } {
   const sp = ps.spatiumMm * PX_PER_MM;
   const pageWidthPx = viewMode === "horizon" ? 0 : Math.round(ps.width * PX_PER_MM);
   const pageSetupJson = JSON.stringify({

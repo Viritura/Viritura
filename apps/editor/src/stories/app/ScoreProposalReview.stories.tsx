@@ -42,39 +42,50 @@ function pitchChange(measureIndex: number) {
   );
 }
 
+const BEAM_MEASURES = 16;
+const BROKEN_BEAM_MEASURE = 8;
 const beamScore: Score = {
   mnx: { version: 1 },
-  global: { measures: [{ time: { count: 4, unit: 4 } }] },
+  global: {
+    measures: Array.from({ length: BEAM_MEASURES }, (_, index) => (index === 0 ? { time: { count: 4, unit: 4 } } : {})),
+  },
   parts: [
     {
       id: "piano",
       name: "Piano",
-      measures: [
-        {
-          clefs: [{ clef: { sign: "G", staffPosition: -2 } }],
+      measures: Array.from({ length: BEAM_MEASURES }, (_, measureIndex) => {
+        const id = (index: number) => `m${measureIndex}beam${index}`;
+        return {
+          ...(measureIndex === 0 ? { clefs: [{ clef: { sign: "G" as const, staffPosition: -2 } }] } : {}),
           sequences: [
             {
               content: Array.from({ length: 8 }, (_, index) => ({
-                type: "event",
-                id: `beam${index}`,
-                duration: { base: "eighth" },
-                notes: [{ id: `note${index}`, pitch: { step: pitches[index % 4]!, octave: 4 } }],
+                type: "event" as const,
+                id: id(index),
+                duration: { base: "eighth" as const },
+                notes: [
+                  {
+                    id: `m${measureIndex}note${index}`,
+                    pitch: { step: pitches[(measureIndex + index) % 5]!, octave: 4 },
+                  },
+                ],
               })),
             },
           ],
-          beams: [{ events: ["beam0", "beam1", "beam2", "beam3"] }, { events: ["beam4", "beam5", "beam6", "beam7"] }],
-        },
-      ],
+          beams: [{ events: [0, 1, 2, 3].map(id) }, { events: [4, 5, 6, 7].map(id) }],
+        };
+      }),
     },
   ],
 };
 
 const splitBeamScore = structuredClone(beamScore);
-splitBeamScore.parts[0]!.measures[0]!.beams!.splice(
+const brokenBeam = (index: number) => `m${BROKEN_BEAM_MEASURE}beam${index}`;
+splitBeamScore.parts[0]!.measures[BROKEN_BEAM_MEASURE]!.beams!.splice(
   0,
   1,
-  { events: ["beam0", "beam1"] },
-  { events: ["beam2", "beam3"] },
+  { events: [0, 1].map(brokenBeam) },
+  { events: [2, 3].map(brokenBeam) },
 );
 
 function ReviewStory({ variant = "pitch" }: { variant?: "pitch" | "metadata" | "beam" }) {
@@ -97,7 +108,7 @@ function ReviewStory({ variant = "pitch" }: { variant?: "pitch" | "metadata" | "
       title="Review proposed score changes"
       summary={
         {
-          beam: "Break the first beam at beat 2",
+          beam: "Break the first beam of measure 9 at beat 2",
           metadata: "Rename the score to Étude in C",
           pitch: "Raise one note in measures 16 and 42",
         }[variant]
