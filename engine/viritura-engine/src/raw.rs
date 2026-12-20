@@ -4306,6 +4306,58 @@ impl ::std::convert::From<&IdPair> for IdPair {
         value.clone()
     }
 }
+///`InstrumentChange`
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "type": "object",
+///  "allOf": [
+///    {
+///      "$ref": "#/$defs/global-attrs"
+///    }
+///  ],
+///  "required": [
+///    "location",
+///    "part"
+///  ],
+///  "properties": {
+///    "location": {
+///      "$ref": "#/$defs/measure-rhythmic-position"
+///    },
+///    "part": {
+///      "$ref": "#/$defs/id"
+///    }
+///  },
+///  "unevaluatedProperties": false
+///}
+/// ```
+/// </details>
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct InstrumentChange {
+    #[serde(
+        rename = "_c",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub c: ::std::option::Option<String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub id: ::std::option::Option<Id>,
+    pub location: MeasureRhythmicPosition,
+    pub part: Id,
+    #[serde(
+        rename = "_x",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub x: ::std::option::Option<VendorExtensions>,
+}
+impl ::std::convert::From<&InstrumentChange> for InstrumentChange {
+    fn from(value: &InstrumentChange) -> Self {
+        value.clone()
+    }
+}
 ///`IntegerSigned`
 ///
 /// <details><summary>JSON schema</summary>
@@ -6348,7 +6400,7 @@ impl ::std::convert::From<&Mnx> for Mnx {
 ///
 /// ```json
 ///{
-///  "$id": "https://w3c-cg.github.io/mnx/docs/mnx-schema.json/version/66",
+///  "$id": "https://w3c-cg.github.io/mnx/docs/mnx-schema.json/version/67",
 ///  "title": "MNX document",
 ///  "description": "An encoding of Common Western Music Notation.",
 ///  "$ref": "#/$defs/root"
@@ -8084,6 +8136,85 @@ impl ::std::convert::From<GlobalAttrs> for PerformOptions {
         Self(value)
     }
 }
+///`Performer`
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "type": "object",
+///  "allOf": [
+///    {
+///      "$ref": "#/$defs/global-attrs"
+///    }
+///  ],
+///  "required": [
+///    "parts"
+///  ],
+///  "properties": {
+///    "instrumentChanges": {
+///      "type": "array",
+///      "items": {
+///        "$ref": "#/$defs/instrument-change"
+///      },
+///      "minItems": 2
+///    },
+///    "name": {
+///      "$ref": "#/$defs/string"
+///    },
+///    "parts": {
+///      "type": "array",
+///      "items": {
+///        "$ref": "#/$defs/id"
+///      },
+///      "minItems": 2,
+///      "uniqueItems": true
+///    },
+///    "shortName": {
+///      "$ref": "#/$defs/string"
+///    }
+///  },
+///  "unevaluatedProperties": false
+///}
+/// ```
+/// </details>
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct Performer {
+    #[serde(
+        rename = "_c",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub c: ::std::option::Option<String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub id: ::std::option::Option<Id>,
+    #[serde(
+        rename = "instrumentChanges",
+        default,
+        skip_serializing_if = "::std::vec::Vec::is_empty"
+    )]
+    pub instrument_changes: ::std::vec::Vec<InstrumentChange>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub name: ::std::option::Option<String>,
+    pub parts: Vec<Id>,
+    #[serde(
+        rename = "shortName",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub short_name: ::std::option::Option<String>,
+    #[serde(
+        rename = "_x",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub x: ::std::option::Option<VendorExtensions>,
+}
+impl ::std::convert::From<&Performer> for Performer {
+    fn from(value: &Performer) -> Self {
+        value.clone()
+    }
+}
 ///`Pitch`
 ///
 /// <details><summary>JSON schema</summary>
@@ -8983,6 +9114,12 @@ impl ::std::convert::From<&RhythmicPosition> for RhythmicPosition {
 ///        "$ref": "#/$defs/part"
 ///      }
 ///    },
+///    "performers": {
+///      "type": "array",
+///      "items": {
+///        "$ref": "#/$defs/performer"
+///      }
+///    },
 ///    "scores": {
 ///      "type": "array",
 ///      "items": {
@@ -9009,6 +9146,8 @@ pub struct Root {
     pub layouts: ::std::vec::Vec<SystemLayout>,
     pub mnx: Mnx,
     pub parts: ::std::vec::Vec<Part>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub performers: ::std::vec::Vec<Performer>,
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub scores: ::std::vec::Vec<Score>,
     #[serde(
