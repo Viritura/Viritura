@@ -7,8 +7,9 @@
 
 use super::super::condensing::MergeMode;
 use super::super::full_score::{FlatSource, FlatStaff};
+use super::source_engraving::clef_before_measure;
 use crate::layout::page::same_instrument;
-use crate::model::{Clef, Part, PartMeasure, PositionedClef, RhythmicPosition, Score};
+use crate::model::{Part, PartMeasure, PositionedClef, RhythmicPosition, Score};
 
 /// The source parts that belong to one switching performer with at least two
 /// parts among `sources`.
@@ -173,17 +174,8 @@ fn restore_switch_clef(part: &mut PartMeasure, staff: &FlatStaff, score: &Score,
     else {
         return;
     };
-    let staff_number = source.staff_number.unwrap_or(1);
-    let last_clef = |part_index: usize| {
-        score.parts[part_index]
-            .measures
-            .iter()
-            .take(measure)
-            .rev()
-            .flat_map(|pm| pm.clefs.iter().flatten().rev())
-            .find(|clef| clef.staff.unwrap_or(1) == staff_number)
-            .map_or_else(Clef::treble, |clef| clef.clef.clone())
-    };
+    let last_clef =
+        |part_index: usize| clef_before_measure(score, part_index, source.staff_number, measure);
     let clef = last_clef(incoming);
     if clef == last_clef(outgoing) {
         return;

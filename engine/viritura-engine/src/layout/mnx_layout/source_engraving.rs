@@ -220,14 +220,7 @@ pub(super) fn restore_solo_clef(
         return;
     }
     let source = &staff.sources[*index];
-    let clef = score.parts[source.part_index]
-        .measures
-        .iter()
-        .take(measure)
-        .rev()
-        .flat_map(|pm| pm.clefs.iter().flatten().rev())
-        .find(|clef| clef.staff.unwrap_or(1) == source.staff_number.unwrap_or(1))
-        .map_or_else(Clef::treble, |clef| clef.clef.clone());
+    let clef = clef_before_measure(score, source.part_index, source.staff_number, measure);
     part.clefs.get_or_insert_with(Vec::new).insert(
         0,
         PositionedClef {
@@ -362,4 +355,23 @@ pub(super) fn entry_label(
             text: EntryLabelText::Player(text),
             owner,
         })
+}
+
+/// The clef in effect on one staff of a part at the start of `measure`: the
+/// last clef authored before it, or treble when none is.
+pub(super) fn clef_before_measure(
+    score: &Score,
+    part_index: usize,
+    staff_number: Option<u32>,
+    measure: usize,
+) -> Clef {
+    let staff_number = staff_number.unwrap_or(1);
+    score.parts[part_index]
+        .measures
+        .iter()
+        .take(measure)
+        .rev()
+        .flat_map(|pm| pm.clefs.iter().flatten().rev())
+        .find(|clef| clef.staff.unwrap_or(1) == staff_number)
+        .map_or_else(Clef::treble, |clef| clef.clef.clone())
 }
