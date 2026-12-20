@@ -422,13 +422,14 @@ Merge mode is chosen per **segment**, not per measure, and the choice is made
 for the whole passage at once so the score switches modes only when the music
 requires it or the switch clearly improves legibility.
 
-Standard engraving practice avoids distracting changes of presentation inside a
-musical phrase: a switch belongs where a phrase ends, or at a system break when
-a phrase is too long to keep in one mode. Beam breaks only mark where a switch
-is _possible_; phrases decide where it is _preferred_. Which modes are
-acceptable at all (crossed voices, single-stem unisons, hidden rests, label
-wording) is a house-style choice, described under
-[House-style options](#house-style-options).
+Standard engraving practice avoids distracting changes of presentation, but a
+change does not have to wait for a complete rest. Engravers often switch where
+one player pauses, at a strong beat, or where the texture changes, even while
+the line continues. Beam breaks therefore mark where a switch is _possible_,
+and the [strength of each boundary](#boundary-strength) decides how strongly it
+is _preferred_. Which modes are acceptable at all (crossed voices, single-stem
+unisons, hidden rests, separate staves, label wording) is a house-style choice,
+described under [House-style options](#house-style-options).
 
 ### Segment boundaries
 
@@ -448,23 +449,26 @@ may cross a boundary; the tie connects the shared stem to the continuing
 player's voice. A measure with no internal boundary is a single segment, which
 reproduces today's measure-level behavior.
 
-### Phrases
+### Boundary strength
 
-Each player's line is grouped into phrases. A phrase continues through
-notes joined by a slur, hairpin, or beam, and through rests that a slur or
-hairpin spans. It ends at a rest that no such marking spans, or at a phrase
-mark the author places. A segment boundary is classified as:
+Viritura does not use a single phrase definition. A rest-delimited phrase, as
+used by Dorico, is only the strongest of several cues. Each segment boundary
+gets a strength from the cues present there, and the switch cost falls as the
+strength rises:
 
-| Boundary            | Switch cost | Meaning                                                    |
-| ------------------- | ----------- | ---------------------------------------------------------- |
-| Phrase end          | Low         | Every sounding player ends a phrase here                   |
-| System start        | Low         | Labels are restated here anyway                            |
-| Barline             | Medium      | At least one player's phrase continues across the barline  |
-| Mid-measure, inside | High        | At least one player's phrase continues across a beam break |
+| Strength  | Cues at the boundary                                                                                                                                         |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Strongest | Authored condensing change or phrase end; double barline, rehearsal mark, key or meter change; fermata, caesura, or breath mark; every sounding player rests |
+| Strong    | At least one player rests or ends a slur while the other continues; a slur ends in every player; the texture changes (a player enters or leaves)             |
+| Medium    | Downbeat or primary beat of the meter with no rest or slur end                                                                                               |
+| Weak      | Any other beam break                                                                                                                                         |
+| Weakest   | Inside a slur, tie, or hairpin of any player; still valid, but chosen only when the current mode becomes infeasible                                          |
 
-A switch inside a phrase is chosen only when the music makes the current mode
-infeasible, or when staying in it would cost more than the switch (for example,
-a long unison that must split for one beam group).
+A system start raises the strength of any boundary by one step, since the
+reader re-orients there. Strengths combine by taking the strongest cue
+present. A switch at a weak boundary is chosen only when the music makes the
+current mode infeasible, or when staying in it would cost more than the switch
+(for example, a long unison that must split for one beam group).
 
 ### Feasible modes per segment
 
@@ -491,7 +495,7 @@ infeasible, which matches the current engine.
 A brief unison inside a divisi passage stays Divisi; the shared pitch is
 engraved as one notehead with two stems. Whether a longer unison collapses to a
 single stem with `a 2` is decided by the optimizer, and the house-style option
-**Unisons inside a phrase** can forbid it until the phrase ends.
+**Single-stem unison** can restrict it to strong boundaries.
 
 ### Choosing modes across a passage
 
@@ -503,7 +507,7 @@ the staff, using dynamic programming over the ordered segment array (Viterbi:
   Divisi. Cost scales with segment duration, so a long unison is worth more
   than a one-beat unison.
 - **Switch cost.** Any change of mode between adjacent segments costs the
-  penalty of the boundary class in [Phrases](#phrases).
+  penalty for that boundary's [strength](#boundary-strength).
 - **Rest visibility.** Choosing Divisi through a segment where one player
   rests shows that player's rests. Choosing Solo hides them and prints a
   player label. Solo is infeasible for a rest shorter than the house-style
@@ -521,12 +525,53 @@ The costs are tuned so that:
 - a brief rest in one player inside a divisi passage keeps divisi with a
   visible rest instead of switching to `1.` and back;
 - ties are broken deterministically: keep the previous segment's mode, then
-  prefer switching at a barline, then at the earliest valid boundary.
+  prefer the stronger boundary, then the earliest one.
 
 **Incremental re-evaluation.** A segment with exactly one feasible mode, or an
 authored change, splits the optimization: the best choices on either side are
 independent. An edit re-runs the optimizer only between the nearest such
 anchors on each side, not over the whole staff.
+
+### Splitting onto separate staves
+
+Some passages read better on separate staves than as divisi on one. Staff
+count is decided per system, because changing it mid-system needs ossia-style
+infrastructure ([§11](#mid-system-staff-count-changes)). Within each system,
+the segment optimizer still chooses modes for whichever staves exist.
+
+For each system, the engine compares candidate groupings of a condensed
+staff's players: the full group, and splits that keep players adjacent in
+score order (for players 1-3: `1.2.3`, `1.2 + 3`, `1 + 2.3`, `1 + 2 + 3`). The
+group-pairing rules in [§7](#adding-a-condensed-score--auto-generation-rules)
+seed the full group. A grouping's cost is the optimized mode cost of each of
+its staves plus a cost per added staff for the vertical space it takes.
+
+**Forced splits.** A grouping is infeasible on one staff when:
+
+- players with incompatible transpositions sound at the same time;
+- more independent lines sound at once than the staff's voice capacity;
+- players need different clefs at the same time and house style does not
+  allow a shared clef;
+- an authored layout or condensing change requires separate staves.
+
+**Preferred splits.** Combined divisi costs more on one staff when the players'
+rhythms are independent for most of the system, their ranges need many ledger
+lines in opposite directions, chords in both voices collide, or crossing
+exceeds the house-style tolerance for long stretches. When these costs exceed
+the cost of the added staff, the system splits.
+
+**Stability.** Changing a staff's split between adjacent systems costs extra,
+so the score does not alternate staff counts system by system. Authored
+systems keep today's behavior: they split if any measure requires it.
+
+**Line breaking.** A split changes system height, which can move system
+breaks. The engine chooses groupings for a system with its breaks fixed and
+reflows once. If a reflow would change the grouping again, it keeps the
+previous grouping, so layout always converges.
+
+**Labels.** Split staves use the individual players' staff names. When players
+rejoin, the condensed staff name returns at the system start and the mode
+label (`a 2`, `1.`) marks the first entry.
 
 ### Labels from the chosen path
 
@@ -535,11 +580,11 @@ measure-to-measure comparison:
 
 - A label attaches to the first sounding note of the segment where the new
   mode begins, including mid-measure, and is placed above the staff.
-- Labels are restated at the start of each system while a labeled mode
-  continues, so a reader never has to look back across a system break. Other
-  restatement (after rests, at page turns) follows house style.
-- AllRest segments inside a phrase do not end a passage. By default, a rest of
-  a whole measure or more does, and the label is restated at the next entry.
+- Restating a continuing label at a system start, after rests, or at a page
+  turn is a [house-style option](#house-style-options).
+- AllRest segments at weak boundaries do not end a passage. A rest at least
+  as long as the house-style restatement threshold (default one measure) does,
+  and the label is restated at the next entry.
 - Solo labels use the **player number** from player identity
   ([§1](#1-doubling)), not the source's position in `sources[]`, and stay
   correct when a source has no content in a measure.
@@ -564,23 +609,29 @@ phrase) but leave many choices to house style. Store these on the condensed
 score definition, so a conductor's score and a study score can differ, with
 these defaults:
 
-| Option                        | Values                                   | Default             |
-| ----------------------------- | ---------------------------------------- | ------------------- |
-| Unison wording                | `a 2`, `a2`, `à 2`, `zu 2`, custom       | `a 2`               |
-| Solo player wording           | `1.`, `I`, `1°`, `1. solo`, custom       | `1.`                |
-| Return-to-chord courtesy      | Off, `+2`, `a 2`                         | `+2` after a solo   |
-| String section idiom          | Auto by instrument, always, never        | Auto by instrument  |
-| Restate labels                | System start; also after rest; page turn | System start + rest |
-| Single-stem unison            | Always, only between phrases, never      | Always              |
-| Crossing tolerance            | None, a step, any                        | None                |
-| Hide rests of a silent player | Off, from a minimum length               | From one measure    |
-| Switch stability              | Low, normal, high (scales switch costs)  | Normal              |
-| Maximum players per stem      | 2, 3, 4                                  | 2                   |
+| Option                        | Values                                   | Default            |
+| ----------------------------- | ---------------------------------------- | ------------------ |
+| Unison wording                | `a 2`, `a2`, `à 2`, `zu 2`, custom       | `a 2`              |
+| Solo player wording           | `1.`, `I`, `1°`, `1. solo`, custom       | `1.`               |
+| Return-to-chord courtesy      | Off, `+2`, `a 2`                         | `+2` after a solo  |
+| String section idiom          | Auto by instrument, always, never        | Auto by instrument |
+| Restate at system start       | On, off                                  | Off                |
+| Restate after rest            | Off, from a minimum rest length          | From one measure   |
+| Restate at page turn          | On, off                                  | Off                |
+| Single-stem unison            | Always, only at strong boundaries, never | Always             |
+| Crossing tolerance            | None, a step, any                        | None               |
+| Hide rests of a silent player | Off, from a minimum length               | From one measure   |
+| Switch stability              | Low, normal, high (scales switch costs)  | Normal             |
+| Maximum players per stem      | 2, 3, 4                                  | 2                  |
+| Separate staves               | Only when forced, when clearer, eagerly  | When clearer       |
+| Shared clef for conflicts     | Allowed, split staves                    | Split staves       |
+| Staff-count stability         | Low, normal, high                        | Normal             |
 
 Instrument detection for the string idiom uses the instrument catalog
 identity rather than matching part names. Options that change feasibility
-(crossing, hidden-rest length, maximum players per stem) change which modes
-the optimizer may choose; wording options affect labels only.
+(crossing, hidden-rest length, maximum players per stem, separate staves,
+shared clefs) change which modes or groupings the optimizer may choose;
+wording and restatement options affect labels only.
 
 Universal rules are not options: source parts are never changed by
 condensing, ties and durations are preserved through every switch, markings
@@ -748,9 +799,11 @@ the condensed score.
 Acceptance should cover unison-to-divisi and divisi-to-unison transitions within
 one measure, including automatic beam breaks, player labels, and conflicting
 markings; passages where switching is avoided (one matching beat inside
-divisi, a brief rest inside divisi, a unison inside a slurred phrase); switches
-preferred at phrase ends and system starts over mid-phrase barlines; label
-restatement at system starts; three-player labels; each house-style option's
+divisi, a brief rest inside divisi, a unison inside a slur); switches
+preferred where one player rests or at strong beats over weak beam breaks;
+each restatement option; automatic splits onto separate staves, their
+stability across systems, and convergence after reflow; three-player labels;
+each house-style option's
 effect on mode choice or wording; and incremental re-evaluation matching a
 full recompute. Confirm that edits in the condensed view still reach the
 intended source parts and that parts remain unchanged by layout-only
