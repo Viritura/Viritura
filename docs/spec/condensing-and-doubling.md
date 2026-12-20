@@ -449,20 +449,31 @@ may cross a boundary; the tie connects the shared stem to the continuing
 player's voice. A measure with no internal boundary is a single segment, which
 reproduces today's measure-level behavior.
 
+### Phrases
+
+A rest does not necessarily end a phrase. A player's phrase continues across:
+
+- rests spanned by a slur or hairpin;
+- rests no longer than the house-style **phrase rest bridge** (default one
+  beat), so a short figure broken by rests reads as one gesture.
+
+A phrase ends at a longer rest, a fermata, caesura, or breath mark, a double
+barline or rehearsal mark, or an authored phrase end. A **group phrase** is
+the union of overlapping player phrases on the staff: it lasts while any
+player's phrase is still running.
+
 ### Boundary strength
 
-Viritura does not use a single phrase definition. A rest-delimited phrase, as
-used by Dorico, is only the strongest of several cues. Each segment boundary
-gets a strength from the cues present there, and the switch cost falls as the
-strength rises:
+Each segment boundary gets a strength from the cues present there, and the
+switch cost falls as the strength rises:
 
-| Strength  | Cues at the boundary                                                                                                                                         |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Strongest | Authored condensing change or phrase end; double barline, rehearsal mark, key or meter change; fermata, caesura, or breath mark; every sounding player rests |
-| Strong    | At least one player rests or ends a slur while the other continues; a slur ends in every player; the texture changes (a player enters or leaves)             |
-| Medium    | Downbeat or primary beat of the meter with no rest or slur end                                                                                               |
-| Weak      | Any other beam break                                                                                                                                         |
-| Weakest   | Inside a slur, tie, or hairpin of any player; still valid, but chosen only when the current mode becomes infeasible                                          |
+| Strength  | Cues at the boundary                                                                                                |
+| --------- | ------------------------------------------------------------------------------------------------------------------- |
+| Strongest | Authored condensing change; a group phrase ends; double barline, rehearsal mark, key or meter change                |
+| Strong    | One player's phrase ends or begins while another's continues; a slur ends in every player                           |
+| Medium    | Downbeat or primary beat of the meter inside a group phrase                                                         |
+| Weak      | Any other beam break, including rests the phrase bridges                                                            |
+| Weakest   | Inside a slur, tie, or hairpin of any player; still valid, but chosen only when the current mode becomes infeasible |
 
 A system start raises the strength of any boundary by one step, since the
 reader re-orients there. Strengths combine by taking the strongest cue
@@ -515,9 +526,18 @@ the staff, using dynamic programming over the ordered segment array (Viterbi:
 - **Authored changes.** An authored condensing change fixes the mode from its
   position until the next change or a return to automatic. The optimizer
   treats it as a hard constraint.
+- **Label spacing.** Every label the path would print has a cost, and two
+  labels within one group phrase closer than the house-style **minimum label
+  spacing** cost much more. The optimizer judges a phrase as a whole: if
+  fragments would need frequent labels, a mode that fits the entire phrase
+  (Divisi always does) wins. The dynamic-programming state therefore carries
+  the time since the last label within the current phrase, bucketed to the
+  spacing threshold, which keeps the pass linear in the number of segments.
 
 The costs are tuned so that:
 
+- a short phrase whose notes would alternate `a 2`, amalgamated, `a 2` is
+  engraved divisi for its whole length, with no labels inside it;
 - a passage that is mostly divisi does not flip to `a 2` for one matching beat
   and back;
 - a unison passage that diverges for one beam group switches only for that
@@ -550,13 +570,15 @@ its staves plus a cost per added staff for the vertical space it takes.
 
 - players with incompatible transpositions sound at the same time;
 - more independent lines sound at once than the staff's voice capacity;
-- players need different clefs at the same time and house style does not
-  allow a shared clef;
 - an authored layout or condensing change requires separate staves.
+
+Different clefs are not a forced split: the condensed staff uses the top
+player's clef ([Clef handling](#clef-handling)).
 
 **Preferred splits.** Combined divisi costs more on one staff when the players'
 rhythms are independent for most of the system, their ranges need many ledger
-lines in opposite directions, chords in both voices collide, or crossing
+lines in opposite directions (including lines caused by the shared clef),
+chords in both voices collide, or crossing
 exceeds the house-style tolerance for long stretches. When these costs exceed
 the cost of the added staff, the system splits.
 
@@ -624,14 +646,17 @@ these defaults:
 | Switch stability              | Low, normal, high (scales switch costs)  | Normal             |
 | Maximum players per stem      | 2, 3, 4                                  | 2                  |
 | Separate staves               | Only when forced, when clearer, eagerly  | When clearer       |
-| Shared clef for conflicts     | Allowed, split staves                    | Split staves       |
+| Condensed staff clef          | Top player, per-staff override           | Top player         |
 | Staff-count stability         | Low, normal, high                        | Normal             |
+| Phrase rest bridge            | Off, rests up to a length                | Up to one beat     |
+| Minimum label spacing         | Off, a duration within one phrase        | One measure        |
 
 Instrument detection for the string idiom uses the instrument catalog
 identity rather than matching part names. Options that change feasibility
 (crossing, hidden-rest length, maximum players per stem, separate staves,
-shared clefs) change which modes or groupings the optimizer may choose;
-wording and restatement options affect labels only.
+phrase rest bridge, minimum label spacing) change which modes or groupings the
+optimizer may choose; wording, clef, and restatement options affect
+presentation only.
 
 Universal rules are not options: source parts are never changed by
 condensing, ties and durations are preserved through every switch, markings
@@ -711,7 +736,13 @@ condensing-change dialog grays out invalid pairings.
 On a shared staff where different instruments alternate, an entry uses the
 sounding source's clef, even if the source declared it in an earlier measure.
 
-If source parts use different clefs, the condensed staff **splits by default** (each voice keeps its own clef, which in practice means divisi rendering since one staff can only have one active clef).
+If source parts use different clefs while sharing a condensed staff, the staff
+engraves every player in the **top player's clef**; each source part keeps its
+own clef. Standard engraving practice routinely gives a condensed score a
+different clef from the parts. Clef conflicts never force divisi or a split by
+themselves; ledger-line burden in the shared clef feeds the
+[split cost](#splitting-onto-separate-staves) instead. (Planned: the engine
+currently forces divisi when source clefs differ.)
 
 Scores can **override the clef** for a condensed staff — e.g., Bassoon 1+2 share tenor clef in the condensed score while Bassoon 2's individual part keeps bass clef. The clef override lives on the condensed staff's layout definition and does not affect source parts.
 
@@ -799,7 +830,9 @@ the condensed score.
 Acceptance should cover unison-to-divisi and divisi-to-unison transitions within
 one measure, including automatic beam breaks, player labels, and conflicting
 markings; passages where switching is avoided (one matching beat inside
-divisi, a brief rest inside divisi, a unison inside a slur); switches
+divisi, a brief rest inside divisi, a unison inside a slur, a short phrase with
+rests whose fragments would alternate `a 2` and amalgamated); a condensed staff
+in the top player's clef while the parts keep theirs; switches
 preferred where one player rests or at strong beats over weak beam breaks;
 each restatement option; automatic splits onto separate staves, their
 stability across systems, and convergence after reflow; three-player labels;
