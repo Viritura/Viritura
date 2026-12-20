@@ -24,6 +24,7 @@ import {
   type Rational,
 } from "./rhythm";
 import { displayTransposition, instrumentAt } from "./instruments";
+import { changeLabel } from "./performers";
 import { displayInterval } from "./pitch";
 import { harmonyElement } from "./harmony";
 import { includesDirection } from "./selection";
@@ -557,14 +558,14 @@ export function buildDirections(
       (includeGlobal && plan.selection.part.chordSymbolVisibility !== "hide")
     ) {
       for (const chord of global.chordSymbols ?? []) {
-        const state = instrumentAt(plan, mi, rational(...chord.position.fraction));
+        const active = instrumentAt(plan, mi, rational(...chord.position.fraction));
         addItem(mi, {
           position: rational(...chord.position.fraction),
           content: [],
           harmony: harmonyElement(
             context,
             chord,
-            displayInterval(measure.key.fifths, displayTransposition(state, useWritten)),
+            displayInterval(measure.key.fifths, displayTransposition(active, useWritten)),
             diagnostics,
             plan.selection.part.id,
           ),
@@ -577,16 +578,12 @@ export function buildDirections(
     pedalDirections(writer, mi);
     harpPedalDirections(writer, mi);
     for (const change of plan.instrumentChanges.filter((change) => change.measureIndex === mi)) {
-      const text =
-        change.change.instruction?.text ??
-        (change.change.instrument
-          ? `To ${change.state.instrument?.name ?? change.state.instrument?.instrumentId ?? plan.selection.part.name}`
-          : undefined);
-      const content =
-        change.change.instruction?.hidden || !text
-          ? []
-          : [node(context, "direction-type", [node(context, "words", text)])];
-      addItem(mi, { position: rational(...change.position), content });
+      const text = changeLabel(score, change);
+      if (text)
+        addItem(mi, {
+          position: rational(...change.position),
+          content: [node(context, "direction-type", [node(context, "words", text)])],
+        });
     }
   });
   return normalizeDirections(rows, plan, diagnostics);

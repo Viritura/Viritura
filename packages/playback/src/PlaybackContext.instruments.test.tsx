@@ -11,15 +11,44 @@ import { getPlaybackSnapshot } from "./usePlayback";
 import { beginEditPresentation } from "@viritura/renderer";
 import { ChordTestDevice, nativeTransport, recordingSynth } from "./chordTestDevice";
 
+function bar(sounding: boolean): Score["parts"][number]["measures"][number] {
+  return {
+    sequences: [
+      {
+        content: sounding
+          ? Array.from({ length: 4 }, () => ({
+              type: "event" as const,
+              duration: { base: "quarter" as const },
+              notes: [{ pitch: { step: "C" as const, octave: 5 } }],
+            }))
+          : [{ type: "event" as const, duration: { base: "whole" as const }, rest: {} }],
+      },
+    ],
+  };
+}
+
+/** A flute player doubling piccolo in the second bar, as two native parts. */
 function score(): Score {
   return {
     mnx: { version: 1 },
     global: {
-      measures: Array.from({ length: 3 }, () => ({
+      measures: Array.from({ length: 3 }, (_, index) => ({
+        id: `m${index + 1}`,
         time: { count: 4, unit: 4 },
         tempos: [{ bpm: 120, value: { base: "quarter" as const } }],
       })),
     },
+    performers: [
+      {
+        name: "Player",
+        parts: ["wind", "piccolo"],
+        instrumentChanges: [
+          { location: { measure: "m1", position: { fraction: [0, 1] } }, part: "wind" },
+          { location: { measure: "m2", position: { fraction: [0, 1] } }, part: "piccolo" },
+          { location: { measure: "m3", position: { fraction: [0, 1] } }, part: "wind" },
+        ],
+      },
+    ],
     soundProfile: {
       profileId: "viritura-sounds",
       profileVersion: 1,
@@ -28,32 +57,27 @@ function score(): Score {
     parts: [
       {
         id: "wind",
-        name: "Player",
-        _x: {
-          viritura: {
-            initialInstrument: "flute",
-            instruments: {
-              flute: { instrumentId: "wind.flutes.flute", midiProgram: 73 },
-              piccolo: { instrumentId: "wind.flutes.flute.piccolo", midiProgram: 72 },
-              violin: { instrumentId: "strings.violin", midiProgram: 40 },
-            },
-          },
-        },
-        measures: Array.from({ length: 3 }, (_, index) => ({
-          instrumentChanges: index > 0 ? [{ instrument: index === 1 ? "piccolo" : "violin" }] : undefined,
-          sequences: [
-            {
-              content: Array.from({ length: 4 }, () => ({
-                type: "event" as const,
-                duration: { base: "quarter" as const },
-                notes: [{ pitch: { step: "C" as const, octave: 5 } }],
-              })),
-            },
-          ],
-        })),
+        name: "Flute",
+        _x: { viritura: { instrumentId: "wind.flutes.flute", midiProgram: 73 } },
+        measures: [bar(true), bar(false), bar(true)],
+      },
+      {
+        id: "piccolo",
+        name: "Piccolo",
+        _x: { viritura: { instrumentId: "wind.flutes.flute.piccolo", midiProgram: 72 } },
+        measures: [bar(false), bar(true), bar(false)],
       },
     ],
   };
+}
+
+/** Repeat every bar once more; performer changes stay in the first copy. */
+function doubleLength(input: Score): void {
+  for (const part of input.parts) part.measures.push(...structuredClone(part.measures));
+  const count = input.global.measures.length;
+  input.global.measures.push(
+    ...structuredClone(input.global.measures).map((measure, index) => ({ ...measure, id: `m${count + index + 1}` })),
+  );
 }
 
 let root: Root;
@@ -139,7 +163,7 @@ afterEach(async () => {
   }
 });
 
-describe("published instrument changes", () => {
+describe("published doubling parts", () => {
   it("routes browser SF2 channels to reflections without reusing the summed output", async () => {
     await publish(score());
     await act(async () => {
@@ -149,7 +173,8 @@ describe("published instrument changes", () => {
     const connections = synths.flatMap(({ connectDryChannel }) => vi.mocked(connectDryChannel).mock.calls);
     expect(connections.length).toBeGreaterThan(0);
     expect(connections.every(([channel]) => Number.isInteger(channel) && channel >= 0 && channel <= 15)).toBe(true);
-    expect(new Set(connections.map(([, destination]) => destination)).size).toBe(1);
+    // One room-reflection input per part.
+    expect(new Set(connections.map(([, destination]) => destination)).size).toBe(2);
     expect(synths.some(({ outputNode }) => connections.some(([, destination]) => destination === outputNode))).toBe(
       false,
     );
@@ -158,8 +183,7 @@ describe("published instrument changes", () => {
   it("arms the regeneration debounce only after an edit is presented", async () => {
     await publish(score());
     const updated = score();
-    updated.parts[0]!.measures.push(...structuredClone(updated.parts[0]!.measures));
-    updated.global.measures.push(...structuredClone(updated.global.measures));
+    doubleLength(updated);
     const finish = beginEditPresentation();
     try {
       await publish(updated, undefined, false);
@@ -191,8 +215,7 @@ describe("published instrument changes", () => {
     await publish(score());
     act(() => idle());
     const updated = score();
-    updated.parts[0]!.measures.push(...structuredClone(updated.parts[0]!.measures));
-    updated.global.measures.push(...structuredClone(updated.global.measures));
+    doubleLength(updated);
     await publish(updated);
     const finish = beginEditPresentation();
     try {
@@ -210,8 +233,7 @@ describe("published instrument changes", () => {
     async (release) => {
       await publish(score());
       const updated = score();
-      updated.parts[0]!.measures.push(...structuredClone(updated.parts[0]!.measures));
-      updated.global.measures.push(...structuredClone(updated.global.measures));
+      doubleLength(updated);
       await publish(updated, undefined, false);
       const finish = beginEditPresentation();
       try {
@@ -240,8 +262,7 @@ describe("published instrument changes", () => {
     });
     expect(getPlaybackSnapshot().state.status).toBe("playing");
     const updated = score();
-    updated.parts[0]!.measures.push(...structuredClone(updated.parts[0]!.measures));
-    updated.global.measures.push(...structuredClone(updated.global.measures));
+    doubleLength(updated);
     const finish = beginEditPresentation();
     try {
       await publish(updated, undefined, false);
@@ -312,8 +333,7 @@ describe("published instrument changes", () => {
       if (getPlaybackSnapshot().state.countInEnabled) actions().toggleCountIn();
     });
     const longer = score();
-    longer.parts[0]!.measures.push(...structuredClone(longer.parts[0]!.measures));
-    longer.global.measures.push(...structuredClone(longer.global.measures));
+    doubleLength(longer);
     await publish(longer, undefined, false);
     act(() => actions().seekScorePosition(4, 0));
     const play = vi.spyOn(PlaybackEngine.prototype, "play");
@@ -341,8 +361,7 @@ describe("published instrument changes", () => {
       starting = actions().play();
     });
     const longer = score();
-    longer.parts[0]!.measures.push(...structuredClone(longer.parts[0]!.measures));
-    longer.global.measures.push(...structuredClone(longer.global.measures));
+    doubleLength(longer);
     const finish = beginEditPresentation();
     try {
       await publish(longer, undefined, false);
@@ -367,16 +386,13 @@ describe("published instrument changes", () => {
   it("restores each string ensemble voice after pizzicato during playback and seeks", async () => {
     const input = score();
     delete input.soundProfile;
+    delete input.performers;
     const part = input.parts[0]!;
+    input.parts = [part];
     part.name = "Violin";
-    part._x = {
-      viritura: {
-        initialInstrument: "violin",
-        instruments: { violin: { instrumentId: "strings.violin", midiProgram: 40 } },
-      },
-    };
+    part._x = { viritura: { instrumentId: "strings.violin", midiProgram: 40 } };
+    part.measures = [bar(true), bar(true), bar(true)];
     for (const [index, measure] of part.measures.entries()) {
-      delete measure.instrumentChanges;
       if (index > 0) {
         measure.expressions = [
           {
@@ -438,39 +454,34 @@ describe("published instrument changes", () => {
     }
   });
 
-  it("previews the selected bar's timbre and layers while preserving sounding MIDI", async () => {
+  it("previews each doubling part with its own instrument", async () => {
     await publish(score());
     await act(async () => {
-      await actions().previewNote(72, 0, 80, 400, undefined, { measureIndex: 1 });
+      await actions().previewNote(72, 1, 80, 400);
     });
     expect(soundingPrograms()).toContainEqual({ program: 72, note: 72 });
     clearNotes();
     await act(async () => {
-      await actions().previewNote(72, 0, 80, 400, undefined, { measureIndex: 2 });
-    });
-    expect(soundingPrograms()).toContainEqual({ program: 40, note: 72 });
-    expect(soundingPrograms().length).toBeGreaterThan(1);
-    clearNotes();
-    await act(async () => {
-      await actions().previewNote(72, 0, 80, 400, undefined, { measureIndex: 0 });
+      await actions().previewNote(72, 0, 80, 400);
     });
     expect(soundingPrograms()).toContainEqual({ program: 58, note: 72 });
   });
 
-  it("uses a selected bar's default program for held entry previews", async () => {
+  it("uses each doubling part's own program for held entry previews", async () => {
     await publish(score());
     await act(async () => {
-      await actions().previewPartNoteOn(72, 0, 80, { measureIndex: 1 });
+      await actions().previewPartNoteOn(72, 1, 80);
     });
     expect(soundingPrograms()).toContainEqual({ program: 72, note: 72 });
     act(() => actions().previewInstrumentNoteOff(72));
     await act(async () => {
-      await actions().previewPartNoteOn(72, 0, 80, { measureIndex: 0 });
+      await actions().previewPartNoteOn(72, 0, 80);
     });
     expect(soundingPrograms()).toContainEqual({ program: 58, note: 72 });
     act(() => actions().previewInstrumentNoteOff(72));
   });
-  it("preloads assigned initial sound and defaults/layers, then routes seeks and rewinds", async () => {
+
+  it("plays each doubling part on its own instrument through seeks and rewinds", async () => {
     await publish(score());
     act(() => {
       actions().stop();
@@ -487,15 +498,11 @@ describe("published instrument changes", () => {
     expect(soundingPrograms().every(({ program, note }) => program === 72 && note === 72)).toBe(true);
     expect(soundingPrograms().length).toBeGreaterThan(0);
     clearNotes();
-    act(() => actions().seek(4));
-    expect(soundingPrograms()).toContainEqual({ program: 40, note: 72 });
-    expect(soundingPrograms().length).toBeGreaterThan(1);
-    clearNotes();
     act(() => actions().seek(0));
     expect(soundingPrograms().every(({ program }) => program === 58)).toBe(true);
   });
 
-  it("rebuilds timbre routing when a change is edited with the same part IDs", async () => {
+  it("rebuilds the sampler graph when a part's instrument changes with the same part IDs", async () => {
     const input = score();
     await publish(input);
     act(() => actions().seek(2));
@@ -504,7 +511,7 @@ describe("published instrument changes", () => {
     });
     expect(soundingPrograms()).toContainEqual({ program: 72, note: 72 });
     const updated = structuredClone(input);
-    updated.parts[0]!.measures[1]!.instrumentChanges = [{ instrument: "violin" }];
+    updated.parts[1]!._x = { viritura: { instrumentId: "strings.violin", midiProgram: 40 } };
     await publish(updated);
     clearNotes();
     act(() => actions().seek(2));
@@ -526,7 +533,7 @@ describe("published instrument changes", () => {
     expect(load).not.toHaveBeenCalled();
     expect(getPlaybackSnapshot().state.status).toBe("playing");
 
-    const edited = { ...input, parts: [structuredClone(input.parts[0]!)] };
+    const edited = { ...input, parts: [structuredClone(input.parts[0]!), input.parts[1]!] };
     edited.parts[0]!.measures[0]!.sequences[0]!.content.pop();
     await publish(edited);
     expect(load).toHaveBeenCalledTimes(1);
@@ -545,9 +552,9 @@ describe("published instrument changes", () => {
     });
     let preview!: Promise<void>;
     act(() => {
-      preview = Promise.resolve(actions().previewNote(72, 0, 80, 400, undefined, { measureIndex: 0 }));
+      preview = Promise.resolve(actions().previewNote(72, 0, 80, 400));
     });
-    const edited = { ...input, parts: [structuredClone(input.parts[0]!)] };
+    const edited = { ...input, parts: [structuredClone(input.parts[0]!), input.parts[1]!] };
     edited.parts[0]!.measures[0]!.sequences[0]!.content.pop();
     await publish(edited, undefined, false);
     finishBuild();
@@ -559,7 +566,7 @@ describe("published instrument changes", () => {
     clearNotes();
 
     await act(async () => {
-      await actions().previewNote(72, 0, 80, 400, undefined, { measureIndex: 0 });
+      await actions().previewNote(72, 0, 80, 400);
     });
     expect(create).toHaveBeenCalledTimes(built);
     expect(soundingPrograms()).toContainEqual({ program: 58, note: 72 });
@@ -575,7 +582,7 @@ describe("published instrument changes", () => {
     const create = vi.mocked(Sf2Synth.create);
     const built = create.mock.calls.length;
 
-    const pitched = { ...input, parts: [structuredClone(input.parts[0]!)] };
+    const pitched = { ...input, parts: [structuredClone(input.parts[0]!), input.parts[1]!] };
     Object.assign(pitched.parts[0]!.measures[0]!.sequences[0]!.content[0]!, {
       notes: [{ pitch: { step: "D", octave: 5 } }],
     });
@@ -588,7 +595,7 @@ describe("published instrument changes", () => {
     expect(soundingPrograms()).toContainEqual({ program: 58, note: 74 });
     act(() => actions().stop());
 
-    const deleted = { ...pitched, parts: [structuredClone(pitched.parts[0]!)] };
+    const deleted = { ...pitched, parts: [structuredClone(pitched.parts[0]!), pitched.parts[1]!] };
     deleted.parts[0]!.measures[0]!.sequences[0]!.content.pop();
     await publish(deleted);
     clearNotes();
@@ -599,7 +606,7 @@ describe("published instrument changes", () => {
     expect(soundingPrograms()).toContainEqual({ program: 58, note: 74 });
     act(() => actions().stop());
 
-    const inserted = { ...deleted, parts: [structuredClone(deleted.parts[0]!)] };
+    const inserted = { ...deleted, parts: [structuredClone(deleted.parts[0]!), deleted.parts[1]!] };
     inserted.parts[0]!.measures[0]!.sequences[0]!.content.unshift({
       type: "event",
       duration: { base: "quarter" },
@@ -634,7 +641,7 @@ describe("published instrument changes", () => {
     const create = vi.mocked(Sf2Synth.create);
     const built = create.mock.calls.length;
 
-    const edited = { ...input, parts: [structuredClone(input.parts[0]!)] };
+    const edited = { ...input, parts: [structuredClone(input.parts[0]!), input.parts[1]!] };
     edited.parts[0]!.measures[0]!.sequences[0]!.content[1] = {
       type: "event",
       id: "to",
@@ -668,17 +675,19 @@ describe("published instrument changes", () => {
     const input = score();
     await publish(input);
     const updated = structuredClone(input);
-    updated.parts[0]!.measures[1]!.instrumentChanges = [{ instrument: "violin" }];
+    for (const item of updated.parts[1]!.measures[1]!.sequences[0]!.content) {
+      Object.assign(item, { notes: [{ pitch: { step: "D", octave: 5 } }] });
+    }
     await publish(updated, undefined, false);
     act(() => actions().seek(2));
     await act(async () => {
       await actions().play();
     });
-    expect(soundingPrograms()).toContainEqual({ program: 40, note: 72 });
-    expect(soundingPrograms().some(({ program }) => program === 72)).toBe(false);
+    expect(soundingPrograms()).toContainEqual({ program: 72, note: 74 });
+    expect(soundingPrograms().some(({ note }) => note === 72)).toBe(false);
   });
 
-  it("keeps changing parts on browser samplers in native mode instead of claiming unsupported host routing", async () => {
+  it("hosts every doubling part natively in native mode", async () => {
     const host = nativeTransport();
     await publish(score(), host);
     act(() => actions().seek(2));
@@ -686,12 +695,12 @@ describe("published instrument changes", () => {
       await actions().play();
     });
     expect(host.prepare).toHaveBeenCalled();
-    expect(host.prepare.mock.calls.at(-1)![1]).toEqual({ vstParts: [], sf2Parts: [] });
-    expect(soundingPrograms()).toContainEqual({ program: 72, note: 72 });
-    expect(synths.flatMap(({ connectDryChannel }) => vi.mocked(connectDryChannel).mock.calls)).toEqual([]);
+    const plan = host.prepare.mock.calls.at(-1)![1];
+    expect(plan.vstParts).toEqual([]);
+    expect(plan.sf2Parts.map(({ partIndex }) => partIndex)).toEqual([0, 1]);
   });
 
-  it("stops and refuses a stale timeline after an invalid instrument reference is published", async () => {
+  it("stops and refuses a stale timeline after an invalid repeat count is published", async () => {
     const input = score();
     await publish(input);
     await act(async () => {
@@ -699,7 +708,7 @@ describe("published instrument changes", () => {
     });
     clearNotes();
     const invalid = structuredClone(input);
-    invalid.parts[0]!.measures[1]!.instrumentChanges = [{ instrument: "missing" }];
+    invalid.global.measures[1]!.repeatEnd = { times: 0 };
     await publish(invalid);
     expect(getPlaybackSnapshot().state.status).toBe("stopped");
     expect(getPlaybackSnapshot().state.duration).toBe(0);

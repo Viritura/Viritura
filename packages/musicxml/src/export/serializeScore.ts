@@ -1,6 +1,7 @@
 import { DiagnosticCollector, materializeGlobalFermatas, type Score } from "@viritura/core";
 import type { ExportSequence, MusicXmlExportOptions, MusicXmlExportResult, PartPlan } from "./types";
 import { selectExport } from "./selection";
+import { combinePerformers } from "./performers";
 import { preparePart } from "./measurePlan";
 import { measureAttributes, type AttributeItem } from "./attributes";
 import { buildDirections, directionElement } from "./directions";
@@ -116,7 +117,7 @@ export function convertScoreToMusicXml(score: Score, options: MusicXmlExportOpti
   if (score.global.measures.length === 0) throw new Error("The document has no measures to export.");
   score = materializeGlobalFermatas(score);
   const diagnostics = options.diagnostics ?? new DiagnosticCollector();
-  const selection = selectExport(score, options, diagnostics);
+  const selection = combinePerformers(score, selectExport(score, options, diagnostics), diagnostics);
   const context = createXml();
   const plans = selection.parts.map((part) => preparePart(score, part, diagnostics));
   const root = node(
@@ -127,7 +128,7 @@ export function convertScoreToMusicXml(score: Score, options: MusicXmlExportOpti
       node(
         context,
         "part-list",
-        selection.parts.map((part) => partListEntry(context, score, part)),
+        plans.map((plan) => partListEntry(context, plan)),
       ),
       ...plans.map((plan, i) => renderPart(context, score, plan, selection.useWritten, i === 0, diagnostics)),
     ],

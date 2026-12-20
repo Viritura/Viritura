@@ -7,7 +7,6 @@ import {
   type ISampler,
   type MidiEvent,
 } from "@viritura/audio";
-import { instrumentSamplerKey } from "@viritura/midi";
 import {
   applyDetuneSpread,
   drumKitProgramForSource,
@@ -100,7 +99,6 @@ export function createOfflineSamplers(
       ),
     );
     if (lanes.size === 0) lanes.add(`part:${part.index}`);
-    const variants = part.instruments ?? [{ key: "initial", resolved: part }];
     const partStage = stage[part.index]!;
     const synth = sectionSynths[partStage.sectionIndex]!;
     const seat: LaneSeat = {
@@ -110,12 +108,7 @@ export function createOfflineSamplers(
     };
     const laneSamplers: ISampler[] = [];
     for (const lane of lanes) {
-      const variantSamplers = variants.map((variant) => {
-        const sampler = makeLaneSampler(synth, variant.resolved, drumKitProgram, seat);
-        if (part.instruments) routing.set(instrumentSamplerKey(lane, variant.key), sampler);
-        return sampler;
-      });
-      const laneSampler = group(variantSamplers);
+      const laneSampler = makeLaneSampler(synth, part, drumKitProgram, seat);
       routing.set(lane, laneSampler);
       laneSamplers.push(laneSampler);
     }

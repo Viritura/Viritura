@@ -27,7 +27,7 @@ export function applyTremoloPrograms(
   const routes = new Map<string, MidiEvent[]>();
   for (const event of events) {
     if (event.type !== "noteOn") continue;
-    const key = JSON.stringify([event.playbackLaneId, event.playbackInstrumentKey]);
+    const key = event.playbackLaneId ?? "";
     const notes = routes.get(key) ?? [];
     notes.push(event);
     routes.set(key, notes);
@@ -36,9 +36,7 @@ export function applyTremoloPrograms(
   for (const notes of routes.values()) {
     const route = notes[0]!;
     const controls = changes.filter(
-      (event) =>
-        (event.playbackLaneId === undefined || event.playbackLaneId === route.playbackLaneId) &&
-        (event.playbackInstrumentKey === undefined || event.playbackInstrumentKey === route.playbackInstrumentKey),
+      (event) => event.playbackLaneId === undefined || event.playbackLaneId === route.playbackLaneId,
     );
     // Resolve the authored technique at nominal onset, not at a jittered attack.
     const targets = new Map<MidiEvent, number>();
@@ -69,7 +67,6 @@ export function applyTremoloPrograms(
         channel: event.channel,
         partIndex: event.partIndex,
         playbackLaneId: event.playbackLaneId,
-        playbackInstrumentKey: event.playbackInstrumentKey,
         program: target,
       });
     }
@@ -162,8 +159,6 @@ export interface TechniqueState {
   program: number;
   /** Whether the part is currently muted (con sord.). */
   muted: boolean;
-  /** Timbre whose technique state is being carried across measures. */
-  instrumentKey?: string;
 }
 
 /** Emit a controlChange event for one CC at a given time. */
@@ -215,20 +210,10 @@ export function applyMeasureTechniques(
     .sort((a, b) => a.beat - b.beat);
 
   let { program, muted } = state;
-  let instrumentKey = state.instrumentKey ?? ctx.instrumentAtBeatOffset?.(0).key;
   for (const mark of marks) {
-    const instrument = ctx.instrumentAtBeatOffset?.(mark.beat);
-    const baselineProgram = instrument?.program ?? ctx.gmProgram;
-    if (instrument && instrument.key !== instrumentKey) {
-      program = baselineProgram;
-      muted = false;
-      instrumentKey = instrument.key;
-    }
-    const bowCapable = instrument ? ARCO_CAPABLE_PROGRAMS.has(baselineProgram) : caps.bow;
-    const muteFamily = instrument ? muteFamilyForProgram(baselineProgram) : caps.mute;
     const time = ctx.model.timeAtBeat(ctx.measureStartBeat + mark.beat);
-    if (mark.action.kind === "bow" && bowCapable) {
-      const target = mark.action.pizz ? GM_PIZZICATO_STRINGS : baselineProgram;
+    if (mark.action.kind === "bow" && caps.bow) {
+      const target = mark.action.pizz ? GM_PIZZICATO_STRINGS : ctx.gmProgram;
       if (target === program) continue;
       program = target;
       // The global sort orders this programChange before any noteOn at the same time.
@@ -241,13 +226,13 @@ export function applyMeasureTechniques(
         channel: ctx.channel,
         program: target,
       });
-    } else if (mark.action.kind === "mute" && muteFamily) {
+    } else if (mark.action.kind === "mute" && caps.mute) {
       if (mark.action.muted === muted) continue;
       muted = mark.action.muted;
-      const curve = muted ? MUTE_CURVES[muteFamily] : OPEN_CURVE;
+      const curve = muted ? MUTE_CURVES[caps.mute] : OPEN_CURVE;
       emitCc(ctx, time, CC_BRIGHTNESS, curve.brightness);
       emitCc(ctx, time, CC_RESONANCE, curve.resonance);
     }
   }
-  return { program, muted, ...(instrumentKey === undefined ? {} : { instrumentKey }) };
+  return { program, muted };
 }

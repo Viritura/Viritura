@@ -1,8 +1,7 @@
 import type { ISampler, MidiEvent } from "./types";
 
 export function samplerRoutingKey(event: MidiEvent): string | number {
-  const lane = event.playbackLaneId ?? event.partIndex;
-  return event.playbackInstrumentKey === undefined ? lane : JSON.stringify([lane, event.playbackInstrumentKey]);
+  return event.playbackLaneId ?? event.partIndex;
 }
 
 export function dispatchSamplerEvent(sampler: ISampler, event: MidiEvent, audioTime?: number): void {
@@ -14,8 +13,7 @@ export function dispatchSamplerEvent(sampler: ISampler, event: MidiEvent, audioT
       sampler.noteOff(event.midiNote, audioTime, event.drumKitProgram);
       break;
     case "programChange":
-      if (event.instrumentChange) sampler.resetInstrument?.(audioTime);
-      else if (event.program !== undefined) sampler.setProgram?.(event.program, audioTime);
+      if (event.program !== undefined) sampler.setProgram?.(event.program, audioTime);
       break;
     case "controlChange":
       if (event.cc !== undefined && event.value !== undefined) sampler.sendControl?.(event.cc, event.value, audioTime);

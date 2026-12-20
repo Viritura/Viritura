@@ -34,7 +34,19 @@ function hasLiteralLabel(content: readonly LayoutContent[]): boolean {
   });
 }
 
-function uniformLayoutPolicy(content: readonly LayoutContent[]): {
+/** A label target names the part itself or a performer that plays it. */
+function targetsPart(target: string | undefined, part: string | undefined, document: Score): boolean {
+  if (target === undefined || target === part) return true;
+  return (
+    part !== undefined &&
+    (document.performers ?? []).some((performer) => performer.id === target && performer.parts.includes(part))
+  );
+}
+
+function uniformLayoutPolicy(
+  content: readonly LayoutContent[],
+  document: Score,
+): {
   firstSystem: InstrumentNameDisplayValue;
   subsequentSystems: InstrumentNameDisplayValue;
 } {
@@ -52,8 +64,8 @@ function uniformLayoutPolicy(content: readonly LayoutContent[]): {
       );
       return (
         refs.length !== 1 ||
-        (staff.labelRef?.target !== undefined && staff.labelRef.target !== staff.sources[0]?.part) ||
-        staff.sources.some((source) => source.labelRef?.target !== undefined && source.labelRef.target !== source.part)
+        !targetsPart(staff.labelRef?.target, staff.sources[0]?.part, document) ||
+        staff.sources.some((source) => !targetsPart(source.labelRef?.target, source.part, document))
       );
     })
   ) {
@@ -86,7 +98,7 @@ export function effectiveInstrumentNameDisplay(
   const content = document.layouts?.filter((layout) => ids.has(layout.id)).flatMap((layout) => layout.content) ?? [];
   const defaults = houseInstrumentNameDisplay(document, scorePageSetupRole(document, scoreIndex));
   if (content.length === 0) return { ...defaults, source: "house" };
-  const policy = uniformLayoutPolicy(content);
+  const policy = uniformLayoutPolicy(content, document);
   const followsHouse =
     policy.firstSystem === defaults.firstSystem && policy.subsequentSystems === defaults.subsequentSystems;
   return { ...policy, source: followsHouse ? "house" : "layout" };
