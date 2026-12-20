@@ -211,15 +211,9 @@ plays English horn, then share again on returning to oboe. Automatic flow adds
 system breaks at these staff-count transitions; authored systems retain separate
 staves if any measure within that system requires the split.
 
-**Layer 2 — manual override.** `Alt+C` opens the condensing popover
-([§5](#5-the-condensing-popover--routing--changes)) for the current selection;
-choosing a mode stores a whole-measure override. (Planned: a barline context
-action, "Insert Condensing Change", that opens the popover at a chosen
-position.)
+**Layer 2 — manual override.** Right-click a barline → "Insert Condensing Change". Opens the condensing popover ([§5](#5-the-condensing-popover-routing--changes)).
 
-**Layer 3 — Parts Panel (Planned).** When a system is selected on the canvas,
-the Parts Panel would show the active layout for that system with toggle
-affordances. Today the panel shows the selected score's layout.
+**Layer 3 — Parts Panel.** When a system is selected on the canvas, the Parts Panel shows the active layout for that system with toggle affordances.
 
 ### Many-to-many flexibility
 
@@ -240,11 +234,12 @@ m49:  Staff 1 [Fl 1]   Staff 2 [Fl 2, Fl 3/Picc]        ← 2 staves, new groupi
 
 ## 4. Expandable source staves
 
-When viewing a condensed score, each condensed staff can be expanded to reveal its individual source staves directly on the canvas. A chevron toggle beside the condensed staff, labeled **Expand {staff}** or **Collapse {staff}**, switches it.
+When viewing a condensed score, each condensed staff can be expanded to reveal its individual source staves directly on the canvas.
 
 ```
 ┌─────────────────────────────────────────────┐
-│ ⌄ Fl. 1, 2  ║ ♩ ♩ ♩ ♩   (condensed)        │  ← always visible
+│  Fl. 1, 2   ║ ♩ ♩ ♩ ♩   (condensed)        │  ← always visible
+│  ▼ expand   ╟──────────────────────────────  │
 │    Fl. 1    ║ ♩ ♩ ♩ ♩                       │  ← shown on expand
 │    Fl. 2    ║ ♩ ♩ ♩ ♩                       │
 └─────────────────────────────────────────────┘
@@ -265,35 +260,31 @@ When viewing a condensed score, each condensed staff can be expanded to reveal i
 
 A single popover handles both **condensing labels** (routing input) and **condensing changes** (layout overrides). Entry points:
 
-| Use case                  | Entry point                                    | Status  |
-| ------------------------- | ---------------------------------------------- | ------- |
-| Set routing or override   | `Alt+C` toggles the popover for the selection  | Shipped |
-| Insert condensing change  | Barline context action                         | Planned |
-| Edit existing label       | Click label on score                           | Planned |
-| Change label text or hide | Select a generated label → Notation Properties | Shipped |
+| Use case                    | Entry point                | Popover section used    |
+| --------------------------- | -------------------------- | ----------------------- |
+| Set routing while composing | `Alt+C` on condensed staff | Top (label selection)   |
+| Insert condensing change    | Right-click barline        | Bottom (staff grouping) |
+| Override auto-condensing    | `Alt+C` at barline         | Both                    |
+| Edit existing label         | Click label on score       | Top                     |
 
 ```
-┌─────────────────────────────────────────────┐
-│ Condensing — Flutes                          │
-│  ● a 2      All sources in unison           │  ← routes input to all sources
-│  ○ 1.       Solo — source 1 only            │  ← routes to source 1 only
-│  ○ 2.       Solo — source 2 only            │  ← routes to source 2 only
-│  ○ +2       Same rhythm, combined chords    │  ← routes to all sources
-│  ○ divisi   Separate voices (stem up/down)  │  ← voice-based routing
-│  ─────────────────────────────────────────  │
-│  Staff grouping                             │  ← Planned: not wired in the app
-└─────────────────────────────────────────────┘
+┌──────────────────────────┐
+│  ● a 2     (all unison)  │  ← routes input to all sources
+│  ○ 1.      (solo)        │  ← routes to source 1 only
+│  ○ 2.      (solo)        │  ← routes to source 2 only
+│  ○ +2      (courtesy)    │  ← amalgamation hint
+│  ○ divisi                │  ← voice-based routing
+│  ──────────────────────  │
+│  ☐ Staff grouping...     │  ← opens condensing change dialog
+└──────────────────────────┘
 ```
-
-`a N` and `+N` show the staff's source count. Selecting a mode sets input
-routing and stores a whole-measure condensing override.
 
 ### Routing modes during note input
 
 ```mermaid
 flowchart LR
     Input([Note input on<br/>condensed staff]) --> Mode{Active<br/>routing mode}
-    Mode -->|a 2 or +2| All["Write to<br/>ALL source parts"]
+    Mode -->|a 2| All["Write to<br/>ALL source parts"]
     Mode -->|1.| S1["Write to<br/>source 1 only"]
     Mode -->|2.| S2["Write to<br/>source 2 only"]
     Mode -->|divisi| Voice{Active<br/>voice}
@@ -313,9 +304,9 @@ The routing mode persists until the user changes it or reaches a new condensing 
 
 When no explicit mode is set:
 
-1. **Voice 1** broadcasts to all sources, as in `a 2`.
-2. **Voice 2 and later** write to the source with the same index, as in divisi.
-3. (Planned) The status bar shows the active routing.
+1. **Voice 1** → `sources[0]`, **Voice 2** → `sources[1]`.
+2. If the current passage is a2, new notes go to all sources. If divisi, notes go to the active voice's source.
+3. The status bar shows the active routing.
 
 ### Auto mode switching
 
@@ -335,29 +326,41 @@ The provenance plumbing lives in `apps/editor/src/score/condensingRouter.ts`.
 
 ## 7. The Parts Panel is the single source of truth
 
-There is no separate Score Setup Dialog. All score setup, instrumentation, grouping, and score management happen inline in the Parts Panel with live canvas feedback. The panel lists the scores, then the selected score's layout tree with groups and brackets. Concert or written pitch is toggled from the status bar, not the panel.
+There is no separate Score Setup Dialog. All score setup, instrumentation, grouping, and score management happen inline in the Parts Panel with live canvas feedback.
+
+```
+┌─────────────────────────────────┐
+│ Scores                          │  ← score list
+│   Full Score              ◀     │
+│   Condensed Score               │
+│   Flute                         │
+│   [+ Add Score]                 │
+├─────────────────────────────────┤
+│ ┃ ┃  Flute 1                    │  ← staff tree with brackets
+│ ┃ ┃  Flute 2                    │
+│ ┃    Oboe                       │
+│      Clarinet (B♭)              │
+├─────────────────────────────────┤
+│ [+ Add Instrument]              │
+├─────────────────────────────────┤
+│ Concert ⇋ Written   ▤/▣         │
+└─────────────────────────────────┘
+```
 
 ### Score list
 
-- **Click** a row to switch to that score view; the active row is highlighted.
-- **Add score** offers Full score, Condensed score, Custom score, Section
-  score (when available), and Instrumental part (a submenu of instruments).
-- **Right-click** offers Rename, Duplicate, and Delete (not for the first
-  score), plus instrument management and layout reset.
+- **Click** a row → switch to that score view (active row highlighted with ◀).
+- **[+ Add Score]** → "Full Score", "Condensed Score", "Custom Score", "Part: {instrument}".
+- **Right-click** → Rename, Duplicate, Delete, Set Pitch Mode (concert/written).
 - **Drag** to reorder.
 
 ### Adding a condensed score — auto-generation rules
-
-Implemented in `apps/editor/src/app/condensedLayout.ts`. Within each group,
-each staff pairs greedily with the next unpaired staff of the same instrument
-identity and transposition.
 
 | Instrument group                        | Condensed staff                |
 | --------------------------------------- | ------------------------------ |
 | 2 of same instrument (Fl 1, Fl 2)       | One staff, two sources         |
 | 3 of same instrument (Fl 1, Fl 2, Fl 3) | Default: Fl 1+2, Fl 3 separate |
 | 4 of same instrument (Hn 1–4)           | Hn 1+2, Hn 3+4                 |
-| String sections                         | Never condensed                |
 | Solo instrument (Picc, Timp)            | Own staff unchanged            |
 | Multi-staff instrument (Piano)          | Own staves unchanged           |
 
@@ -365,10 +368,13 @@ After creation, users customize via condensing changes.
 
 ### Score-context-aware panel
 
-The layout tree always shows the selected score's layout: one staff per
-instrument in a full score, multi-source staves in a condensed score, and only
-that part's staves in a part. Switching scores updates the tree, grouping
-bars, and context-menu actions.
+| Active score    | Panel shows                                    |
+| --------------- | ---------------------------------------------- |
+| Full Score      | All staves, one per instrument                 |
+| Condensed Score | Multi-source staves with condensing indicators |
+| Part (Flute)    | Just that part's staves                        |
+
+Switching score tabs updates the panel tree, grouping bars, and available context menu actions.
 
 ## 8. Merge analysis: non-note content
 
