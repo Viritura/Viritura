@@ -28,7 +28,7 @@ export function parseGeneratedLabelId(elementId: string): GeneratedLabelTarget |
 }
 
 /** Whether the part enters at a performer instrument change starting this (non-first) bar. */
-export function isPerformerChangeEntry(score: Score, partIndex: number, measureIndex: number): boolean {
+function isPerformerChangeEntry(score: Score, partIndex: number, measureIndex: number): boolean {
   const partId = score.parts[partIndex]?.id;
   if (partId === undefined || measureIndex === 0) return false;
   return (score.performers ?? []).some(

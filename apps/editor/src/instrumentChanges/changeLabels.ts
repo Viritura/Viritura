@@ -10,13 +10,6 @@ export interface ChangeLabelState {
   reminderHidden: boolean | undefined;
 }
 
-export const INHERITED_LABELS: ChangeLabelState = {
-  text: "",
-  hidden: undefined,
-  reminderText: "",
-  reminderHidden: undefined,
-};
-
 /** The label overrides stored on the part the player switches to at the target bar. */
 export function readChangeLabels(score: Score, target: BarInstrumentTarget): ChangeLabelState {
   const partIndex = activeBarPartIndex(score, target);

@@ -197,7 +197,7 @@ function updateExistingPart(existing: Part, player: Player, partId: string): Par
 }
 
 /** Build a brand-new Part with empty measures for a player without prior data. */
-export function buildNewPart(player: Player, partId: string, measureCount: number): Part {
+function buildNewPart(player: Player, partId: string, measureCount: number): Part {
   const inst = getCatalogInstrument(player.instrumentId);
   const staves = inst?.staves ?? 1;
   return {

@@ -68,13 +68,7 @@ function moveMeasure(from: Part, to: Part, measureIndex: number): void {
 }
 
 /** Move measure content in `[start, end)` from one part to another; returns updated parts. */
-export function moveMeasureRange(
-  parts: readonly Part[],
-  fromId: string,
-  toId: string,
-  start: number,
-  end: number,
-): Part[] {
+function moveMeasureRange(parts: readonly Part[], fromId: string, toId: string, start: number, end: number): Part[] {
   if (fromId === toId) return [...parts];
   const fromIndex = parts.findIndex((part) => part.id === fromId);
   const toIndex = parts.findIndex((part) => part.id === toId);
