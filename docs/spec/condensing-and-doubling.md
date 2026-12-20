@@ -480,13 +480,19 @@ Each segment is analyzed with the [§8 decision rules](#decision-rules) applied
 to that segment's content only, producing a **set** of feasible modes rather
 than one answer:
 
-| Mode       | Feasible when                                                  |
-| ---------- | -------------------------------------------------------------- |
-| AllRest    | No source sounds in the segment                                |
-| Solo(p)    | Only player `p` sounds; the others rest throughout the segment |
-| Unison     | All sounding sources match pitch, rhythm, and markings         |
-| Amalgamate | Same rhythm, compatible markings, crossing within tolerance    |
-| Divisi     | Always (except AllRest, which needs no voices)                 |
+| Mode       | Feasible when                                                                |
+| ---------- | ---------------------------------------------------------------------------- |
+| AllRest    | No source sounds in the segment                                              |
+| Solo(p)    | Only player `p` sounds; the others rest throughout the segment               |
+| Unison     | All sounding sources match pitch, rhythm, and markings                       |
+| Amalgamate | Same rhythm, compatible markings, crossing within tolerance, no shared pitch |
+| Divisi     | Always (except AllRest, which needs no voices)                               |
+
+A pitch both players sound together would print as one notehead on one stem
+inside a chord and read as a single player, so by default it makes Amalgamate
+infeasible for that segment; the segment needs Unison or Divisi, where the
+shared notehead takes two stems. The house-style option **Unison inside
+chords** can allow it instead.
 
 Markings that span segments (slurs, hairpins, text expressions) are compared
 over their full extent. A spanning marking that conflicts between players makes
@@ -644,6 +650,7 @@ these defaults:
 | Restate at page turn          | On, off                                               | Off                |
 | Single-stem unison            | Always, only at low-cost breakpoints, never           | Always             |
 | Crossing tolerance            | None, a step, any                                     | None               |
+| Unison inside chords          | Two stems (Divisi), single stem                       | Two stems          |
 | Hide rests of a silent player | Off, from a minimum length                            | From one measure   |
 | Switch stability              | Low, normal, high (scales breakpoint and label costs) | Normal             |
 | Maximum players per stem      | 2, 3, 4                                               | 2                  |
@@ -653,7 +660,8 @@ these defaults:
 
 Instrument detection for the string idiom uses the instrument catalog
 identity rather than matching part names. Options that change feasibility
-(crossing, hidden-rest length, maximum players per stem, separate staves)
+(crossing, unison inside chords, hidden-rest length, maximum players per stem,
+separate staves)
 change which modes or groupings the solver may choose; switch stability scales
 its costs; wording, clef, and restatement options affect
 presentation only.
@@ -662,6 +670,104 @@ Universal rules are not options: source parts are never changed by
 condensing, ties and durations are preserved through every switch, markings
 merge only when meaning and scope match, and incompatible transpositions
 never share a stem.
+
+### Worked examples
+
+Each example is the target the engine must reproduce. Its image shows the
+hand-written condensed staff on top (the spec, with the
+[default house style](#house-style-options)) and the players as written below
+it. The sources live in [`mnx/fixtures/condensing/`](../../mnx/fixtures/condensing/),
+one `.mnx` per example with its rendered `.svg` beside it. Each document has
+two views: **Spec**, the image shown here, where the top staff is engraved from
+a separate hand-written part rather than by the condenser; and **Condensed**,
+the players on one staff condensed by the engine, which acceptance tests
+compare against the hand-written staff. Regenerate the images with
+`pnpm --filter @viritura/website generate:condensing-examples`.
+
+Each derivation lists the segments, the modes feasible in each, and why the
+solver's cheapest partition is the intended one. Unbeamed quarter notes make
+every beat a segment boundary unless a longer note spans it.
+
+#### Unison
+
+![One line marked a 2](../../mnx/fixtures/condensing/unison.svg)
+
+Every segment allows Unison. One Unison passage needs no breakpoint and one
+`a 2` label, which no other partition beats.
+
+#### Amalgamate
+
+![Shared-stem chords](../../mnx/fixtures/condensing/amalgamate.svg)
+
+Every segment has the same rhythm, no shared pitch, and no crossing, so
+Amalgamate is feasible throughout. One Amalgamate passage prints no label,
+because the previous mode is not a solo.
+
+#### Divisi
+
+![Opposite stems](../../mnx/fixtures/condensing/divisi.svg)
+
+Flute 1's half notes span the quarter-note boundaries, so each half-bar is one
+segment, and in each the rhythms differ. Only Divisi is feasible.
+
+#### Crossing
+
+![Divisi for the whole bar](../../mnx/fixtures/condensing/crossing.svg)
+
+Beat 3 crosses (Flute 1 below Flute 2), so only Divisi is feasible there; the
+other beats also allow Amalgamate. Amalgamate, Divisi, Amalgamate would need
+two high-cost breakpoints at weak beam breaks inside one measure, which costs
+more than Divisi for three extra beats.
+
+#### Short figure
+
+![Divisi with no labels](../../mnx/fixtures/condensing/short-figure.svg)
+
+The unison hits allow Unison or Divisi (a shared pitch rules out Amalgamate);
+the beat-3 hit allows Amalgamate or Divisi; the shared rests are compatible
+with anything. `a 2`, chord, `a 2` needs two breakpoints and two `a 2` labels
+within a few beats. One Divisi passage needs none, so it wins even though the
+rests make those breakpoints cheap. The unison hits take one notehead with two
+stems.
+
+#### Cadence split
+
+![a 2, then divisi at the cadence](../../mnx/fixtures/condensing/cadence-split.svg)
+
+The first six beats allow Unison. Flute 1's final half note spans beat 4, so
+beats 3 and 4 of bar 2 form one segment where the rhythms differ: Divisi only.
+Unison for six beats, then Divisi, costs one medium breakpoint (a primary beat)
+and one label; Divisi throughout would pay Divisi's cost over the whole line.
+
+#### Brief rest
+
+![Divisi with a visible rest](../../mnx/fixtures/condensing/brief-rest.svg)
+
+The opening half-bar has only Flute 1 sounding, so Solo(1) would be feasible,
+but the rest is shorter than the default one-measure minimum for hiding rests.
+Every other segment is Divisi only, so the passage stays Divisi and Flute 2's
+rest stays visible.
+
+#### Solo entry
+
+![1. then a 2](../../mnx/fixtures/condensing/solo-entry.svg)
+
+Bar 1 allows Solo(1) (a whole-measure rest meets the minimum) or Divisi; bar 2
+allows Unison or Divisi. Solo then Unison costs one breakpoint where a player
+enters (low cost) and two labels, `1.` and `a 2`; Divisi throughout would show
+a bar of rests and lose the unison.
+
+#### Top player's clef
+
+![Shared chords in tenor clef](../../mnx/fixtures/condensing/top-clef.svg)
+
+The derivation matches [Amalgamate](#amalgamate). The clefs differ, which
+never forces a split: the staff uses Bassoon 1's tenor clef, and Bassoon 2's
+part keeps its bass clef.
+
+Not yet illustrated: automatic splits onto separate staves (they need a
+multi-system example), three or more players, the string-section idiom, and
+each non-default house-style option.
 
 ### Editing and routing
 
@@ -827,7 +933,9 @@ model. House-style options need a schema entry on the score definition
 [viritura-extensions.md](viritura-extensions.md) and a settings surface for
 the condensed score.
 
-Acceptance should cover unison-to-divisi and divisi-to-unison transitions within
+Acceptance starts from the [worked examples](#worked-examples): the engine's
+condensed view of each example must engrave the same as its intended view.
+It should also cover unison-to-divisi and divisi-to-unison transitions within
 one measure, including automatic beam breaks, player labels, and conflicting
 markings; passages where switching is avoided (one matching beat inside
 divisi, a brief rest inside divisi, a unison inside a slur, a short phrase with
