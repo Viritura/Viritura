@@ -324,7 +324,7 @@
       ]
     },
     {
-      "id": "avoid",
+      "id": "alternative",
       "name": "Flutes 1.2",
       "measures": [
         {
@@ -441,10 +441,10 @@
         },
         {
           "type": "staff",
-          "label": "Avoid",
+          "label": "Alternative",
           "sources": [
             {
-              "part": "avoid"
+              "part": "alternative"
             }
           ]
         },

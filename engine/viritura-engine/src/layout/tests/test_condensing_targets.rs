@@ -1,7 +1,8 @@
 // Condensing targets: the engine's condensed staff compared with the
 // hand-written target staff of each worked example in
 // docs/spec/condensing-and-doubling.md (sources in mnx/fixtures/condensing/).
-// Fixtures also hold a hand-written `avoid` part, shown in the spec only.
+// Fixtures also hold a hand-written `wrong` or `alternative` part, shown in the
+// spec only; alternatives become targets once their house-style option exists.
 //
 // Each fixture holds two player parts, a hand-written `intended` part, and a
 // `condensed` layout that puts the players on one staff. The comparison

@@ -652,6 +652,8 @@ these defaults:
 | Restate after rest            | Off, from a minimum rest length                       | From one measure   |
 | Restate at page turn          | On, off                                               | Off                |
 | Single-stem unison            | Always, only at low-cost breakpoints, never           | Always             |
+| Shared-stem chords            | Allowed, never                                        | Allowed            |
+| Restate after a divergence    | Off, on                                               | Off                |
 | Crossing tolerance            | None, a step, any                                     | None               |
 | Unison inside chords          | Two stems (split stems), single stem                  | Two stems          |
 | Hide rests of a silent player | Off, from a minimum length                            | From one measure   |
@@ -663,8 +665,8 @@ these defaults:
 
 Instrument detection for the string idiom uses the instrument catalog
 identity rather than matching part names. Options that change feasibility
-(crossing, unison inside chords, hidden-rest length, maximum players per stem,
-separate staves)
+(crossing, unison inside chords, shared-stem chords, hidden-rest length,
+maximum players per stem, separate staves)
 change which modes or groupings the solver may choose; switch stability scales
 its costs; wording, clef, and restatement options affect
 presentation only.
@@ -678,15 +680,24 @@ never share a stem.
 
 Each example is the target the engine must reproduce. Its image shows four
 staves: **Intended**, the hand-written condensed staff (the spec, with the
-[default house style](#house-style-options)); **Avoid**, a plausible but worse
-condensing the solver must not choose; and the players as written below them.
+[default house style](#house-style-options)); a contrasting staff; and the
+players as written below them. The contrasting staff has one of two roles:
+
+- **Wrong**: a plausible condensing that no house-style option produces,
+  because it misrepresents the music or breaks a fixed rule. It shows what
+  feasibility and the fixed rules exclude.
+- **Alternative**: the intended output under another house style, named with
+  the [option](#house-style-options) and value that select it. It shows that the
+  default is a preference, not a rule, and becomes a second acceptance target
+  once that option is implemented.
+
 The sources live in [`mnx/fixtures/condensing/`](../../mnx/fixtures/condensing/),
 one `.mnx` per example with its rendered `.svg` beside it. Each document has
-two views: **Spec**, the image shown here, where the Intended and Avoid staves
-are engraved from separate hand-written parts rather than by the condenser; and
-**Condensed**, the players on one staff condensed by the engine, which
-acceptance tests compare against the Intended staff. Regenerate the images with
-`pnpm --filter @viritura/website generate:condensing-examples`.
+two views: **Spec**, the image shown here, where the Intended and contrasting
+staves are engraved from separate hand-written parts rather than by the
+condenser; and **Condensed**, the players on one staff condensed by the engine,
+which acceptance tests compare against the Intended staff. Regenerate the
+images with `pnpm --filter @viritura/website generate:condensing-examples`.
 
 Each derivation lists the segments, the modes feasible in each, and why the
 solver's cheapest partition is the intended one. Unbeamed quarter notes make
@@ -699,8 +710,9 @@ every beat a segment boundary unless a longer note spans it.
 Every segment allows Unison. One Unison passage needs no breakpoint and one
 `a 2` label, which no other partition beats.
 
-**Avoid:** split stems throughout. It is always feasible, but doubles every
-stem and hides that the players are in unison.
+**Alternative** (Single-stem unison: never): split stems throughout, one
+notehead with two stems and no label. Some editions prefer it because each
+player's stem is always visible; the default reads more cleanly.
 
 #### Shared stem
 
@@ -710,8 +722,9 @@ Every segment has the same rhythm, no shared pitch, and no crossing, so
 Shared stem is feasible throughout. One shared-stem passage prints no label,
 because the previous mode is not a solo.
 
-**Avoid:** split stems for matching rhythms. It costs more than Shared stem
-over the same passage and doubles every stem for no gain in clarity.
+**Alternative** (Shared-stem chords: never): split stems for matching rhythms.
+Some editions keep each player on its own stem throughout so voice leading is
+explicit; by default it costs more than Shared stem and doubles every stem.
 
 #### Split stems
 
@@ -720,7 +733,7 @@ over the same passage and doubles every stem for no gain in clarity.
 Flute 1's half notes span the quarter-note boundaries, so each half-bar is one
 segment, and in each the rhythms differ. Only Split stems is feasible.
 
-**Avoid:** chords in the faster player's rhythm. Repeating Flute 1's half notes
+**Wrong:** chords in the faster player's rhythm. Repeating Flute 1's half notes
 as quarters changes what Flute 1 plays, so it is never a feasible mode.
 
 #### Crossing
@@ -732,9 +745,10 @@ other beats also allow Shared stem. Shared stem, Split stems, Shared stem would 
 two high-cost breakpoints at weak beam breaks inside one measure, which costs
 more than Split stems for three extra beats.
 
-**Avoid:** chords throughout. On beat 3 the chord C5+E5 reads as Flute 1 on
-E5, but Flute 1 plays C5; crossing beyond the tolerance makes Shared stem
-infeasible there.
+**Alternative** (Crossing tolerance: any): chords throughout. On beat 3 the
+chord C5+E5 reads as Flute 1 on E5, but Flute 1 plays C5. Editions that accept
+this rely on the parts to resolve who plays what; with the default tolerance,
+the crossing makes Shared stem infeasible there.
 
 #### Short figure
 
@@ -747,8 +761,9 @@ within a few beats. One split-stems passage needs none, so it wins even though t
 rests make those breakpoints cheap. The unison hits take one notehead with two
 stems.
 
-**Avoid:** `a 2`, chord, `a 2` restated at the next bar. Three label changes
-inside one short figure are noise. See also [Passing chord](#passing-chord),
+**Alternative** (Switch stability: low): `a 2`, chord, `a 2` restated at the
+next bar. It states the texture of every hit exactly, at the cost of three
+label changes inside one short figure. See also [Passing chord](#passing-chord),
 which pulls the other way.
 
 #### Cadence split
@@ -760,7 +775,8 @@ beats 3 and 4 of bar 2 form one segment where the rhythms differ: Split stems on
 Unison for six beats, then Split stems, costs one medium breakpoint (a primary beat)
 and one label; Split stems throughout would pay Split stems' cost over the whole line.
 
-**Avoid:** split stems for the whole line because its last two beats diverge.
+**Alternative** (Switch stability: high): split stems for the whole line
+because its last two beats diverge, avoiding a mid-line change.
 
 #### Brief rest
 
@@ -771,11 +787,13 @@ but the rest is shorter than the default one-measure minimum for hiding rests.
 Every other segment is Split stems only, so the passage stays Split stems and Flute 2's
 rest stays visible.
 
-**Avoid:** `1.` over the first half-bar with Flute 2's rest hidden, then split
-stems. A half-bar solo label inside a split passage costs a label and a
-breakpoint to save one rest. Even when an authored override forces `1.` here,
-the solo note takes its default stem direction and no rest is drawn; stems are
-forced up or down only where both voices sound.
+**Alternative** (Hide rests of a silent player: from half a measure): `1.`
+over the first half-bar with Flute 2's rest hidden, then split stems. By
+default a half-bar solo label inside a split passage costs a label and a
+breakpoint to save one rest. Under this option, or when an authored override
+forces `1.`, the solo note takes its default stem direction and no rest is
+drawn. **Wrong** under any option: a forced up-stem with the rest hidden; stems
+are forced up or down only where both voices are drawn.
 
 #### Solo entry
 
@@ -786,7 +804,8 @@ allows Unison or Split stems. Solo then Unison costs one breakpoint where a play
 enters (low cost) and two labels, `1.` and `a 2`; Split stems throughout would show
 a bar of rests and lose the unison.
 
-**Avoid:** split stems throughout, with a whole-bar rest for Flute 2.
+**Alternative** (Hide rests of a silent player: off): split stems throughout,
+with a whole-bar rest for Flute 2. Showing every rest avoids labels entirely.
 
 #### Top player's clef
 
@@ -796,8 +815,9 @@ The derivation matches [Shared stem](#shared-stem). The clefs differ, which
 never forces a split: the staff uses Bassoon 1's tenor clef, and Bassoon 2's
 part keeps its bass clef.
 
-**Avoid:** split stems because the source clefs differ (what the engine does
-today).
+**Wrong:** split stems because the source clefs differ (what the engine does
+today). A clef difference never selects a mode; the clef option only chooses
+which clef the staff shows.
 
 ### Judgment calls (Decisions needed)
 
@@ -812,7 +832,8 @@ only once each decision is confirmed.
 A unison line in which Flute 2 takes a lower note for one beat, in the same
 rhythm. **Intended:** one `a 2` passage that shows the divergent beat as a
 chord, with no restatement afterward; under `a 2`, a chord already says both
-players are playing. **Avoid:** restating `a 2` on the next beat.
+players are playing. **Alternative** (Restate after a divergence: on):
+restating `a 2` on the next beat.
 
 _Decision needed._ This requires a new kind of passage: Unison that may contain
 Shared-stem segments without a breakpoint. It conflicts with
@@ -827,8 +848,8 @@ Short figure would also become `a 2` with one chord.
 
 A unison line in which Flute 1 divides one quarter into two eighths. **Intended:**
 `a 2` throughout, with split stems for that beat only and no restatement.
-**Avoid:** split stems for both bars, which doubles every stem to show one
-beat of difference.
+**Alternative** (Switch stability: high): split stems for both bars, which
+doubles every stem to show one beat of difference.
 
 _Decision needed._ Whether returning to one stem after a split needs `a 2`
 again. This example says no when the split is shorter than a beat group and
@@ -839,8 +860,9 @@ both voices start and end on the same pitches; some house styles restate.
 ![1., overlap, 2.](../../mnx/fixtures/condensing/overlapping-handoff.svg)
 
 Flute 1 finishes a phrase as Flute 2 enters, overlapping by one beat.
-**Intended:** `1.`, split stems for the overlap bar, then `2.`. **Avoid:** split
-stems for all three bars, with a whole-bar rest for each player in turn.
+**Intended:** `1.`, split stems for the overlap bar, then `2.`.
+**Alternative** (Hide rests of a silent player: off): split stems for all three
+bars, with a whole-bar rest for each player in turn.
 
 _Decision needed._ Where `2.` goes: at Flute 2's entry inside the split bar (on
 its voice) or where it becomes the only player (shown here).
@@ -851,7 +873,8 @@ its voice) or where it becomes the only player (shown here).
 
 The players match on beats 1 and 3 and differ in rhythm on beats 2 and 4, then
 rejoin in bar 2. **Intended:** split stems for bar 1, `a 2` at bar 2.
-**Avoid:** `a 2` restated on every matching beat.
+**Alternative** (Switch stability: low): `a 2` restated on every matching
+beat, as in Short figure's alternative.
 
 This is the rhythmic counterpart of [Short figure](#short-figure) and follows
 from the costs as written: four breakpoints and three labels in one bar cost
@@ -862,8 +885,8 @@ more than split stems for four beats.
 ![a 2, 1., a 2](../../mnx/fixtures/condensing/solo-gap.svg)
 
 Flute 2 drops out for one full bar of a unison line. **Intended:** `a 2`, `1.`,
-`a 2`, one label per bar. **Avoid:** split stems throughout with a whole-bar
-rest.
+`a 2`, one label per bar. **Alternative** (Hide rests of a silent player: from
+two measures): split stems throughout with a whole-bar rest.
 
 _Decision needed._ Whether a one-bar gap is worth two label changes. The
 default one-measure minimum for hiding rests says yes; a house style that
@@ -871,7 +894,8 @@ prefers fewer labels might show the rest instead.
 
 Not yet illustrated: automatic splits onto separate staves (they need a
 multi-system example), three or more players, the string-section idiom, and
-each non-default house-style option.
+the house-style options no Alternative staff covers yet (wording, restatement
+at system starts and page turns, and the clef override).
 
 ### Editing and routing
 
