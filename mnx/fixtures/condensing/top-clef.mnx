@@ -352,7 +352,7 @@
       ]
     },
     {
-      "id": "avoid",
+      "id": "wrong",
       "name": "Bassoons 1.2",
       "measures": [
         {
@@ -559,10 +559,10 @@
         },
         {
           "type": "staff",
-          "label": "Avoid",
+          "label": "Wrong",
           "sources": [
             {
-              "part": "avoid"
+              "part": "wrong"
             }
           ]
         },
