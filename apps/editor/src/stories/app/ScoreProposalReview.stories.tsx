@@ -110,27 +110,29 @@ function eighthRun(measure: Score["parts"][number]["measures"][number]): string[
 
 /**
  * Orchestral fix-all case: author beam breaks at the half-beat in the first
- * three automatically beamed eighth runs of a violin part, as beam-boundary
- * fixes do, so the review frames a few measures of one staff in a tall system.
+ * automatically beamed eighth runs of both violin parts, as beam-boundary
+ * fixes do, so the review frames a few measures of two staves in a tall,
+ * titled system.
  */
 function orchestralFixAll() {
   const current = parseMnx(JSON.parse(beethovenFinaleMnx));
   const proposed = structuredClone(current);
-  const index = proposed.parts.findIndex(
-    (part) => /viol/i.test(part.name ?? "") && part.measures.some((measure) => eighthRun(measure).length === 4),
-  );
-  const part = proposed.parts[Math.max(0, index)]!;
-  const fixed: number[] = [];
-  part.measures.forEach((measure, measureIndex) => {
-    const run = eighthRun(measure);
-    if (run.length < 4 || measure.beams?.length || fixed.length >= 3) return;
-    measure.beams = [{ events: run.slice(0, 2) }, { events: run.slice(2, 4) }];
-    fixed.push(measureIndex + 1);
-  });
+  const fixed = new Set<number>();
+  const violins = proposed.parts.filter((part) => /^viol/i.test(part.name ?? "") && !/cello/i.test(part.name ?? ""));
+  for (const part of violins.slice(0, 2)) {
+    let count = 0;
+    part.measures.forEach((measure, measureIndex) => {
+      const run = eighthRun(measure);
+      if (run.length < 4 || measure.beams?.length || count >= 2) return;
+      measure.beams = [{ events: run.slice(0, 2) }, { events: run.slice(2, 4) }];
+      fixed.add(measureIndex + 1);
+      count++;
+    });
+  }
   return {
     current,
     proposed,
-    summary: `Fix all rhythm/beam-boundary issues in ${part.name ?? "one part"}, measures ${fixed.join(", ")}`,
+    summary: `Fix all rhythm/beam-boundary issues in the violins, measures ${[...fixed].sort((a, b) => a - b).join(", ")}`,
   };
 }
 const orchestra = orchestralFixAll();

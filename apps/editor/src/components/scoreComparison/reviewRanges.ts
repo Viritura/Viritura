@@ -195,7 +195,25 @@ export function prepareReview(change: ReviewChange) {
   };
 }
 
-/** Serialize an excerpt of `score`; `parts` restricts it to those part indexes (default: every part). */
+/** Drop the title, credits and copyright the engine draws as first-page header and footer around the music. */
+function withoutPageHeader(score: Score): Score {
+  if (!score.metadata) return score;
+  const {
+    title: _title,
+    subtitle: _subtitle,
+    composer: _composer,
+    lyricist: _lyricist,
+    arranger: _arranger,
+    copyright: _copyright,
+    ...metadata
+  } = score.metadata;
+  return { ...score, metadata };
+}
+
+/**
+ * Serialize an excerpt of `score` without its page header; `parts` restricts
+ * it to those part indexes (default: every part).
+ */
 export function serializeExcerpt(score: Score, range: Range | undefined, parts?: readonly number[]): string {
   if (!range) return "";
   const [start, end] = range;
@@ -203,7 +221,7 @@ export function serializeExcerpt(score: Score, range: Range | undefined, parts?:
     start === 0 && end === score.global.measures.length - 1 && !parts
       ? score
       : sliceSnapshot(score, parts ? [...parts] : score.parts.map((_, index) => index), start, end);
-  return JSON.stringify(serializeMnx(excerpt));
+  return JSON.stringify(serializeMnx(withoutPageHeader(excerpt)));
 }
 
 /**
