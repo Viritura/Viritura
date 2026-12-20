@@ -12,6 +12,7 @@ mnx/
 │   └── upstream.json   Source revision and SHA-256 checksums
 ├── fixtures/
 │   ├── notation/       Curated notation and regression fixtures
+│   ├── condensing/     Hand-engraved condensing targets with rendered SVGs
 │   ├── integration/    Cross-feature documents for persistence and collaboration
 │   ├── issue-773/      Test fixture based on Robert G. Patterson's Mahler export
 │   └── invalid/
@@ -53,6 +54,14 @@ players, _ff_ (not the Tuba part's _fff_) at rehearsal 14, and no courtesy
 natural on Trombone 2's A in the third bar of rehearsal 12.
 
 [fontane-di-roma]: https://imslp.org/wiki/Fontane_di_Roma_(Respighi,_Ottorino)
+
+The [condensing fixtures](./fixtures/condensing/) are the worked examples in
+[condensing-and-doubling.md](../docs/spec/condensing-and-doubling.md#worked-examples).
+Each document holds two players and a separate, hand-written part with the
+intended condensed staff. Its `Spec` score shows that staff above the players,
+and its `Condensed` score places the players on one staff for the engine to
+condense. Regenerate the SVG beside each document with
+`pnpm --filter @viritura/website generate:condensing-examples`.
 
 The native schema and generated parser types remain owned by
 `packages/format/schemas/`. The matching upstream schema under `upstream/` is

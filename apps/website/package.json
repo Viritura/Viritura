@@ -6,6 +6,7 @@
   "scripts": {
     "check-design-tokens": "tsx scripts/check-design-tokens.ts",
     "copy-assets": "tsx scripts/copy-assets.ts",
+    "generate:condensing-examples": "tsx scripts/generate-condensing-examples.ts",
     "generate:page-turn-explainer": "tsx scripts/generate-page-turn-explainer.ts && prettier --write src/pageTurnExample.json",
     "generate:responsive-notation": "tsx scripts/generate-responsive-notation.ts && prettier --write src/responsiveNotation/readerLayouts.json",
     "predev": "pnpm run check-design-tokens && pnpm run copy-assets",
