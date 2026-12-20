@@ -154,6 +154,57 @@ describe("notation ink comparison", () => {
     expect(change.modified.unmatched.size).toBe(0);
   });
 
+  it("colors a changed note-level slide without the unchanged notehead", () => {
+    const a = document();
+    const b = document();
+    a.parts![0]!.measures[0]!.sequences![0]!.content[0]!.notes![0]!.markings = { slideIn: { type: "upward" } };
+    b.parts![0]!.measures[0]!.sequences![0]!.content[0]!.notes![0]!.markings = {
+      slideIn: { type: "downward" },
+      slideOut: { type: "doit" },
+    };
+    const head = glyph(10);
+    const oldSlide = glyph(4, 0xe8d2);
+    const newSlide = glyph(4, 0xe8d3);
+    const doit = glyph(16, 0xe5d5);
+    const change = diff(
+      a,
+      b,
+      layout([
+        [`${event("a")}/n0`, head],
+        [`${event("a")}/n0/slideIn`, oldSlide],
+      ]),
+      layout([
+        [`${event("a")}/n0`, head],
+        [`${event("a")}/n0/slideIn`, newSlide],
+        [`${event("a")}/n0/slideOut`, doit],
+      ]),
+    );
+    expect(change.original.marks.get(0)).toEqual([{ command: oldSlide }]);
+    expect(change.modified.marks.get(0)).toEqual([{ command: newSlide }, { command: doit }]);
+    expect(change.original.unmatched.size + change.modified.unmatched.size).toBe(0);
+  });
+
+  it("colors a note enclosure through its notehead", () => {
+    const a = document();
+    const b = document();
+    b.parts![0]!.measures[0]!.sequences![0]!.content[0]!.notes![0]!.markings = {
+      enclosure: { symbol: "parentheses" },
+    };
+    const head = glyph(10);
+    const paren = glyph(6, 0xe26a);
+    const change = diff(
+      a,
+      b,
+      layout([[`${event("a")}/n0`, head]]),
+      layout([
+        [`${event("a")}/n0`, head],
+        [`${event("a")}/n0`, paren],
+      ]),
+    );
+    expect(change.modified.marks.get(0)).toEqual([{ command: head }, { command: paren }]);
+    expect(change.modified.unmatched.size).toBe(0);
+  });
+
   it("matches an explicit note-to-rest edit and falls back only in an unresolved measure", () => {
     const a = document();
     const b = document();
