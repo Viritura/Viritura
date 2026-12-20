@@ -43,6 +43,8 @@ interface PerformerPart {
   name: string;
   shortName?: string;
   interval?: Interval;
+  /** Written pitch even in a concert-pitch score, as MNX recommends for octave-transposing instruments. */
+  prefersWrittenPitches?: boolean;
   /** Bars (0-based) this part plays; it rests elsewhere. */
   plays: (bar: number) => boolean;
   /** Label overrides at the bar this part takes over. */
@@ -90,7 +92,14 @@ function performerScore(options: PerformerScoreOptions): string {
         id: part.id,
         name: part.name,
         ...(part.shortName ? { shortName: part.shortName } : {}),
-        ...(part.interval ? { transposition: { interval: part.interval } } : {}),
+        ...(part.interval
+          ? {
+              transposition: {
+                interval: part.interval,
+                ...(part.prefersWrittenPitches ? { prefersWrittenPitches: true } : {}),
+              },
+            }
+          : {}),
         measures: measureIds.map((_, bar) => ({
           ...(bar === 0 ? { clefs: [{ clef: { sign: "G", staffPosition: -2 } }] } : {}),
           sequences: [part.plays(bar) ? { content: options.shortBars?.includes(bar) ? SHORT_PHRASE : PHRASE } : REST],
@@ -209,6 +218,7 @@ export const PiccoloFluteDoubling: StoryObj = {
             name: "Piccolo",
             shortName: "Picc.",
             interval: { halfSteps: -12, staffDistance: -7 },
+            prefersWrittenPitches: true,
             plays: (bar) => bar !== 1,
           },
           { id: "fl", name: "Flute", shortName: "Fl.", plays: (bar) => bar === 1 },
