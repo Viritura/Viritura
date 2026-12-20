@@ -221,4 +221,27 @@ describe("notation ink comparison", () => {
     expect(result.modified.marks.get(0)).toEqual([{ command: rest }]);
     expect([...result.modified.unmatched]).toEqual([1]);
   });
+
+  it("collects the unresolved measure's own ink for the halo fallback, scoped to its part", () => {
+    const a = document();
+    const b = document();
+    a.parts![0]!.measures.push({ dynamics: [] });
+    b.parts![0]!.measures.push({ dynamics: [{ value: "f" }] });
+    const changed = glyph(60);
+    const otherPart = glyph(60);
+    const unchangedMeasure = glyph(10);
+    const result = diff(
+      a,
+      b,
+      layout([]),
+      layout([
+        ["p0/m1/s0/x", changed],
+        ["p1/m1/s0/x", otherPart],
+        [event("a"), unchangedMeasure],
+        ["m1/barline", stem(80)],
+      ]),
+    );
+    expect(result.modified.fallback.get(1)).toEqual([{ command: changed }]);
+    expect(result.modified.fallback.has(0)).toBe(false);
+  });
 });

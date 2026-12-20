@@ -6,10 +6,13 @@ import type { DiffNode, MnxDocument } from "../diff/semanticDiff";
 import { getMeasureStatusForSide, type MeasureDiffResult } from "../diff/measureDiff";
 import type { MeasureBounds } from "../diff/measureBounds";
 import type { NotationDiff } from "../diff/elementDiff";
+import { paintNotationInk } from "../diff/notationInk";
 
 export const ATLAS_FONT_SIZE = 48;
 const FOCUS_BORDER = "rgba(25, 118, 210, 0.85)";
 const FOCUS_MARKER_SIZE = 6;
+/** Dash shared with editor measure selection, so a measure-level cue reads the same way. */
+const MEASURE_OUTLINE_DASH = [6, 3];
 
 const OVERLAY_COLORS: Record<string, string> = {
   "original-modified": "rgba(198, 40, 40, 0.18)",
@@ -419,6 +422,7 @@ export function paintDiffOverlays(
   notationDiff?: NotationDiff,
 ) {
   ctx.save();
+  const haloed = new Set<number>();
   for (const mb of bounds) {
     if (notationDiff?.matched.has(mb.measureIndex) && !notationDiff.unmatched.has(mb.measureIndex)) continue;
     const status = getMeasureStatusForSide(diff, mb.measureIndex, side);
@@ -435,6 +439,23 @@ export function paintDiffOverlays(
     const w = mb.xEnd - mb.xStart + pad * 2;
     const y = mb.yStart - pad;
     const h = mb.yEnd - mb.yStart + pad * 2;
+    // Unresolved measures halo their own ink like a selection, with only a
+    // dashed outline for orientation. A box fill remains for measures that
+    // draw no tagged ink (for example an emptied measure).
+    const fallback = notationDiff?.fallback.get(mb.measureIndex);
+    if (fallback) {
+      if (!haloed.has(mb.measureIndex)) paintNotationInk(ctx, fallback, side, isDimmed);
+      haloed.add(mb.measureIndex);
+      if (borderColor) {
+        ctx.save();
+        ctx.strokeStyle = borderColor;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash(MEASURE_OUTLINE_DASH);
+        ctx.strokeRect(x, y, w, h);
+        ctx.restore();
+      }
+      continue;
+    }
     ctx.fillStyle = fillColor;
     ctx.fillRect(x, y, w, h);
     if (borderColor) {
