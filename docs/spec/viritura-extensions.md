@@ -2701,6 +2701,14 @@ part onto a staff with `system.staffChanges`; both render the same way. A
 `labelRef` may target the performer to print its name instead of the active
 part's.
 
+A performer staff takes the active part's transposition at each change. In
+written view the piccolo bars above are written an octave below sounding, and
+the change back to Flute 2 restores no transposition. In concert view the staff
+shows sounding pitch unless the active part sets
+`transposition.prefersWrittenPitches`, as the instrument catalog does for
+octave-transposing instruments such as piccolo, glockenspiel, and double bass.
+Playback always uses sounding pitch.
+
 Two Viritura extensions remain, layered on the native form without
 duplicating it:
 
