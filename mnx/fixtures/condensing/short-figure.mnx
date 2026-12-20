@@ -444,6 +444,153 @@
           ]
         }
       ]
+    },
+    {
+      "id": "avoid",
+      "name": "Flutes 1.2",
+      "measures": [
+        {
+          "clefs": [
+            {
+              "clef": {
+                "sign": "G",
+                "staffPosition": -2
+              }
+            }
+          ],
+          "text": [
+            {
+              "text": [
+                {
+                  "text": "a 2"
+                }
+              ],
+              "position": {
+                "fraction": [
+                  0,
+                  4
+                ]
+              },
+              "placement": "above"
+            }
+          ],
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "markings": {
+                    "staccato": {}
+                  }
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "rest": {}
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5
+                      }
+                    },
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "markings": {
+                    "staccato": {}
+                  }
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "rest": {}
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "text": [
+            {
+              "text": [
+                {
+                  "text": "a 2"
+                }
+              ],
+              "position": {
+                "fraction": [
+                  0,
+                  4
+                ]
+              },
+              "placement": "above"
+            }
+          ],
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "markings": {
+                    "staccato": {}
+                  }
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "rest": {}
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "half"
+                  },
+                  "rest": {}
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ],
   "layouts": [
@@ -451,18 +598,27 @@
       "id": "spec",
       "content": [
         {
+          "type": "staff",
+          "label": "Intended",
+          "sources": [
+            {
+              "part": "intended"
+            }
+          ]
+        },
+        {
+          "type": "staff",
+          "label": "Avoid",
+          "sources": [
+            {
+              "part": "avoid"
+            }
+          ]
+        },
+        {
           "type": "group",
           "symbol": "bracket",
           "content": [
-            {
-              "type": "staff",
-              "label": "Flutes 1.2",
-              "sources": [
-                {
-                  "part": "intended"
-                }
-              ]
-            },
             {
               "type": "staff",
               "label": "Flute 1",

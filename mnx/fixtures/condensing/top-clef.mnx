@@ -350,6 +350,198 @@
           ]
         }
       ]
+    },
+    {
+      "id": "avoid",
+      "name": "Bassoons 1.2",
+      "measures": [
+        {
+          "clefs": [
+            {
+              "clef": {
+                "sign": "C",
+                "staffPosition": 2
+              }
+            }
+          ],
+          "sequences": [
+            {
+              "voice": "1",
+              "content": [
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "D",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "stemDirection": "up"
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "stemDirection": "up"
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "F",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "stemDirection": "up"
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "G",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "stemDirection": "up"
+                }
+              ]
+            },
+            {
+              "voice": "2",
+              "content": [
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "B",
+                        "octave": 3
+                      }
+                    }
+                  ],
+                  "stemDirection": "down"
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "stemDirection": "down"
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "D",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "stemDirection": "down"
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "stemDirection": "down"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "voice": "1",
+              "content": [
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "whole"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "stemDirection": "up"
+                }
+              ]
+            },
+            {
+              "voice": "2",
+              "content": [
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "whole"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "F",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "stemDirection": "down"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ],
   "layouts": [
@@ -357,18 +549,27 @@
       "id": "spec",
       "content": [
         {
+          "type": "staff",
+          "label": "Intended",
+          "sources": [
+            {
+              "part": "intended"
+            }
+          ]
+        },
+        {
+          "type": "staff",
+          "label": "Avoid",
+          "sources": [
+            {
+              "part": "avoid"
+            }
+          ]
+        },
+        {
           "type": "group",
           "symbol": "bracket",
           "content": [
-            {
-              "type": "staff",
-              "label": "Bassoons 1.2",
-              "sources": [
-                {
-                  "part": "intended"
-                }
-              ]
-            },
             {
               "type": "staff",
               "label": "Bassoon 1",

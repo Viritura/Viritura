@@ -45,7 +45,71 @@
                   "notes": [
                     {
                       "pitch": {
+                        "step": "C",
+                        "octave": 5
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "D",
+                        "octave": 5
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
                         "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "F",
+                        "octave": 5
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "G",
                         "octave": 5
                       }
                     }
@@ -68,48 +132,12 @@
                 {
                   "type": "event",
                   "duration": {
-                    "base": "quarter"
+                    "base": "half"
                   },
                   "notes": [
                     {
                       "pitch": {
-                        "step": "G",
-                        "octave": 5
-                      }
-                    }
-                  ]
-                },
-                {
-                  "type": "event",
-                  "duration": {
-                    "base": "quarter"
-                  },
-                  "notes": [
-                    {
-                      "pitch": {
-                        "step": "A",
-                        "octave": 5
-                      }
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "sequences": [
-            {
-              "content": [
-                {
-                  "type": "event",
-                  "duration": {
-                    "base": "whole"
-                  },
-                  "notes": [
-                    {
-                      "pitch": {
-                        "step": "G",
+                        "step": "E",
                         "octave": 5
                       }
                     }
@@ -173,7 +201,7 @@
                   "notes": [
                     {
                       "pitch": {
-                        "step": "E",
+                        "step": "C",
                         "octave": 5
                       }
                     }
@@ -204,7 +232,35 @@
                 {
                   "type": "event",
                   "duration": {
-                    "base": "whole"
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "G",
+                        "octave": 5
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "F",
+                        "octave": 5
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "half"
                   },
                   "notes": [
                     {
@@ -234,9 +290,53 @@
               }
             }
           ],
+          "text": [
+            {
+              "text": [
+                {
+                  "text": "a 2"
+                }
+              ],
+              "position": {
+                "fraction": [
+                  0,
+                  4
+                ]
+              },
+              "placement": "above"
+            }
+          ],
           "sequences": [
             {
               "content": [
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "D",
+                        "octave": 5
+                      }
+                    }
+                  ]
+                },
                 {
                   "type": "event",
                   "duration": {
@@ -265,53 +365,7 @@
                   "notes": [
                     {
                       "pitch": {
-                        "step": "D",
-                        "octave": 5
-                      }
-                    },
-                    {
-                      "pitch": {
                         "step": "F",
-                        "octave": 5
-                      }
-                    }
-                  ]
-                },
-                {
-                  "type": "event",
-                  "duration": {
-                    "base": "quarter"
-                  },
-                  "notes": [
-                    {
-                      "pitch": {
-                        "step": "E",
-                        "octave": 5
-                      }
-                    },
-                    {
-                      "pitch": {
-                        "step": "G",
-                        "octave": 5
-                      }
-                    }
-                  ]
-                },
-                {
-                  "type": "event",
-                  "duration": {
-                    "base": "quarter"
-                  },
-                  "notes": [
-                    {
-                      "pitch": {
-                        "step": "F",
-                        "octave": 5
-                      }
-                    },
-                    {
-                      "pitch": {
-                        "step": "A",
                         "octave": 5
                       }
                     }
@@ -328,7 +382,35 @@
                 {
                   "type": "event",
                   "duration": {
-                    "base": "whole"
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "G",
+                        "octave": 5
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "F",
+                        "octave": 5
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "half"
                   },
                   "notes": [
                     {
@@ -336,10 +418,168 @@
                         "step": "E",
                         "octave": 5
                       }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "avoid",
+      "name": "Flutes 1.2",
+      "measures": [
+        {
+          "clefs": [
+            {
+              "clef": {
+                "sign": "G",
+                "staffPosition": -2
+              }
+            }
+          ],
+          "text": [
+            {
+              "text": [
+                {
+                  "text": "a 2"
+                }
+              ],
+              "position": {
+                "fraction": [
+                  0,
+                  4
+                ]
+              },
+              "placement": "above"
+            },
+            {
+              "text": [
+                {
+                  "text": "a 2"
+                }
+              ],
+              "position": {
+                "fraction": [
+                  3,
+                  4
+                ]
+              },
+              "placement": "above"
+            }
+          ],
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "D",
+                        "octave": 5
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5
+                      }
                     },
                     {
                       "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "F",
+                        "octave": 5
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
                         "step": "G",
+                        "octave": 5
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "F",
+                        "octave": 5
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "half"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
                         "octave": 5
                       }
                     }
@@ -357,18 +597,27 @@
       "id": "spec",
       "content": [
         {
+          "type": "staff",
+          "label": "Intended",
+          "sources": [
+            {
+              "part": "intended"
+            }
+          ]
+        },
+        {
+          "type": "staff",
+          "label": "Avoid",
+          "sources": [
+            {
+              "part": "avoid"
+            }
+          ]
+        },
+        {
           "type": "group",
           "symbol": "bracket",
           "content": [
-            {
-              "type": "staff",
-              "label": "Flutes 1.2",
-              "sources": [
-                {
-                  "part": "intended"
-                }
-              ]
-            },
             {
               "type": "staff",
               "label": "Flute 1",

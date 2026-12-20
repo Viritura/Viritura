@@ -452,8 +452,8 @@ mod tests {
             make_note_event("G", 5, NoteValueBase::Quarter),
             make_note_event("A", 5, NoteValueBase::Quarter),
         ]);
-        assert_eq!(analyze_merge_mode(&[&pm_b, &pm_a]), MergeMode::Amalgamate);
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&pm_b, &pm_a]), MergeMode::SharedStem);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SplitStems);
     }
 
     #[test]
@@ -468,7 +468,7 @@ mod tests {
             make_note_event("G", 5, NoteValueBase::Quarter),
             make_note_event("A", 5, NoteValueBase::Quarter),
         ]);
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SplitStems);
     }
 
     #[test]
@@ -516,7 +516,7 @@ mod tests {
         });
         let pm_a = make_pm(vec![ev_a]);
         let pm_b = make_pm(vec![ev_b]);
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SplitStems);
     }
 
     #[test]
@@ -589,7 +589,7 @@ mod tests {
             instrument_changes: None,
             condensing_labels: None,
         };
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SplitStems);
     }
 
     #[test]
@@ -625,20 +625,20 @@ mod tests {
         // Amalgamate never gets "a N" — the chord notation already shows both
         // players are active. Only gets +N when returning from Solo.
         assert_eq!(
-            label_for_mode(&MergeMode::Amalgamate, 2, None),
+            label_for_mode(&MergeMode::SharedStem, 2, None),
             PlayerLabel::None
         );
         assert_eq!(
-            label_for_mode(&MergeMode::Amalgamate, 2, Some(&MergeMode::AllRest)),
+            label_for_mode(&MergeMode::SharedStem, 2, Some(&MergeMode::AllRest)),
             PlayerLabel::None
         );
         // Amalgamate gets +N when previous mode was Solo
         assert_eq!(
-            label_for_mode(&MergeMode::Amalgamate, 2, Some(&MergeMode::Solo(0))),
+            label_for_mode(&MergeMode::SharedStem, 2, Some(&MergeMode::Solo(0))),
             PlayerLabel::Plus(2)
         );
         assert_eq!(
-            label_for_mode(&MergeMode::Amalgamate, 2, Some(&MergeMode::Unison)),
+            label_for_mode(&MergeMode::SharedStem, 2, Some(&MergeMode::Unison)),
             PlayerLabel::None
         );
         // Solo labels
@@ -652,7 +652,7 @@ mod tests {
         );
         // Divisi and AllRest never get labels
         assert_eq!(
-            label_for_mode(&MergeMode::Divisi, 2, None),
+            label_for_mode(&MergeMode::SplitStems, 2, None),
             PlayerLabel::None
         );
         assert_eq!(
@@ -763,7 +763,7 @@ mod tests {
         pm_a.dynamics = Some(vec![make_hairpin(WedgeType::Increasing)]);
         let mut pm_b = make_pm(vec![make_note_event("E", 5, NoteValueBase::Whole)]);
         pm_b.dynamics = Some(vec![make_hairpin(WedgeType::Increasing)]);
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Amalgamate);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SharedStem);
     }
 
     #[test]
@@ -772,7 +772,7 @@ mod tests {
         pm_a.dynamics = Some(vec![make_hairpin(WedgeType::Increasing)]);
         let mut pm_b = make_pm(vec![make_note_event("C", 5, NoteValueBase::Whole)]);
         pm_b.dynamics = Some(vec![make_hairpin(WedgeType::Decreasing)]);
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SplitStems);
     }
 
     #[test]
@@ -780,7 +780,7 @@ mod tests {
         let mut pm_a = make_pm(vec![make_note_event("C", 5, NoteValueBase::Whole)]);
         pm_a.dynamics = Some(vec![make_hairpin(WedgeType::Increasing)]);
         let pm_b = make_pm(vec![make_note_event("C", 5, NoteValueBase::Whole)]);
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SplitStems);
     }
 
     #[test]
@@ -792,7 +792,7 @@ mod tests {
         ]);
         let mut pm_b = make_pm(vec![make_note_event("C", 5, NoteValueBase::Whole)]);
         pm_b.dynamics = Some(vec![make_hairpin(WedgeType::Increasing)]);
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SplitStems);
     }
 
     // ═══════════════════════════════════════════════════
@@ -823,7 +823,7 @@ mod tests {
         pm_a.expressions = Some(vec![make_expression("dolce")]);
         let mut pm_b = make_pm(vec![make_note_event("E", 5, NoteValueBase::Whole)]);
         pm_b.expressions = Some(vec![make_expression("dolce")]);
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Amalgamate);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SharedStem);
     }
 
     #[test]
@@ -832,7 +832,7 @@ mod tests {
         pm_a.expressions = Some(vec![make_expression("dolce")]);
         let mut pm_b = make_pm(vec![make_note_event("C", 5, NoteValueBase::Whole)]);
         pm_b.expressions = Some(vec![make_expression("marcato")]);
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SplitStems);
     }
 
     #[test]
@@ -843,7 +843,7 @@ mod tests {
         b.expressions.as_mut().unwrap()[0].frame = Some(
             serde_json::from_value(serde_json::json!({ "padding": 1, "border": "solid" })).unwrap(),
         );
-        assert_eq!(analyze_merge_mode(&[&a, &b]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&a, &b]), MergeMode::SplitStems);
         a.expressions = b.expressions.clone();
         assert_eq!(analyze_merge_mode(&[&a, &b]), MergeMode::Unison);
     }
@@ -853,7 +853,7 @@ mod tests {
         let mut pm_a = make_pm(vec![make_note_event("C", 5, NoteValueBase::Whole)]);
         pm_a.expressions = Some(vec![make_expression("dolce")]);
         let pm_b = make_pm(vec![make_note_event("C", 5, NoteValueBase::Whole)]);
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SplitStems);
     }
 
     #[test]
@@ -862,7 +862,7 @@ mod tests {
         pm_a.expressions = Some(vec![make_expression("dolce"), make_expression("cresc.")]);
         let mut pm_b = make_pm(vec![make_note_event("C", 5, NoteValueBase::Whole)]);
         pm_b.expressions = Some(vec![make_expression("dolce")]);
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SplitStems);
     }
 
     // ═══════════════════════════════════════════════════
@@ -873,7 +873,7 @@ mod tests {
     fn test_label_amalgamate_after_divisi_no_label() {
         // Amalgamate continuing from Divisi → no label (not a mode that needs announcement)
         assert_eq!(
-            label_for_mode(&MergeMode::Amalgamate, 2, Some(&MergeMode::Divisi)),
+            label_for_mode(&MergeMode::SharedStem, 2, Some(&MergeMode::SplitStems)),
             PlayerLabel::None
         );
     }
@@ -882,7 +882,7 @@ mod tests {
     fn test_label_amalgamate_after_amalgamate_no_label() {
         // No change in mode → no label
         assert_eq!(
-            label_for_mode(&MergeMode::Amalgamate, 2, Some(&MergeMode::Amalgamate)),
+            label_for_mode(&MergeMode::SharedStem, 2, Some(&MergeMode::SharedStem)),
             PlayerLabel::None
         );
     }
@@ -894,8 +894,8 @@ mod tests {
             None,
             Some(MergeMode::AllRest),
             Some(MergeMode::Solo(0)),
-            Some(MergeMode::Amalgamate),
-            Some(MergeMode::Divisi),
+            Some(MergeMode::SharedStem),
+            Some(MergeMode::SplitStems),
             Some(MergeMode::Unison),
         ] {
             assert_eq!(
@@ -934,11 +934,11 @@ mod tests {
     fn test_label_amalgamate_after_solo_shows_plus() {
         // After solo player returns, amalgamate gets +N
         assert_eq!(
-            label_for_mode(&MergeMode::Amalgamate, 3, Some(&MergeMode::Solo(0))),
+            label_for_mode(&MergeMode::SharedStem, 3, Some(&MergeMode::Solo(0))),
             PlayerLabel::Plus(3)
         );
         assert_eq!(
-            label_for_mode(&MergeMode::Amalgamate, 3, Some(&MergeMode::Solo(1))),
+            label_for_mode(&MergeMode::SharedStem, 3, Some(&MergeMode::Solo(1))),
             PlayerLabel::Plus(3)
         );
     }
@@ -1052,7 +1052,7 @@ mod tests {
             3,
             2,
         );
-        assert_eq!(analyze_merge_mode(&[&pm_b, &pm_a]), MergeMode::Amalgamate);
+        assert_eq!(analyze_merge_mode(&[&pm_b, &pm_a]), MergeMode::SharedStem);
     }
 
     #[test]
@@ -1069,7 +1069,7 @@ mod tests {
             make_note_event("C", 5, NoteValueBase::Quarter),
             make_note_event("D", 5, NoteValueBase::Quarter),
         ]);
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SplitStems);
     }
 
     // ═══════════════════════════════════════════════════
@@ -1109,7 +1109,7 @@ mod tests {
             make_note_event("D", 5, NoteValueBase::Quarter),
             make_rest_event(NoteValueBase::Quarter),
         ]);
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SplitStems);
     }
 
     #[test]
@@ -1216,7 +1216,7 @@ mod tests {
             make_hairpin(WedgeType::Increasing),
         ]);
 
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Amalgamate);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SharedStem);
     }
 
     #[test]
@@ -1234,7 +1234,7 @@ mod tests {
         ]);
 
         // Same dynamics but conflicting hairpins → divisi
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SplitStems);
     }
 
     #[test]
@@ -1248,7 +1248,7 @@ mod tests {
         pm_b.dynamics = Some(vec![make_dynamic(DynamicValue::Pp)]);
         pm_b.expressions = Some(vec![make_expression("dolce")]);
 
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SplitStems);
     }
 
     // ═══════════════════════════════════════════════════
@@ -1505,7 +1505,7 @@ mod tests {
         };
         let pm_a = make_pm(vec![ev_a]);
         let pm_b = make_pm(vec![ev_b]);
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Amalgamate);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SharedStem);
     }
 
     // ═══════════════════════════════════════════════════
@@ -1516,7 +1516,7 @@ mod tests {
     fn test_same_note_different_octave_is_amalgamate() {
         let pm_a = make_pm(vec![make_note_event("C", 5, NoteValueBase::Whole)]);
         let pm_b = make_pm(vec![make_note_event("C", 4, NoteValueBase::Whole)]);
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Amalgamate);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SharedStem);
     }
 
     // ═══════════════════════════════════════════════════
@@ -1557,7 +1557,7 @@ mod tests {
         assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Unison);
 
         pm_b.dynamics.as_mut().unwrap()[1].visually_continues = None;
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SplitStems);
     }
 
     #[test]
@@ -1565,7 +1565,7 @@ mod tests {
         let mut pm_a = make_pm(vec![make_note_event("C", 5, NoteValueBase::Whole)]);
         pm_a.dynamics = Some(vec![make_dynamic(DynamicValue::F)]);
         let pm_b = make_pm(vec![make_note_event("C", 5, NoteValueBase::Whole)]);
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SplitStems);
     }
 
     // ═══════════════════════════════════════════════════
@@ -1615,7 +1615,7 @@ mod tests {
         let ev_b = make_note_event("C", 5, NoteValueBase::Half);
         let pm_a = make_pm(vec![ev_a, make_note_event("D", 5, NoteValueBase::Half)]);
         let pm_b = make_pm(vec![ev_b, make_note_event("D", 5, NoteValueBase::Half)]);
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SplitStems);
     }
 
     #[test]
@@ -1654,7 +1654,7 @@ mod tests {
         }]);
         let pm_a = make_pm(vec![ev_a, make_note_event("D", 5, NoteValueBase::Half)]);
         let pm_b = make_pm(vec![ev_b, make_note_event("D", 5, NoteValueBase::Half)]);
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SplitStems);
     }
 
     #[test]
@@ -1686,7 +1686,7 @@ mod tests {
 
         let pm_a = make_pm(vec![ev_a1, ev_a2]);
         let pm_b = make_pm(vec![ev_b1, ev_b2]);
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SplitStems);
     }
 
     // ═══════════════════════════════════════════════════
@@ -1713,7 +1713,7 @@ mod tests {
         });
         let pm_a = make_pm(vec![ev_a]);
         let pm_b = make_pm(vec![ev_b]);
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SplitStems);
     }
 
     #[test]
@@ -1729,7 +1729,7 @@ mod tests {
         let ev_b = make_note_event("C", 5, NoteValueBase::Quarter);
         let pm_a = make_pm(vec![ev_a]);
         let pm_b = make_pm(vec![ev_b]);
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SplitStems);
     }
 
     #[test]
@@ -1769,7 +1769,7 @@ mod tests {
         let ev_b = make_note_event("C", 5, NoteValueBase::Quarter);
         let pm_a = make_pm(vec![ev_a]);
         let pm_b = make_pm(vec![ev_b]);
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SplitStems);
     }
 
     #[test]
@@ -1786,7 +1786,7 @@ mod tests {
         });
         let pm_a = make_pm(vec![ev_a]);
         let pm_b = make_pm(vec![ev_b]);
-        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&pm_a, &pm_b]), MergeMode::SplitStems);
     }
 
     #[test]
@@ -1845,7 +1845,7 @@ mod tests {
             make_note_event("B", 5, NoteValueBase::Quarter),
             make_note_event("C", 6, NoteValueBase::Quarter),
         ]);
-        assert_eq!(analyze_merge_mode(&[&c, &a, &b]), MergeMode::Amalgamate);
+        assert_eq!(analyze_merge_mode(&[&c, &a, &b]), MergeMode::SharedStem);
     }
 
     #[test]
@@ -1856,7 +1856,7 @@ mod tests {
             make_note_event("C", 5, NoteValueBase::Half),
             make_note_event("D", 5, NoteValueBase::Half),
         ]);
-        assert_eq!(analyze_merge_mode(&[&a, &b, &c]), MergeMode::Divisi);
+        assert_eq!(analyze_merge_mode(&[&a, &b, &c]), MergeMode::SplitStems);
     }
 
     #[test]
@@ -1881,7 +1881,7 @@ mod tests {
         let rest = make_pm(vec![make_rest_event(NoteValueBase::Whole)]);
         assert_eq!(
             analyze_merge_mode(&[&c, &a, &b, &rest]),
-            MergeMode::Amalgamate
+            MergeMode::SharedStem
         );
     }
 
@@ -1915,13 +1915,14 @@ mod tests {
     #[test]
     fn test_label_string_section_amalgamate_uses_div() {
         let label =
-            label_for_mode_styled(&MergeMode::Amalgamate, 2, None, LabelStyle::StringSection);
+            label_for_mode_styled(&MergeMode::SharedStem, 2, None, LabelStyle::StringSection);
         assert_eq!(label.text(), Some("Div.".to_string()));
     }
 
     #[test]
     fn test_label_string_section_divisi_uses_div() {
-        let label = label_for_mode_styled(&MergeMode::Divisi, 2, None, LabelStyle::StringSection);
+        let label =
+            label_for_mode_styled(&MergeMode::SplitStems, 2, None, LabelStyle::StringSection);
         assert_eq!(label.text(), Some("Div.".to_string()));
     }
 
@@ -1944,7 +1945,7 @@ mod tests {
 
     #[test]
     fn test_label_amalgamate_after_solo_emits_plus_n() {
-        let label = label_for_mode(&MergeMode::Amalgamate, 3, Some(&MergeMode::Solo(0)));
+        let label = label_for_mode(&MergeMode::SharedStem, 3, Some(&MergeMode::Solo(0)));
         assert_eq!(label.text(), Some("+3".to_string()));
     }
 

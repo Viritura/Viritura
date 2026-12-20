@@ -189,6 +189,9 @@ mod tests {
     fn incompatible_beam_groups_force_separate_condensed_voices() {
         let beamed = measure("a", Some(&[0, 1, 2]));
         let unbeamed = measure("b", None);
-        assert_eq!(analyze_merge_mode(&[&beamed, &unbeamed]), MergeMode::Divisi);
+        assert_eq!(
+            analyze_merge_mode(&[&beamed, &unbeamed]),
+            MergeMode::SplitStems
+        );
     }
 }
