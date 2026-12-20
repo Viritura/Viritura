@@ -138,9 +138,11 @@ it("navigates distant changes without accepting the proposal", async () => {
   });
   renderProposal();
 
+  // The measure ranges sit in the summary, so the toolbar holds only view controls.
   const toolbar = screen.getByRole("toolbar", { name: "Excerpt view" });
-  expect(toolbar.textContent).toContain("2 changed measures · Before Measures 11–13 · After Measures 11–13");
+  expect(toolbar.textContent).not.toContain("Measures");
+  expect(screen.getByText("2 changed measures · Before Measures 11–13 · After Measures 11–13")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Next excerpt" }));
-  expect(toolbar.textContent).toContain("Before Measures 37–39 · After Measures 37–39");
+  expect(screen.getByText("2 changed measures · Before Measures 37–39 · After Measures 37–39")).toBeTruthy();
   expect(useMcpSessionStore.getState().proposals["proposal-2"]?.status).toBe("pending");
 });

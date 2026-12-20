@@ -126,9 +126,12 @@ function ReviewExcerpts({
     <>
       <div className={styles.summary}>
         <p>{summary}</p>
+        <p className={styles.range} aria-live="polite">
+          {range ? `${changed} · Before ${describeRange(range.before)} · After ${describeRange(range.after)}` : changed}
+        </p>
         {details.length > 0 && <p className={styles.details}>{details.join(" ")}</p>}
       </div>
-      {range ? (
+      {range && (
         <ExcerptComparison
           original={original}
           modified={modified}
@@ -136,9 +139,6 @@ function ReviewExcerpts({
           contextMeasures={contextMeasures}
           navigation={
             <>
-              <span className={styles.range} aria-live="polite">
-                {changed} · Before {describeRange(range.before)} · After {describeRange(range.after)}
-              </span>
               {review.ranges.length > 1 && (
                 <div className={styles.group} role="group" aria-label="Excerpts">
                   <IconButton tooltip="Previous excerpt" disabled={index === 0} onClick={() => setSelected(index - 1)}>
@@ -166,8 +166,6 @@ function ReviewExcerpts({
             </>
           }
         />
-      ) : (
-        <p className={styles.range}>{changed}</p>
       )}
     </>
   );

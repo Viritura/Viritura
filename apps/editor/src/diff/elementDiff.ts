@@ -10,12 +10,20 @@ export interface NotationDiff {
   marks: Map<number, InkMark[]>;
   unmatched: Set<number>;
   matched: Set<number>;
+  /**
+   * Measure-level fallback: the ink of each unresolved measure (scoped to the
+   * changed part, or every part for a global change), so it can be haloed like
+   * the matched elements. Empty when the measure draws no tagged ink.
+   */
+  fallback: Map<number, InkMark[]>;
 }
 
 interface ElementSide extends NotationDiff {
   document: MnxDocument;
   events: Map<string, Map<string, InkMark[]>>;
   ink: InkIndex;
+  /** Element-id prefixes whose ink stands in for each unresolved measure. */
+  unmatchedScopes: Map<number, Set<string>>;
 }
 
 interface EventTarget {
@@ -41,7 +49,16 @@ function createSide(document: MnxDocument, ink: InkIndex, marks: Map<number, Ink
     );
     events.set(match[1], event);
   }
-  return { document, events, ink, marks, unmatched: new Set(), matched: new Set(marks.keys()) };
+  return {
+    document,
+    events,
+    ink,
+    marks,
+    unmatched: new Set(),
+    matched: new Set(marks.keys()),
+    fallback: new Map(),
+    unmatchedScopes: new Map(),
+  };
 }
 
 function eventTarget(path: string | undefined, side: ElementSide): EventTarget | undefined {
@@ -175,9 +192,39 @@ function pathFor(node: DiffNode, side: Side): string | undefined {
     : (node.afterPath ?? (node.type !== "removed" ? node.path : undefined));
 }
 
-function markMeasure(measures: Set<number>, path: string | undefined): void {
-  const index = path?.match(/^(?:parts\[\d+\]|global)\.measures\[(\d+)\]/)?.[1];
-  if (index !== undefined) measures.add(Number(index));
+function markMeasure(side: ElementSide, matched: boolean, path: string | undefined): void {
+  const match = path?.match(/^(?:parts\[(\d+)\]|global)\.measures\[(\d+)\]/);
+  if (match?.[2] === undefined) return;
+  const measure = Number(match[2]);
+  if (matched) {
+    side.matched.add(measure);
+    return;
+  }
+  side.unmatched.add(measure);
+  const scopes = side.unmatchedScopes.get(measure) ?? new Set<string>();
+  // A global measure change (time, tempo, repeats) affects every staff.
+  if (match[1] === undefined) scopes.add("").add("global");
+  else scopes.add(`p${match[1]}`);
+  side.unmatchedScopes.set(measure, scopes);
+}
+
+const GLOBAL_CHROME = /^m\d+\/(?:barline|mnum)$/;
+
+function collectFallback(side: ElementSide): void {
+  for (const [measure, scopes] of side.unmatchedScopes) {
+    const marked = new Set((side.marks.get(measure) ?? []).map(({ command }) => command));
+    const inPart = new RegExp(`^p\\d+/m${measure}/`);
+    const marks: InkMark[] = [];
+    for (const [id, commands] of side.ink) {
+      const part = id.match(inPart) ? id.slice(0, id.indexOf("/")) : undefined;
+      const owned =
+        (part !== undefined && (scopes.has(part) || scopes.has(""))) ||
+        (scopes.has("global") && id.startsWith(`m${measure}/`) && !GLOBAL_CHROME.test(id));
+      if (!owned) continue;
+      for (const command of commands) if (!marked.has(command)) marks.push({ command });
+    }
+    if (marks.length > 0) side.fallback.set(measure, marks);
+  }
 }
 
 function beamOnlyMeasureChange(
@@ -225,11 +272,13 @@ export function computeElementDiff(
       const oldMatch = oldEvent && addMarks(a, oldEvent, changedEventMarks(a, oldEvent, newEvent));
       const newMatch = newEvent && addMarks(b, newEvent, changedEventMarks(b, newEvent, oldEvent));
       const matched = oldMatch || newMatch || beamOnlyMeasureChange(a, beforePath, b, afterPath, beamMarks);
-      markMeasure(matched ? a.matched : a.unmatched, beforePath);
-      markMeasure(matched ? b.matched : b.unmatched, afterPath);
+      markMeasure(a, Boolean(matched), beforePath);
+      markMeasure(b, Boolean(matched), afterPath);
     }
     node.children?.forEach(visit);
   }
   visit(tree);
+  collectFallback(a);
+  collectFallback(b);
   return { original: a, modified: b };
 }

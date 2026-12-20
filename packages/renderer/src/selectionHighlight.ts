@@ -256,13 +256,17 @@ export function curveCommandsFor(
  * Paint the selection highlight for one element: a halo pass behind all of its
  * ink, then the ink itself re-coloured. The two passes are separate loops so a
  * halo can never land on top of a neighbouring stroke of the same element.
+ *
+ * `contrast` forces the heavier high-contrast halo regardless of the OS
+ * setting, for callers whose cue must read without its hue (score diffs).
  */
 export function paintElementHighlight(
   ctx: CanvasRenderingContext2D,
   commands: readonly RenderCommand[],
   color: string,
+  options: { contrast?: boolean } = {},
 ): void {
-  const contrast = isContrastMode();
+  const contrast = options.contrast ?? isContrastMode();
   const haloWidth = contrast ? HALO_WIDTH_CONTRAST : HALO_WIDTH;
   const haloColor = color + (contrast ? HALO_ALPHA_CONTRAST : HALO_ALPHA);
 
