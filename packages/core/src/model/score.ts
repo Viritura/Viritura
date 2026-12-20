@@ -9,7 +9,7 @@ import type {
 } from "./layout";
 import type { Sound } from "./kit";
 import type { GroupingDisplay } from "./time";
-import type { InstrumentChangeStyle } from "./instrumentChange";
+import type { InstrumentChangeStyle, Performer } from "./performer";
 import type { ScoreMixerSettings } from "./mixer";
 
 /** Score-level metadata (title, composer, etc.) — stored in root _x.viritura.metadata. */
@@ -372,6 +372,8 @@ export interface Score {
   };
   /** Instrument parts */
   parts: Part[];
+  /** People who each play two or more parts (MNX `performers`). */
+  performers?: Performer[];
   /** MNX layout definitions (staff groupings, brackets, braces) */
   layouts?: LayoutDefinition[];
   /** MNX score definitions (page/system structure with layout references) */

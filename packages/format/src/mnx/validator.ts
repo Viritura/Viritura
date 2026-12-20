@@ -16,7 +16,7 @@ import type { Root as RawScore } from "@viritura/core/raw";
 import type { MeasureGlobalExtensions } from "@viritura/core/raw-viritura";
 import { DURATION_BEATS, isNoteValueBase, isSupportedDynamicGlyph, validateFretboard } from "@viritura/core";
 import { diagnoseMnxSchemaErrors, normaliseErrors } from "./schemaDiagnostics";
-import { validateInstrumentChanges } from "./instrumentChangeValidation";
+import { validatePerformers } from "./performerValidation";
 import { validateHarpPedals } from "./harpPedalValidation";
 import { validateLyricLines } from "./lyricValidation";
 import { legacyLayoutChangeErrors, validateLabelReferences, validateStaffChanges } from "./layoutValidation";
@@ -137,7 +137,7 @@ export function validateRawScore(json: unknown): RawScoreValidationResult {
       ...validateChordSymbols(value),
       ...validateDynamicGroups(value),
       ...validateKitReferences(value),
-      ...validateInstrumentChanges(value),
+      ...validatePerformers(value),
       ...validateHarpPedals(value),
       ...validateLyricLines(value),
       ...validateLabelReferences(value),

@@ -1080,11 +1080,6 @@
           "items": { "$ref": "#/$defs/staff-meter-change" },
           "description": "Per-staff synchronous local meter changes/resets, effective from this measure onward until changed or reset. Each staff either follows the global meter (the default, no entry needed) or a declared staff-local meter that still shares the global barline grid (`sharedDuration` or `fitMeasure` synchronization). Non-aligning/independent polymeter is out of scope."
         },
-        "instrumentChanges": {
-          "type": "array",
-          "items": { "$ref": "#/$defs/instrument-change" },
-          "description": "Provisional mid-part instrument and/or transposition changes, effective from their position onward until the next change. Positions within one measure must be unique."
-        },
         "condensingLabels": {
           "type": "array",
           "items": { "$ref": "#/$defs/condensing-label-override" },
@@ -1095,12 +1090,12 @@
     },
     "condensing-label-override": {
       "type": "object",
-      "description": "Display override for a generated shared-staff label: an entry label such as 'a 2', '1.' or an instrument name, or a mid-measure unison label.",
+      "description": "Display override for a generated shared-staff label: an entry label such as 'a 2', '1.' or an instrument name, a mid-measure unison label, or the advance reminder before a performer's instrument change.",
       "properties": {
         "slot": {
           "type": "string",
-          "enum": ["entry", "unison"],
-          "description": "entry: the label where the staff's condensing state changes; unison: the mid-measure 'a N' label where players join."
+          "enum": ["entry", "unison", "reminder"],
+          "description": "entry: the label where the staff's condensing state changes, including the instrument a performer switches to; unison: the mid-measure 'a N' label where players join; reminder: the advance reminder before a performer's instrument change, stored on the incoming part's change measure."
         },
         "text": {
           "type": "string",
@@ -1112,107 +1107,6 @@
         }
       },
       "required": ["slot"],
-      "additionalProperties": false
-    },
-
-    "instrument-transposition": {
-      "type": "object",
-      "description": "Transposition of an instrument or instrument change. Same shape and meaning as MNX `part-transposition`: the interval from written to sounding pitch.",
-      "required": ["interval"],
-      "properties": {
-        "interval": {
-          "type": "object",
-          "required": ["halfSteps", "staffDistance"],
-          "properties": {
-            "halfSteps": { "type": "integer" },
-            "staffDistance": { "type": "integer" }
-          },
-          "additionalProperties": false
-        },
-        "keyFifthsFlipAt": { "type": "integer" },
-        "prefersWrittenPitches": { "type": "boolean" }
-      },
-      "additionalProperties": false
-    },
-
-    "instrument-definition": {
-      "type": "object",
-      "description": "One instrument a part can play (provisional model for mid-part instrument changes). Instrument = timbre and identity; transposition is how its notes are read and may be overridden by a transposition-only change.",
-      "required": ["instrumentId"],
-      "properties": {
-        "instrumentId": {
-          "type": "string",
-          "minLength": 1,
-          "description": "MusicXML standard sound ID (e.g. 'piccolo', 'horn')."
-        },
-        "name": {
-          "type": "string",
-          "description": "Full display name while this instrument is active (e.g. 'Piccolo'). Falls back to the part name."
-        },
-        "shortName": {
-          "type": "string",
-          "description": "Abbreviated display name while this instrument is active (e.g. 'Picc.'). Falls back to the part short name."
-        },
-        "transposition": {
-          "$ref": "#/$defs/instrument-transposition",
-          "description": "Default transposition while this instrument is active. Absent means concert pitch. For the initial instrument, it must match the MNX part transposition."
-        },
-        "midiProgram": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 127,
-          "description": "General-MIDI program fallback when the standard sound ID cannot be resolved."
-        },
-        "solo": {
-          "type": "boolean",
-          "description": "This instrument is a soloist rather than an ensemble section; independent of mixer solo."
-        }
-      },
-      "additionalProperties": false
-    },
-
-    "instrument-change-instruction": {
-      "type": "object",
-      "description": "Display control for the printed change instruction (e.g. 'To Picc.', 'in E♭').",
-      "properties": {
-        "text": {
-          "type": "string",
-          "description": "Literal instruction text overriding the automatically derived text."
-        },
-        "hidden": {
-          "type": "boolean",
-          "description": "Override house-style visibility: true hides, false shows, absent inherits."
-        }
-      },
-      "additionalProperties": false
-    },
-
-    "instrument-change": {
-      "type": "object",
-      "description": "A change of the active instrument, the active transposition, or both, from `position` onward. An instrument change without `transposition` resets to the new instrument's default transposition; a transposition-only change lasts until the next change. At least one of `instrument` or `transposition` is required.",
-      "$comment": "The validator enforces instrument or transposition. The code generators cannot represent the anyOf required-property constraint while preserving both fields.",
-      "properties": {
-        "position": {
-          "$ref": "#/$defs/rhythmic-position",
-          "description": "Position within this measure. Absent means the start of the measure."
-        },
-        "instrument": {
-          "type": "string",
-          "minLength": 1,
-          "description": "Key into the part's `_x.viritura.instruments`."
-        },
-        "transposition": {
-          "$ref": "#/$defs/instrument-transposition",
-          "description": "Transposition from this point. Use a zero interval to return to concert pitch."
-        },
-        "instruction": {
-          "$ref": "#/$defs/instrument-change-instruction"
-        },
-        "reminder": {
-          "$ref": "#/$defs/instrument-change-instruction",
-          "description": "Independent advance reminder immediately after the last preceding sounding notehead. Absent or empty inherits house-style visibility with derived text; hidden true hides, hidden false shows. Omitted when no sounding anchor or no gap before the change."
-        }
-      },
       "additionalProperties": false
     },
 
@@ -1369,18 +1263,7 @@
       "properties": {
         "instrumentId": {
           "type": "string",
-          "description": "MusicXML standard sound ID identifying the part's instrument (e.g. 'wind.flutes.flute', 'wind.reed.clarinet.bflat'). With `instruments`, this is the initial instrument's ID."
-        },
-        "instruments": {
-          "type": "object",
-          "description": "Provisional: instruments this part can switch between, keyed by a document-local key referenced by `initialInstrument` and part-measure `instrumentChanges`.",
-          "minProperties": 1,
-          "additionalProperties": { "$ref": "#/$defs/instrument-definition" }
-        },
-        "initialInstrument": {
-          "type": "string",
-          "minLength": 1,
-          "description": "Key into `instruments` for the instrument active at the start of the part. Required when `instruments` is present."
+          "description": "MusicXML standard sound ID identifying the part's instrument (e.g. 'wind.flutes.flute', 'wind.reed.clarinet.bflat')."
         },
         "midiProgram": {
           "type": "integer",
@@ -1390,7 +1273,7 @@
         },
         "solo": {
           "type": "boolean",
-          "description": "The part's instrument is a soloist rather than an ensemble section; independent of mixer solo. With instruments, use the active instrument definition instead."
+          "description": "The part's instrument is a soloist rather than an ensemble section; independent of mixer solo."
         },
         "family": {
           "type": "string",
@@ -2443,7 +2326,7 @@
             "showChangeLabel": { "type": "boolean", "default": true },
             "showAdvanceReminder": { "type": "boolean", "default": true }
           },
-          "description": "Score-wide change-label visibility defaults. Per-instance hidden false explicitly shows; hidden true hides; absent inherits."
+          "description": "Score-wide visibility defaults for labels generated at native performer instrument changes: the instrument name at the change and the advance reminder before it. A part measure's condensingLabels entry or reminder override with hidden false explicitly shows; hidden true hides; absent inherits."
         },
         "soundProfile": {
           "$ref": "#/$defs/sound-profile-assignment",

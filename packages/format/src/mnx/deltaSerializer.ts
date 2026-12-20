@@ -71,6 +71,7 @@ export class DeltaSerializer {
   // Structural reference caches
   private layoutsRef: unknown = undefined;
   private scoresRef: unknown = undefined;
+  private performersRef: unknown = undefined;
   private pageSetupDefaultsRef: unknown = undefined;
   private instrumentNameDisplayDefaultsRef: unknown = undefined;
   private layoutProfilesRef: unknown = undefined;
@@ -89,6 +90,7 @@ export class DeltaSerializer {
   private partsHeaderCache: string[] = [];
   private layoutsCache = "";
   private scoresCache = "";
+  private performersCache = "";
   private pageSetupDefaultsCache = "";
   private instrumentNameDisplayDefaultsCache = "";
   private layoutProfilesCache = "";
@@ -338,6 +340,11 @@ export class DeltaSerializer {
         cacheKey: "scoresCache" as const,
       },
       {
+        value: score.performers,
+        refKey: "performersRef" as const,
+        cacheKey: "performersCache" as const,
+      },
+      {
         value: score.metadata,
         refKey: "metadataRef" as const,
         cacheKey: "metadataCache" as const,
@@ -496,6 +503,8 @@ export class DeltaSerializer {
     this.partsHeaderRefs = [];
     this.layoutsCache = "";
     this.layoutsRef = undefined;
+    this.performersCache = "";
+    this.performersRef = undefined;
     this.scoresCache = "";
     this.scoresRef = undefined;
     this.pageSetupDefaultsCache = "";

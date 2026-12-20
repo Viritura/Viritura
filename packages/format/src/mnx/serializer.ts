@@ -30,7 +30,7 @@ import type {
   Beam,
   TextExpression,
 } from "@viritura/core";
-import { serializePart, serializePartMeasure } from "./serializePart";
+import { serializePart, serializePartMeasure, serializePerformer } from "./serializePart";
 import { serializeLayoutDefinition, serializeScoreDefinition } from "./serializeLayout";
 
 type Obj = Record<string, unknown>;
@@ -73,6 +73,10 @@ export function serializeMnx(score: Score): unknown {
       serializeTextExpression,
     }),
   );
+
+  if (score.performers && score.performers.length > 0) {
+    root["performers"] = score.performers.map(serializePerformer);
+  }
 
   if (score.scores && score.scores.length > 0) {
     root["scores"] = score.scores.map(serializeScoreDefinition);

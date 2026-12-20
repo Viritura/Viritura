@@ -83,19 +83,6 @@ describe("transpositionInName", () => {
     expect(names([part("Trumpet", 2), part("Trumpet", 0)])).toEqual(["Trumpet in B♭", "Trumpet"]);
   });
 
-  it("uses the initial doubling definition's identity", () => {
-    const doubling = part("Trumpet", 0, "wind.flutes.flute", {
-      _x: {
-        viritura: {
-          instrumentId: "wind.flutes.flute",
-          instruments: { tpt: { instrumentId: "brass.trumpet.c" } },
-          initialInstrument: "tpt",
-        },
-      },
-    });
-    expect(names([doubling])).toEqual(["Trumpet in C"]);
-  });
-
   it("lets the part override the convention", () => {
     expect(
       names([

@@ -35,7 +35,7 @@ import type { SequenceContent } from "@viritura/core";
 type Obj = Record<string, unknown>;
 
 import { parseGlobalMeasures, parseGlobalLyrics, parseGlobalSounds } from "./parseGlobal";
-import { parseParts } from "./parseParts";
+import { parseParts, parsePerformers } from "./parseParts";
 import { parseRootInstrumentChangeStyle } from "./parseInstrumentChangeStyle";
 import { parseMixerSettings } from "./mixerSettings";
 import { parseLayoutDefinition, parseScoreDefinition } from "./parseLayout";
@@ -46,6 +46,7 @@ import type {
   LyricsGlobal as RawLyricsGlobal,
   SoundsGlobal as RawSoundsGlobal,
   Part as RawPart,
+  Performer as RawPerformer,
 } from "@viritura/core/raw";
 import { DiagnosticCollector, ptr, type MnxDiagnostic } from "./diagnostics";
 import { KEYS } from "./knownFields";
@@ -491,6 +492,8 @@ function parseMnxInternal(json: unknown, diagnostics: DiagnosticCollector): Scor
     },
     parts: parseParts(partsArr, hasVirituraExtensions(json)),
   };
+  const performers = parsePerformers(obj["performers"] as RawPerformer[] | undefined);
+  if (performers) score.performers = performers;
 
   // Global lyrics
   if (globalObj?.["lyrics"]) {

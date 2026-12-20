@@ -36,38 +36,10 @@ describe("harp pedal state", () => {
     expect(resolveHarpPedalState(part, 0, later.position.fraction)).toBe(later);
   });
 
-  it("clears inherited pedals when the player leaves and re-enters harp", () => {
-    const part = harp();
-    part._x!.viritura = {
-      instrumentId: "pluck.harp",
-      initialInstrument: "harp",
-      instruments: {
-        harp: { instrumentId: "pluck.harp" },
-        flute: { instrumentId: "wind.flutes.flute" },
-      },
-    };
-    part.measures[0]!.harpPedals = [setting("initial", [0, 1])];
-    part.measures[0]!.instrumentChanges = [{ instrument: "flute", position: { fraction: [1, 2] } }];
-    part.measures[1]!.instrumentChanges = [
-      { instrument: "harp", position: { fraction: [1, 4] } },
-      { transposition: { interval: { halfSteps: 0, staffDistance: 0 } }, position: { fraction: [1, 2] } },
-    ];
-    expect(isHarpInstrumentAt(part, 0, [1, 2])).toBe(false);
-    expect(resolveHarpPedalState(part, 0, [1, 2])).toBeUndefined();
-    expect(isHarpInstrumentAt(part, 1, [1, 4])).toBe(true);
-    expect(resolveHarpPedalState(part, 1, [1, 4])).toBeUndefined();
-    const resumed = setting("resumed", [1, 4]);
-    part.measures[1]!.harpPedals = [resumed];
-    expect(resolveHarpPedalState(part, 1, [1, 2])).toBe(resumed);
-  });
-
-  it("uses semantic identity, not a part name, and does not fall back for an unresolved instrument key", () => {
+  it("uses semantic identity, not a part name", () => {
     const part = harp();
     part.name = "Harp";
     part._x!.viritura!.instrumentId = "wind.flutes.flute";
-    expect(isHarpInstrumentAt(part, 0)).toBe(false);
-    part._x!.viritura!.instrumentId = "pluck.harp";
-    part._x!.viritura!.initialInstrument = "missing";
     expect(isHarpInstrumentAt(part, 0)).toBe(false);
   });
 });

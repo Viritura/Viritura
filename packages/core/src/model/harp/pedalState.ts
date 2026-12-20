@@ -1,9 +1,3 @@
-import {
-  initialInstrumentState,
-  listInstrumentChanges,
-  type ActiveInstrumentState,
-  type LocatedInstrumentChange,
-} from "../instrumentChange";
 import type { Part } from "../part";
 import type { HarpPedalSetting } from "./index";
 
@@ -14,79 +8,36 @@ function comparePositions(a: Fraction, b: Fraction): number {
   return difference < 0n ? -1 : difference > 0n ? 1 : 0;
 }
 
-function isHarp(part: Part, state: ActiveInstrumentState): boolean {
-  const instrumentId =
-    state.instrumentKey === undefined ? part._x?.viritura?.instrumentId : state.instrument?.instrumentId;
-  return instrumentId === "pluck.harp";
-}
-
-interface HarpSegment {
-  startMeasure: number;
-  startPosition: Fraction;
-}
-
 /**
- * Whether any segment of the part is a concert pedal harp. Lets whole-part
- * analyses skip non-harp parts without walking their notes.
+ * Whether the part is a concert pedal harp. A doubling harpist plays a
+ * separate harp part, so harp identity never changes within a part.
  */
-export function partHasHarpSegment(
-  part: Part,
-  changes: readonly LocatedInstrumentChange[] = listInstrumentChanges(part),
-): boolean {
-  return isHarp(part, initialInstrumentState(part)) || changes.some((change) => isHarp(part, change.state));
+export function partHasHarpSegment(part: Part): boolean {
+  return part._x?.viritura?.instrumentId === "pluck.harp";
 }
 
-function harpSegmentAt(
-  part: Part,
-  measureIndex: number,
-  position: Fraction,
-  changes: readonly LocatedInstrumentChange[] = listInstrumentChanges(part),
-): HarpSegment | undefined {
-  if (!Number.isInteger(measureIndex) || !part.measures[measureIndex] || position[1] <= 0) return undefined;
-  let active = isHarp(part, initialInstrumentState(part));
-  let segment: HarpSegment | undefined = active ? { startMeasure: 0, startPosition: [0, 1] } : undefined;
-  for (const change of changes) {
-    if (
-      change.measureIndex > measureIndex ||
-      (change.measureIndex === measureIndex && comparePositions(change.position, position) > 0)
-    )
-      break;
-    const next = isHarp(part, change.state);
-    if (next && !active) segment = { startMeasure: change.measureIndex, startPosition: change.position };
-    if (!next) segment = undefined;
-    active = next;
-  }
-  return segment;
+/** Whether `position` of `measureIndex` lies in a concert pedal harp part. */
+export function isHarpInstrumentAt(part: Part, measureIndex: number, position: Fraction = [0, 1]): boolean {
+  return (
+    Number.isInteger(measureIndex) &&
+    part.measures[measureIndex] !== undefined &&
+    position[1] > 0 &&
+    partHasHarpSegment(part)
+  );
 }
 
-/**
- * Whether the active semantic instrument is a concert pedal harp. Callers
- * querying many positions should pass the part's precomputed `changes`.
- */
-export function isHarpInstrumentAt(
-  part: Part,
-  measureIndex: number,
-  position: Fraction = [0, 1],
-  changes?: readonly LocatedInstrumentChange[],
-): boolean {
-  return harpSegmentAt(part, measureIndex, position, changes) !== undefined;
-}
-
-/** The latest full snapshot in the current harp segment, or undefined when its state is unknown. */
+/** The latest full snapshot at or before the position, or undefined when its state is unknown. */
 export function resolveHarpPedalState(
   part: Part,
   measureIndex: number,
   position: Fraction = [0, 1],
-  changes?: readonly LocatedInstrumentChange[],
 ): HarpPedalSetting | undefined {
-  const segment = harpSegmentAt(part, measureIndex, position, changes);
-  if (!segment) return undefined;
+  if (!isHarpInstrumentAt(part, measureIndex, position)) return undefined;
   let latest: HarpPedalSetting | undefined;
   let latestMeasure = -1;
-  for (let index = segment.startMeasure; index <= measureIndex; index++) {
+  for (let index = 0; index <= measureIndex; index++) {
     for (const setting of part.measures[index]?.harpPedals ?? []) {
       const fraction = setting.position.fraction;
-      if (index === segment.startMeasure && comparePositions(fraction, segment.startPosition) < 0) continue;
       if (index === measureIndex && comparePositions(fraction, position) > 0) continue;
       if (
         index > latestMeasure ||
