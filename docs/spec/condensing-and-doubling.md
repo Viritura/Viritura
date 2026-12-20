@@ -54,6 +54,8 @@ A doubling player (one human, multiple instruments) is modeled as **separate par
 
 In the full-score layout the performer's parts are `sources` of one staff; the engine shows whichever part is active at each point. Documents may instead route the active part with `system.staffChanges`. A switching performer counts as **one player** when a condensed staff references several of its parts, so merge analysis operates on player count, not raw source count.
 
+Without native performers, player identity falls back to the full-score layout: parts that share a full-score staff represent one player.
+
 ```json
 {
   "performers": [
