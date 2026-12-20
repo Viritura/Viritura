@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, X } from "lucide-react";
 import {
+  ButtonGroup,
   Dialog,
   DialogCancelButton,
   DialogPrimaryButton,
@@ -11,6 +12,7 @@ import {
 import { useDiffEngine } from "../../hooks/useDiffEngine";
 import { MAX_ZOOM, MIN_ZOOM } from "../../viewport";
 import { formatZoomPercent, getLifeSizeZoom } from "../../zoomScale";
+import { preferredArrangement, type Arrangement } from "./comparisonArrangement";
 import { NotationComparison } from "./NotationComparison";
 import type { ExcerptSpacing } from "../../diff/excerptSpacing";
 import { describeRange, excerptSpacing, prepareReview, serializeExcerpt, type ReviewChange } from "./reviewRanges";
@@ -100,6 +102,14 @@ function ReviewExcerpts({
     const measures = range?.[referenceSide];
     return measures && excerptSpacing(review[referenceSide], referenceText, measures);
   }, [review, range, referenceSide, referenceText]);
+  const contextMeasures = useMemo(() => {
+    const local = (indexes: readonly number[] | undefined, start: number | undefined) =>
+      new Set((indexes ?? []).map((index) => index - (start ?? 0)));
+    return {
+      original: local(range?.context.before, range?.before?.[0]),
+      modified: local(range?.context.after, range?.after?.[0]),
+    };
+  }, [range]);
   const details = [
     review.changedMeasures === 0
       ? "No measure content changes."
@@ -112,42 +122,84 @@ function ReviewExcerpts({
     <>
       <p className={styles.details}>{details.join(" ")}</p>
       {range && (
-        <>
-          <div className={styles.navigation}>
-            <span aria-live="polite">
-              Before: {describeRange(range.before)} · After: {describeRange(range.after)}
-            </span>
-            {review.ranges.length > 1 && (
-              <div className={styles.actions}>
-                <PanelActionButton disabled={index === 0} onClick={() => setSelected(index - 1)}>
-                  Previous excerpt
-                </PanelActionButton>
-                <span>
-                  Excerpt {index + 1} of {review.ranges.length}
-                </span>
-                <PanelActionButton disabled={index === review.ranges.length - 1} onClick={() => setSelected(index + 1)}>
-                  Next excerpt
-                </PanelActionButton>
-              </div>
-            )}
-          </div>
-          <ExcerptComparison original={original} modified={modified} spacing={spacing} />
-        </>
+        <ExcerptComparison
+          original={original}
+          modified={modified}
+          spacing={spacing}
+          contextMeasures={contextMeasures}
+          navigation={
+            <>
+              <span aria-live="polite">
+                Before: {describeRange(range.before)} · After: {describeRange(range.after)}
+              </span>
+              {review.ranges.length > 1 && (
+                <div className={styles.actions}>
+                  <PanelActionButton disabled={index === 0} onClick={() => setSelected(index - 1)}>
+                    Previous excerpt
+                  </PanelActionButton>
+                  <span>
+                    Excerpt {index + 1} of {review.ranges.length}
+                  </span>
+                  <PanelActionButton
+                    disabled={index === review.ranges.length - 1}
+                    onClick={() => setSelected(index + 1)}
+                  >
+                    Next excerpt
+                  </PanelActionButton>
+                </div>
+              )}
+            </>
+          }
+        />
       )}
     </>
   );
 }
 
+const ARRANGEMENTS: { value: Arrangement; label: string }[] = [
+  { value: "side", label: "Side by side" },
+  { value: "stacked", label: "Stacked" },
+];
+
 function ExcerptComparison({
   original,
   modified,
   spacing,
+  contextMeasures,
+  navigation,
 }: {
   original: string;
   modified: string;
   spacing: ExcerptSpacing | undefined;
+  contextMeasures: { original: ReadonlySet<number>; modified: ReadonlySet<number> };
+  navigation: ReactNode;
 }) {
-  const engine = useDiffEngine({ originalJson: original, modifiedJson: modified, showSource: false, spacing });
+  const engine = useDiffEngine({
+    originalJson: original,
+    modifiedJson: modified,
+    showSource: false,
+    spacing,
+    contextMeasures,
+  });
+  const { originalDl, modifiedDl, fitToContent } = engine;
+  const [choice, setChoice] = useState<Arrangement | null>(null);
+  const [areaWidth, setAreaWidth] = useState(0);
+  const areaRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const area = areaRef.current;
+    if (!area) return;
+    setAreaWidth(area.clientWidth);
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setAreaWidth(area.clientWidth));
+    observer.observe(area);
+    return () => observer.disconnect();
+  }, [engine.oversized]);
+  const contentWidth = Math.max(originalDl?.width ?? 0, modifiedDl?.width ?? 0);
+  const arrangement = choice ?? preferredArrangement(areaWidth, contentWidth, getLifeSizeZoom());
+  useLayoutEffect(() => {
+    if (originalDl || modifiedDl) fitToContent();
+  }, [arrangement, areaWidth, originalDl, modifiedDl, fitToContent]);
+
   if (engine.oversized) {
     return (
       <p className={styles.details} role="status">
@@ -157,14 +209,26 @@ function ExcerptComparison({
   }
   return (
     <>
-      <NotationComparison engine={engine} />
+      <div className={styles.navigation}>
+        {navigation}
+        <ButtonGroup
+          className={styles.arrangement}
+          ariaLabel="Comparison layout"
+          options={ARRANGEMENTS}
+          value={arrangement}
+          onChange={setChoice}
+        />
+      </div>
+      <div className={styles.comparison} ref={areaRef}>
+        <NotationComparison engine={engine} layout={arrangement} />
+      </div>
       <PreviewStatusBar
         zoom={engine.viewport.zoom}
         zoomLabel={formatZoomPercent(engine.viewport.zoom)}
         minZoom={MIN_ZOOM}
         maxZoom={MAX_ZOOM}
         onZoomChange={engine.setZoom}
-        onResetZoom={() => engine.setZoom(getLifeSizeZoom())}
+        onResetZoom={fitToContent}
       />
     </>
   );

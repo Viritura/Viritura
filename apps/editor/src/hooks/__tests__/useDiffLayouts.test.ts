@@ -226,7 +226,8 @@ describe("useDiffLayouts", () => {
       prefixWidth,
     });
     const spacing = {
-      page: { spatium: 20, pageWidth: 800, pageSetupJson: '{"continuous_vertical":true}' },
+      page: { spatium: 20, pageWidth: 800, pageSetupJson: "{}" },
+      excerptPage: { spatium: 20, pageWidth: 800, pageSetupJson: '{"continuous_vertical":true}' },
       referenceText: '{"revision":"full"}',
       measures: [4, 5] as const,
       marginRight: 60,

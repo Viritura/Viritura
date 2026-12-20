@@ -446,6 +446,19 @@ export function paintDiffOverlays(
   ctx.restore();
 }
 
+/** Wash context-only measures toward the paper colour so the changed measures stand out. */
+export function paintContextWash(ctx: CanvasRenderingContext2D, dl: DisplayList, measures: ReadonlySet<number>) {
+  if (measures.size === 0) return;
+  const spans = new Map<number, readonly [number, number]>();
+  for (const bound of dl.measureBounds ?? []) {
+    if (measures.has(bound.index) && !spans.has(bound.index)) spans.set(bound.index, [bound.x, bound.width]);
+  }
+  ctx.save();
+  ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+  for (const [x, width] of spans.values()) ctx.fillRect(x, 0, width, dl.height);
+  ctx.restore();
+}
+
 export function paintFocusIndicator(ctx: CanvasRenderingContext2D, fr: FocusRect, side?: "original" | "modified") {
   const focusColor =
     side === "original" ? "rgba(198, 40, 40, 0.9)" : side === "modified" ? "rgba(46, 125, 50, 0.9)" : FOCUS_BORDER;

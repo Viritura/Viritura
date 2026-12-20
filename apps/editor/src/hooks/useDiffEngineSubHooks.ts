@@ -16,7 +16,13 @@ import type { MeasureBounds } from "../diff/measureBounds";
 import type { NotationDiff } from "../diff/elementDiff";
 import { paintNotationInk } from "../diff/notationInk";
 import { findNodeByMeasure } from "../components/diffTreeFind";
-import { type FocusRect, repaintCanvas, paintDiffOverlays, paintFocusIndicator } from "./useDiffEngineHelpers";
+import {
+  type FocusRect,
+  repaintCanvas,
+  paintContextWash,
+  paintDiffOverlays,
+  paintFocusIndicator,
+} from "./useDiffEngineHelpers";
 
 interface CanvasRepaintArgs {
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
@@ -25,6 +31,8 @@ interface CanvasRepaintArgs {
   side: "original" | "modified";
   bounds: MeasureBounds[];
   notationDiff: NotationDiff | undefined;
+  /** Measures shown only for context, washed toward the paper colour. */
+  contextMeasures: ReadonlySet<number> | undefined;
   measureDiff: MeasureDiffResult | null;
   focusedMeasure: number | null;
   focusRect: FocusRect | null;
@@ -40,6 +48,7 @@ export function useCanvasRepaint({
   side,
   bounds,
   notationDiff,
+  contextMeasures,
   measureDiff,
   focusedMeasure,
   focusRect,
@@ -91,6 +100,7 @@ export function useCanvasRepaint({
         -viewport.scrollX * dpr * viewport.zoom,
         -viewport.scrollY * dpr * viewport.zoom,
       );
+      if (contextMeasures) paintContextWash(ctx, dl, contextMeasures);
       if (measureDiff && bounds.length > 0) {
         paintDiffOverlays(ctx, bounds, measureDiff, side, focusedMeasure, notationDiff);
       }

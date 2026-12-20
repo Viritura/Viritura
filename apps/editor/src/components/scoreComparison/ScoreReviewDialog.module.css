@@ -49,3 +49,13 @@
   margin: 0;
   padding: var(--space-2) var(--space-4);
 }
+
+.arrangement {
+  margin-left: auto;
+}
+
+.comparison {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}

@@ -140,10 +140,10 @@ async function fitExcerptPage(
   const probe = await computeLayout(
     service,
     layoutInput(request.originalText || request.modifiedText, request.useWritten),
-    spacing.page,
+    spacing.excerptPage,
   );
   const pageWidth = probe && fittedExcerptPageWidth(bounds, spacing.measures, probe, spacing.marginRight);
-  return pageWidth ? { ...spacing.page, pageWidth } : spacing.page;
+  return pageWidth ? { ...spacing.excerptPage, pageWidth } : spacing.excerptPage;
 }
 
 function isCurrentRequest(disposed: boolean, request: DiffLayoutRequest, latestRequestId: number): boolean {

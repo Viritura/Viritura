@@ -15,12 +15,15 @@ export interface PageLayout {
  * widths in the full score reproduces the editor's spacing.
  */
 export interface ExcerptSpacing {
+  /** The score's own page settings, used to find the justified measure widths. */
   readonly page: PageLayout;
+  /** Settings for the excerpt itself: the same spacing with narrow margins. */
+  readonly excerptPage: PageLayout;
   /** Complete document whose page layout supplies the justified measure widths. */
   readonly referenceText: string;
   /** Inclusive measure range the excerpt covers in the reference document. */
   readonly measures: readonly [start: number, end: number];
-  /** Right page margin in layout pixels. */
+  /** Right margin of `excerptPage` in layout pixels. */
   readonly marginRight: number;
 }
 

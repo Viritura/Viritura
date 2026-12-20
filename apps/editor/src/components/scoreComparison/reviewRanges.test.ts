@@ -27,14 +27,15 @@ describe("score review excerpts", () => {
     });
 
     expect(review.changedMeasures).toBe(2);
-    expect(review.ranges.map((range) => range.before?.[0])).toEqual([71, 1680]);
+    expect(review.ranges.map((range) => range.before)).toEqual([
+      [70, 72],
+      [1679, 1681],
+    ]);
+    expect(review.ranges[1]?.context).toEqual({ before: [1679, 1681], after: [1679, 1681] });
     const excerpt = parseMnx(JSON.parse(serializeExcerpt(review.after, review.ranges[1]?.after)));
-    expect(excerpt.global.measures).toHaveLength(6);
-    expect(excerpt.global.measures[0]).toMatchObject({
-      number: 1681,
-      time: { count: 3, unit: 4 },
-      key: { fifths: -2 },
-    });
+    expect(excerpt.global.measures).toHaveLength(3);
+    expect(excerpt.global.measures[0]).toMatchObject({ number: 1680, time: { count: 3, unit: 4 } });
+    expect(excerpt.global.measures[1]).toMatchObject({ number: 1681, key: { fifths: -2 } });
     expect(current.global.measures[1680]?.key).toBeUndefined();
   });
 
@@ -45,12 +46,28 @@ describe("score review excerpts", () => {
     const review = prepareReview({ current, proposed: { ...current, global: { measures } } });
 
     expect(review.changedMeasures).toBe(1);
-    expect(review.ranges).toEqual([{ before: [25, 29], after: [25, 30] }]);
+    expect(review.ranges).toEqual([
+      { before: [24, 25], after: [24, 26], context: { before: [24, 25], after: [24, 26] } },
+    ]);
   });
 
   it("reports score information changes separately from measure changes", () => {
     const current = makeScore(500);
     const review = prepareReview({ current, proposed: { ...current, metadata: { title: "New title" } } });
     expect(review).toMatchObject({ metadataChanged: true, changedMeasures: 0, ranges: [] });
+  });
+
+  it("merges nearby changes and keeps one unchanged measure of context on each side", () => {
+    const current = makeScore(40);
+    const review = prepareReview({
+      current,
+      patches: [3, 5, 20].map((measure) =>
+        patch.setGlobalMeasureField(measure, { field: "key", value: { fifths: 1 } }),
+      ),
+    });
+    expect(review.ranges).toEqual([
+      { before: [2, 6], after: [2, 6], context: { before: [2, 4, 6], after: [2, 4, 6] } },
+      { before: [19, 21], after: [19, 21], context: { before: [19, 21], after: [19, 21] } },
+    ]);
   });
 });

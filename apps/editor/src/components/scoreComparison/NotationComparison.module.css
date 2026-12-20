@@ -21,6 +21,10 @@
   position: relative;
 }
 
+.root[data-layout="stacked"] {
+  flex-direction: column;
+}
+
 .root[data-dragging="true"] .pane {
   cursor: grabbing;
 }

@@ -28,12 +28,15 @@ export function NotationComparison({
     leftCanvasRef,
     rightCanvasRef,
   },
+  layout = "side",
 }: {
   engine: ComparisonEngine;
+  /** Side-by-side columns, or Before above After sharing the full width. */
+  layout?: "side" | "stacked";
 }) {
   const placeholder = layoutError ?? (layoutPending || !wasmReady ? "Loading score preview" : "No score to render");
   return (
-    <div className={styles.root} data-dragging={isViewportDragging}>
+    <div className={styles.root} data-dragging={isViewportDragging} data-layout={layout}>
       <div className={styles.column} role="group" aria-label="Before score">
         <div className={styles.label} data-side="before">
           Before
