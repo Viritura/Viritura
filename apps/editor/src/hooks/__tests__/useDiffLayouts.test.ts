@@ -16,7 +16,7 @@ function deferred<T>(): Deferred<T> {
 }
 
 const { layoutCalls, getScoreInfo, dispose } = vi.hoisted(() => ({
-  layoutCalls: [] as Array<{ json: string; partIndex?: number; result: Deferred<unknown> }>,
+  layoutCalls: [] as Array<{ json: string; partIndex?: number; pageWidth?: number; result: Deferred<unknown> }>,
   getScoreInfo: vi.fn(),
   dispose: vi.fn(),
 }));
@@ -27,14 +27,14 @@ vi.mock("@viritura/renderer", () => ({
     isReady: () => true,
     getScoreInfo,
     engine: {
-      computeFullScoreLayout: (json: string) => {
+      computeFullScoreLayout: (json: string, _spatium: number, pageWidth: number) => {
         const result = deferred<unknown>();
-        layoutCalls.push({ json, result });
+        layoutCalls.push({ json, pageWidth, result });
         return result.promise;
       },
-      computeLayout: (json: string, partIndex: number) => {
+      computeLayout: (json: string, partIndex: number, _spatium: number, pageWidth: number) => {
         const result = deferred<unknown>();
-        layoutCalls.push({ json, partIndex, result });
+        layoutCalls.push({ json, partIndex, pageWidth, result });
         return result.promise;
       },
     },
@@ -213,6 +213,56 @@ describe("useDiffLayouts", () => {
     expect(result.current.ready).toBe(true);
     expect(result.current.originalDl).toBe(originalDl);
     expect(result.current.modifiedDl).toBe(modifiedDl);
+    unmount();
+  });
+
+  it("lays both excerpt sides out at one page width fitted to the full score's justified measures", async () => {
+    const bound = (index: number, systemIndex: number, x: number, width: number, prefixWidth: number) => ({
+      index,
+      staffIndex: 0,
+      systemIndex,
+      x,
+      width,
+      prefixWidth,
+    });
+    const spacing = {
+      page: { spatium: 20, pageWidth: 800, pageSetupJson: '{"continuous_vertical":true}' },
+      referenceText: '{"revision":"full"}',
+      measures: [4, 5] as const,
+      marginRight: 60,
+    };
+    const originalText = '{"revision":"excerpt-before"}';
+    const modifiedText = '{"revision":"excerpt-after"}';
+    const flush = () =>
+      act(async () => {
+        for (let step = 0; step < 6; step++) await Promise.resolve();
+      });
+    const { result, unmount } = renderHook(() =>
+      useDiffLayouts({ originalText, modifiedText, useWritten: undefined, oversized: false, spacing }),
+    );
+
+    await flush();
+    layoutCalls[0]!.result.resolve({
+      measureBounds: [bound(3, 0, 300, 300, 0), bound(4, 0, 600, 250, 0), bound(5, 1, 60, 330, 70)],
+    });
+    await flush();
+    layoutCalls[1]!.result.resolve({ measureBounds: [bound(0, 0, 60, 200, 50)] });
+    await flush();
+    const before = { width: 680, height: 100, commands: [] };
+    layoutCalls[2]!.result.resolve(before);
+    await flush();
+    const after = { width: 680, height: 100, commands: [] };
+    layoutCalls[3]!.result.resolve(after);
+    await flush();
+
+    // Measure 4 keeps 250; measure 5 starts a system, so its 70 clef/key prefix is not content.
+    expect(layoutCalls.map(({ json, pageWidth }) => [json, pageWidth])).toEqual([
+      [spacing.referenceText, 800],
+      [originalText, 800],
+      [originalText, 60 + 50 + 250 + 260 + 60],
+      [modifiedText, 680],
+    ]);
+    expect(result.current).toMatchObject({ pending: false, originalDl: before, modifiedDl: after });
     unmount();
   });
 });

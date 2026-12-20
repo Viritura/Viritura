@@ -109,16 +109,40 @@ function tieMarks(side: ElementSide, target: EventTarget, other: EventTarget | u
   });
 }
 
+function noteMarkings(note: MnxNote | undefined): Record<string, unknown> {
+  const markings = note?.markings;
+  return markings && typeof markings === "object" ? (markings as Record<string, unknown>) : {};
+}
+
 function noteMarks(side: ElementSide, target: EventTarget, other: EventTarget | undefined): InkMark[] {
   const n = target.noteIndex;
   const a = target.note;
   const b = other?.note;
   if (n === undefined || !a) return [];
-  const heads = !b || !deepEqual([a.pitch, a.notehead, a.written, a.staff], [b.pitch, b.notehead, b.written, b.staff]);
+  const markings = noteMarkings(a);
+  const otherMarkings = noteMarkings(b);
+  const changedMarkings = new Set(
+    [...Object.keys(markings), ...Object.keys(otherMarkings)].filter(
+      (key) => !deepEqual(markings[key], otherMarkings[key]),
+    ),
+  );
+  // Note enclosures are drawn under the notehead's own element id.
+  const heads =
+    !b ||
+    changedMarkings.has("enclosure") ||
+    !deepEqual([a.pitch, a.notehead, a.written, a.staff], [b.pitch, b.notehead, b.written, b.staff]);
   const accidental =
     !b || !deepEqual([a.pitch.alter, a.accidentalDisplay, a.written], [b.pitch.alter, b.accidentalDisplay, b.written]);
+  const head = `n${n}`;
   return [
-    ...eventMarks(side, target, (suffix) => (heads && suffix === `n${n}`) || (accidental && suffix === `acc${n}`)),
+    ...eventMarks(
+      side,
+      target,
+      (suffix) =>
+        (heads && suffix === head) ||
+        (accidental && suffix === `acc${n}`) ||
+        (suffix.startsWith(`${head}/`) && (!b || changedMarkings.has(suffix.slice(head.length + 1)))),
+    ),
     ...tieMarks(side, target, other),
   ];
 }
@@ -133,6 +157,7 @@ function changedEventMarks(side: ElementSide, target: EventTarget, other: EventT
   const glyphs = eventMarks(side, target, (suffix) => {
     if (suffix === "") return a.rest !== undefined && (baseChanged || dotsChanged || restChanged);
     if (/^n\d+$/.test(suffix)) return baseChanged || restChanged;
+    if (/^n\d+\//.test(suffix)) return !b;
     if (/^acc\d+$/.test(suffix)) return !b;
     if (suffix.startsWith("flag")) return baseChanged;
     return suffix.startsWith("dot") && dotsChanged;

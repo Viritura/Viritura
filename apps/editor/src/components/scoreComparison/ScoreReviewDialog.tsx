@@ -12,7 +12,8 @@ import { useDiffEngine } from "../../hooks/useDiffEngine";
 import { MAX_ZOOM, MIN_ZOOM } from "../../viewport";
 import { formatZoomPercent, getLifeSizeZoom } from "../../zoomScale";
 import { NotationComparison } from "./NotationComparison";
-import { describeRange, prepareReview, serializeExcerpt, type ReviewChange } from "./reviewRanges";
+import type { ExcerptSpacing } from "../../diff/excerptSpacing";
+import { describeRange, excerptSpacing, prepareReview, serializeExcerpt, type ReviewChange } from "./reviewRanges";
 import styles from "./ScoreReviewDialog.module.css";
 
 interface ScoreReviewDialogProps {
@@ -90,6 +91,15 @@ function ReviewExcerpts({
   const range = review.ranges[index];
   const original = useMemo(() => serializeExcerpt(review.before, range?.before), [review.before, range]);
   const modified = useMemo(() => serializeExcerpt(review.after, range?.after), [review.after, range]);
+  const referenceSide = range?.before ? "before" : "after";
+  const referenceText = useMemo(() => {
+    const score = review[referenceSide];
+    return serializeExcerpt(score, [0, score.global.measures.length - 1]);
+  }, [review, referenceSide]);
+  const spacing = useMemo(() => {
+    const measures = range?.[referenceSide];
+    return measures && excerptSpacing(review[referenceSide], referenceText, measures);
+  }, [review, range, referenceSide, referenceText]);
   const details = [
     review.changedMeasures === 0
       ? "No measure content changes."
@@ -121,15 +131,23 @@ function ReviewExcerpts({
               </div>
             )}
           </div>
-          <ExcerptComparison original={original} modified={modified} />
+          <ExcerptComparison original={original} modified={modified} spacing={spacing} />
         </>
       )}
     </>
   );
 }
 
-function ExcerptComparison({ original, modified }: { original: string; modified: string }) {
-  const engine = useDiffEngine({ originalJson: original, modifiedJson: modified, showSource: false });
+function ExcerptComparison({
+  original,
+  modified,
+  spacing,
+}: {
+  original: string;
+  modified: string;
+  spacing: ExcerptSpacing | undefined;
+}) {
+  const engine = useDiffEngine({ originalJson: original, modifiedJson: modified, showSource: false, spacing });
   if (engine.oversized) {
     return (
       <p className={styles.details} role="status">
