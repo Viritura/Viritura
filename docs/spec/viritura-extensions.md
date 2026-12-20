@@ -15,10 +15,10 @@ Viritura extends the [MNX specification](https://mnx.formats.music/docs/) using 
 | -------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [score (root)](#score-root-extensions)             | `_x.viritura`                                   | metadata, textStyles, barNumbers, chordSymbolStyle, timeSignatures, instrumentChangeStyle, instrumentNameDisplayDefaults, soundProfile, mixer, videoSync, lyricWorkflow |
 | score definition                                   | `scores[]._x.viritura`                          | pageSetup, barNumbers, instrumentNameDisplay, layoutBreaks, textFrames                                                                                                  |
-| [source part](#source-part-extensions)             | `parts[]._x.viritura`                           | instrumentId, midiProgram, solo, family, spatial, chordSymbolVisibility, transpositionInName, instruments, initialInstrument                                            |
+| [source part](#source-part-extensions)             | `parts[]._x.viritura`                           | instrumentId, midiProgram, solo, family, spatial, chordSymbolVisibility, transpositionInName                                                                            |
 | [measure-global](#global-measure-extensions)       | `global.measures[]._x.viritura`                 | rehearsalMark, markerText, chordSymbols                                                                                                                                 |
 | [time signature](#time-signature-extensions)       | `global.measures[].time._x.viritura`            | beatStructure, groupingDisplay, display                                                                                                                                 |
-| [part-measure](#part-measure-extensions)           | `parts[].measures[]._x.viritura`                | pedals, harpPedals, condensingOverride, condensingLabels, groupingDisplayOverrides, staffMeters, instrumentChanges                                                      |
+| [part-measure](#part-measure-extensions)           | `parts[].measures[]._x.viritura`                | pedals, harpPedals, condensingOverride, condensingLabels, groupingDisplayOverrides, staffMeters                                                                         |
 | positioned text                                    | `parts[].measures[].text[]._x.viritura`         | frame, pagePosition, manualOffset, avoidCollisions                                                                                                                      |
 | formatted-text chunk                               | `parts[].measures[].text[].text[]._x.viritura`  | style, smuflStyle                                                                                                                                                       |
 | positioned staff configuration                     | `parts[].measures[].staffConfigs[]._x.viritura` | staffLineRangeRestore                                                                                                                                                   |
@@ -868,8 +868,7 @@ Instrument identity and placement use `instrumentId`, `midiProgram` (0–127),
 
 `solo: true` identifies a soloist rather than a section. The built-in profile
 uses a single solo string sound instead of ensemble layers. This is separate
-from mixer solo. When `instruments` is present, set `solo` on the active
-instrument definition instead.
+from mixer solo.
 
 `instrumentId` is a [MusicXML standard sound ID](https://www.w3.org/2021/06/musicxml40/listings/sounds.xml/)
 (for example `wind.reed.clarinet.bflat`, `brass.french-horn`,
@@ -880,52 +879,8 @@ can fall back by walking up the dotted hierarchy (`wind.reed.clarinet.bflat` →
 finally the part name. Pre-MusicXML Viritura catalog IDs (such as
 `bflat-clarinet`) are not recognized.
 
-### `instruments` and `initialInstrument` (provisional)
-
-Provisional model for doubling within one player's part (flute ↔ piccolo,
-oboe ↔ English horn, A ↔ B♭ clarinet, percussion instrument changes). MNX has
-no instrument object yet (see [w3c-cg/mnx#466](https://github.com/w3c-cg/mnx/issues/466));
-this extension prototypes one so Viritura can map to it if MNX adopts a
-similar model.
-
-- `instruments`: map from a document-local key to an `instrument-definition`:
-  `instrumentId` (required MusicXML sound ID), optional `name`, `shortName`,
-  `transposition` (same shape as MNX `part-transposition`), `midiProgram`, and
-  `solo`.
-- `initialInstrument`: key of the instrument active at the start of the part.
-  Required when `instruments` is present.
-
-Native MNX fields keep describing the **initial** state so plain MNX readers
-see a correct part: `part.name`, `part.shortName`, and `part.transposition`
-should match the initial instrument, and `_x.viritura.instrumentId`, when
-present, must equal its `instrumentId`. The validator rejects a mismatched
-`instrumentId` or initial transposition. The part's `kit` stays part-level.
-
-```json
-{
-  "id": "P1",
-  "name": "Flute",
-  "measures": [],
-  "_x": {
-    "viritura": {
-      "instrumentId": "wind.flutes.flute",
-      "initialInstrument": "fl",
-      "instruments": {
-        "fl": { "instrumentId": "wind.flutes.flute", "name": "Flute", "shortName": "Fl." },
-        "picc": {
-          "instrumentId": "wind.flutes.flute.piccolo",
-          "name": "Piccolo",
-          "shortName": "Picc.",
-          "transposition": { "interval": { "halfSteps": -12, "staffDistance": -7 }, "prefersWrittenPitches": true }
-        }
-      }
-    }
-  }
-}
-```
-
-See [`instrumentChanges`](#instrumentchanges-provisional) for switching
-between them.
+Instrument doublings use native MNX [performers](#performer-instrument-changes):
+each instrument a player switches to is its own part.
 
 ### `chordSymbolVisibility`
 
@@ -940,9 +895,8 @@ source part:
 
 Automatic recognizes the MusicXML sound IDs `keyboard.piano`, `pluck.bass`,
 `pluck.guitar`, and `strings.contrabass`, including dot-delimited descendants
-of each. It reads the source part's `instrumentId`, or the definition named by
-`initialInstrument` if `instrumentId` is absent. It does not infer an identity
-from the part name or change visibility during mid-part instrument changes. On
+of each. It reads the source part's `instrumentId`. It does not infer an
+identity from the part name. On
 load, the editor may fill a missing identity from a recognized catalog name.
 
 This policy persists wherever the source part appears. It is not a per-layout
@@ -1008,11 +962,10 @@ the instrument's key ("Trumpet in C", "Clarinet in B♭"):
   octave-transposing parts.
 - `hide`: never state the key.
 
-The identity comes from the definition named by `initialInstrument` when
-present, otherwise from `instrumentId`. In the engraved score, the definition
-active at each system is used instead. The policy affects only derived
-names; it never edits `name` or `shortName`, and labels for parts with
-instrument changes still state each key.
+The identity comes from the part's `instrumentId`. On a staff shared by a
+performer's parts, each part's own policy applies while it is active. The
+policy affects only derived names; it never edits `name` or `shortName`,
+and labels at performer instrument changes still state each key.
 
 The decoded TypeScript field is `Part.transpositionInName`; serialization
 stores it under the source part's `_x.viritura`. The editor exposes **Key in
@@ -2565,8 +2518,9 @@ The override does not affect the players' separate parts.
 ### `condensingLabels`
 
 Display overrides for labels the engraver generates on a shared staff, such as
-"a 2", "1.", "+2", "div." or the framed instrument name shown when one player
-of a mixed-instrument staff enters. The music and the condensing decision are
+"a 2", "1.", "+2", "div.", the framed instrument name shown when one player
+of a mixed-instrument staff enters, or the labels generated at a native
+[performer instrument change](#performer-instrument-changes). The music and the condensing decision are
 unchanged; only the printed label is replaced or hidden.
 
 Each label belongs to one source part measure:
@@ -2577,12 +2531,15 @@ Each label belongs to one source part measure:
   onset in the previous bar, it still belongs to the measure it announces.
 - A mid-measure unison label ("a 2" where players join) belongs to the first
   source part.
+- At a performer instrument change, the change label (slot `entry`) and the
+  advance reminder before it (slot `reminder`) belong to the incoming part's
+  change measure.
 
-| Property | Type                | Required | Description                                         |
-| -------- | ------------------- | -------- | --------------------------------------------------- |
-| `slot`   | `entry` \| `unison` | **Yes**  | Which generated label the entry overrides.          |
-| `text`   | string              | No       | Literal text replacing the generated text.          |
-| `hidden` | boolean             | No       | `true` hides the label. Absent or `false` shows it. |
+| Property | Type                              | Required | Description                                         |
+| -------- | --------------------------------- | -------- | --------------------------------------------------- |
+| `slot`   | `entry` \| `unison` \| `reminder` | **Yes**  | Which generated label the entry overrides.          |
+| `text`   | string                            | No       | Literal text replacing the generated text.          |
+| `hidden` | boolean                           | No       | `true` hides the label. Absent or `false` shows it. |
 
 At most one entry per slot is allowed in a part measure. Empty text keeps the
 generated text. An override that does not match a generated label has no
@@ -2698,222 +2655,134 @@ not disturb staff 1, and a later measure with no `staffMeters` entry for
 staff 2 keeps that staff's most recently declared meter (or the global meter,
 if never declared or already reset).
 
-### `instrumentChanges` (provisional)
+### Performer instrument changes
 
-Ordered list of `instrument-change` entries that change the active
-instrument, the active transposition, or both, from `position` (a
-[rhythmic position](#rhythmic-position); absent means the start of the
-measure). Each entry must set `instrument`, `transposition`, or both:
-
-| Entry                            | Meaning                                                                                                      |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `instrument` only                | Switch to that key in the part's `instruments`; transposition resets to that instrument's default.           |
-| `transposition` only             | Keep the instrument, change its transposition (horn/trumpet crooks, rotary change). No `instruments` needed. |
-| `instrument` and `transposition` | Switch instrument with an explicit transposition overriding its default.                                     |
-
-A zero interval (`{ "halfSteps": 0, "staffDistance": 0 }`) returns to concert
-pitch. Changes persist until the next change and apply from their own
-position onward; ties, slurs, and hairpins are not expected to cross them.
-The optional `instruction` carries the authored change text
-(`{ "text": "muta in Picc." }`) or `{ "hidden": true }` to suppress the default
-label. Positions must be unique within a measure, and `instrument` must name
-a key in the part's `instruments`.
-
-The independent optional `reminder` uses the same `{ text?, hidden? }`
-shape. Absence or `{}` inherits house-style visibility with automatic text;
-`{ "hidden": true }` explicitly suppresses it and `{ "hidden": false }`
-explicitly shows it. Root `_x.viritura.instrumentChangeStyle` sets the
-score-wide `showChangeLabel` and `showAdvanceReminder` defaults (both true
-when omitted). **Engrave → House Style → Instrument Changes** edits these
-defaults. Change-point labels use the same visibility inheritance rule.
-Neither its custom text nor its visibility changes the `instruction` label
-at the declaration. Automatic advance reminders use `To ` followed by the active
-instrument's `shortName` (or its automatic abbreviation). At the change itself,
-the label uses the full instrument name without `To `. When switching
-instruments they do not add the tuning, for example `To E.Hn.` and `English Horn`.
-When the same instrument changes tuning, they include the new key, for
-example `To Cl in A` and `Clarinet in A`. Keyed catalog variants of the same
-instrument count as one instrument; register-qualified IDs such as bass
-clarinet remain distinct.
-Authored label text is preserved. The initial label, system names, and
-frontmatter retain meaningful tuning information. An instrument's default
-octave transposition is implicit in its name, so a piccolo label reads `Picc.`
-rather than `Picc. in C (sounds C5 for written C4)`. Unusual octave-distinct
-tunings of the same instrument remain distinguishable; their labels use
-sounding pitch for written C, not numeric MNX interval counts.
-Generated labels participate in the same text-expression collision rules as
-authored directions, including on multimeasure rests. In-score instrument
-labels and advance reminders erase underlying ink, including barlines, by default.
-
-An enabled reminder automatically attaches **just after the last preceding
-sounding notehead**, so the player can use the following rest. It stays
-attached to that note, never to a preceding or following rest or barline.
-Rests and invisible spaces are not sounding anchors. All voices and staves
-are considered, including tied continuations, dotted notes, and tuplets.
-The note anchor can be fractional and in an earlier measure; it never
-moves the authored bar-start declaration or changes the instrument timeline.
-If no previous sounding note exists, or its release leaves no gap before
-the change (including a tie sounding across it), the reminder is omitted:
-there is no valid advance anchor. Grace-only material does not establish
-an independent notated release anchor. Excerpts show a reminder only when
-its original anchor measure is included; they do not invent a new position.
+Doublings use native MNX `performers` (MNX v67). Each instrument a player
+switches to is a separate part with its own name, `instrumentId`,
+transposition, clefs, and measures. A root `performers` entry lists the parts
+one person plays; its `instrumentChanges` say which part is active from the
+start of the piece and where the player switches. Only the active part has
+notes, dynamics, or text; clefs and staff or string configurations may appear
+in any part because they establish the state for when that part resumes.
 
 ```json
 {
-  "_x": {
-    "viritura": {
-      "instrumentChanges": [{ "instrument": "picc", "instruction": { "text": "muta in Picc." } }]
+  "parts": [
+    { "id": "fl2", "name": "Flute 2", "measures": [] },
+    {
+      "id": "picc",
+      "name": "Piccolo",
+      "transposition": { "interval": { "halfSteps": -12, "staffDistance": -7 } },
+      "measures": []
     }
-  }
-}
-```
-
-```json
-{
-  "_x": {
-    "viritura": {
+  ],
+  "performers": [
+    {
+      "id": "player-fl2",
+      "name": "Flute 2 / Piccolo",
+      "parts": ["fl2", "picc"],
       "instrumentChanges": [
-        {
-          "transposition": { "interval": { "halfSteps": 9, "staffDistance": 5 } },
-          "instruction": { "text": "in Es" }
-        }
+        { "part": "fl2", "location": { "measure": "m1", "position": { "fraction": [0, 1] } } },
+        { "part": "picc", "location": { "measure": "m3", "position": { "fraction": [0, 1] } } }
       ]
     }
-  }
+  ]
 }
 ```
 
-The decoded TypeScript field is `PartMeasure.instrumentChanges`;
-`resolveActiveInstrument(part, measureIndex, position)` and
-`listInstrumentChanges(part)` in `@viritura/core` resolve the active
-instrument and transposition at any point.
+Transposition-only changes, such as a horn crook change, are also separate
+parts: `Horn in F` and `Horn in E♭` share an `instrumentId` but differ in
+transposition. Native MNX expresses this completely, so no extension remains
+for it.
 
-Engraving currently supports **bar-start changes only**. The provisional
-schema and TypeScript resolver can preserve nonzero fractions for future
-support, but full Rust parsing and measure-patch promotion reject them with
-an explicit unsupported-instrument-change error rather than drawing
-incorrect written pitches. Omitted positions and zero-numerator fractions
-with positive denominators are supported.
+Viritura places a performer's parts on the host's layout staves by listing
+them as `sources` of the same staff. Documents may instead route the active
+part onto a staff with `system.staffChanges`; both render the same way. A
+`labelRef` may target the performer to print its name instead of the active
+part's.
 
-#### Editing bar-start changes
+Two Viritura extensions remain, layered on the native form without
+duplicating it:
 
-Select a single bar in one source part (or a note in that bar), then choose
-**Change instrument or tuning** from **Edit**, the score's
-context menu, or the Jump Bar. These commands insert or edit the change at
-the **start** of the selected bar; they do not transpose the sounding notes
-or replace the whole part. Changes persist until another declaration.
+- Root `_x.viritura.instrumentChangeStyle` sets the score-wide
+  `showChangeLabel` and `showAdvanceReminder` defaults (both true when
+  omitted). **Engrave → House Style → Instrument Changes** edits them.
+- Part-measure [`condensingLabels`](#condensinglabels) overrides on the
+  incoming part's change measure adjust one change: slot `entry` for the
+  instrument label at the change, slot `reminder` for the advance reminder.
+  `hidden: true` hides, `hidden: false` explicitly shows, and `text`
+  replaces the generated text. Absence inherits house style.
 
-The single wide dialog opens with the instrument and tuning active at the
-selected bar, preserving inherited custom tuning. Selecting an instrument
-applies its catalog-default transposition and clefs.
-Its optional **Customize tuning** section offers
-instrument-aware presets and exact sounding pitch/octave controls before
-applying the instrument and tuning together in one score update. Selecting
-a different instrument resets tuning to that instrument's default;
-**Use instrument default** removes a custom override. Reopening an existing
-override preserves it and opens the tuning section.
-The shared instrument picker offers one default-first choice for tuning
-variants: **Trumpet** defaults to B-flat and **Clarinet** to B-flat, with C
-trumpet and A clarinet available through tuning customization instead of
-separate picker rows. Horn and cornet likewise use key-free picker labels.
-Register-distinct instruments such as piccolo clarinet, bass clarinet, and
-the saxophone sizes remain separate choices. Existing MusicXML sound IDs,
-including tuning-specific identities, remain valid and are not rewritten
-merely by opening the picker.
-Editing tuning or printed labels keeps instrument identity and clefs unless
-another instrument is explicitly selected or its catalog defaults restored.
-Tuning can override the default, including an explicit zero interval. The sign
-convention is MNX's **concert-to-written** interval: B-flat clarinet is
-`+2` semitones / `+1` staff step; piccolo is `-12` / `-7`.
-The controls present this musically as the sounding pitch corresponding to
-written C, with its octave and accidental, rather than asking for semitone
-and staff-step counts; MNX intervals remain the stored representation.
-The dialog uses the standard wide-dialog header and offers **Use house style /
-Show / Hide** for each label, plus independent custom text. Preset names omit
-the exact sounding octave suffix and mark the catalog default with a badge;
-register distinctions such as horn alto/basso remain in the preset names.
-The sounding-pitch menu offers common natural, sharp, and flat spellings,
-preserving a current uncommon spelling without listing all uncommon options.
+MNX recommends encoding authored change text such as "muta in Picc." as
+ordinary part text; the generated labels are Viritura's engraving of the
+native change.
+
+#### Generated labels
+
+At each change after the first, the staff hosting the incoming part prints
+its full instrument name, framed, above the staff. An enabled advance
+reminder (`To ` plus the incoming part's short name or automatic
+abbreviation) attaches **just after the last preceding sounding notehead** of
+the outgoing part, so the player can use the following rest. It stays
+attached to that note, never to a preceding or following rest or barline.
+Rests and invisible spaces are not sounding anchors; all voices and staves,
+tied continuations, dotted notes, and tuplets are considered. If no previous
+sounding note exists, or its release leaves no gap before the change
+(including a tie sounding across it), the reminder is omitted. Grace-only
+material does not establish an anchor. Excerpts show a reminder only when its
+anchor measure is included.
+
+When switching instruments, labels do not add the tuning, for example
+`To E.Hn.` and `English Horn`. When the same instrument changes tuning, they
+include the new key, for example `To Cl in A` and `Clarinet in A`. Keyed
+catalog variants of the same instrument count as one instrument;
+register-qualified IDs such as bass clarinet remain distinct. An
+instrument's default octave transposition is implicit in its name, so a
+piccolo label reads `Picc.`. Generated labels participate in the normal
+text-expression collision rules, erase underlying ink by default, and break
+multimeasure rests, as do reminder anchors.
+
+On a performer staff, the active part decides written pitch, key signature,
+and harmony spelling. Automatic staff names show the part active at the
+system's first bar: full names on the first system, short names later.
+Frontmatter and extracted-part instrument headers list all of the
+performer's parts in first-use order.
+
+#### Editing
+
+Select a single bar in one part (or a note in that bar), then choose
+**Change instrument or tuning** from **Edit**, the score's context menu, or
+the Jump Bar. A compact list shows the instruments the player already plays
+(the parts of its performer, or only the part itself for a single-instrument
+player), with the one active at the selected bar marked. Picking one makes it
+active from the start of the bar until the next change. The list ends with
+**Add another instrument**, which opens the full instrument picker; the
+chosen instrument and tuning become a new part of the performer (creating the
+performer when the player had one instrument) and the swap happens
+immediately at that bar.
+
+The music in the changed range moves to the newly active part; clefs and
+staff configurations stay with each part. **Remove change** returns the range
+and its music to the part that was active before it. Changes must keep the
+same number of staves and apply to pitched instruments; percussion setups use
+separate staves under a performer without instrument changes.
+
+The dialog offers **Use house style / Show / Hide** and custom text for the
+change label and the reminder, stored as `condensingLabels` overrides.
 Side-by-side **Concert pitch** and **Written pitch** previews engrave the
-same sounding notes through the score renderer with the selected interval,
-clef, and key-flip threshold. Pure-octave written preference is deliberately
-omitted from the concert-preview score so the comparison remains literal.
-Reopening the dialog offers **Remove change**, which removes the entire
-bar-start declaration while preserving later-positioned declarations.
+sounding notes with the selected transposition.
 
-The command applies to the part, including all its staves, not just the
-clicked staff. Instrument choices must keep the same staff count and be
-pitched instruments. Percussion-map swaps and changes of staff count need
-separate source parts; this extension does not define per-instrument kits.
-Changing instrument also sets the catalog's clefs and staff-line counts at
-the bar start, preserving later-positioned staff changes. A clef is inserted
-only when it differs from the clef already in effect on that staff, so
-flute/piccolo changes do not repeat the treble clef. Removing a change
-restores the previous instrument's catalog defaults without redundant clefs.
+Setup lists performers as roster entries with the instruments they play;
+see [Condensing & Instrument Doubling](./condensing-and-doubling.md).
 
-Setup's **Change instrument** still replaces the starting instrument for the
-whole part; its **Customize tuning** section edits the starting transposition.
-Catalog-default tuning is summarized before opening those optional controls.
-These
-edits preserve later instrument definitions and timed changes, including
-later returns to the old starting instrument.
+#### Playback
 
-Written-pitch layout uses the active transposition for notes, accidentals,
-key signatures, and harmony. Concert-pitch layout
-keeps sounding notation unless the active instrument prefers written pitches
-(for example piccolo). Authored/automatic change instructions participate in
-normal annotation placement; hidden instructions do not print. A change also
-breaks a multimeasure rest so it remains visible.
-An enabled reminder's anchor also interrupts a multimeasure-rest group.
-Both labels use the normal centralized expression annotation, spacing,
-collision, and rendering paths.
+Each part plays its own instrument, so a doubling needs no special playback
+routing and works with every playback engine.
 
-When a part actually uses multiple instrument identities or tunings, its
-automatic staff names show only the instrument and tuning **active at the
-first bar of that system**: full names on the first system and abbreviated
-names on later systems. Changes later in the system do not alter its staff
-label. Frontmatter lists **all required states** in first-use order.
-Returning to the same instrument and interval does
-not repeat its entry; unused instrument definitions and unchanged-state
-reminders do not add entries. Different octave tunings of the same instrument
-remain distinct:
-B-flat horn uses **alto** / **basso**, and E-flat clarinet uses
-**piccolo** / **alto**. Other octave-distinct tunings state the sounding
-pitch for written C4; the default octave transposition of a different
-instrument needs no such explanation. Explicit author-supplied layout labels
-remain intact.
-Nontransposing instruments likewise omit a derived `in C` suffix when using
-their default tuning, so a piccolo/flute player's header reads `Piccolo` and
-`Flute`. Authored names and nondefault or octave-distinct tunings remain intact.
-
-Extracted parts use the same required-state list in the boxed instrument
-header on the first page, including a dedicated title page. Automatic
-player numbers appear on every line. The frame fits the widest line and
-the complete text stack, with space reserved above the first music system.
-Explicitly renamed score definitions and work-title metadata remain intact.
-
-Such a part also prints its initial short name and tuning above its first
-bar, independent of concert/written display. A first-bar instrument or
-transposition declaration supplies that bar's instruction instead, avoiding
-a duplicate automatic initial label. Parts without actual state changes
-retain their existing labels and do not acquire an initial instruction.
-These rules apply to direct part/full-score layout and MNX layout paths;
-they do not alter sounding notes, stored instrument state, or playback.
-
-Editing an instrument/transposition timeline revalidates cached layout
-throughout the displayed part, including subsequent systems. Local-bar
-cache shortcuts apply only while the timeline is unchanged; inserting,
-editing, or removing a declaration must update later written pitches and
-signatures without requiring a view-mode switch.
-
-Playback preloads the instruments used by the part and routes each note to
-the active sound at its authored position, including seeks and repeat
-playback. Transposition-only changes never shift sounding MIDI pitches.
-The initial instrument retains its authored sound-profile source assignment;
-later instrument switches use the profile's defaults for that instrument.
-Entry and selected-note previews also use the active instrument and sounding
-pitch. Parts with timed instrument switches currently use browser SoundFont
-playback instead of native/VST playback, with an explicit notification.
+The single-part provisional representation used before MNX v67
+(`_x.viritura.instruments`, `initialInstrument`, and part-measure
+`instrumentChanges`) is not supported; documents using it are rejected.
 
 ---
 

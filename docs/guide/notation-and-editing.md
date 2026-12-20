@@ -399,8 +399,12 @@ strings to strum. **Remove string tuning** in the same menu clears it.
 
 To switch a player to another instrument partway through, select a single bar
 in that instrument and choose **Edit → Change instrument or tuning** (also in
-the right-click menu and jump bar). The change lasts until the next instrument
-change. Sounding pitches are preserved, so written notes respell for the new
+the right-click menu and jump bar). A short list shows the instruments that
+player already plays; pick one to switch at that bar. To switch to a new
+instrument, choose **Add another instrument** at the end of the list and pick
+it from the full instrument list. It is added to the player and the switch
+happens right away. The change lasts until the next instrument change.
+Sounding pitches are preserved, so written notes respell for the new
 transposition. The dialog can customize the tuning and set the printed label
 and an advance reminder. Automatic labels do not add the key when switching
 instruments, but show it when changing the same instrument's tuning. House
