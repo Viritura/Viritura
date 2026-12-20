@@ -1,15 +1,23 @@
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { Button, Checkbox, FormInput } from "@viritura/ui";
+import { Button, Collapsible, FormInput, IconButton, ListRow, PanelScrollArea, Select } from "@viritura/ui";
+import { ChevronsDownUp, ChevronsUpDown, SquareDashedMousePointer, Wrench } from "lucide-react";
 import type { Score } from "@viritura/core";
 import type { MeasureRange } from "../store/selectionUtils";
 import type { ScoreIssue } from "./anchors";
 import type { AnalysisState, ProposalState } from "./analysisSession";
-import type { FixProposal } from "./proposals";
-import type { CoverageStatus, Report } from "./report";
+import { CoverageSummary } from "./CoverageSummary";
+import { FindingDetail, type PreviewFixes } from "./FindingDetail";
+import {
+  SEVERITY_ORDER,
+  compactLocation,
+  groupIssues,
+  type GroupBy,
+  type IssueGroup,
+  type SeverityFilter,
+} from "./issueGroups";
+import { SeverityIcon } from "./SeverityIcon";
 import styles from "./IssuesPanel.module.css";
-
-type PreviewFixes = (title: string, proposals: readonly FixProposal[]) => void;
 
 interface IssuesPanelProps {
   state: AnalysisState;
@@ -20,155 +28,23 @@ interface IssuesPanelProps {
   onPreviewFixes?: PreviewFixes;
 }
 
-const SEVERITY_ORDER = { error: 0, warning: 1, info: 2 };
-const COVERAGE_LABEL: Record<CoverageStatus, string> = {
-  checked: "Checked",
-  partial: "Partially checked",
-  notChecked: "Not checked",
-  disabled: "Disabled",
-};
-
-function partName(issue: ScoreIssue, score: Score | null): string {
-  const { partId } = issue.finding.location;
-  const partIndex = issue.anchor?.partIndex;
-  if (partIndex !== undefined) return score?.parts[partIndex]?.name || partId || `Part ${partIndex + 1}`;
-  if (partId !== undefined) return score?.parts.find((part) => part.id === partId)?.name || partId;
-  return "Score";
-}
-
-function measureLabel(issue: ScoreIssue): string | undefined {
-  const { measure, measureIndex } = issue.finding.location;
-  return measure ?? (measureIndex === undefined ? undefined : String(measureIndex + 1));
-}
-
-function locationLabel(issue: ScoreIssue, score: Score | null): string {
-  const measure = measureLabel(issue);
-  const { staff, voice } = issue.finding.location;
-  return [
-    partName(issue, score),
-    measure === undefined ? null : `Measure ${measure}`,
-    staff === undefined ? null : `Staff ${staff}`,
-    voice ? `Voice ${voice.replace(/^sequence-/, "")}` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-function inScope(issue: ScoreIssue, scope: MeasureRange | null): boolean {
-  if (!scope || !issue.anchor) return false;
-  const { partIndex, measureIndex } = issue.anchor;
-  return (
-    measureIndex >= scope.startMeasure &&
-    measureIndex <= scope.endMeasure &&
-    (partIndex === undefined || (partIndex >= scope.startPart && partIndex <= scope.endPart))
-  );
-}
-
-function CoverageSummary({ report }: { report: Report }) {
-  const summary = Object.entries(COVERAGE_LABEL).map(([status, label]) => {
-    const count = report.coverage.filter((item) => item.status === status).length;
-    return `${count} ${label.toLowerCase()}`;
-  });
-  return (
-    <details className={styles.coverage}>
-      <summary>Check coverage: {summary.join(", ")}</summary>
-      <p>External plug-ins and native-only checks are not checked in this editor.</p>
-      {report.coverage.length === 0 && <p>Scorelint did not report any rule coverage.</p>}
-      <ul>
-        {report.coverage.map(({ ruleId, status, reasons }) => (
-          <li key={ruleId}>
-            <strong>{COVERAGE_LABEL[status]}</strong> {ruleId}
-            {reasons?.length ? `: ${reasons.join("; ")}` : ""}
-          </li>
-        ))}
-        {report.limitations.map(({ message, partId }, index) => (
-          <li key={`${partId}-${index}`}>
-            {partId ? `${partId}: ` : ""}
-            {message}
-          </li>
-        ))}
-      </ul>
-    </details>
-  );
-}
-
-function FindingDetail({
-  issue,
-  score,
-  navigation,
-  onPreviewFixes,
-}: {
-  issue: ScoreIssue;
-  score: Score | null;
-  navigation?: string;
-  onPreviewFixes?: PreviewFixes;
-}) {
-  const { finding, proposal } = issue;
-  return (
-    <section className={styles.detail} aria-label="Finding details">
-      <h3>{finding.ruleId}</h3>
-      <p>
-        <strong className={styles.severity} data-severity={finding.severity}>
-          {finding.severity}
-        </strong>{" "}
-        {locationLabel(issue, score)}
-      </p>
-      <p>{finding.message}</p>
-      {finding.excerpt && (
-        <p>
-          <strong>Passage:</strong> {finding.excerpt}
-        </p>
-      )}
-      <FindingNotes heading="Assumptions" items={finding.assumptions} />
-      <FindingNotes heading="Evidence" items={finding.evidence} />
-      {proposal && onPreviewFixes && (
-        <p className={styles.fix}>
-          <span>
-            <strong>Proposed fix:</strong> {proposal.description}
-          </span>
-          <Button size="sm" onClick={() => onPreviewFixes(`Preview fix: ${finding.ruleId}`, [proposal])}>
-            Preview fix
-          </Button>
-        </p>
-      )}
-      {navigation && <p role="status">{navigation}</p>}
-    </section>
-  );
-}
+const GROUP_OPTIONS = [
+  { value: "rule", label: "Group: Rule" },
+  { value: "part", label: "Group: Part" },
+  { value: "severity", label: "Group: Severity" },
+];
 
 function ProposalStatus({ proposals }: { proposals: ProposalState }) {
   switch (proposals.kind) {
     case "pending":
-      return (
-        <p className={styles.status} role="status">
-          Preparing proposed fixes
-        </p>
-      );
+      return <span role="status">Preparing proposed fixes</span>;
     case "unavailable":
-      return <p className={styles.status}>This Scorelint version does not propose fixes.</p>;
+      return <span>This Scorelint version does not propose fixes.</span>;
     case "error":
-      return (
-        <p className={styles.status} role="alert">
-          Scorelint could not propose fixes: {proposals.message}
-        </p>
-      );
+      return <span role="alert">Scorelint could not propose fixes: {proposals.message}</span>;
     case "ready":
       return null;
   }
-}
-
-function FindingNotes({ heading, items }: { heading: string; items?: readonly string[] }) {
-  if (!items?.length) return null;
-  return (
-    <section>
-      <h4>{heading}</h4>
-      <ul>
-        {items.map((item, index) => (
-          <li key={index}>{item}</li>
-        ))}
-      </ul>
-    </section>
-  );
 }
 
 export function IssuesToolbar({
@@ -192,126 +68,220 @@ export function IssuesToolbar({
   );
 }
 
+function severityOptions(issues: readonly ScoreIssue[]) {
+  const count = (severity: string) => issues.filter((issue) => issue.finding.severity === severity).length;
+  return [
+    { value: "all", label: `All severities (${issues.length})`, triggerLabel: `All (${issues.length})` },
+    { value: "error", label: `Errors (${count("error")})` },
+    { value: "warning", label: `Warnings (${count("warning")})` },
+    { value: "info", label: `Info (${count("info")})` },
+  ];
+}
+
+interface GroupProps {
+  group: IssueGroup;
+  groupBy: GroupBy;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  fixes: NonNullable<ScoreIssue["proposal"]>[];
+  score: Score | null;
+  active?: { issue: ScoreIssue; navigation?: string };
+  onSelect: (issue: ScoreIssue) => void;
+  onPreviewFixes?: PreviewFixes;
+}
+
+function IssueGroupSection({
+  group,
+  groupBy,
+  open,
+  onOpenChange,
+  fixes,
+  score,
+  active,
+  onSelect,
+  onPreviewFixes,
+}: GroupProps) {
+  const fixAllTitle = `Fix all ${fixes.length} ${group.ruleId}`;
+  return (
+    <Collapsible
+      className={styles.group}
+      title={group.title}
+      icon={<SeverityIcon severity={group.severity} />}
+      open={open}
+      onOpenChange={onOpenChange}
+      actions={
+        <>
+          <span className={styles.count}>{group.issues.length}</span>
+          {onPreviewFixes && group.ruleId && fixes.length > 1 && (
+            <Button
+              size="xs"
+              variant="ghost"
+              className={styles.fixAll}
+              ariaLabel={fixAllTitle}
+              onClick={() => onPreviewFixes(fixAllTitle, fixes)}
+            >
+              <Wrench size={12} aria-hidden="true" />
+              Fix all ({fixes.length})
+            </Button>
+          )}
+        </>
+      }
+    >
+      <ul className={styles.rows}>
+        {group.issues.map((issue, index) => {
+          const selected = active?.issue === issue;
+          return (
+            <li key={index}>
+              <ListRow
+                density="compact"
+                className={styles.row}
+                selected={selected}
+                aria-pressed={selected}
+                leading={<SeverityIcon severity={issue.finding.severity} size={12} />}
+                trailing={
+                  <>
+                    <span className={styles.location}>{compactLocation(issue, score, groupBy)}</span>
+                    {issue.proposal && (
+                      <Wrench className={styles.fixMark} size={12} role="img" aria-label="Fix available" />
+                    )}
+                  </>
+                }
+                onClick={() => onSelect(issue)}
+              >
+                {issue.finding.message}
+              </ListRow>
+              {selected && (
+                <FindingDetail
+                  issue={issue}
+                  score={score}
+                  navigation={active.navigation}
+                  onPreviewFixes={onPreviewFixes}
+                />
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Collapsible>
+  );
+}
+
 export function IssuesPanel({ state, score, scope, issues, onReveal, onPreviewFixes }: IssuesPanelProps) {
   const [measure, setMeasure] = useState("");
+  const [severity, setSeverity] = useState<SeverityFilter>("all");
+  const [groupBy, setGroupBy] = useState<GroupBy>("rule");
   const [selectionOnly, setSelectionOnly] = useState(false);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const [selected, setSelected] = useState<{ issue: ScoreIssue; navigation?: string }>();
-  const groups = useMemo(() => {
-    const filtered = issues.filter(
-      (issue) =>
-        (!selectionOnly || inScope(issue, scope)) && (!measure.trim() || measureLabel(issue) === measure.trim()),
-    );
-    const sorted = filtered.toSorted(
-      (left, right) =>
-        SEVERITY_ORDER[left.finding.severity] - SEVERITY_ORDER[right.finding.severity] ||
-        left.finding.ruleId.localeCompare(right.finding.ruleId) ||
-        partName(left, score).localeCompare(partName(right, score)),
-    );
-    const byRule = Map.groupBy(sorted, (issue) => `${issue.finding.severity} · ${issue.finding.ruleId}`);
-    return new Map(
-      [...byRule].map(([heading, items]) => [heading, Map.groupBy(items, (issue) => partName(issue, score))]),
-    );
-  }, [issues, measure, scope, score, selectionOnly]);
+  const groups = useMemo(
+    () => groupIssues(issues, { severity, measure, selectionOnly }, groupBy, score, scope),
+    [issues, severity, measure, selectionOnly, groupBy, score, scope],
+  );
   const fixesByRule = useMemo(() => {
     const fixable = issues.flatMap(({ proposal }) => (proposal ? [proposal] : []));
     return Map.groupBy(fixable, (proposal) => proposal.ruleId);
   }, [issues]);
-  if (state.kind === "idle") return <p className={styles.status}>Open a score to check it for issues.</p>;
+  if (state.kind === "idle") return <p className={styles.message}>Open a score to check it for issues.</p>;
   if (state.kind === "pending")
     return (
-      <p className={styles.status} role="status">
+      <p className={styles.message} role="status">
         Checking the current score…
       </p>
     );
   if (state.kind === "error")
     return (
-      <p className={styles.status} role="alert">
+      <p className={styles.message} role="alert">
         Scorelint could not check this score: {state.message}
       </p>
     );
   const active = selected && issues.includes(selected.issue) ? selected : undefined;
+  const groupId = (group: IssueGroup) => `${groupBy}:${group.key}`;
+  const anyOpen = groups.some((group) => !collapsed.has(groupId(group)));
+  const worst = issues.toSorted(
+    (left, right) => SEVERITY_ORDER[left.finding.severity] - SEVERITY_ORDER[right.finding.severity],
+  )[0]?.finding.severity;
 
   return (
     <div className={styles.panel}>
-      <div className={styles.filters}>
-        <strong role="status">
-          {issues.length} {issues.length === 1 ? "finding" : "findings"}
-        </strong>
-        <label>
-          Measure{" "}
-          <FormInput
-            className={styles.measure}
-            value={measure}
-            onChange={(event) => setMeasure(event.target.value)}
-            placeholder="All"
-          />
-        </label>
-        <Checkbox
-          label="Current selection"
-          checked={selectionOnly}
-          onChange={(event) => setSelectionOnly(event.target.checked)}
+      <div className={styles.filters} role="toolbar" aria-label="Issue filters">
+        <Select
+          fullWidth={false}
+          className={styles.select}
+          value={severity}
+          onValueChange={(value) => setSeverity(value as SeverityFilter)}
+          options={severityOptions(issues)}
         />
+        <Select
+          fullWidth={false}
+          className={styles.select}
+          value={groupBy}
+          onValueChange={(value) => setGroupBy(value as GroupBy)}
+          options={GROUP_OPTIONS}
+        />
+        <FormInput
+          className={styles.measure}
+          aria-label="Measure"
+          inputMode="numeric"
+          placeholder="Measure"
+          value={measure}
+          onChange={(event) => setMeasure(event.target.value)}
+        />
+        <Button size="sm" variant="ghost" active={selectionOnly} onClick={() => setSelectionOnly(!selectionOnly)}>
+          <SquareDashedMousePointer size={14} aria-hidden="true" />
+          In selection
+        </Button>
+        <IconButton
+          size="sm"
+          className={styles.toggleAll}
+          disabled={!groups.length}
+          tooltip={anyOpen ? "Collapse all groups" : "Expand all groups"}
+          onClick={() => setCollapsed(anyOpen ? new Set(groups.map(groupId)) : new Set())}
+        >
+          {anyOpen ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />}
+        </IconButton>
+      </div>
+      <div className={styles.summary}>
+        <span className={styles.total}>
+          {worst && <SeverityIcon severity={worst} size={12} />}
+          <span role="status">
+            {issues.length} {issues.length === 1 ? "finding" : "findings"}
+          </span>
+        </span>
+        <span className={styles.proposals}>
+          <ProposalStatus proposals={state.proposals} />
+        </span>
       </div>
       <CoverageSummary report={state.report} />
-      <ProposalStatus proposals={state.proposals} />
-      <div className={styles.split}>
-        <div className={styles.findings} aria-label="Findings">
-          {!issues.length && <p>No findings from the checks that ran. See check coverage for what was not checked.</p>}
-          {issues.length > 0 && !groups.size && <p>No findings match these filters.</p>}
-          {[...groups].map(([heading, parts]) => {
-            const ruleId = heading.slice(heading.indexOf(" · ") + 3);
-            const fixes = fixesByRule.get(ruleId) ?? [];
-            const count = [...parts.values()].reduce((total, items) => total + items.length, 0);
-            const title = `Fix all ${fixes.length} ${ruleId}`;
-            return (
-              <section key={heading}>
-                <div className={styles.rule}>
-                  <h3>
-                    {heading} ({count})
-                  </h3>
-                  {onPreviewFixes && fixes.length > 1 && (
-                    <Button size="sm" onClick={() => onPreviewFixes(title, fixes)}>
-                      {title}
-                    </Button>
-                  )}
-                </div>
-                {[...parts].map(([part, items]) => (
-                  <section key={part}>
-                    <h4>
-                      {part} ({items.length})
-                    </h4>
-                    <ul>
-                      {items.map((issue, index) => (
-                        <li key={index}>
-                          <Button
-                            className={styles.finding}
-                            aria-pressed={active?.issue === issue}
-                            onClick={() => setSelected({ issue, navigation: onReveal(issue) })}
-                          >
-                            <span className={styles.dot} data-severity={issue.finding.severity} aria-hidden="true" />
-                            <span>
-                              <strong>{locationLabel(issue, score)}</strong>
-                              <span>{issue.finding.message}</span>
-                            </span>
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                ))}
-              </section>
-            );
-          })}
-        </div>
-        {active && (
-          <FindingDetail
-            issue={active.issue}
-            score={score}
-            navigation={active.navigation}
-            onPreviewFixes={onPreviewFixes}
-          />
+      <PanelScrollArea className={styles.list} aria-label="Findings">
+        {!issues.length && (
+          <p className={styles.message}>
+            No findings from the checks that ran. Check coverage for what was not checked.
+          </p>
         )}
-      </div>
+        {issues.length > 0 && !groups.length && <p className={styles.message}>No findings match these filters.</p>}
+        {groups.map((group) => {
+          const id = groupId(group);
+          return (
+            <IssueGroupSection
+              key={id}
+              group={group}
+              groupBy={groupBy}
+              open={!collapsed.has(id)}
+              onOpenChange={(open) => {
+                const next = new Set(collapsed);
+                if (open) next.delete(id);
+                else next.add(id);
+                setCollapsed(next);
+              }}
+              fixes={group.ruleId ? (fixesByRule.get(group.ruleId) ?? []) : []}
+              score={score}
+              active={active}
+              onSelect={(issue) => setSelected({ issue, navigation: onReveal(issue) })}
+              onPreviewFixes={onPreviewFixes}
+            />
+          );
+        })}
+      </PanelScrollArea>
     </div>
   );
 }

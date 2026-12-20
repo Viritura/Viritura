@@ -26,7 +26,24 @@ const fixable = (measure: number, partId: string): ScoreIssue => {
   };
 };
 
-const issues = [fixable(12, "Clarinet"), fixable(14, "Clarinet"), fixable(3, "Horn")];
+const unfixable = (measure: number, partId: string): ScoreIssue => ({
+  anchor: { measureIndex: measure - 1 },
+  finding: {
+    ruleId: "spelling/accidental-churn",
+    severity: "error",
+    message: "The same pitch is respelled within the bar.",
+    location: { selector: `/parts/0/measures/${measure - 1}`, measure: String(measure), partId },
+    evidence: ["Db5 is followed by C#5 in the same voice."],
+  },
+});
+
+const issues = [
+  fixable(12, "Clarinet"),
+  fixable(14, "Clarinet"),
+  fixable(3, "Horn"),
+  unfixable(7, "Violin I"),
+  { ...unfixable(9, "Viola"), finding: { ...unfixable(9, "Viola").finding, severity: "info" as const } },
+];
 
 const reportState: ComponentProps<typeof IssuesPanel>["state"] = {
   kind: "report",
@@ -40,9 +57,15 @@ const reportState: ComponentProps<typeof IssuesPanel>["state"] = {
     coverage: [
       { ruleId: "rhythm/strong-boundary", status: "checked" },
       { ruleId: "rhythm/beam-boundary", status: "partial", reasons: ["One passage has unsupported notation."] },
+      {
+        ruleId: "orchestral/range",
+        status: "partial",
+        reasons: ["P10: no instrument range is available", "P11: no instrument range is available"],
+      },
       { ruleId: "example/external", status: "notChecked", reasons: ["External plug-ins are not available."] },
+      { ruleId: "style/house", status: "disabled" },
     ],
-    limitations: [],
+    limitations: [{ message: "Instrument identity is unknown", partId: "P25" }],
   },
 };
 
@@ -74,6 +97,19 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Findings: Story = {};
+export const DockedSide: Story = {
+  decorators: [
+    (Story) => (
+      <TooltipPrimitives.Provider>
+        <div style={{ width: 380, height: 640, position: "relative" }}>
+          <Panel side="right" width={380} title="Issues">
+            <Story />
+          </Panel>
+        </div>
+      </TooltipPrimitives.Provider>
+    ),
+  ],
+};
 export const PreparingFixes: Story = {
   args: {
     issues: issues.map(({ proposal: _proposal, ...issue }) => issue),

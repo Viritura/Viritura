@@ -77,24 +77,26 @@ test("checks the live score offline and refreshes Issues after an unsaved edit",
 
   const panel = page.locator('[data-workspace-panel="scorelint-issues"]');
   await expect(panel.getByRole("status").first()).toHaveText("1 finding");
-  await panel.getByText(/^Check coverage:/).click();
-  await expect(panel.getByText(/^Check coverage: .*[1-9]\d* not checked/)).toBeVisible();
-  await expect(panel.locator("strong", { hasText: /^Not checked$/ }).first()).toBeVisible();
+  const coverage = panel.getByRole("button", { name: /^Coverage: .*[1-9]\d* not checked/ });
+  await expect(coverage).toHaveAttribute("aria-expanded", "false");
+  await coverage.click();
+  await expect(panel.getByRole("heading", { name: /^Not checked/ })).toBeVisible();
   await expect(panel).toContainText("External plug-ins and native-only checks are not checked in this editor.");
 
-  await panel.getByRole("button", { name: /Measure 3/ }).click();
+  await panel.getByRole("button", { name: /m\.3\b/ }).click();
   const details = panel.getByRole("region", { name: "Finding details" });
   await expect(details.getByRole("heading", { name: "rhythm/strong-boundary" })).toBeVisible();
-  await expect(details).toContainText("info");
+  await expect(details).toContainText("Info");
   await expect(details).toContainText("Piano · Measure 3");
   await expect(details).toContainText("This rest hides the beat grouping");
   await expect(details).toContainText("conventional rest grouping");
   await expect(details.getByRole("status")).toHaveCount(0);
   // The jump selects the finding's measure, so the selection filter keeps it.
-  const selectionFilter = panel.getByLabel("Current selection");
-  await selectionFilter.check({ force: true });
-  await expect(panel.getByRole("button", { name: /Measure 3/ })).toBeVisible();
-  await selectionFilter.uncheck({ force: true });
+  const selectionFilter = panel.getByRole("button", { name: "In selection" });
+  await selectionFilter.click();
+  await expect(selectionFilter).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("button", { name: /m\.3\b/ })).toBeVisible();
+  await selectionFilter.click();
 
   const before = await latestRevision(page);
   // Clearing every bar leaves whole-measure rests with no beat-grouping issue.
@@ -102,9 +104,7 @@ test("checks the live score offline and refreshes Issues after an unsaved edit",
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.press("Delete");
   await expect(toggle).toHaveText("Issues (0)", { timeout: 30_000 });
-  await expect(panel).toContainText(
-    "No findings from the checks that ran. See check coverage for what was not checked.",
-  );
+  await expect(panel).toContainText("No findings from the checks that ran. Check coverage for what was not checked.");
 
   const events = await page.evaluate(() => window.scorelintEvents);
   const latest = Math.max(...events.map((event) => event.revision));
@@ -127,7 +127,7 @@ test("Delete right after jumping to a finding edits the selected note", async ({
   await toggle.click();
 
   const panel = page.locator('[data-workspace-panel="scorelint-issues"]');
-  const finding = panel.getByRole("button", { name: /Measure 2/ });
+  const finding = panel.getByRole("button", { name: /m\.2\b/ });
   const jumpRevision = await latestRevision(page);
   await finding.click();
   const details = panel.getByRole("region", { name: "Finding details" });
@@ -154,7 +154,7 @@ async function openIssuesFor(page: Page, baseURL: string | undefined, file: stri
 test("previews one proposed fix, applies it on Accept, and undoes it in one step", async ({ page, baseURL }) => {
   // Scorelint proposes respelling measure 2's Db5 to stop the accidental churn.
   const { toggle, panel } = await openIssuesFor(page, baseURL, "mnx/upstream/examples/accidentals.mnx", 1);
-  await panel.getByRole("button", { name: /Measure 2/ }).click();
+  await panel.getByRole("button", { name: /m\.2\b/ }).click();
   await panel.getByRole("button", { name: "Preview fix" }).click();
   const review = page.getByRole("dialog");
   await expect(review.getByRole("heading", { name: "Preview fix: spelling/accidental-churn" })).toBeVisible();
@@ -167,11 +167,11 @@ test("previews one proposed fix, applies it on Accept, and undoes it in one step
   await panel.getByRole("button", { name: "Preview fix" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Accept" }).click();
   // The respelled C#5 now follows Db5, which Scorelint reports under a different rule.
-  await expect(panel.getByRole("heading", { name: /spelling\/melodic-interval/ })).toBeVisible({ timeout: 30_000 });
-  await expect(panel.getByRole("heading", { name: /spelling\/accidental-churn/ })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: /spelling\/melodic-interval/ })).toBeVisible({ timeout: 30_000 });
+  await expect(panel.getByRole("button", { name: /spelling\/accidental-churn/ })).toHaveCount(0);
   await page.locator('canvas[tabindex="0"]').focus();
   await page.keyboard.press("ControlOrMeta+Z");
-  await expect(panel.getByRole("heading", { name: /spelling\/accidental-churn/ })).toBeVisible({ timeout: 30_000 });
+  await expect(panel.getByRole("button", { name: /spelling\/accidental-churn/ })).toBeVisible({ timeout: 30_000 });
   await expect(toggle).toHaveText("Issues (1)");
 });
 

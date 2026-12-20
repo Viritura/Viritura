@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { TooltipPrimitives } from "@viritura/ui";
 import { IssuesPanel } from "./IssuesPanel";
 import type { ScoreIssue } from "./anchors";
 
@@ -36,8 +37,11 @@ it("shows unplaced findings and their evidence without hiding coverage limitatio
         },
       }}
     />,
+    { wrapper: TooltipPrimitives.Provider },
   );
-  fireEvent.click(screen.getByText(/Check coverage:/));
+  const coverage = screen.getByRole("button", { name: /^Coverage: 1 not checked$/ });
+  expect(coverage.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(coverage);
   expect(screen.getByText("Preparing proposed fixes")).toBeTruthy();
   expect(screen.getByText(/Native plug-in unavailable/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: /rest obscures a beat/ }));
@@ -87,6 +91,7 @@ it("offers a preview for one fix and a combined preview for every fix of a rule"
         },
       }}
     />,
+    { wrapper: TooltipPrimitives.Provider },
   );
   fireEvent.click(screen.getByRole("button", { name: "Fix all 2 rhythm/beam-boundary" }));
   expect(onPreviewFixes).toHaveBeenLastCalledWith("Fix all 2 rhythm/beam-boundary", proposals);
