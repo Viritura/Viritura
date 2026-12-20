@@ -417,6 +417,14 @@ Merge mode is chosen per **segment**, not per measure, and the choice is made
 for the whole passage at once so the score switches modes only when the music
 requires it or the switch clearly improves legibility.
 
+Standard engraving practice avoids distracting changes of presentation inside a
+musical phrase: a switch belongs where a phrase ends, or at a system break when
+a phrase is too long to keep in one mode. Beam breaks only mark where a switch
+is _possible_; phrases decide where it is _preferred_. Which modes are
+acceptable at all (crossed voices, single-stem unisons, hidden rests, label
+wording) is a house-style choice, described under
+[House-style options](#house-style-options).
+
 ### Segment boundaries
 
 A condensed staff's timeline is cut into segments at:
@@ -435,6 +443,24 @@ may cross a boundary; the tie connects the shared stem to the continuing
 player's voice. A measure with no internal boundary is a single segment, which
 reproduces today's measure-level behavior.
 
+### Phrases
+
+Each player's line is grouped into phrases. A phrase continues through
+notes joined by a slur, hairpin, or beam, and through rests that a slur or
+hairpin spans. It ends at a rest that no such marking spans, or at a phrase
+mark the author places. A segment boundary is classified as:
+
+| Boundary            | Switch cost | Meaning                                                    |
+| ------------------- | ----------- | ---------------------------------------------------------- |
+| Phrase end          | Low         | Every sounding player ends a phrase here                   |
+| System start        | Low         | Labels are restated here anyway                            |
+| Barline             | Medium      | At least one player's phrase continues across the barline  |
+| Mid-measure, inside | High        | At least one player's phrase continues across a beam break |
+
+A switch inside a phrase is chosen only when the music makes the current mode
+infeasible, or when staying in it would cost more than the switch (for example,
+a long unison that must split for one beam group).
+
 ### Feasible modes per segment
 
 Each segment is analyzed with the [§8 decision rules](#decision-rules) applied
@@ -446,12 +472,21 @@ than one answer:
 | AllRest    | No source sounds in the segment                                |
 | Solo(p)    | Only player `p` sounds; the others rest throughout the segment |
 | Unison     | All sounding sources match pitch, rhythm, and markings         |
-| Amalgamate | Same rhythm, compatible markings, pitches not crossed          |
+| Amalgamate | Same rhythm, compatible markings, crossing within tolerance    |
 | Divisi     | Always (except AllRest, which needs no voices)                 |
 
 Markings that span segments (slurs, hairpins, text expressions) are compared
 over their full extent. A spanning marking that conflicts between players makes
 every single-voice mode infeasible in each segment it touches.
+
+Crossing tolerance is a house-style option. The default is none: a
+lower-numbered player sounding below a higher-numbered player makes Amalgamate
+infeasible, which matches the current engine.
+
+A brief unison inside a divisi passage stays Divisi; the shared pitch is
+engraved as one notehead with two stems. Whether a longer unison collapses to a
+single stem with `a 2` is decided by the optimizer, and the house-style option
+**Unisons inside a phrase** can forbid it until the phrase ends.
 
 ### Choosing modes across a passage
 
@@ -462,12 +497,12 @@ the staff, using dynamic programming over the ordered segment array (Viterbi:
 - **Mode cost.** Simpler notation is cheaper: Unison < Solo < Amalgamate <
   Divisi. Cost scales with segment duration, so a long unison is worth more
   than a one-beat unison.
-- **Switch cost.** Any change of mode between adjacent segments costs a fixed
-  penalty, higher inside a measure than at a barline and lower at a system
-  start, where labels are restated anyway.
+- **Switch cost.** Any change of mode between adjacent segments costs the
+  penalty of the boundary class in [Phrases](#phrases).
 - **Rest visibility.** Choosing Divisi through a segment where one player
   rests shows that player's rests. Choosing Solo hides them and prints a
-  player label.
+  player label. Solo is infeasible for a rest shorter than the house-style
+  minimum hidden rest length.
 - **Authored changes.** An authored condensing change fixes the mode from its
   position until the next change or a return to automatic. The optimizer
   treats it as a hard constraint.
@@ -494,9 +529,12 @@ Labels are derived from the transitions in the chosen path, not from a
 measure-to-measure comparison:
 
 - A label attaches to the first sounding note of the segment where the new
-  mode begins, including mid-measure.
-- AllRest segments inside a measure do not end a passage. A rest of a whole
-  measure or more does, and the label is restated at the next entry.
+  mode begins, including mid-measure, and is placed above the staff.
+- Labels are restated at the start of each system while a labeled mode
+  continues, so a reader never has to look back across a system break. Other
+  restatement (after rests, at page turns) follows house style.
+- AllRest segments inside a phrase do not end a passage. By default, a rest of
+  a whole measure or more does, and the label is restated at the next entry.
 - Solo labels use the **player number** from player identity
   ([§1](#1-doubling)), not the source's position in `sources[]`, and stay
   correct when a source has no content in a measure.
@@ -504,8 +542,45 @@ measure-to-measure comparison:
   [Player labels and rest handling](#player-labels-and-rest-handling) and the
   string-section idiom, applied to the new segment's mode and the previous
   sounding segment's mode.
+- With three or more players, labels name the players involved (`1.2`, `a 3`,
+  `1.2 a 2` while player 3 rests), so a partial unison is never read as all
+  players.
+- For string sections, `Tutti` restores the full section after a solo or
+  subgroup; it is not a synonym for `Unis.`, which restores a single line after
+  `Div.`.
 - Generated labels keep their [`condensingLabels`](./viritura-extensions.md#condensinglabels)
   display overrides, keyed by the segment position at which they are placed.
+
+### House-style options
+
+Engraving sources agree on the goals (player ownership is never ambiguous,
+markings keep their meaning and scope, and presentation is stable within a
+phrase) but leave many choices to house style. Store these on the condensed
+score definition, so a conductor's score and a study score can differ, with
+these defaults:
+
+| Option                        | Values                                   | Default             |
+| ----------------------------- | ---------------------------------------- | ------------------- |
+| Unison wording                | `a 2`, `a2`, `à 2`, `zu 2`, custom       | `a 2`               |
+| Solo player wording           | `1.`, `I`, `1°`, `1. solo`, custom       | `1.`                |
+| Return-to-chord courtesy      | Off, `+2`, `a 2`                         | `+2` after a solo   |
+| String section idiom          | Auto by instrument, always, never        | Auto by instrument  |
+| Restate labels                | System start; also after rest; page turn | System start + rest |
+| Single-stem unison            | Always, only between phrases, never      | Always              |
+| Crossing tolerance            | None, a step, any                        | None                |
+| Hide rests of a silent player | Off, from a minimum length               | From one measure    |
+| Switch stability              | Low, normal, high (scales switch costs)  | Normal              |
+| Maximum players per stem      | 2, 3, 4                                  | 2                   |
+
+Instrument detection for the string idiom uses the instrument catalog
+identity rather than matching part names. Options that change feasibility
+(crossing, hidden-rest length, maximum players per stem) change which modes
+the optimizer may choose; wording options affect labels only.
+
+Universal rules are not options: source parts are never changed by
+condensing, ties and durations are preserved through every switch, markings
+merge only when meaning and scope match, and incompatible transpositions
+never share a stem.
 
 ### Editing and routing
 
@@ -660,12 +735,18 @@ read, and the string-section idiom is chosen by matching part names.
 
 Before implementing this, replace the provisional whole-measure override shape
 described below so manual and automatic transitions use the same positional
-model.
+model. House-style options need a schema entry on the score definition
+(`scores[]._x.viritura`) in
+[viritura-extensions.md](viritura-extensions.md) and a settings surface for
+the condensed score.
 
 Acceptance should cover unison-to-divisi and divisi-to-unison transitions within
 one measure, including automatic beam breaks, player labels, and conflicting
 markings; passages where switching is avoided (one matching beat inside
-divisi, a brief rest inside divisi); and incremental re-evaluation matching a
+divisi, a brief rest inside divisi, a unison inside a slurred phrase); switches
+preferred at phrase ends and system starts over mid-phrase barlines; label
+restatement at system starts; three-player labels; each house-style option's
+effect on mode choice or wording; and incremental re-evaluation matching a
 full recompute. Confirm that edits in the condensed view still reach the
 intended source parts and that parts remain unchanged by layout-only
 transitions. Measures with no internal segment boundary keep their current
@@ -711,3 +792,13 @@ adjustment. Do not begin this work before that infrastructure exists.
 - Layout types: `packages/core/src/model/layout.ts`
 - Parts Panel: `apps/editor/src/components/PartListPanel.tsx`
 - MNX spec (external): `../mnx-spec/`
+
+### Engraving practice sources
+
+- Dorico condensing: [calculations and phrases](https://www.steinberg.help/r/dorico-pro/6.2/en/dorico/topics/page_formatting/page_formatting_condensing_calculations_considerations_c.html),
+  [notation options](https://www.steinberg.help/r/dorico-pro/6.2/en/dorico/topics/page_formatting/page_formatting_condensing_notation_options_r.html),
+  [player labels](https://www.steinberg.help/r/dorico-pro/6.2/en/dorico/topics/page_formatting/page_formatting_condensing_player_labels_c.html),
+  [groups](https://www.steinberg.help/r/dorico-pro/6.2/en/dorico/topics/page_formatting/page_formatting_condensing_groups_c.html)
+- [Scoring Notes: Dorico 3 condensing review](https://www.scoringnotes.com/reviews/dorico-3-feature-condensing/)
+- [MOLA Guidelines for Music Preparation](https://mola-inc.s3.eu-west-1.amazonaws.com/files/mola3/MOLA-Guidelines-for-Music-Preparation.pdf)
+- [Orchestration Online: divisi vs. double stops](https://orchestrationonline.com/orchestration-tip-divisi-vs-double-stops/)
