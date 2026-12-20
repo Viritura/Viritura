@@ -1,6 +1,7 @@
 # Condensing & Instrument Doubling
 
 > **Reference / spec.** Describes the shipped architecture and records the remaining polish work.
+> Sections marked **Planned** describe intended behavior that the engine does not implement yet.
 
 Both **instrument doubling** (one player covering Flute/Piccolo) and **score condensing** (Fl 1 + Fl 2 sharing a staff in the conductor's score) use the same underlying mechanism: a staff that lists multiple parts in its `sources[]` array. The behavior — doubling vs. merging — is determined by _which score is being rendered_, not by any flag on the data.
 
@@ -116,10 +117,12 @@ The condensed score's layout uses multi-source staves:
 ### Merge decisions happen at render time
 
 There is no synthesized condensed-parts data. The Rust layout engine computes merge mode (a2 / amalgamate / divisi) from the source parts' music as it renders.
+The intended unit of decision is a **segment** bounded by beam breaks, not a whole measure; see
+[Segments and switch minimization](#8a-segments-and-switch-minimization-planned).
 
 ```mermaid
 flowchart TD
-    Start([Two sources playing at this measure]) --> Q1{Same pitches<br/>+ same rhythm<br/>+ same markings?}
+    Start([Two sources playing in this segment]) --> Q1{Same pitches<br/>+ same rhythm<br/>+ same markings?}
     Q1 -->|Yes| A2["**a2**<br/>Single voice, 'a 2' label"]
     Q1 -->|No| Q2{Same rhythm<br/>+ compatible markings<br/>+ uncrossed pitches?}
     Q2 -->|Yes| Amalg["**Amalgamate**<br/>Single voice, combined chord<br/>'+2' courtesy label"]
@@ -214,7 +217,7 @@ m33:  Staff 1 [Fl 1, Fl 2, Fl 3]                        ← 1 staff, all togethe
 m49:  Staff 1 [Fl 1]   Staff 2 [Fl 2, Fl 3/Picc]        ← 2 staves, new grouping
 ```
 
-**Improvement over Dorico:** Dorico only allows condensing changes at system breaks. Viritura supports condensing changes **mid-system** — merge mode, voice allocation, and instrument labeling can change at any barline within a system. Changing the _number of staves_ mid-system is a stretch goal blocked on ossia-staff rendering infrastructure.
+**Improvement over Dorico:** Dorico only allows condensing changes at system breaks. Viritura supports condensing changes **mid-system** — merge mode, voice allocation, and instrument labeling can change at any barline within a system, and (planned) at any segment boundary within a measure. Changing the _number of staves_ mid-system is a stretch goal blocked on ossia-staff rendering infrastructure.
 
 ## 4. Expandable source staves
 
@@ -380,12 +383,17 @@ Merge analysis evaluates the **full musical content**, not just pitch and rhythm
 1. **All identical** (same notes, same markings) → **a2** — render once, shared markings.
 2. **Same rhythm + compatible markings + uncrossed pitches** → **Amalgamate** — combined chord, shared markings.
 3. **Same rhythm + conflicting markings** → **Divisi** — pitches could amalgamate, but markings force separation.
-4. **Different rhythms** → **Divisi**. When two players are already in unison and
-   start the next bar together, a matching opening (including a complete
-   triplet) can stay on one stem until their rhythms split at a beat boundary
-   that does not break a beam. Conversely, when one player begins with rests
-   and then joins the other in the same rhythm at a new beam group, retain the
-   opening rests and amalgamate the compatible notes where the players join.
+4. **Different rhythms** → **Divisi**.
+
+These rules decide which modes are _feasible_ for one segment. Which feasible
+mode is engraved depends on the surrounding passage; see
+[Segments and switch minimization](#8a-segments-and-switch-minimization-planned).
+The engine currently applies them once per measure, with two special cases
+that the segment model generalizes: an established unison may keep a matching
+opening (including a complete triplet) on one stem until the rhythms split at
+a beat boundary that does not break a beam, and a player who begins with rests
+and joins the other in the same rhythm at a new beam group keeps the opening
+rests and amalgamates where the players join.
 
 ### Key principle
 
@@ -402,6 +410,109 @@ shared stem.
 - Fl 1: C5 staccato, _ff_
 - Fl 2: E5 staccato, _ff_
 - Result: C5+E5 chord, single staccato, single _ff_.
+
+## 8a. Segments and switch minimization (Planned)
+
+Merge mode is chosen per **segment**, not per measure, and the choice is made
+for the whole passage at once so the score switches modes only when the music
+requires it or the switch clearly improves legibility.
+
+### Segment boundaries
+
+A condensed staff's timeline is cut into segments at:
+
+- every barline;
+- every point inside a measure where **all** sources have a beam break: no
+  beam, tuplet, or sounding note of any source spans the point. Rests do not
+  span a boundary. Beam breaks follow the authored beaming where present and
+  the meter's automatic beam grouping otherwise;
+- every authored condensing change position (see
+  [Position-bearing condensing changes](#position-bearing-condensing-changes)).
+
+A boundary inside a held note, beam, or tuplet of any source is never valid,
+because one stem or beam cannot change voice allocation part-way through. Ties
+may cross a boundary; the tie connects the shared stem to the continuing
+player's voice. A measure with no internal boundary is a single segment, which
+reproduces today's measure-level behavior.
+
+### Feasible modes per segment
+
+Each segment is analyzed with the [§8 decision rules](#decision-rules) applied
+to that segment's content only, producing a **set** of feasible modes rather
+than one answer:
+
+| Mode       | Feasible when                                                  |
+| ---------- | -------------------------------------------------------------- |
+| AllRest    | No source sounds in the segment                                |
+| Solo(p)    | Only player `p` sounds; the others rest throughout the segment |
+| Unison     | All sounding sources match pitch, rhythm, and markings         |
+| Amalgamate | Same rhythm, compatible markings, pitches not crossed          |
+| Divisi     | Always (except AllRest, which needs no voices)                 |
+
+Markings that span segments (slurs, hairpins, text expressions) are compared
+over their full extent. A spanning marking that conflicts between players makes
+every single-voice mode infeasible in each segment it touches.
+
+### Choosing modes across a passage
+
+The engine picks one feasible mode per segment by minimizing a total cost over
+the staff, using dynamic programming over the ordered segment array (Viterbi:
+`O(segments × modes²)`):
+
+- **Mode cost.** Simpler notation is cheaper: Unison < Solo < Amalgamate <
+  Divisi. Cost scales with segment duration, so a long unison is worth more
+  than a one-beat unison.
+- **Switch cost.** Any change of mode between adjacent segments costs a fixed
+  penalty, higher inside a measure than at a barline and lower at a system
+  start, where labels are restated anyway.
+- **Rest visibility.** Choosing Divisi through a segment where one player
+  rests shows that player's rests. Choosing Solo hides them and prints a
+  player label.
+- **Authored changes.** An authored condensing change fixes the mode from its
+  position until the next change or a return to automatic. The optimizer
+  treats it as a hard constraint.
+
+The costs are tuned so that:
+
+- a passage that is mostly divisi does not flip to `a 2` for one matching beat
+  and back;
+- a unison passage that diverges for one beam group switches only for that
+  group when the divergence cannot be avoided, and returns to unison afterward;
+- a brief rest in one player inside a divisi passage keeps divisi with a
+  visible rest instead of switching to `1.` and back;
+- ties are broken deterministically: keep the previous segment's mode, then
+  prefer switching at a barline, then at the earliest valid boundary.
+
+**Incremental re-evaluation.** A segment with exactly one feasible mode, or an
+authored change, splits the optimization: the best choices on either side are
+independent. An edit re-runs the optimizer only between the nearest such
+anchors on each side, not over the whole staff.
+
+### Labels from the chosen path
+
+Labels are derived from the transitions in the chosen path, not from a
+measure-to-measure comparison:
+
+- A label attaches to the first sounding note of the segment where the new
+  mode begins, including mid-measure.
+- AllRest segments inside a measure do not end a passage. A rest of a whole
+  measure or more does, and the label is restated at the next entry.
+- Solo labels use the **player number** from player identity
+  ([§1](#1-doubling)), not the source's position in `sources[]`, and stay
+  correct when a source has no content in a measure.
+- The `a 2` / `+2` / `1.` / `Unis.` / `Div.` choices follow
+  [Player labels and rest handling](#player-labels-and-rest-handling) and the
+  string-section idiom, applied to the new segment's mode and the previous
+  sounding segment's mode.
+- Generated labels keep their [`condensingLabels`](./viritura-extensions.md#condensinglabels)
+  display overrides, keyed by the segment position at which they are placed.
+
+### Editing and routing
+
+Note-input routing ([§5](#5-the-condensing-popover--routing--changes)) uses the
+mode of the segment at the input position. Because a change of notes can
+change segment feasibility, routing is recomputed after each edit, as it is
+today per measure. Layout-only transitions never modify the source parts.
 
 ## 9. Other engraving rules
 
@@ -424,7 +535,7 @@ Player labels attach to the first sounding note of the passage, not to an
 opening rest. This includes entries inside tuplets; labels for a mid-measure
 unison entry remain attached to the point where the players join.
 
-**Rest hiding rule.** Greedily prefer hiding rests by showing a player label (`1.`) instead. At the next beam break, if the other voice can't amalgamate, start showing explicit rests with divisi voices.
+**Rest hiding rule.** Prefer hiding rests by showing a player label (`1.`) when the other player rests through a passage. A rest that only lasts part of a divisi passage stays visible rather than causing a switch; the [segment optimizer](#choosing-modes-across-a-passage) decides between the two.
 
 In divisi mode, only entirely resting sequences are suppressed. Notes inside
 tuplets (including nested tuplets) and multi-note tremolos count as active music;
@@ -540,14 +651,12 @@ clef changes, and chord-symbol ownership follow the active sources.
 
 ### Beam-break-granularity merge analysis
 
-Merge mode is currently evaluated once per measure. An established two-player
-unison can keep its shared opening when the players split at a beat boundary,
-including at the start of a triplet that needs separate voices. Generalizing
-this to other passages would require re-evaluation at automatic
-beam-break boundaries so an identical opening beat group can render `a 2` before
-diverging into amalgamated or divisi voices later in the same measure. This
-requires segment-level merge analysis, mid-measure transition markers, and
-voice allocation that can change mode within a measure.
+Implement [§8a](#8a-segments-and-switch-minimization-planned). Merge mode is
+currently evaluated once per measure, and labels compare each measure only
+with the previous one. Known label gaps in the current engine: `Solo(i)` prints
+the source's position rather than its player number, a source without a
+measure shifts later sources' numbers, only the first source's override is
+read, and the string-section idiom is chosen by matching part names.
 
 Before implementing this, replace the provisional whole-measure override shape
 described below so manual and automatic transitions use the same positional
@@ -555,9 +664,12 @@ model.
 
 Acceptance should cover unison-to-divisi and divisi-to-unison transitions within
 one measure, including automatic beam breaks, player labels, and conflicting
-markings. Confirm that edits in the condensed view still reach the intended
-source parts and that parts remain unchanged by layout-only transitions.
-Retain measure-level behavior for passages with no within-measure transition.
+markings; passages where switching is avoided (one matching beat inside
+divisi, a brief rest inside divisi); and incremental re-evaluation matching a
+full recompute. Confirm that edits in the condensed view still reach the
+intended source parts and that parts remain unchanged by layout-only
+transitions. Measures with no internal segment boundary keep their current
+output.
 
 ### Position-bearing condensing changes
 
