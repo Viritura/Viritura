@@ -48,9 +48,13 @@ No `_x.viritura` vendor extension involved — this is native MNX.
 
 ## 1. Doubling
 
-A doubling player (one human, multiple instruments) is modeled as **two separate parts** that share a staff in the **full-score layout**. That shared staff is what defines them as one player; no explicit player-identity field is stored.
+A doubling player (one human, multiple instruments) is modeled as **two separate parts**. Doubling and condensing both put several parts on one staff; player identity is what tells them apart.
 
-### Player identity is inferred from the full-score layout
+### Player identity
+
+**Planned (MNX v67):** when the score has a top-level `performers` array, it is the source of player identity. Parts that name the same performer are one player, whatever staff they share. A switching performer plays one part at a time, and its `changes` say which part is active at each point. The engine exposes this as `PlayerId` with `Score::player_of`, `players`, and `player_is_exclusive` (`model/performer.rs`). Per condensed staff, `staff_players(staff, score, measure, fraction)` gives each source's player, its 0-based `ordinal` among that staff's players, and whether it is `exclusive` and `active` at that point, after staff-change projection; `player_changes_in` lists the points where those players change (#869). Merge analysis and labels will use these instead of source positions.
+
+**Current, and fallback without performers:** player identity is inferred from the full-score layout. Parts that share a staff there are one player; no player-identity field is stored.
 
 ```json
 {
