@@ -70,4 +70,26 @@ describe("score review excerpts", () => {
       { before: [19, 21], after: [19, 21], context: { before: [19, 21], after: [19, 21] } },
     ]);
   });
+
+  it("crops a large ensemble's excerpt to the changed parts unless the system itself changes", () => {
+    const parts = Array.from({ length: 6 }, (_, index) => ({
+      id: `p${index}`,
+      measures: Array.from({ length: 10 }, () => ({ sequences: [] })),
+    }));
+    const current: Score = { ...makeScore(10), parts };
+    const proposed = structuredClone(current);
+    proposed.parts[2]!.measures[4] = { sequences: [], beams: [] };
+    proposed.parts[4]!.measures[5] = { sequences: [], beams: [] };
+    const review = prepareReview({ current, proposed });
+    expect(review.ranges.map((range) => range.parts)).toEqual([[2, 4]]);
+    const excerpt = parseMnx(JSON.parse(serializeExcerpt(review.after, review.ranges[0]?.after, [2, 4])));
+    expect(excerpt.parts.map((part) => part.id)).toEqual(["p2", "p4"]);
+
+    proposed.global.measures[5] = { number: 6, key: { fifths: 1 } };
+    expect(prepareReview({ current, proposed }).ranges[0]?.parts).toBeUndefined();
+    const quartet: Score = { ...current, parts: parts.slice(0, 3) };
+    const changedQuartet = structuredClone(quartet);
+    changedQuartet.parts[1]!.measures[4] = { sequences: [], beams: [] };
+    expect(prepareReview({ current: quartet, proposed: changedQuartet }).ranges[0]?.parts).toBeUndefined();
+  });
 });

@@ -22,6 +22,39 @@ export function clampZoom(zoom: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
 }
 
+/** Content-space rectangle a viewport is fitted to. */
+export interface FitRegion {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * Fit a region's width to the viewport within `[minZoom, maxZoom]`. Height
+ * never constrains the zoom: a region taller than the viewport is shown from
+ * its top and scrolls vertically; a shorter one is centred. A region wider
+ * than the viewport at `minZoom` is shown from its left edge.
+ */
+export function fitRegionToWidth(
+  region: FitRegion,
+  clientWidth: number,
+  clientHeight: number,
+  minZoom: number,
+  maxZoom: number,
+): ViewportState {
+  const width = Math.max(1, region.right - region.left);
+  const height = Math.max(1, region.bottom - region.top);
+  const zoom = clampZoom(Math.min(maxZoom, Math.max(minZoom, clientWidth / width)));
+  const visibleWidth = clientWidth / zoom;
+  const visibleHeight = clientHeight / zoom;
+  return {
+    zoom,
+    scrollX: width <= visibleWidth ? region.left - (visibleWidth - width) / 2 : region.left,
+    scrollY: height <= visibleHeight ? region.top - (visibleHeight - height) / 2 : region.top,
+  };
+}
+
 /** Where to place content within the viewport when it fits entirely. */
 export type ScrollAnchor = "center" | "start";
 

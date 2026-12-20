@@ -1,7 +1,8 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, X } from "lucide-react";
 import {
   ButtonGroup,
+  Checkbox,
   Dialog,
   DialogCancelButton,
   DialogPrimaryButton,
@@ -13,6 +14,7 @@ import { useDiffEngine } from "../../hooks/useDiffEngine";
 import { MAX_ZOOM, MIN_ZOOM } from "../../viewport";
 import { formatZoomPercent, getLifeSizeZoom } from "../../zoomScale";
 import { preferredArrangement, type Arrangement } from "./comparisonArrangement";
+import { excerptRegion, excerptZoomLimits } from "./excerptFit";
 import { NotationComparison } from "./NotationComparison";
 import type { ExcerptSpacing } from "../../diff/excerptSpacing";
 import { describeRange, excerptSpacing, prepareReview, serializeExcerpt, type ReviewChange } from "./reviewRanges";
@@ -83,8 +85,10 @@ function ReviewExcerpts({
   const [selected, setSelected] = useState(0);
   const index = Math.min(selected, Math.max(0, review.ranges.length - 1));
   const range = review.ranges[index];
-  const original = useMemo(() => serializeExcerpt(review.before, range?.before), [review.before, range]);
-  const modified = useMemo(() => serializeExcerpt(review.after, range?.after), [review.after, range]);
+  const [showAllStaves, setShowAllStaves] = useState(false);
+  const parts = showAllStaves ? undefined : range?.parts;
+  const original = useMemo(() => serializeExcerpt(review.before, range?.before, parts), [review.before, range, parts]);
+  const modified = useMemo(() => serializeExcerpt(review.after, range?.after, parts), [review.after, range, parts]);
   const referenceSide = range?.before ? "before" : "after";
   const referenceText = useMemo(() => {
     const score = review[referenceSide];
@@ -124,6 +128,13 @@ function ReviewExcerpts({
               <span aria-live="polite">
                 Before: {describeRange(range.before)} · After: {describeRange(range.after)}
               </span>
+              {range.parts && (
+                <Checkbox
+                  label="Show all staves"
+                  checked={showAllStaves}
+                  onChange={(event) => setShowAllStaves(event.target.checked)}
+                />
+              )}
               {review.ranges.length > 1 && (
                 <div className={styles.actions}>
                   <PanelActionButton disabled={index === 0} onClick={() => setSelected(index - 1)}>
@@ -147,6 +158,11 @@ function ReviewExcerpts({
     </>
   );
 }
+
+/** Breathing room around the fitted music, in staff spaces. */
+const EXCERPT_PADDING_SP = 1;
+/** Spatium of the horizon layout used when an excerpt has no page spacing. */
+const FALLBACK_SPATIUM = 12;
 
 const ARRANGEMENTS: { value: Arrangement; label: string }[] = [
   { value: "side", label: "Side by side" },
@@ -173,7 +189,17 @@ function ExcerptComparison({
     spacing,
     contextMeasures,
   });
-  const { originalDl, modifiedDl, fitToContent } = engine;
+  const { originalDl, modifiedDl, fitToRegion } = engine;
+  const spatium = spacing?.page.spatium;
+  const region = useMemo(
+    () => excerptRegion([originalDl, modifiedDl], (spatium ?? 0) * EXCERPT_PADDING_SP),
+    [originalDl, modifiedDl, spatium],
+  );
+  const fit = useCallback(() => {
+    if (!region) return;
+    const limits = excerptZoomLimits(spatium ?? FALLBACK_SPATIUM, getLifeSizeZoom());
+    fitToRegion(region, limits.min, limits.max);
+  }, [region, spatium, fitToRegion]);
   const [choice, setChoice] = useState<Arrangement | null>(null);
   const [areaWidth, setAreaWidth] = useState(0);
   const areaRef = useRef<HTMLDivElement>(null);
@@ -186,11 +212,9 @@ function ExcerptComparison({
     observer.observe(area);
     return () => observer.disconnect();
   }, [engine.oversized]);
-  const contentWidth = Math.max(originalDl?.width ?? 0, modifiedDl?.width ?? 0);
+  const contentWidth = region ? region.right - region.left : 0;
   const arrangement = choice ?? preferredArrangement(areaWidth, contentWidth, getLifeSizeZoom());
-  useLayoutEffect(() => {
-    if (originalDl || modifiedDl) fitToContent();
-  }, [arrangement, areaWidth, originalDl, modifiedDl, fitToContent]);
+  useLayoutEffect(fit, [arrangement, areaWidth, fit]);
 
   if (engine.oversized) {
     return (
@@ -220,7 +244,7 @@ function ExcerptComparison({
         minZoom={MIN_ZOOM}
         maxZoom={MAX_ZOOM}
         onZoomChange={engine.setZoom}
-        onResetZoom={fitToContent}
+        onResetZoom={fit}
       />
     </>
   );

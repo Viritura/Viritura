@@ -12,6 +12,8 @@ const CONTEXT_MEASURES = 1;
 /** Excerpt page margin in staff spaces: enough padding without wasting zoomed width. */
 const EXCERPT_MARGIN_SP = 2;
 const MAX_ALIGNMENT_CELLS = 1_000_000;
+/** Ensembles with at least this many parts open each excerpt on just the parts that changed. */
+const CROP_MIN_PARTS = 4;
 
 export type ReviewChange =
   | { readonly current: Score; readonly proposed: Score; readonly patches?: never }
@@ -23,6 +25,8 @@ interface ReviewRange {
   readonly after: Range | undefined;
   /** Unchanged measures included only for context, by score measure index. */
   readonly context: { readonly before: readonly number[]; readonly after: readonly number[] };
+  /** Part indexes with changes, when the excerpt can be cropped to them; otherwise every part is shown. */
+  readonly parts?: readonly number[];
 }
 
 function measureContent(score: Score, index: number) {
@@ -105,9 +109,31 @@ function bounds(rows: readonly AlignmentEntry[], key: "originalIndex" | "modifie
   return first === undefined || last === undefined ? undefined : [first, last];
 }
 
-function excerpt(rows: readonly AlignmentEntry[]): ReviewRange {
+/**
+ * Parts whose measures change in `rows`, or undefined when the whole system
+ * must stay visible: small ensembles, changed part lists, inserted or deleted
+ * measures, and global changes such as time or key signatures.
+ */
+function changedParts(rows: readonly AlignmentEntry[], before: Score, after: Score): number[] | undefined {
+  if (before.parts.length < CROP_MIN_PARTS || before.parts.length !== after.parts.length) return undefined;
+  const parts = new Set<number>();
+  for (const { status, originalIndex: i, modifiedIndex: j } of rows) {
+    if (status === "matched") continue;
+    if (i === undefined || j === undefined || !equal(before.global.measures[i], after.global.measures[j])) {
+      return undefined;
+    }
+    before.parts.forEach((part, index) => {
+      if (!equal(part.measures[i], after.parts[index]?.measures[j])) parts.add(index);
+    });
+  }
+  return parts.size > 0 && parts.size < before.parts.length ? [...parts].sort((a, b) => a - b) : undefined;
+}
+
+function excerpt(rows: readonly AlignmentEntry[], before: Score, after: Score): ReviewRange {
   const context = rows.filter((row) => row.status === "matched");
+  const parts = changedParts(rows, before, after);
   return {
+    ...(parts ? { parts } : {}),
     before: bounds(rows, "originalIndex"),
     after: bounds(rows, "modifiedIndex"),
     context: {
@@ -132,16 +158,17 @@ function changedRegions(rows: readonly AlignmentEntry[]): Array<readonly [number
   return regions;
 }
 
-function excerptRanges(rows: readonly AlignmentEntry[], scoreWide: boolean): ReviewRange[] {
+function excerptRanges(rows: readonly AlignmentEntry[], before: Score, after: Score, scoreWide: boolean) {
   if (scoreWide) {
     const ranges: ReviewRange[] = [];
     for (let index = 0; index < rows.length; index += MEASURES_PER_EXCERPT) {
-      ranges.push({ ...excerpt(rows.slice(index, index + MEASURES_PER_EXCERPT)), context: { before: [], after: [] } });
+      const { parts: _parts, ...range } = excerpt(rows.slice(index, index + MEASURES_PER_EXCERPT), before, after);
+      ranges.push({ ...range, context: { before: [], after: [] } });
     }
     return ranges;
   }
   return changedRegions(rows).map(([start, end]) =>
-    excerpt(rows.slice(Math.max(0, start - CONTEXT_MEASURES), end + CONTEXT_MEASURES + 1)),
+    excerpt(rows.slice(Math.max(0, start - CONTEXT_MEASURES), end + CONTEXT_MEASURES + 1), before, after),
   );
 }
 
@@ -158,21 +185,24 @@ export function prepareReview(change: ReviewChange) {
   const scoreWide = !equal(scoreContext(before), scoreContext(after));
   const metadataChanged = !equal(before.metadata, after.metadata);
   const changedMeasures = rows.filter((row) => row.status !== "matched").length;
-  return { before, after, ranges: excerptRanges(rows, scoreWide), scoreWide, metadataChanged, changedMeasures };
+  return {
+    before,
+    after,
+    ranges: excerptRanges(rows, before, after, scoreWide),
+    scoreWide,
+    metadataChanged,
+    changedMeasures,
+  };
 }
 
-export function serializeExcerpt(score: Score, range: Range | undefined): string {
+/** Serialize an excerpt of `score`; `parts` restricts it to those part indexes (default: every part). */
+export function serializeExcerpt(score: Score, range: Range | undefined, parts?: readonly number[]): string {
   if (!range) return "";
   const [start, end] = range;
   const excerpt =
-    start === 0 && end === score.global.measures.length - 1
+    start === 0 && end === score.global.measures.length - 1 && !parts
       ? score
-      : sliceSnapshot(
-          score,
-          score.parts.map((_, index) => index),
-          start,
-          end,
-        );
+      : sliceSnapshot(score, parts ? [...parts] : score.parts.map((_, index) => index), start, end);
   return JSON.stringify(serializeMnx(excerpt));
 }
 

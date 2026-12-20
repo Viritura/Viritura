@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { clampScroll, clampZoom, type ViewportState } from "../viewport";
+import { clampScroll, fitRegionToWidth, type FitRegion, type ViewportState } from "../viewport";
 import { getLifeSizeZoom } from "../zoomScale";
 import { useSyncedReclamp, useSyncedWheel, useSyncedPinch, useSyncedMouseDrag } from "./useSyncedViewportEffects";
 import { zoomViewportAt } from "./viewportGestures";
@@ -18,8 +18,8 @@ interface UseSyncedViewportResult {
   isDragging: boolean;
   resetViewport: () => void;
   setZoom: (zoom: number) => void;
-  /** Zoom so the whole content fits the container, centred vertically. */
-  fitToContent: () => void;
+  /** Fit a region's width to the container; see {@link fitRegionToWidth}. */
+  fitToRegion: (region: FitRegion, minZoom: number, maxZoom: number) => void;
   scrollTo: (scrollX: number, scrollY: number) => void;
 }
 
@@ -103,12 +103,14 @@ export function useSyncedViewport({
     [contentWidth, contentHeight, getContainerSize],
   );
 
-  const fitToContent = useCallback(() => {
-    const { clientWidth, clientHeight } = getContainerSize();
-    if (contentWidth <= 0 || contentHeight <= 0 || clientWidth <= 0 || clientHeight <= 0) return;
-    const zoom = clampZoom(Math.min(clientWidth / contentWidth, clientHeight / contentHeight));
-    setViewport({ scrollX: 0, scrollY: Math.min(0, (contentHeight - clientHeight / zoom) / 2), zoom });
-  }, [contentWidth, contentHeight, getContainerSize]);
+  const fitToRegion = useCallback(
+    (region: FitRegion, minZoom: number, maxZoom: number) => {
+      const { clientWidth, clientHeight } = getContainerSize();
+      if (clientWidth <= 0 || clientHeight <= 0) return;
+      setViewport(fitRegionToWidth(region, clientWidth, clientHeight, minZoom, maxZoom));
+    },
+    [getContainerSize],
+  );
 
   return {
     viewport,
@@ -117,7 +119,7 @@ export function useSyncedViewport({
     isDragging,
     resetViewport,
     setZoom: setZoomCentered,
-    fitToContent,
+    fitToRegion,
     scrollTo: scrollToPosition,
   };
 }
