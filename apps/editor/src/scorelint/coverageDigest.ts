@@ -14,7 +14,7 @@ const COVERAGE_SHORT: Record<CoverageStatus, string> = {
   disabled: "disabled",
 };
 
-export interface CoverageRow {
+interface CoverageRow {
   key: string;
   label: string;
   notes: string[];

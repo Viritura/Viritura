@@ -33,7 +33,7 @@ function scorePart(issue: ScoreIssue, score: Score | null) {
   return partId === undefined ? undefined : score?.parts.find((part) => part.id === partId);
 }
 
-export function partName(issue: ScoreIssue, score: Score | null): string {
+function partName(issue: ScoreIssue, score: Score | null): string {
   const { partId } = issue.finding.location;
   const partIndex = issue.anchor?.partIndex;
   const name = scorePart(issue, score)?.name;
@@ -46,7 +46,7 @@ function partShortName(issue: ScoreIssue, score: Score | null): string {
   return scorePart(issue, score)?.shortName || partName(issue, score);
 }
 
-export function measureLabel(issue: ScoreIssue): string | undefined {
+function measureLabel(issue: ScoreIssue): string | undefined {
   const { measure, measureIndex } = issue.finding.location;
   return measure ?? (measureIndex === undefined ? undefined : String(measureIndex + 1));
 }
