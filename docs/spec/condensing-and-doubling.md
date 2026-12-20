@@ -131,19 +131,27 @@ flowchart TD
     Q1 -->|Yes| A2["**a2**<br/>Single voice, 'a 2' label"]
     Q1 -->|No| Q2{Same rhythm<br/>+ compatible markings<br/>+ uncrossed pitches?}
     Q2 -->|Yes| Amalg["**Amalgamate**<br/>Single voice, combined chord<br/>'+2' courtesy label"]
-    Q2 -->|No| Divisi["**Divisi**<br/>Two voices (stems up/down)<br/>'1.' / '2.' labels"]
+    Q2 -->|No| Q3{"Readable as two voices<br/>on one staff for this system?<br/>(decided per system)"}
+    Q3 -->|Yes| Divisi["**Divisi**<br/>Two voices (stems up/down)<br/>'1.' / '2.' labels"]
+    Q3 -->|No| Split["**Separate staves**<br/>One staff per player<br/>for the whole system"]
 
     style A2 fill:#C8E6C9,stroke:#2E7D32
     style Amalg fill:#FFF9C4,stroke:#F9A825
     style Divisi fill:#FFCCBC,stroke:#D84315
+    style Split fill:#E1BEE7,stroke:#6A1B9A
 ```
 
-| Music relationship                                             | Merge mode     | Rendering                          |
-| -------------------------------------------------------------- | -------------- | ---------------------------------- |
-| Identical content                                              | **a2**         | Single voice, "a 2" text           |
-| Same rhythm, different pitches in player order                 | **Amalgamate** | Single voice, combined chords      |
-| A lower-numbered player crosses below a higher-numbered player | **Divisi**     | Separate player stems              |
-| Different rhythms                                              | **Divisi**     | Two voices (stems up / stems down) |
+| Music relationship                                                    | Merge mode          | Rendering                          |
+| --------------------------------------------------------------------- | ------------------- | ---------------------------------- |
+| Identical content                                                     | **a2**              | Single voice, "a 2" text           |
+| Same rhythm, different pitches in player order                        | **Amalgamate**      | Single voice, combined chords      |
+| A lower-numbered player crosses below a higher-numbered player        | **Divisi**          | Separate player stems              |
+| Different rhythms                                                     | **Divisi**          | Two voices (stems up / stems down) |
+| Independent lines that crowd one staff for most of a system (Planned) | **Separate staves** | One staff per player, per system   |
+
+Separate staves are a per-system choice, not a per-segment mode: staff count
+cannot change mid-system, so the solver weighs divisi against splitting for
+the whole system ([Splitting onto separate staves](#splitting-onto-separate-staves)).
 
 Merge analysis considers the **full musical content** at each evaluation point — pitches, rhythms, dynamics, articulations, slurs, hairpins, text expressions, ornaments, and other markings. Conflicting markings force divisi even when pitches/rhythms would amalgamate. See [§8](#8-merge-analysis-non-note-content) for the full rules.
 
