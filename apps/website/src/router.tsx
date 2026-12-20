@@ -22,6 +22,7 @@ import {
 import { HeroCarousel } from "./HeroCarousel";
 import { HeroSection } from "./HeroSection";
 import { HomeScoreDemo } from "./homeScoreDemo";
+import { ResponsiveNotation } from "./responsiveNotation";
 import {
   FinalCtaSection,
   InputSection,
@@ -149,6 +150,7 @@ const homeRoute = createRoute({
         <InputSection links={links} />
         <HomeScoreDemo editorUrl={links.app} />
         <PageTurnsSection />
+        <ResponsiveNotation />
         <ReviewSection />
         <LiveShareSection />
         <OpenApproachSection />

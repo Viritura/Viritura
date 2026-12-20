@@ -2,6 +2,7 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import type { MeasureGeometry } from "@viritura/score-engine";
 import {
   condensingMnx,
   deleteNote,
@@ -13,10 +14,13 @@ import {
   noteEntryStaff,
   notesOnStaff,
   snapStep,
+  STEPS_PER_BEAT,
+  withDot,
   writeNote,
   type DemoNote,
   type DemoScore,
 } from "./condensingScore";
+import { measureGrid, stepAtX } from "./scoreCoordinates";
 
 interface MnxEvent {
   readonly type: string;
@@ -45,13 +49,8 @@ interface MnxPart {
   readonly measures: readonly { readonly sequences: readonly MnxSequence[] }[];
 }
 
-const [DOTTED_HALF, HALF, QUARTER, , SIXTEENTH] = DURATIONS as readonly [
-  (typeof DURATIONS)[number],
-  (typeof DURATIONS)[number],
-  (typeof DURATIONS)[number],
-  (typeof DURATIONS)[number],
-  (typeof DURATIONS)[number],
-];
+const [HALF, QUARTER, , SIXTEENTH] = DURATIONS;
+const DOTTED_HALF = withDot(HALF, true);
 const BAR = MEASURES.findIndex(({ number }) => number === 7);
 const LAST = MEASURES.length - 1;
 const firstBarNote: DemoNote = { measure: BAR, step: 0, pitch: 26, duration: HALF };
@@ -101,6 +100,45 @@ describe("condensing demo excerpt", () => {
 });
 
 describe("condensing demo editing", () => {
+  it("uses physical staff anchors for offbeat notes and permits a half note on beat two in 3/4", () => {
+    const condensed: MeasureGeometry = {
+      index: BAR,
+      partId: "trombone-1",
+      staffIndex: 0,
+      systemIndex: 0,
+      page: 0,
+      x: 90,
+      y: 0,
+      width: 110,
+      height: 32,
+      contentX: 100,
+      totalBeats: 3,
+      beatAnchors: [
+        [0, 100],
+        [1, 136],
+        [2, 170],
+      ],
+    };
+    const player: MeasureGeometry = {
+      ...condensed,
+      staffIndex: 1,
+      y: 100,
+      beatAnchors: [
+        [0, 100],
+        [0.75, 120],
+        [1, 135],
+        [2, 170],
+      ],
+    };
+    const grid = measureGrid([condensed, player], condensed);
+    expect(grid[STEPS_PER_BEAT * 0.75]).toBe(120);
+    expect(grid[STEPS_PER_BEAT]).toBe(136);
+    expect(measureGrid([condensed, player], player)[STEPS_PER_BEAT]).toBe(135);
+    expect(stepAtX(grid, 136, HALF)).toBe(STEPS_PER_BEAT);
+    expect(stepAtX(grid, 170, HALF)).toBe(STEPS_PER_BEAT);
+    expect(snapStep(STEPS_PER_BEAT, HALF, BAR)).toBe(STEPS_PER_BEAT);
+  });
+
   it("writes a condensed edit to both parts and a blue-staff edit to just its part", () => {
     const unison = writeNote(INITIAL_SCORE, 0, firstBarNote);
     const split = writeNote(unison, 2, { ...firstBarNote, pitch: 23 });
@@ -121,6 +159,16 @@ describe("condensing demo editing", () => {
     expect([0, 1, 2, 3].map((part) => firstPitch(both, part)?.octave)).toEqual([3, 3, 2, 2]);
     expect(firstPitch(tubaOnly, 2)).toEqual({ step: "G", octave: 3, alter: 1 });
     expect(firstPitch(tubaOnly, 3)).toEqual({ step: "D", octave: 2, alter: 1 });
+  });
+
+  it("keeps the authored opening octaves together without forcing edited measures to amalgamate", () => {
+    const openingModes = (score: DemoScore) =>
+      condensingMnx(score)
+        .parts[2]!.measures.slice(0, 3)
+        .map((measure) => measure._x?.viritura.condensingOverride);
+    expect(openingModes(INITIAL_SCORE)).toEqual(["amalgamate", "amalgamate", undefined]);
+    const changed = writeNote(INITIAL_SCORE, 5, newNote(1, 0, 16, QUARTER));
+    expect(openingModes(changed)).toEqual(["amalgamate", undefined, undefined]);
   });
 
   it("spells new notes in the key signature in force", () => {
@@ -159,7 +207,7 @@ describe("condensing demo editing", () => {
     const withDottedHalf = writeNote(INITIAL_SCORE, 1, { ...firstBarNote, duration: DOTTED_HALF });
     const lastSixteenth = writeNote(withDottedHalf, 1, {
       ...firstBarNote,
-      step: snapStep(35.9, SIXTEENTH, BAR),
+      step: snapStep(3 * STEPS_PER_BEAT - 0.1, SIXTEENTH, BAR),
       duration: SIXTEENTH,
     });
     expect(contentOf(lastSixteenth, 0, BAR + 1).map(summarize)).toEqual(
@@ -174,10 +222,25 @@ describe("condensing demo editing", () => {
     ]);
   });
 
+  it("writes immediately after a dotted 16th and fills the remaining 32nd-note gap", () => {
+    const dotted = withDot(SIXTEENTH, true);
+    const score = writeNote({ ...INITIAL_SCORE, trombone1: [] }, 1, newNote(BAR, 0, 26, dotted));
+    const next = newNote(BAR, snapStep(dotted.steps, SIXTEENTH, BAR), 27, SIXTEENTH);
+    const updated = writeNote(score, 1, next);
+    expect(contentOf(updated, 0, BAR).map(({ duration, rest }) => [duration, Boolean(rest)])).toEqual([
+      [{ base: "16th", dots: 1 }, false],
+      [{ base: "16th" }, false],
+      [{ base: "32nd" }, true],
+      [{ base: "16th" }, true],
+      [{ base: "quarter" }, true],
+      [{ base: "quarter" }, true],
+    ]);
+  });
+
   it("drops a tie when its continuation is replaced", () => {
     const tied = BAR + 3;
     expect(contentOf(INITIAL_SCORE, 0, tied)[1]!.notes![0]!.ties).toHaveLength(1);
-    const score = writeNote(INITIAL_SCORE, 1, { measure: tied, step: 12, pitch: 26, duration: HALF });
+    const score = writeNote(INITIAL_SCORE, 1, { measure: tied, step: STEPS_PER_BEAT, pitch: 26, duration: HALF });
     expect(contentOf(score, 0, tied)[1]!.notes![0]!.ties).toBeUndefined();
   });
 
@@ -189,7 +252,11 @@ describe("condensing demo editing", () => {
     const tuplet = contentOf(deleted, 0, measure).find(({ type }) => type === "tuplet")!;
     expect(tuplet.content!.map(({ rest }) => Boolean(rest))).toEqual([true, false, false]);
 
-    const overwritten = writeNote(INITIAL_SCORE, 1, newNote(measure, first!.note.step + 6, 26, SIXTEENTH));
+    const overwritten = writeNote(
+      INITIAL_SCORE,
+      1,
+      newNote(measure, first!.note.step + STEPS_PER_BEAT / 2, 26, SIXTEENTH),
+    );
     expect(contentOf(overwritten, 0, measure).some(({ type }) => type === "tuplet")).toBe(false);
     expect(contentOf(overwritten, 0, measure).map(({ duration }) => duration!.base)).toEqual([
       "eighth",

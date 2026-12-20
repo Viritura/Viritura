@@ -2,8 +2,10 @@ import {
   DURATIONS,
   PARTS,
   PITCH_STEPS,
+  RULER_STEP,
   STAVES,
   STEPS_PER_BEAT,
+  withDot,
   type DemoDuration,
   type DemoNote,
   type DemoNoteSelection,
@@ -39,7 +41,7 @@ export function fits(duration: DemoDuration, measure: number): boolean {
 
 export function snapStep(step: number, duration: DemoDuration, measure: number): number {
   const last = measureSteps(measure) - duration.steps;
-  return Math.max(0, Math.min(last, Math.round(step / duration.steps) * duration.steps));
+  return Math.max(0, Math.min(last, Math.round(step / RULER_STEP) * RULER_STEP));
 }
 
 export function clampPitch(staff: DemoStaff, pitch: number): number {
@@ -156,7 +158,7 @@ export function deleteNote(score: DemoScore, selection: DemoNoteSelection): Demo
 
 interface MnxEvent {
   readonly type: "event";
-  readonly duration: { readonly base: DemoDuration["base"]; readonly dots?: number };
+  readonly duration: { readonly base: DemoDuration["base"] | "32nd"; readonly dots?: number };
   readonly [key: string]: unknown;
 }
 
@@ -167,22 +169,28 @@ interface MnxTuplet {
   readonly content: readonly MnxEvent[];
 }
 
-function mnxDuration({ base, dots }: DemoDuration): MnxEvent["duration"] {
+function mnxDuration({ base, dots }: MnxEvent["duration"]): MnxEvent["duration"] {
   return dots ? { base, dots } : { base };
 }
+
+const REST_DURATIONS = [
+  withDot(DURATIONS[0], true),
+  ...DURATIONS,
+  { base: "32nd", dots: 0, steps: RULER_STEP },
+] as const;
 
 // Standard engraving practice: a rest that fills the bar stands alone,
 // otherwise each rest stays within a single beat.
 function fillRests(content: (MnxEvent | MnxTuplet)[], start: number, end: number): void {
   let step = start;
   while (step < end) {
-    const duration = DURATIONS.find(
+    const duration = REST_DURATIONS.find(
       (value) =>
         step % value.steps === 0 &&
         step + value.steps <= end &&
         (value.steps <= STEPS_PER_BEAT || (start === 0 && value.steps === end)),
     );
-    if (!duration) return;
+    if (!duration) throw new Error(`Cannot fill a rhythm gap at tick ${step} through tick ${end}.`);
     content.push({ type: "event", duration: mnxDuration(duration), rest: {} });
     step += duration.steps;
   }
@@ -256,27 +264,47 @@ function partMeasures(part: readonly DemoNote[], partId: string) {
   });
 }
 
+function keepsAuthoredOctaves(score: DemoScore, measure: number): boolean {
+  // The pickup and bar 6 share rhythms and accent types. The opposite accent placement
+  // is for split stems only. Keep the written part markings and let later edits condense normally.
+  return (
+    measure < 2 &&
+    (["bassTrombone", "tuba"] as const).every((part) => {
+      const current = score[part].filter((note) => note.measure === measure);
+      const original = INITIAL_SCORE[part].filter((note) => note.measure === measure);
+      return current.length === original.length && current.every((note, index) => note === original[index]);
+    })
+  );
+}
+
 export function condensingMnx(score: DemoScore) {
   return {
     mnx: { version: 1 },
     global: { measures: GLOBAL_MEASURES },
-    parts: PARTS.map(({ key, id, name }) => {
+    parts: PARTS.map(({ key, id, name, instrumentName }) => {
       const source = fixtureMeasures(id);
       return {
         id,
-        name,
+        name: instrumentName ?? name,
         measures: partMeasures(score[key], id).map((sequence, measure) => {
           const { clefs, dynamics } = source[measure]!;
-          return { ...(clefs ? { clefs } : {}), ...(dynamics ? { dynamics } : {}), sequences: [sequence] };
+          return {
+            ...(clefs ? { clefs } : {}),
+            ...(dynamics ? { dynamics } : {}),
+            ...(key === "bassTrombone" && keepsAuthoredOctaves(score, measure)
+              ? { _x: { viritura: { condensingOverride: "amalgamate" } } }
+              : {}),
+            sequences: [sequence],
+          };
         }),
       };
     }),
     layouts: [
       {
         id: "condensing-demo",
-        content: STAVES.map(({ label, parts }) => ({
+        content: STAVES.map(({ label, engravedLabel, parts }) => ({
           type: "staff",
-          label,
+          ...(engravedLabel === null ? { labelRef: { ref: "auto" } } : { label: engravedLabel ?? label }),
           sources: parts.map((key) => ({ part: PARTS.find((part) => part.key === key)!.id })),
         })),
       },

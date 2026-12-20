@@ -1,13 +1,12 @@
-import type { DisplayList, Engine, MeasureGeometry } from "@viritura/score-engine";
+import type { MeasureGeometry } from "@viritura/score-engine";
 import {
-  PARTS,
+  RULER_STEP,
   STAVES,
   STEPS_PER_BEAT,
   clampPitch,
   measureSteps,
   type DemoDuration,
   type DemoNoteSelection,
-  type DemoScore,
 } from "./condensingScore";
 
 export interface ScorePoint {
@@ -15,37 +14,25 @@ export interface ScorePoint {
   readonly y: number;
 }
 
-export function measureGrid(
-  engine: Engine,
-  displayList: DisplayList,
-  measures: readonly MeasureGeometry[],
-  condensed: MeasureGeometry,
-  score: DemoScore,
-): number[] {
-  const beatX = (bounds: MeasureGeometry, step: number) =>
-    engine.positionToCanvas(displayList, {
-      measureIndex: bounds.index,
-      beat: step / STEPS_PER_BEAT,
-      partId: bounds.partId,
-    })?.x;
+interface NoteHit {
+  readonly selection: DemoNoteSelection;
+  readonly headOffset: number;
+}
 
-  // Use onsets from every part: an onset in one part may fall between
-  // another part's beat anchors on a shared condensed staff.
-  const length = measureSteps(condensed.index);
-  const anchors = new Map([
-    [0, beatX(condensed, 0) ?? condensed.contentX],
-    [length, condensed.x + condensed.width],
-  ]);
-  for (const { key } of PARTS) {
-    const staffIndex = STAVES.findIndex(({ parts }) => parts.length === 1 && parts[0] === key);
-    const source = measures.find((m) => m.index === condensed.index && m.staffIndex === staffIndex);
-    if (!source) continue;
-    for (const note of score[key]) {
-      if (note.measure !== condensed.index) continue;
-      const x = beatX(source, note.step);
-      if (x !== undefined) anchors.set(note.step, x);
+export function measureGrid(measures: readonly MeasureGeometry[], bounds: MeasureGeometry): number[] {
+  // Part IDs repeat on the condensed and player staves. Use the actual staff
+  // anchors rather than a part lookup, which always picks its topmost staff.
+  const length = measureSteps(bounds.index);
+  const anchors = new Map<number, number>();
+  for (const staff of [bounds, ...measures]) {
+    if (staff.index !== bounds.index) continue;
+    for (const [beat, x] of staff.beatAnchors) {
+      const step = Math.round(beat * STEPS_PER_BEAT);
+      if (step < length && !anchors.has(step)) anchors.set(step, x);
     }
   }
+  if (!anchors.has(0)) anchors.set(0, bounds.contentX);
+  anchors.set(length, bounds.x + bounds.width);
   const ordered = [...anchors.entries()].sort(([a], [b]) => a - b);
   return Array.from({ length }, (_, step) => {
     const right = ordered.findIndex(([onset]) => onset > step);
@@ -75,31 +62,35 @@ export function noteheadWidth(bounds: MeasureGeometry): number {
 
 export function stepAtX(grid: readonly number[], x: number, duration: DemoDuration): number {
   let step = 0;
-  for (let i = duration.steps; i < grid.length; i += duration.steps) {
-    if (Math.abs(grid[i]! - x) <= Math.abs(grid[step]! - x)) step = i;
+  for (let i = RULER_STEP; i + duration.steps <= grid.length; i += RULER_STEP) {
+    if (Math.abs(grid[i]! - x) < Math.abs(grid[step]! - x)) step = i;
   }
   return step;
 }
 
-export function noteNearPoint(
+export function notesNearPoint(
   bounds: MeasureGeometry,
   grid: readonly number[],
   notes: readonly DemoNoteSelection[],
   point: ScorePoint,
-): DemoNoteSelection | undefined {
+): NoteHit[] {
   const staffSpace = bounds.height / 4;
-  let closest: DemoNoteSelection | undefined;
-  let bestDistance = 1;
-  for (const candidate of notes) {
-    const { step, pitch } = candidate.note;
-    const halfWidth = noteheadWidth(bounds) / 2;
-    const x = (point.x - grid[step]! - halfWidth) / (halfWidth + staffSpace * 0.35);
-    const y = (point.y - pitchY(bounds, pitch)) / (staffSpace * 0.52);
-    const distance = x * x + y * y;
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      closest = candidate;
-    }
-  }
-  return closest;
+  const headWidth = noteheadWidth(bounds);
+  return notes
+    .flatMap((selection) => {
+      const { step, pitch } = selection.note;
+      const halfWidth = headWidth / 2;
+      const y = (point.y - pitchY(bounds, pitch)) / (staffSpace * 0.52);
+      if (Math.abs(y) > 1) return [];
+      const fromAnchor = point.x - grid[step]! - halfWidth;
+      // Seconds can engrave a head one width to either side of the rhythmic anchor.
+      // Include that position only at onsets where there are colliding pitches.
+      const canDisplace = notes.some(({ note }) => note.step === step && Math.abs(note.pitch - pitch) === 1);
+      const headOffset = canDisplace && Math.abs(fromAnchor) > halfWidth ? Math.sign(fromAnchor) * headWidth : 0;
+      const x = (fromAnchor - headOffset) / (halfWidth + staffSpace * 0.35);
+      const distance = x * x + y * y;
+      return distance <= 1 ? [{ selection, headOffset, distance }] : [];
+    })
+    .sort((a, b) => a.distance - b.distance)
+    .map(({ selection, headOffset }) => ({ selection, headOffset }));
 }

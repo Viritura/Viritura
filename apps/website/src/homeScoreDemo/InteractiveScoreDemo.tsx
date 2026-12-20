@@ -13,6 +13,7 @@ import {
   describeParts,
   noteEntryStaff,
   pitchLabel,
+  withDot,
   writeNote,
   type DemoDurationOption,
   type DemoNote,
@@ -22,13 +23,15 @@ import {
   STAVES,
 } from "./condensingScore";
 
-const INITIAL_MESSAGE = "Select a note to delete it, or write over the passage on any staff.";
+const INITIAL_MESSAGE = "Pick a note length to write, or click a note to select it.";
 
 export function InteractiveScoreDemo({ onSettled }: { readonly onSettled: () => void }) {
   const [engine, setEngine] = useState<Engine | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [score, setScore] = useState(INITIAL_SCORE);
-  const [duration, setDuration] = useState<DemoDurationOption>(DURATIONS[2]!);
+  const [baseDuration, setBaseDuration] = useState<DemoDurationOption>(DURATIONS[1]);
+  const [dotted, setDotted] = useState(false);
+  const [writing, setWriting] = useState(false);
   const [condensedRoute, setCondensedRoute] = useState<CondensedRoute>(0);
   const [selection, setSelection] = useState<DemoNoteSelection | null>(null);
   const [message, setMessage] = useState(INITIAL_MESSAGE);
@@ -59,6 +62,17 @@ export function InteractiveScoreDemo({ onSettled }: { readonly onSettled: () => 
   if (error) return <p className="score-demo-error">Unable to load the interactive score: {error}</p>;
   if (!engine) return <p className="score-demo-loading">Engraving score...</p>;
 
+  function startWriting(): void {
+    setWriting(true);
+    setSelection(null);
+    setMessage("Hover over a staff to preview a note. Click to write it.");
+  }
+
+  function startSelecting(): void {
+    setWriting(false);
+    selectNote(null);
+  }
+
   function addNote(staff: DemoStaff, note: DemoNote): void {
     const targetStaff = noteEntryStaff(staff, condensedRoute);
     setSelection(null);
@@ -86,24 +100,51 @@ export function InteractiveScoreDemo({ onSettled }: { readonly onSettled: () => 
     if (!selection) return;
     setScore((previous) => deleteNote(previous, selection));
     setSelection(null);
-    setMessage(`Deleted ${pitchLabel(selection.note.pitch, selection.note.alter)}.`);
+    setMessage(
+      `Deleted ${pitchLabel(selection.note.pitch, selection.note.alter)} from ${describeParts(selection.parts)}.`,
+    );
   }
 
   return (
     <div className="score-demo-interactive">
       <TooltipPrimitives.Provider delayDuration={400} skipDelayDuration={100}>
         <div className="score-demo-controls">
-          <div className="score-demo-durations" role="group" aria-label="Note duration">
+          <div className="score-demo-durations" role="group" aria-label="Score editing tools">
+            <Button label="Select" active={!writing} onClick={startSelecting} />
             {DURATIONS.map((option) => (
               <Button
                 key={option.label}
                 label={option.glyph}
-                active={option === duration}
+                ariaLabel={`${option.label} note`}
+                active={writing && option === baseDuration}
                 useBravura
                 tooltip={`${option.label} note`}
-                onClick={() => setDuration(option)}
+                onClick={() => {
+                  setBaseDuration(option);
+                  setDotted(false);
+                  startWriting();
+                }}
               />
             ))}
+            <Button
+              ariaLabel="Augmentation dot"
+              active={dotted}
+              tooltip="Toggle augmentation dot"
+              useBravura
+              onClick={() => {
+                setDotted((isDotted) => !isDotted);
+                startWriting();
+              }}
+            >
+              <svg aria-hidden="true" width="0.68em" height="0.85em" viewBox="0 0 16.3 20.4" fontFamily="Bravura">
+                <text y="16.7" fontSize="24" fill="currentColor">
+                  {"\uECA5"}
+                </text>
+                <text x="12" y="16.7" fontSize="24" fill="currentColor">
+                  {"\uECB7"}
+                </text>
+              </svg>
+            </Button>
           </div>
           <div className="score-demo-routing" role="group" aria-label="Condensed staff note routing">
             <span>Condensed staves</span>
@@ -117,6 +158,7 @@ export function InteractiveScoreDemo({ onSettled }: { readonly onSettled: () => 
                 size="sm"
                 onClick={() => {
                   setCondensedRoute(route);
+                  startWriting();
                   setMessage(`Notes added on a condensed staff will go to ${target}.`);
                 }}
               />
@@ -131,7 +173,7 @@ export function InteractiveScoreDemo({ onSettled }: { readonly onSettled: () => 
               disabled={score === INITIAL_SCORE}
               onClick={() => {
                 setScore(INITIAL_SCORE);
-                selectNote(null);
+                startSelecting();
               }}
             >
               Reset score
@@ -140,18 +182,20 @@ export function InteractiveScoreDemo({ onSettled }: { readonly onSettled: () => 
         </div>
       </TooltipPrimitives.Provider>
       <p className="vi-visually-hidden" id="score-demo-keyboard">
-        Use left and right arrows to move in time and up and down arrows to change pitch. Press Enter or Space to select
-        a note or add one at an empty position. New notes snap to the chosen duration. Press Delete or Backspace to
-        remove the selected note, or Escape to clear the selection.
+        In Select mode, use left and right arrows to step through notes. In note entry, use left and right arrows to
+        move in time and up and down arrows to change pitch. Press Enter or Space to select or write. Press Delete or
+        Backspace to remove the selected note, or Escape to return to Select mode.
       </p>
       <CondensingCanvas
         engine={engine}
         score={score}
-        duration={duration}
+        duration={withDot(baseDuration, dotted)}
+        writing={writing}
         selection={selection}
         onWrite={addNote}
         onSelect={selectNote}
         onDelete={deleteSelectedNote}
+        onEscape={startSelecting}
         onMove={setMessage}
         onPaint={onSettled}
         onError={showError}
