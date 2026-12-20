@@ -71,7 +71,7 @@ describe("score review excerpts", () => {
     ]);
   });
 
-  it("crops a large ensemble's excerpt to the changed parts unless the system itself changes", () => {
+  it("crops a large ensemble's excerpt to the changed parts, without the page header, unless the system itself changes", () => {
     const parts = Array.from({ length: 6 }, (_, index) => ({
       id: `p${index}`,
       measures: Array.from({ length: 10 }, () => ({ sequences: [] })),
@@ -82,8 +82,13 @@ describe("score review excerpts", () => {
     proposed.parts[4]!.measures[5] = { sequences: [], beams: [] };
     const review = prepareReview({ current, proposed });
     expect(review.ranges.map((range) => range.parts)).toEqual([[2, 4]]);
-    const excerpt = parseMnx(JSON.parse(serializeExcerpt(review.after, review.ranges[0]?.after, [2, 4])));
+    const titled = { ...review.after, metadata: { title: "Battle Medley", composer: "Uematsu", copyright: "2026" } };
+    const excerpt = parseMnx(JSON.parse(serializeExcerpt(titled, review.ranges[0]?.after, [2, 4])));
     expect(excerpt.parts.map((part) => part.id)).toEqual(["p2", "p4"]);
+    // The first-page header would otherwise be drawn above the cropped staves.
+    expect(excerpt.metadata?.title).toBeUndefined();
+    expect(excerpt.metadata?.composer).toBeUndefined();
+    expect(excerpt.metadata?.copyright).toBeUndefined();
 
     proposed.global.measures[5] = { number: 6, key: { fifths: 1 } };
     expect(prepareReview({ current, proposed }).ranges[0]?.parts).toBeUndefined();
