@@ -1,47 +1,39 @@
 import { useState } from "react";
 import { useStore } from "zustand";
 import { toast } from "sonner";
-import type { Part, Score, Transposition } from "@viritura/core";
+import type { Score } from "@viritura/core";
 import {
-  Checkbox,
   Button,
   Collapsible,
   Dialog,
   DialogActions,
   DialogBody,
   DialogCancelButton,
-  DialogPrimaryButton,
   DialogHeader,
-  FormField,
-  FormInput,
+  DialogPrimaryButton,
 } from "@viritura/ui";
 import type { DocumentStore } from "../store/documentStore";
 import type { SelectionState } from "../store/selectionStore";
 import { closeDialog, useDialogStore } from "../store/dialogStore";
-import { initialBarChangeFields, changeInstruction, changeReminder, numberFieldValue } from "./dialogFields";
-import { ChangeLabelFields } from "./ChangeLabelFields";
 import { InstrumentCatalogPicker } from "../components/parts/InstrumentCatalogPicker";
+import { catalogPickerName, getCatalogInstrument } from "../score/InstrumentCatalog";
+import { ChangeLabelFields } from "./ChangeLabelFields";
+import { PerformerInstrumentList } from "./PerformerInstrumentList";
+import { TuningChangeFields } from "./TuningChangeFields";
 import {
-  TranspositionPitchFields,
-  TranspositionPreview,
-  soundingPitchLabel,
-} from "../components/parts/transpositionPitch";
-import {
-  buildPartTransposition,
-  catalogPickerName,
-  getCatalogInstrument,
-  type CatalogInstrument,
-} from "../score/InstrumentCatalog";
-import { buildTransposition } from "../components/parts/roster/transposition";
-import {
+  activeBarPartIndex,
+  hasBarChange,
   instrumentChangeCompatibility,
+  performerChoices,
   removeBarInstrumentChange,
   resolveBarInstrumentTarget,
-  setBarInstrument,
-  setBarTransposition,
+  switchToInstrument,
+  switchToPart,
+  switchToTuning,
   type BarChangeResult,
   type BarInstrumentTarget,
 } from "./barChanges";
+import { applyChangeLabels, readChangeLabels, type ChangeLabelState } from "./changeLabels";
 import styles from "./BarInstrumentChangeDialog.module.css";
 
 interface HostProps {
@@ -51,6 +43,8 @@ interface HostProps {
   selection: SelectionState;
   updateScore: (score: Score) => void;
 }
+
+const TITLE = "Change instrument or tuning";
 
 export function BarInstrumentChangeDialogs(props: Pick<HostProps, "store" | "selection" | "updateScore">) {
   const instrumentOpen = useDialogStore((state) => state.open.barInstrumentChange);
@@ -64,14 +58,13 @@ export function BarInstrumentChangeDialogs(props: Pick<HostProps, "store" | "sel
 }
 
 export function BarInstrumentChangeDialogHost(props: HostProps) {
-  const score = useStore(props.store, (state) => state.score);
+  const score = useStore(props.store, (state) => state.workingScore ?? state.score);
   if (!props.open) return null;
   const target = resolveBarInstrumentTarget(score, props.selection);
-  const part = target ? score?.parts[target.partIndex] : undefined;
-  if (!target || !part) {
+  if (!score || !target) {
     return (
       <Dialog open size="wide" onClose={props.onClose}>
-        <DialogHeader title="Change instrument or tuning" onClose={props.onClose} />
+        <DialogHeader title={TITLE} onClose={props.onClose} />
         <DialogBody>Select a single bar in one source part to change its instrument or tuning.</DialogBody>
         <DialogActions>
           <DialogCancelButton />
@@ -79,213 +72,133 @@ export function BarInstrumentChangeDialogHost(props: HostProps) {
       </Dialog>
     );
   }
-  return (
-    <BarChangeForm
-      key={`${part.id ?? target.partIndex}:${target.measureIndex}`}
-      {...props}
-      target={target}
-      part={part}
-      houseStyle={score?.instrumentChangeStyle}
-    />
-  );
+  const part = score.parts[target.partIndex]!;
+  return <BarChangeForm key={`${part.id ?? target.partIndex}:${target.measureIndex}`} {...props} target={target} />;
 }
 
 interface FormProps extends HostProps {
   target: BarInstrumentTarget;
-  part: Part;
-  houseStyle?: Score["instrumentChangeStyle"];
 }
 
-function BarChangeForm({ onClose, store, updateScore, target, part, houseStyle }: FormProps) {
-  const initial = initialBarChangeFields(part, target.measureIndex);
-  const { change } = initial;
-  const [instrumentId, setInstrumentId] = useState(initial.instrumentId);
-  const instrument = getCatalogInstrument(instrumentId);
-  const [halfSteps, setHalfSteps] = useState(initial.halfSteps);
-  const [staffDistance, setStaffDistance] = useState(initial.staffDistance);
-  const [flipAt, setFlipAt] = useState<number | "">(initial.flipAt);
-  const [prefersWritten, setPrefersWritten] = useState(initial.prefersWritten);
-  const [text, setText] = useState(initial.text);
-  const [hidden, setHidden] = useState(initial.hidden);
-  const [reminderText, setReminderText] = useState(initial.reminderText);
-  const [reminderHidden, setReminderHidden] = useState(initial.reminderHidden);
+function BarChangeForm({ onClose, store, updateScore, target }: FormProps) {
+  const score = useStore(store, (state) => state.workingScore ?? state.score)!;
+  const [view, setView] = useState<"list" | "add">("list");
+  const [labels, setLabels] = useState<ChangeLabelState>(() => readChangeLabels(score, target));
+  const [labelsEdited, setLabelsEdited] = useState(false);
   const [error, setError] = useState<string>();
-  const [instrumentChanged, setInstrumentChanged] = useState(false);
-  const [tuningOverride, setTuningOverride] = useState(!!change?.transposition);
-  const [tuningOpen, setTuningOpen] = useState(initial.customTuning);
-  const instruction = changeInstruction(text, hidden);
-  const reminder = changeReminder(reminderText, reminderHidden);
-  const validNumbers = [halfSteps, staffDistance, flipAt === "" ? 0 : flipAt].every(Number.isSafeInteger);
+  const active = score.parts[activeBarPartIndex(score, target)]!;
+  const choices = performerChoices(score, target);
+  const activeName = choices.find((choice) => choice.active)?.displayName ?? active.name;
+  const instrumentId = active._x?.viritura?.instrumentId ?? "";
+  const catalog = getCatalogInstrument(instrumentId);
+  const existingChange = hasBarChange(score, target);
 
-  function resetDefaultTuning(instrument: CatalogInstrument): void {
-    const tuning = instrument.transposition && buildPartTransposition(instrument.transposition);
-    setHalfSteps(tuning?.interval.halfSteps ?? 0);
-    setStaffDistance(tuning?.interval.staffDistance ?? 0);
-    setFlipAt(tuning?.keyFifthsFlipAt ?? "");
-    setPrefersWritten(tuning?.prefersWrittenPitches ?? false);
-    setTuningOverride(false);
+  function editLabels(update: Partial<ChangeLabelState>): void {
+    setLabels((previous) => ({ ...previous, ...update }));
+    setLabelsEdited(true);
   }
 
-  function finish(result: BarChangeResult): void {
+  function current(): Score | null {
+    const document = store.getState();
+    const latest = document.workingScore ?? document.score;
+    if (!latest?.parts[target.partIndex]) {
+      setError("The selected part no longer exists.");
+      return null;
+    }
+    return latest;
+  }
+
+  function finish(result: BarChangeResult, withLabels = labelsEdited): void {
     if (result.error) {
       setError(result.error);
       toast.error(result.error);
       return;
     }
-    updateScore(result.score);
+    updateScore(withLabels ? applyChangeLabels(result.score, target, labels) : result.score);
     onClose();
   }
 
-  function apply(): void {
-    const document = store.getState();
-    const score = document.workingScore ?? document.score;
-    if (!score || score.parts[target.partIndex]?.id !== part.id) {
-      setError("The selected part no longer exists.");
-      return;
-    }
-    const switching = instrumentChanged;
-    const customizing = !switching || tuningOverride;
-    if (customizing && !validNumbers) {
-      setError("Enter a whole number for the key signature flip threshold, or leave it blank.");
-      return;
-    }
-    const result = switching ? setBarInstrument(score, target, instrumentId, instruction, reminder) : { score };
-    if (result.error) {
-      finish(result);
-      return;
-    }
-    if (customizing) {
-      const transposition: Transposition = buildTransposition(halfSteps, staffDistance, flipAt, prefersWritten) ?? {
-        interval: { halfSteps: 0, staffDistance: 0 },
-      };
-      finish(setBarTransposition(result.score, target, transposition, instruction, reminder));
-    } else finish(result);
+  function run(change: (latest: Score) => BarChangeResult, withLabels?: boolean): void {
+    const latest = current();
+    if (latest) finish(change(latest), withLabels);
   }
 
   return (
     <Dialog open size="wide" onClose={onClose}>
-      <DialogHeader title="Change instrument or tuning" onClose={onClose} />
+      <DialogHeader title={TITLE} onClose={onClose} />
       <DialogBody>
         <p className={styles.scope}>
           <strong>
-            {part.name}, bar {target.measureIndex + 1}
+            {activeName}, bar {target.measureIndex + 1}
           </strong>
         </p>
-        <p>Applies from the start of this bar until the next change. Sounding notes are preserved.</p>
-        <Collapsible title="Instrument" defaultOpen>
-          <InstrumentCatalogPicker
-            autoFocus
-            selectedInstrumentId={instrumentId}
-            onSelect={(instrument) => {
-              setInstrumentId(instrument.id);
-              setInstrumentChanged(true);
-              resetDefaultTuning(instrument);
-              setTuningOpen(false);
-              setError(undefined);
-            }}
-            onBlockedSelect={(_instrument, analysis) => setError(analysis.message)}
-            compatibility={(instrument) => {
-              const message = instrumentChangeCompatibility(part, instrument);
-              return {
-                status: message ? "blocked" : "compatible",
-                message: message ?? "Use this instrument from this bar onward.",
-              };
-            }}
-          />
-        </Collapsible>
-        <p>
-          {instrument ? catalogPickerName(instrument) : part.name}: written C4 sounds as{" "}
-          {soundingPitchLabel(halfSteps, staffDistance)}. Selecting an instrument applies its default tuning and clefs.
-        </p>
-        <Collapsible title="Customize tuning" open={tuningOpen} onOpenChange={setTuningOpen}>
-          <div className={styles.fields}>
-            <TranspositionPitchFields
-              instrumentId={instrumentId}
-              halfSteps={halfSteps}
-              staffDistance={staffDistance}
-              onChange={(chromatic, diatonic) => {
-                setHalfSteps(chromatic);
-                setStaffDistance(diatonic);
-                setTuningOverride(true);
+        {view === "list" ? (
+          <>
+            <p>
+              Choose the instrument this player switches to from the start of this bar. It plays until the next change;
+              the music in that range moves to the chosen instrument.
+            </p>
+            <PerformerInstrumentList
+              choices={choices}
+              onPick={(partIndex) => run((latest) => switchToPart(latest, target, partIndex))}
+              onAddInstrument={() => {
+                setError(undefined);
+                setView("add");
               }}
             />
-            <Button
-              onClick={() => {
-                const instrument = getCatalogInstrument(instrumentId);
-                if (instrument) {
-                  resetDefaultTuning(instrument);
-                  setInstrumentChanged(true);
-                }
-              }}
-              disabled={!getCatalogInstrument(instrumentId)}
-            >
-              Use instrument default
-            </Button>
-            <Collapsible title="Notation options">
-              <FormField label="Key signature flip threshold">
-                <FormInput
-                  type="number"
-                  value={flipAt}
-                  placeholder="No enharmonic flip"
-                  onChange={(event) => {
-                    setFlipAt(numberFieldValue(event.target.value));
-                    setTuningOverride(true);
-                  }}
+            {!active.kit && (
+              <Collapsible title="Customize tuning">
+                <TuningChangeFields
+                  instrumentId={instrumentId}
+                  instrumentName={catalog ? catalogPickerName(catalog) : active.name}
+                  transposition={active.transposition}
+                  onSwitch={(transposition) => run((latest) => switchToTuning(latest, target, transposition))}
                 />
-              </FormField>
-              <Checkbox
-                label="Display written pitches even in concert-pitch scores"
-                checked={prefersWritten}
-                onChange={(event) => {
-                  setPrefersWritten(event.target.checked);
-                  setTuningOverride(true);
-                }}
-              />
-            </Collapsible>
-          </div>
-        </Collapsible>
-        {validNumbers && (
-          <TranspositionPreview
-            instrumentId={instrumentId}
-            halfSteps={halfSteps}
-            staffDistance={staffDistance}
-            keyFifthsFlipAt={flipAt === "" ? undefined : flipAt}
-          />
+              </Collapsible>
+            )}
+          </>
+        ) : (
+          <>
+            <p>The new instrument joins this player and takes over from the start of this bar.</p>
+            <InstrumentCatalogPicker
+              autoFocus
+              onSelect={(instrument) => run((latest) => switchToInstrument(latest, target, instrument))}
+              onBlockedSelect={(_instrument, analysis) => setError(analysis.message)}
+              compatibility={(instrument) => {
+                const message = instrumentChangeCompatibility(active, instrument);
+                return {
+                  status: message ? "blocked" : "compatible",
+                  message: message ?? "Add this instrument to the player and switch to it here.",
+                };
+              }}
+            />
+            <Button onClick={() => setView("list")}>Back to this player&apos;s instruments</Button>
+          </>
         )}
-        <ChangeLabelFields
-          text={text}
-          hidden={hidden}
-          reminderText={reminderText}
-          reminderHidden={reminderHidden}
-          houseStyle={houseStyle}
-          setText={setText}
-          setHidden={setHidden}
-          setReminderText={setReminderText}
-          setReminderHidden={setReminderHidden}
-        />
+        <Collapsible title="Change labels">
+          <ChangeLabelFields
+            {...labels}
+            houseStyle={score.instrumentChangeStyle}
+            setText={(text) => editLabels({ text })}
+            setHidden={(hidden) => editLabels({ hidden })}
+            setReminderText={(reminderText) => editLabels({ reminderText })}
+            setReminderHidden={(reminderHidden) => editLabels({ reminderHidden })}
+          />
+        </Collapsible>
         {error && <p role="alert">{error}</p>}
-        {change && <p>This replaces the change at this bar&apos;s start, preserving later changes.</p>}
       </DialogBody>
       <DialogActions>
-        {change && (
-          <DialogPrimaryButton
-            onClick={() => {
-              const document = store.getState();
-              const score = document.workingScore ?? document.score;
-              if (score) finish(removeBarInstrumentChange(score, target));
-              else setError("The score is no longer open.");
-            }}
-          >
+        {existingChange && (
+          <Button onClick={() => run((latest) => removeBarInstrumentChange(latest, target), false)}>
             Remove change
-          </DialogPrimaryButton>
+          </Button>
         )}
         <DialogCancelButton />
-        <DialogPrimaryButton
-          onClick={apply}
-          disabled={!validNumbers || !!part.kit || (instrumentChanged && !instrumentId)}
-        >
-          Apply change
-        </DialogPrimaryButton>
+        {existingChange && (
+          <DialogPrimaryButton disabled={!labelsEdited} onClick={() => run((latest) => ({ score: latest }), true)}>
+            Save labels
+          </DialogPrimaryButton>
+        )}
       </DialogActions>
     </Dialog>
   );

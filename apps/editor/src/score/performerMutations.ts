@@ -12,12 +12,14 @@
  */
 import {
   collapseInstrumentChanges,
+  isSwitchingPerformer,
   locateInstrumentChanges,
   removePartsFromPerformers,
   switchingPerformerOfPart,
   performersOfPart,
   type InstrumentChange,
   type LayoutContent,
+  type LayoutStaff,
   type Part,
   type PartMeasure,
   type Performer,
@@ -112,6 +114,54 @@ function removeSource(content: LayoutContent[], partId: string): LayoutContent[]
 function replacePerformer(score: Score, previous: Performer | undefined, next: Performer): Performer[] {
   const performers = score.performers ?? [];
   return previous ? performers.map((performer) => (performer === previous ? next : performer)) : [...performers, next];
+}
+
+function referencesPart(content: readonly LayoutContent[], partId: string): boolean {
+  return content.some((node) =>
+    node.type === "group" ? referencesPart(node.content, partId) : node.sources.some((s) => s.part === partId),
+  );
+}
+
+function sharesStaff(content: readonly LayoutContent[], performer: Performer): boolean {
+  return content.some((node) =>
+    node.type === "group"
+      ? sharesStaff(node.content, performer)
+      : new Set(node.sources.flatMap((s) => (performer.parts.includes(s.part) ? [s.part] : []))).size > 1,
+  );
+}
+
+/**
+ * The performers shown on shared staves: switching performers, and any
+ * performer whose parts already share a staff in one of the score's layouts.
+ */
+export function performersOnSharedStaves(score: Score): Performer[] {
+  return (score.performers ?? []).filter(
+    (performer) =>
+      isSwitchingPerformer(performer) || (score.layouts ?? []).some((layout) => sharesStaff(layout.content, performer)),
+  );
+}
+
+/**
+ * Put each listed performer's parts on the staves of its first part in each
+ * layout, so rebuilt layouts keep showing a doubling on one staff.
+ */
+export function foldPerformerStaves(score: Score, performers: readonly Performer[]): Score {
+  if (performers.length === 0 || !score.layouts) return score;
+  return {
+    ...score,
+    layouts: score.layouts.map((layout) => {
+      let content = layout.content;
+      for (const performer of performers) {
+        const lead = performer.parts.find((id) => referencesPart(content, id));
+        if (!lead) continue;
+        for (const member of performer.parts) {
+          if (member === lead || !referencesPart(content, member)) continue;
+          content = addSourceBesideHost(removeSource(content, member), lead, member);
+        }
+      }
+      return content === layout.content ? layout : { ...layout, content };
+    }),
+  };
 }
 
 /**
@@ -261,14 +311,46 @@ export function removePerformerPart(input: Score, partId: string): Score {
   const removed = new Set([partId]);
   const performers = removePartsFromPerformers(score.performers, removed);
   const { performers: _performers, ...rest } = score;
+  const labelTargets = new Set([
+    ...score.parts.flatMap((part) => (part.id && part.id !== partId ? [part.id] : [])),
+    ...(performers ?? []).flatMap((candidate) => (candidate.id ? [candidate.id] : [])),
+  ]);
   return {
     ...rest,
     parts: score.parts.filter((part) => part.id !== partId),
     ...(performers ? { performers } : {}),
     ...(score.layouts
-      ? { layouts: score.layouts.map((layout) => ({ ...layout, content: removeSource(layout.content, partId) })) }
+      ? {
+          layouts: score.layouts.map((layout) => ({
+            ...layout,
+            content: dropStaleLabelTargets(removeSource(layout.content, partId), labelTargets),
+          })),
+        }
       : {}),
   };
+}
+
+function withoutStaleTarget<T extends { labelRef?: LayoutStaff["labelRef"] }>(
+  node: T,
+  targets: ReadonlySet<string>,
+): T {
+  const target = node.labelRef?.target;
+  if (target === undefined || targets.has(target)) return node;
+  const { target: _stale, ...labelRef } = node.labelRef!;
+  return { ...node, labelRef };
+}
+
+/** Drop label targets naming a removed part or performer, so the staff's own source labels it. */
+function dropStaleLabelTargets(content: LayoutContent[], targets: ReadonlySet<string>): LayoutContent[] {
+  return content.map((node): LayoutContent => {
+    if (node.type === "group") {
+      return { ...withoutStaleTarget(node, targets), content: dropStaleLabelTargets(node.content, targets) };
+    }
+    return {
+      ...withoutStaleTarget(node, targets),
+      sources: node.sources.map((source) => withoutStaleTarget(source, targets)),
+    };
+  });
 }
 
 function locateChanges(score: Score, partId: string): InstrumentChange[] {

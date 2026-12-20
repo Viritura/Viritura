@@ -3,25 +3,29 @@ import type { Score } from "@viritura/core";
 import { parseElementType } from "../score/elementTypes";
 import { hideCondensingLabelByElementId, readGeneratedLabelOverride, setGeneratedLabelOverride } from "./index";
 
+/** One player doubling flute and piccolo; the piccolo enters at bar 2. */
 function score(): Score {
   return {
-    global: { measures: [{}, {}] },
+    global: { measures: [{ id: "m1" }, { id: "m2" }] },
     parts: [
+      { id: "fl", name: "Flute", measures: [{ sequences: [] }, { sequences: [] }] },
+      { id: "picc", name: "Piccolo", measures: [{ sequences: [] }, { sequences: [] }] },
+    ],
+    performers: [
       {
-        id: "P1",
-        name: "Flute",
-        measures: [
-          { sequences: [] },
-          { sequences: [], instrumentChanges: [{ instrument: "picc", reminder: { hidden: true } }] },
+        parts: ["fl", "picc"],
+        instrumentChanges: [
+          { location: { measure: "m1", position: { fraction: [0, 1] } }, part: "fl" },
+          { location: { measure: "m2", position: { fraction: [0, 1] } }, part: "picc" },
         ],
       },
     ],
-  } as unknown as Score;
+  };
 }
 
 describe("generated label overrides", () => {
   it("stores condensing label text and visibility per owner measure and slot", () => {
-    const target = { kind: "condensing", partIndex: 0, measureIndex: 0, slot: "entry" } as const;
+    const target = { partIndex: 0, measureIndex: 0, slot: "entry" } as const;
     const renamed = setGeneratedLabelOverride(score(), target, { text: "unis." })!;
     expect(renamed.parts[0]!.measures[0]!.condensingLabels).toEqual([{ slot: "entry", text: "unis." }]);
 
@@ -31,21 +35,28 @@ describe("generated label overrides", () => {
     const restored = setGeneratedLabelOverride(hidden, target, { text: " ", hidden: false })!;
     expect(restored.parts[0]!.measures[0]!).not.toHaveProperty("condensingLabels");
     expect(parseElementType("p0/m0/expr-condlabel-unison")).toBe("condensing-label");
+    expect(parseElementType("p1/m1/expr-condlabel-reminder")).toBe("condensing-label");
   });
 
-  it("edits the bar-start instrument change instruction and reminder", () => {
-    const change = { kind: "instrument-change", partIndex: 0, measureIndex: 1 } as const;
-    const reminder = { kind: "instrument-reminder", partIndex: 0, measureIndex: 1 } as const;
+  it("edits the incoming part's performer change label and reminder, keeping explicit show", () => {
+    const change = { partIndex: 1, measureIndex: 1, slot: "entry" } as const;
+    const reminder = { partIndex: 1, measureIndex: 1, slot: "reminder" } as const;
     const original = score();
-    const next = setGeneratedLabelOverride(original, change, { text: "Muta in Picc." })!;
-    expect(next.parts[0]!.measures[1]!.instrumentChanges![0]).toEqual({
-      instrument: "picc",
-      instruction: { text: "Muta in Picc." },
-      reminder: { hidden: true },
-    });
+    const labelled = setGeneratedLabelOverride(original, change, { text: "Muta in Picc.", hidden: false })!;
+    const next = setGeneratedLabelOverride(labelled, reminder, { hidden: true })!;
+    expect(next.parts[1]!.measures[1]!.condensingLabels).toEqual([
+      { slot: "entry", text: "Muta in Picc.", hidden: false },
+      { slot: "reminder", hidden: true },
+    ]);
+    expect(readGeneratedLabelOverride(next, change)).toEqual({ text: "Muta in Picc.", hidden: false });
     const inherited = setGeneratedLabelOverride(next, reminder, {})!;
-    expect(inherited.parts[0]!.measures[1]!.instrumentChanges![0]).not.toHaveProperty("reminder");
-    expect(original.parts[0]!.measures[1]!.instrumentChanges![0]).not.toHaveProperty("instruction");
-    expect(setGeneratedLabelOverride(original, { ...change, measureIndex: 0 }, { text: "x" })).toBeNull();
+    expect(inherited.parts[1]!.measures[1]!.condensingLabels).toEqual([
+      { slot: "entry", text: "Muta in Picc.", hidden: false },
+    ]);
+    expect(original.parts[1]!.measures[1]!).not.toHaveProperty("condensingLabels");
+    expect(
+      hideCondensingLabelByElementId(original, "p1/m1/expr-condlabel-reminder")!.parts[1]!.measures[1]!
+        .condensingLabels,
+    ).toEqual([{ slot: "reminder", hidden: true }]);
   });
 });

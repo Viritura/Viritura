@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { partShowsChordSymbols, type Score } from "@viritura/core";
+import { type Score } from "@viritura/core";
 import { parseMnx, serializeMnx, validateRawScore } from "@viritura/format";
 import { convertMusicXmlToMnx } from "@viritura/musicxml";
 import { enrichInstrumentIdentities } from "../InstrumentCatalog";
@@ -16,17 +16,6 @@ describe("instrument identity enrichment", () => {
           _x: { viritura: { instrumentId: "keyboard.piano", midiProgram: 5, family: "custom" } },
         },
         { name: "Piano", measures: [], _x: { viritura: { instrumentId: "custom.zither" } } },
-        {
-          name: "Piano",
-          measures: [],
-          _x: {
-            viritura: {
-              instrumentId: "custom.zither",
-              initialInstrument: "guitar",
-              instruments: { guitar: { instrumentId: "pluck.guitar", midiProgram: 24 } },
-            },
-          },
-        },
       ],
     };
     const original = structuredClone(score);
@@ -79,46 +68,6 @@ describe("instrument identity enrichment", () => {
     expect(score.parts.map((part) => part.transposition?.interval.halfSteps)).toEqual([2, 2, 7, 21]);
     expect(enrichInstrumentIdentities(score)).toBe(0);
     expect(validateRawScore(serializeMnx(score)).ok).toBe(true);
-  });
-
-  it("uses a declared initial instrument before guessing from the part name", () => {
-    const score: Score = {
-      mnx: { version: 1 },
-      global: { measures: [{}] },
-      parts: [
-        {
-          name: "Flute",
-          measures: [],
-          _x: {
-            viritura: {
-              initialInstrument: "guitar",
-              instruments: { guitar: { instrumentId: "pluck.guitar" } },
-            },
-          },
-        },
-        {
-          name: "Piano",
-          measures: [],
-          _x: {
-            viritura: {
-              initialInstrument: "custom",
-              instruments: { custom: { instrumentId: "custom.zither" } },
-            },
-          },
-        },
-        { name: "Piano", measures: [] },
-      ],
-    };
-
-    expect(enrichInstrumentIdentities(score)).toBe(3);
-    expect(score.parts.map((part) => part._x?.viritura?.instrumentId)).toEqual([
-      "pluck.guitar",
-      "custom.zither",
-      "keyboard.piano",
-    ]);
-    expect(score.parts.map(partShowsChordSymbols)).toEqual([true, false, true]);
-    expect(validateRawScore(serializeMnx(score)).ok).toBe(true);
-    expect(enrichInstrumentIdentities(score)).toBe(0);
   });
 
   it("distinguishes same-named instruments by transposition", () => {

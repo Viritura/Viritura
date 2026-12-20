@@ -235,15 +235,9 @@ describe("global chord symbol inspector", () => {
     expect(getScore().global.measures[0]!.chordSymbols![0]!.fretboards).toBeUndefined();
   });
 
-  it("labels a chord with the active interval at its rhythmic position rather than the initial piccolo interval", () => {
+  it("labels a chord with the part's interval even when it prefers written pitches", () => {
     const initial = buildScore();
-    initial.parts[1]!.transposition = { interval: { halfSteps: -12, staffDistance: -7 } };
-    initial.parts[1]!.measures[0]!.instrumentChanges = [
-      {
-        position: { fraction: [1, 4] },
-        transposition: { interval: { halfSteps: 2, staffDistance: 1 }, prefersWrittenPitches: true },
-      },
-    ];
+    initial.parts[1]!.transposition = { interval: { halfSteps: 2, staffDistance: 1 }, prefersWrittenPitches: true };
     renderInspector(initial);
     expect(chordInput().value).toBe("D/F#");
   });

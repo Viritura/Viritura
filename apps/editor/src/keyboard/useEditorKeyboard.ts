@@ -299,19 +299,18 @@ export function useEditorKeyboard(config: EditorKeyboardConfig): EditorKeyboardA
       toggleChordLock,
       setChordLock,
       setRhythmSource,
-      previewPitch: (pitch, partIndex, position) =>
-        previewNote(pitchToMidi(pitch), partIndex, 80, 400, undefined, position),
-      previewMidi: (midiNote, partIndex, position) => previewNote(midiNote, partIndex, 80, 400, undefined, position),
+      previewPitch: (pitch, partIndex) => previewNote(pitchToMidi(pitch), partIndex, 80, 400),
+      previewMidi: (midiNote, partIndex) => previewNote(midiNote, partIndex, 80, 400),
       undo,
       redo,
       openRadialMenu: (cat) => configRef.current.onOpenRadialMenu?.(cat),
     };
   }
   const ctx = ctxRef.current;
-  const previewPitch: KeyboardHandlerContext["previewPitch"] = (pitch, partIndex, position) =>
-    previewNote(pitchToMidi(pitch), partIndex, 80, 400, undefined, position);
-  const previewMidi: KeyboardHandlerContext["previewMidi"] = (midiNote, partIndex, position) =>
-    previewNote(midiNote, partIndex, 80, 400, undefined, position);
+  const previewPitch: KeyboardHandlerContext["previewPitch"] = (pitch, partIndex) =>
+    previewNote(pitchToMidi(pitch), partIndex, 80, 400);
+  const previewMidi: KeyboardHandlerContext["previewMidi"] = (midiNote, partIndex) =>
+    previewNote(midiNote, partIndex, 80, 400);
   syncCtxBindings(ctx, {
     updateScore,
     commitPatches,

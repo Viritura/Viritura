@@ -34,10 +34,23 @@ interface ChangeInstrumentDialogProps extends InstrumentPickerDialogBaseProps {
   readonly onBlockedSelect: (instrument: CatalogInstrument, analysis: InstrumentCompatibility) => void;
 }
 
-export type InstrumentPickerDialogProps = AddInstrumentDialogProps | ChangeInstrumentDialogProps;
+/** Pick another instrument for an existing player; choosing one adds it immediately. */
+interface DoublingInstrumentDialogProps extends InstrumentPickerDialogBaseProps {
+  readonly mode: "double";
+  readonly playerName: string;
+}
+
+export type InstrumentPickerDialogProps =
+  AddInstrumentDialogProps | ChangeInstrumentDialogProps | DoublingInstrumentDialogProps;
+
+function dialogTitle(props: InstrumentPickerDialogProps): string {
+  if (props.mode === "change") return "Change instrument";
+  if (props.mode === "double") return `Add instrument for ${props.playerName}`;
+  return "Add instrument";
+}
 
 export function InstrumentPickerDialog(props: InstrumentPickerDialogProps) {
-  const title = props.mode === "change" ? "Change instrument" : "Add instrument";
+  const title = dialogTitle(props);
 
   return (
     <Dialog open={props.open} onClose={props.onClose} size="wide">

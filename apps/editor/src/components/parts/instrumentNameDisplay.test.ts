@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LayoutContent, LayoutDefinition, Score, ScoreDefinition } from "@viritura/core";
 import {
+  changeScoreInstrumentNameDisplay,
   effectiveInstrumentNameDisplay,
   instrumentNameDisplayLayoutIds,
   resetScoreInstrumentNameDisplay,
@@ -287,6 +288,33 @@ describe("instrument name display policy", () => {
     expect(reset.layouts![1]!.content[0]).not.toHaveProperty("label");
   });
 
+  it("treats a label targeting the staff's performer as a conventional reference", () => {
+    const document: Score = {
+      ...documentWith(
+        [
+          {
+            id: "base",
+            content: [
+              {
+                type: "staff",
+                labelRef: { ref: "auto", target: "player" },
+                sources: [{ part: "fl" }, { part: "ob" }],
+              },
+            ],
+          },
+        ],
+        [{ layout: "base" }],
+      ),
+      performers: [{ id: "player", parts: ["fl", "ob"] }],
+    };
+    expect(effectiveInstrumentNameDisplay(document, 0)).toMatchObject({
+      firstSystem: "full",
+      subsequentSystems: "short",
+    });
+    const { performers: _performers, ...withoutPerformer } = document;
+    expect(effectiveInstrumentNameDisplay(withoutPerformer, 0)).toMatchObject({ firstSystem: "custom" });
+  });
+
   it("finds every layout used by authored pages and systems", () => {
     expect(
       instrumentNameDisplayLayoutIds({
@@ -408,5 +436,23 @@ describe("instrument name display policy", () => {
     expect(staff.sources[0]!.id).not.toBe("source");
     expect(page.systems[0]!.staffChanges![0]!.staff).toBe(staff.id);
     expect(updated.layouts[0]).toBe(layouts[0]);
+  });
+});
+
+describe("performer label targets", () => {
+  it("keeps a staff labelled by its performer when the display changes", () => {
+    const performerContent: LayoutContent[] = [
+      {
+        type: "staff",
+        labelRef: { target: "player-1", ref: "auto" },
+        sources: [{ part: "fl" }, { part: "ob" }],
+      },
+    ];
+    const document: Score = {
+      ...documentWith([{ id: "base", content: performerContent }], [{ layout: "base" }]),
+      performers: [{ id: "player-1", parts: ["fl", "ob"] }],
+    };
+    const updated = changeScoreInstrumentNameDisplay(document, 0, { firstSystem: "full", subsequentSystems: "full" });
+    expect(updated.layouts?.[0]?.content[0]).toMatchObject({ labelRef: { target: "player-1", ref: "name" } });
   });
 });

@@ -182,6 +182,7 @@ export function PartListPanel({
     removeGroup,
     updateGroupProp,
     sourceParts: score?.parts ?? [],
+    performers: score?.performers,
     onPartUpdate,
     setEditingGroup,
     setEditingGroupLabel,
