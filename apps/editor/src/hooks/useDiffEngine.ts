@@ -26,6 +26,7 @@ import { buildLineToMeasureMap, lineToMeasure } from "../diff/lineToMeasure";
 import { computeMeasureBounds } from "../diff/measureBounds";
 import { computeElementDiff } from "../diff/elementDiff";
 import type { ExcerptSpacing } from "../diff/excerptSpacing";
+import type { FitRegion } from "../viewport";
 import { configureMnxJsonDiagnostics, loadMnxSchema } from "../lib/monacoMnxSchema";
 import {
   ATLAS_FONT_SIZE,
@@ -130,8 +131,8 @@ export interface UseDiffEngineResult {
 
   // Zoom
   setZoom: (zoom: number) => void;
-  /** Zoom so the whole score fits the pane. */
-  fitToContent: () => void;
+  /** Fit a content region's width to the panes; height scrolls. */
+  fitToRegion: (region: FitRegion, minZoom: number, maxZoom: number) => void;
 
   // Refs (consumers attach to DOM)
   leftCanvasRef: React.RefObject<HTMLCanvasElement | null>;
@@ -288,7 +289,7 @@ export function useDiffEngine({
     rightContainerRef,
     isDragging: isViewportDragging,
     setZoom,
-    fitToContent,
+    fitToRegion,
     scrollTo,
   } = useSyncedViewport({
     leftContentWidth: originalContentSize.width,
@@ -544,7 +545,7 @@ export function useDiffEngine({
     splitPercent,
     handleSplitterMouseDown,
     setZoom,
-    fitToContent,
+    fitToRegion,
     leftCanvasRef,
     rightCanvasRef,
     leftContainerRef,

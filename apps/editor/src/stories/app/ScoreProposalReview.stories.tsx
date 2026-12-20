@@ -1,7 +1,9 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { patch, type Pitch, type Score } from "@viritura/core";
+import { parseMnx } from "@viritura/format";
 import { TooltipPrimitives } from "@viritura/ui";
+import beethovenFinaleMnx from "../../../../../mnx/scores/beethoven-5-finale.mnx?raw";
 import { ScoreReviewDialog } from "../../components/scoreComparison";
 
 const pitches: Pitch["step"][] = ["C", "D", "E", "F", "G", "A", "B"];
@@ -95,20 +97,59 @@ function breakBeams(measures: readonly number[]): Score {
 }
 
 const splitBeamScore = breakBeams([BROKEN_BEAM_MEASURE]);
+
+/** The first four eighth notes of a measure's first voice, which the engine beams automatically. */
+function eighthRun(measure: Score["parts"][number]["measures"][number]): string[] {
+  return (measure.sequences?.[0]?.content ?? [])
+    .flatMap((item) =>
+      item.type === "event" && item.duration?.base === "eighth" && item.notes?.length ? [item.id] : [],
+    )
+    .filter((id): id is string => id !== undefined)
+    .slice(0, 4);
+}
+
+/**
+ * Orchestral fix-all case: author beam breaks at the half-beat in the first
+ * three automatically beamed eighth runs of a violin part, as beam-boundary
+ * fixes do, so the review frames a few measures of one staff in a tall system.
+ */
+function orchestralFixAll() {
+  const current = parseMnx(JSON.parse(beethovenFinaleMnx));
+  const proposed = structuredClone(current);
+  const index = proposed.parts.findIndex(
+    (part) => /viol/i.test(part.name ?? "") && part.measures.some((measure) => eighthRun(measure).length === 4),
+  );
+  const part = proposed.parts[Math.max(0, index)]!;
+  const fixed: number[] = [];
+  part.measures.forEach((measure, measureIndex) => {
+    const run = eighthRun(measure);
+    if (run.length < 4 || measure.beams?.length || fixed.length >= 3) return;
+    measure.beams = [{ events: run.slice(0, 2) }, { events: run.slice(2, 4) }];
+    fixed.push(measureIndex + 1);
+  });
+  return {
+    current,
+    proposed,
+    summary: `Fix all rhythm/beam-boundary issues in ${part.name ?? "one part"}, measures ${fixed.join(", ")}`,
+  };
+}
+const orchestra = orchestralFixAll();
 const fixAllScore = breakBeams([2, 3, 5, 12]);
 
-function ReviewStory({ variant = "pitch" }: { variant?: "pitch" | "metadata" | "beam" | "fixAll" }) {
+function ReviewStory({ variant = "pitch" }: { variant?: "pitch" | "metadata" | "beam" | "fixAll" | "orchestra" }) {
   const [decision, setDecision] = useState<"Accepted" | "Rejected" | null>(null);
   if (decision) return <p role="status">{decision}</p>;
   const change =
-    variant === "beam" || variant === "fixAll"
-      ? { current: beamScore, proposed: variant === "beam" ? splitBeamScore : fixAllScore }
-      : variant === "metadata"
-        ? {
-            current,
-            proposed: { ...current, metadata: { title: "Étude in C" } },
-          }
-        : { current, patches: [pitchChange(15), pitchChange(41)] };
+    variant === "orchestra"
+      ? orchestra
+      : variant === "beam" || variant === "fixAll"
+        ? { current: beamScore, proposed: variant === "beam" ? splitBeamScore : fixAllScore }
+        : variant === "metadata"
+          ? {
+              current,
+              proposed: { ...current, metadata: { title: "Étude in C" } },
+            }
+          : { current, patches: [pitchChange(15), pitchChange(41)] };
   return (
     <ScoreReviewDialog
       title="Review proposed score changes"
@@ -116,6 +157,7 @@ function ReviewStory({ variant = "pitch" }: { variant?: "pitch" | "metadata" | "
         {
           beam: "Break the first beam of measure 9 at beat 2",
           fixAll: "Fix all rhythm/beam-boundary issues in measures 3, 4, 6 and 13",
+          orchestra: orchestra.summary,
           metadata: "Rename the score to Étude in C",
           pitch: "Raise one note in measures 16 and 42",
         }[variant]
@@ -146,3 +188,4 @@ export const AffectedExcerpts: Story = {};
 export const ScoreInformation: Story = { args: { variant: "metadata" } };
 export const BeamBreak: Story = { args: { variant: "beam" } };
 export const BeamFixAll: Story = { args: { variant: "fixAll" } };
+export const OrchestralFixAll: Story = { args: { variant: "orchestra" } };
