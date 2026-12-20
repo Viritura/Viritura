@@ -24,6 +24,7 @@ import type { DiffNode } from "../diff/semanticDiff";
 import { computeMeasureDiff, type MeasureDiffResult } from "../diff/measureDiff";
 import { buildLineToMeasureMap, lineToMeasure } from "../diff/lineToMeasure";
 import { computeMeasureBounds } from "../diff/measureBounds";
+import { computeElementDiff } from "../diff/elementDiff";
 import { configureMnxJsonDiagnostics, loadMnxSchema } from "../lib/monacoMnxSchema";
 import {
   ATLAS_FONT_SIZE,
@@ -241,6 +242,10 @@ export function useDiffEngine({
   const layoutPending = pending || awaitingDeferredText;
   const originalDl = awaitingDeferredText ? null : laidOutOriginal;
   const modifiedDl = awaitingDeferredText ? null : laidOutModified;
+  const notationDiff = useMemo(() => {
+    if (!diffTree || diffTree.type === "unchanged" || !parsedDocuments || layoutPending) return null;
+    return computeElementDiff(diffTree, parsedDocuments.original, parsedDocuments.modified, originalDl, modifiedDl);
+  }, [diffTree, parsedDocuments, layoutPending, originalDl, modifiedDl]);
 
   // Derived display-list data
   const originalBounds = useMemo(() => (originalDl ? computeMeasureBounds(originalDl) : []), [originalDl]);
@@ -316,29 +321,17 @@ export function useDiffEngine({
   }, []);
 
   // Measure focus rects
-  const origMeasureRects = useMemo(() => {
-    if (!originalDl || !diffTree || !parsedDocuments) return new Map<number, FocusRect>();
-    return computeAllMeasureRects(
-      diffTree,
-      originalDl,
-      originalBounds,
-      parsedDocuments.original,
-      modifiedDl,
-      "original",
-    );
-  }, [originalDl, modifiedDl, diffTree, originalBounds, parsedDocuments]);
-
-  const modMeasureRects = useMemo(() => {
-    if (!modifiedDl || !diffTree || !parsedDocuments) return new Map<number, FocusRect>();
-    return computeAllMeasureRects(
-      diffTree,
-      modifiedDl,
-      modifiedBounds,
-      parsedDocuments.modified,
-      originalDl,
-      "modified",
-    );
-  }, [originalDl, modifiedDl, diffTree, modifiedBounds, parsedDocuments]);
+  const [origMeasureRects, modMeasureRects] = useMemo(() => {
+    if (!diffTree || !parsedDocuments) return [new Map<number, FocusRect>(), new Map<number, FocusRect>()];
+    return [
+      originalDl
+        ? computeAllMeasureRects(diffTree, originalDl, originalBounds, parsedDocuments.original, modifiedDl, "original")
+        : new Map<number, FocusRect>(),
+      modifiedDl
+        ? computeAllMeasureRects(diffTree, modifiedDl, modifiedBounds, parsedDocuments.modified, originalDl, "modified")
+        : new Map<number, FocusRect>(),
+    ];
+  }, [originalDl, modifiedDl, diffTree, originalBounds, modifiedBounds, parsedDocuments]);
 
   const originalFocusRect = useMemo(() => {
     if (!parsedDocuments) return null;
@@ -370,10 +363,10 @@ export function useDiffEngine({
     dl: originalDl,
     side: "original",
     bounds: originalBounds,
-    measureRects: origMeasureRects,
+    notationDiff: notationDiff?.original,
     measureDiff,
     focusedMeasure,
-    focusRect: originalFocusRect,
+    focusRect: originalFocusRect ?? (focusedMeasure === null ? null : (origMeasureRects.get(focusedMeasure) ?? null)),
     viewport,
     perfRef: leftPerfRef,
     glyphAtlasRef,
@@ -384,10 +377,10 @@ export function useDiffEngine({
     dl: modifiedDl,
     side: "modified",
     bounds: modifiedBounds,
-    measureRects: modMeasureRects,
+    notationDiff: notationDiff?.modified,
     measureDiff,
     focusedMeasure,
-    focusRect: modifiedFocusRect,
+    focusRect: modifiedFocusRect ?? (focusedMeasure === null ? null : (modMeasureRects.get(focusedMeasure) ?? null)),
     viewport,
     perfRef: rightPerfRef,
     glyphAtlasRef,
