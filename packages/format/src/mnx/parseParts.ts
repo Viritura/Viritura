@@ -63,7 +63,7 @@ export function parseParts(arr: RawPart[] | undefined, useLegacyKeyFlipDefault =
 function parsePart(raw: RawPart, useLegacyKeyFlipDefault: boolean): Part {
   const part: Part = {
     name: raw.name ?? "",
-    measures: parsePartMeasures(raw.measures, useLegacyKeyFlipDefault),
+    measures: parsePartMeasures(raw.measures),
   };
   if (raw.id) part.id = raw.id;
   if (raw.shortName !== undefined) part.shortName = raw.shortName;
@@ -156,12 +156,12 @@ function parseKitComponent(raw: RawKitComponent): KitComponent {
   return c;
 }
 
-function parsePartMeasures(arr: RawPartMeasure[] | undefined, useLegacyKeyFlipDefault: boolean): PartMeasure[] {
+function parsePartMeasures(arr: RawPartMeasure[] | undefined): PartMeasure[] {
   if (!arr) return [];
-  return arr.map((measure) => parsePartMeasure(measure, useLegacyKeyFlipDefault));
+  return arr.map(parsePartMeasure);
 }
 
-function parsePartMeasure(raw: RawPartMeasure, useLegacyKeyFlipDefault: boolean): PartMeasure {
+function parsePartMeasure(raw: RawPartMeasure): PartMeasure {
   const pm: PartMeasure = {
     sequences: parseSequences(raw.sequences),
   };
@@ -199,11 +199,11 @@ function parsePartMeasure(raw: RawPartMeasure, useLegacyKeyFlipDefault: boolean)
 
   // _x.viritura vendor extensions (none of these are in the MNX schema)
   const viritura = raw._x?.["viritura"] as RawPartMeasureExt | undefined;
-  if (viritura) parsePartMeasureVendorExt(pm, viritura, useLegacyKeyFlipDefault);
+  if (viritura) parsePartMeasureVendorExt(pm, viritura);
   return pm;
 }
 
-function parsePartMeasureVendorExt(pm: PartMeasure, viritura: RawPartMeasureExt, useLegacyKeyFlipDefault: boolean) {
+function parsePartMeasureVendorExt(pm: PartMeasure, viritura: RawPartMeasureExt) {
   if (viritura.pedals) {
     pm.pedals = viritura.pedals.map(parsePedal);
   }

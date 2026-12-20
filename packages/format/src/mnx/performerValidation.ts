@@ -30,7 +30,6 @@ function hasSoundingContent(content: unknown): boolean {
   });
 }
 
-// eslint-disable-next-line complexity, max-lines-per-function -- one pass per performer mirrors the MNX rules in order; splitting would duplicate the shared measure and part lookups.
 export function validatePerformers(score: RawScore): PerformerValidationError[] {
   const errors: PerformerValidationError[] = [];
   const partIndex = new Map(score.parts.flatMap((part, index) => (part.id === undefined ? [] : [[part.id, index]])));

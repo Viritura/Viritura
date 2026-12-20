@@ -492,8 +492,7 @@ function parseMnxInternal(json: unknown, diagnostics: DiagnosticCollector): Scor
     },
     parts: parseParts(partsArr, hasVirituraExtensions(json)),
   };
-  const performers = parsePerformers(obj["performers"] as RawPerformer[] | undefined);
-  if (performers) score.performers = performers;
+  attachPerformers(score, obj["performers"] as RawPerformer[] | undefined);
 
   // Global lyrics
   if (globalObj?.["lyrics"]) {
@@ -548,6 +547,11 @@ function parseMnxInternal(json: unknown, diagnostics: DiagnosticCollector): Scor
   scanUnknownFields(obj, diagnostics);
 
   return score;
+}
+
+function attachPerformers(score: Score, raw: RawPerformer[] | undefined): void {
+  const performers = parsePerformers(raw);
+  if (performers) score.performers = performers;
 }
 
 function preserveAuthoredInstrumentLabels(score: Score): void {
