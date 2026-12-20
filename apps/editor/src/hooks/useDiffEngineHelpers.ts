@@ -5,6 +5,7 @@ import { computeHorizonPaperGeometry, paintCommandsCulled, type DisplayList, Gly
 import type { DiffNode, MnxDocument } from "../diff/semanticDiff";
 import { getMeasureStatusForSide, type MeasureDiffResult } from "../diff/measureDiff";
 import type { MeasureBounds } from "../diff/measureBounds";
+import type { NotationDiff } from "../diff/elementDiff";
 
 export const ATLAS_FONT_SIZE = 48;
 const FOCUS_BORDER = "rgba(25, 118, 210, 0.85)";
@@ -415,10 +416,11 @@ export function paintDiffOverlays(
   diff: MeasureDiffResult,
   side: "original" | "modified",
   focusedMeasure: number | null = null,
-  measureRects: Map<number, FocusRect> = new Map(),
+  notationDiff?: NotationDiff,
 ) {
   ctx.save();
   for (const mb of bounds) {
+    if (notationDiff?.matched.has(mb.measureIndex) && !notationDiff.unmatched.has(mb.measureIndex)) continue;
     const status = getMeasureStatusForSide(diff, mb.measureIndex, side);
     if (status === "unchanged") continue;
     const isFocused = focusedMeasure === mb.measureIndex;
@@ -428,28 +430,17 @@ export function paintDiffOverlays(
     const borderColor = isDimmed ? BORDER_COLORS_DIM[overlayKey] : BORDER_COLORS[overlayKey];
     if (!fillColor) continue;
 
-    const eventRect = measureRects.get(mb.measureIndex);
-    if (eventRect) {
-      ctx.fillStyle = fillColor;
-      ctx.fillRect(eventRect.x, eventRect.y, eventRect.w, eventRect.h);
-      if (borderColor) {
-        ctx.strokeStyle = borderColor;
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(eventRect.x, eventRect.y, eventRect.w, eventRect.h);
-      }
-    } else {
-      const pad = 4;
-      const x = mb.xStart - pad;
-      const w = mb.xEnd - mb.xStart + pad * 2;
-      const y = mb.yStart - pad;
-      const h = mb.yEnd - mb.yStart + pad * 2;
-      ctx.fillStyle = fillColor;
-      ctx.fillRect(x, y, w, h);
-      if (borderColor) {
-        ctx.strokeStyle = borderColor;
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(x, y, w, h);
-      }
+    const pad = 4;
+    const x = mb.xStart - pad;
+    const w = mb.xEnd - mb.xStart + pad * 2;
+    const y = mb.yStart - pad;
+    const h = mb.yEnd - mb.yStart + pad * 2;
+    ctx.fillStyle = fillColor;
+    ctx.fillRect(x, y, w, h);
+    if (borderColor) {
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x, y, w, h);
     }
   }
   ctx.restore();
