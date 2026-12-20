@@ -26,6 +26,7 @@ it("shows unplaced findings and their evidence without hiding coverage limitatio
         kind: "report",
         revision: 1,
         wire: {},
+        proposals: { kind: "pending" },
         report: {
           schemaVersion: 1,
           sourceFormat: "mnx",
@@ -37,6 +38,7 @@ it("shows unplaced findings and their evidence without hiding coverage limitatio
     />,
   );
   fireEvent.click(screen.getByText(/Check coverage:/));
+  expect(screen.getByText("Preparing proposed fixes")).toBeTruthy();
   expect(screen.getByText(/Native plug-in unavailable/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: /rest obscures a beat/ }));
   const details = within(screen.getByRole("region", { name: "Finding details" }));
@@ -46,4 +48,49 @@ it("shows unplaced findings and their evidence without hiding coverage limitatio
   expect(onReveal).toHaveBeenCalledWith(issue);
   fireEvent.change(screen.getByLabelText("Measure"), { target: { value: "13" } });
   expect(screen.getByText("No findings match these filters.")).toBeTruthy();
+});
+
+it("offers a preview for one fix and a combined preview for every fix of a rule", () => {
+  const issues: ScoreIssue[] = [12, 14].map((measure) => {
+    const finding = {
+      ruleId: "rhythm/beam-boundary",
+      severity: "warning" as const,
+      location: { selector: `/parts/0/measures/${measure - 1}/beams/0`, partId: "Flute", measure: String(measure) },
+      message: `Beam crosses the midpoint in ${measure}.`,
+    };
+    return {
+      anchor: null,
+      finding,
+      proposal: { ...finding, id: `fix-${measure}`, description: "Break the beam", patch: [] },
+    };
+  });
+  const proposals = issues.map((issue) => issue.proposal!);
+  const onPreviewFixes = vi.fn();
+  render(
+    <IssuesPanel
+      score={null}
+      scope={null}
+      issues={issues}
+      onReveal={() => undefined}
+      onPreviewFixes={onPreviewFixes}
+      state={{
+        kind: "report",
+        revision: 1,
+        wire: {},
+        proposals: { kind: "ready", set: { sha256: "digest", proposals } },
+        report: {
+          schemaVersion: 1,
+          sourceFormat: "mnx",
+          findings: issues.map((issue) => issue.finding),
+          coverage: [],
+          limitations: [],
+        },
+      }}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Fix all 2 rhythm/beam-boundary" }));
+  expect(onPreviewFixes).toHaveBeenLastCalledWith("Fix all 2 rhythm/beam-boundary", proposals);
+  fireEvent.click(screen.getByRole("button", { name: /midpoint in 14/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Preview fix" }));
+  expect(onPreviewFixes).toHaveBeenLastCalledWith("Preview fix: rhythm/beam-boundary", [proposals[1]]);
 });

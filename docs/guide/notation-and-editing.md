@@ -33,8 +33,16 @@ not checked. An empty list means the checks that ran reported no findings, not
 that every potential issue was checked.
 
 Scorelint runs on your device, including in the browser, and checks unsaved and
-collaborative edits as they arrive. It does not change the score or share your
-findings with collaborators.
+collaborative edits as they arrive. It doesn't share your findings with
+collaborators, and it never changes the score on its own.
+
+Some findings come with a proposed fix. Choose the finding and select
+**Preview fix**, or select **Fix all** next to a rule to review every proposed
+fix for that rule at once. The review shows the affected measures before and
+after the change. Select **Accept** to apply it as a single edit that one
+**Undo** reverses, or **Reject** to leave the score as it is. If the score
+changes while a review is open, the fix can't be accepted; Scorelint checks the
+score again so you can preview the updated fix.
 
 ## Apply common edits
 

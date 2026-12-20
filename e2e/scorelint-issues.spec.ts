@@ -138,3 +138,69 @@ test("Delete right after jumping to a finding edits the selected note", async ({
   await expect.poll(() => latestRevision(page)).toBeGreaterThan(jumpRevision);
   await expect(toggle).toHaveText("Issues (0)", { timeout: 30_000 });
 });
+
+async function openIssuesFor(page: Page, baseURL: string | undefined, file: string, count: number) {
+  await openOfflineEditor(page, new URL(baseURL ?? "http://localhost:5173").origin);
+  await openScore(page, readFileSync(resolve(file), "utf8"));
+  await page.getByRole("button", { name: "Write", exact: true }).click();
+  const toggle = page.getByRole("button", { name: /^Issues(?: \(\d+\))?$/ });
+  await expect(toggle).toHaveText(`Issues (${count})`, { timeout: 30_000 });
+  await toggle.click();
+  const panel = page.locator('[data-workspace-panel="scorelint-issues"]');
+  await expect(panel.getByText("Preparing proposed fixes")).toHaveCount(0, { timeout: 60_000 });
+  return { toggle, panel };
+}
+
+test("previews one proposed fix, applies it on Accept, and undoes it in one step", async ({ page, baseURL }) => {
+  // Scorelint proposes respelling measure 2's Db5 to stop the accidental churn.
+  const { toggle, panel } = await openIssuesFor(page, baseURL, "mnx/upstream/examples/accidentals.mnx", 1);
+  await panel.getByRole("button", { name: /Measure 2/ }).click();
+  await panel.getByRole("button", { name: "Preview fix" }).click();
+  const review = page.getByRole("dialog");
+  await expect(review.getByRole("heading", { name: "Preview fix: spelling/accidental-churn" })).toBeVisible();
+  await expect(review).toContainText("1 changed measure.");
+  await expect(review.getByText(/Before: .* · After: /)).toBeVisible();
+
+  await review.getByRole("button", { name: "Reject" }).click();
+  await expect(review).toHaveCount(0);
+  await expect(toggle).toHaveText("Issues (1)");
+
+  await panel.getByRole("button", { name: "Preview fix" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Accept" }).click();
+  // The respelled C#5 now follows Db5, which Scorelint reports under a different rule.
+  await expect(panel.getByRole("heading", { name: /spelling\/melodic-interval/ })).toBeVisible({ timeout: 30_000 });
+  await expect(panel.getByRole("heading", { name: /spelling\/accidental-churn/ })).toHaveCount(0);
+  await page.locator('canvas[tabindex="0"]').focus();
+  await page.keyboard.press("ControlOrMeta+Z");
+  await expect(panel.getByRole("heading", { name: /spelling\/accidental-churn/ })).toBeVisible({ timeout: 30_000 });
+  await expect(toggle).toHaveText("Issues (1)");
+});
+
+test("Fix all applies every proposal for a rule as one undo step and refuses stale proposals", async ({
+  page,
+  baseURL,
+}) => {
+  // Fourteen beams cross a beat midpoint, and Scorelint proposes splitting each one.
+  // The remaining finding (instrument/transposition) has no proposal.
+  const { toggle, panel } = await openIssuesFor(page, baseURL, "mnx/fixtures/notation/orchestral-layout.mnx", 15);
+  const fixAll = panel.getByRole("button", { name: "Fix all 14 rhythm/beam-boundary" });
+  await fixAll.click();
+  const review = page.getByRole("dialog");
+  await expect(review.getByRole("heading", { name: "Fix all 14 rhythm/beam-boundary" })).toBeVisible();
+  await expect(review).toContainText("Accepting applies them as one edit.");
+  await review.getByRole("button", { name: "Accept" }).click();
+  await expect(toggle).toHaveText("Issues (1)", { timeout: 30_000 });
+  await expect(fixAll).toHaveCount(0);
+
+  await page.locator('canvas[tabindex="0"]').focus();
+  await page.keyboard.press("ControlOrMeta+Z");
+  await expect(toggle).toHaveText("Issues (15)", { timeout: 30_000 });
+  await expect(panel.getByText("Preparing proposed fixes")).toHaveCount(0, { timeout: 60_000 });
+
+  // A change that lands while the review is open (here, a redo) makes the proposals stale.
+  await fixAll.click();
+  await expect(review.getByRole("button", { name: "Accept" })).toBeEnabled();
+  await page.keyboard.press("ControlOrMeta+Shift+Z");
+  await expect(review.getByRole("alert")).toContainText("The score changed after these fixes were proposed");
+  await expect(review.getByRole("button", { name: "Accept" })).toBeDisabled();
+});

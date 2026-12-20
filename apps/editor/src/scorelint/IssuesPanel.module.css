@@ -66,10 +66,25 @@
 }
 
 .findings h3,
+.findings h4,
 .detail h3,
 .detail h4 {
   font-size: inherit;
   margin: var(--space-2) 0;
+}
+
+.findings h4 {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.rule,
+.fix {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: space-between;
 }
 
 .findings ul {

@@ -1,12 +1,32 @@
-import init, { analyze } from "@viritura/scorelint-wasm";
+import * as scorelint from "@viritura/scorelint-wasm";
 import wasmUrl from "@viritura/scorelint-wasm/scorelint_wasm_bg.wasm?url";
 import type { AnalysisRequest, AnalysisResponse } from "./protocol";
+import { parseProposalSet } from "./proposals";
 import { parseReport } from "./report";
+
+const { default: init, analyze } = scorelint;
+// Fix proposals arrived after the first published package; older builds analyze only.
+const { proposeFixes } = scorelint as Partial<Record<"proposeFixes", typeof scorelint.analyze>>;
 
 let ready: ReturnType<typeof init> | undefined;
 
+async function sha256(source: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function run({ revision, kind, source }: AnalysisRequest): Promise<AnalysisResponse> {
+  if (kind === "analyze") return { revision, kind: "report", report: parseReport(analyze(source, "mnx", "{}")) };
+  if (!proposeFixes) return { revision, kind: "proposals", proposals: null };
+  const proposals = parseProposalSet(proposeFixes(source, "mnx", "{}"));
+  if (proposals.sha256 !== (await sha256(source))) {
+    throw new Error("Scorelint proposed fixes for a different snapshot.");
+  }
+  return { revision, kind: "proposals", proposals };
+}
+
 self.onmessage = async ({ data }: MessageEvent<AnalysisRequest>) => {
-  const { revision, source } = data;
+  const { revision } = data;
   let response: AnalysisResponse;
   try {
     ready ??= init({ module_or_path: wasmUrl }).catch((error: unknown) => {
@@ -14,7 +34,7 @@ self.onmessage = async ({ data }: MessageEvent<AnalysisRequest>) => {
       throw error;
     });
     await ready;
-    response = { revision, kind: "report", report: parseReport(analyze(source, "mnx", "{}")) };
+    response = await run(data);
   } catch (error) {
     response = {
       revision,

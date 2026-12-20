@@ -1,5 +1,6 @@
 import type { Score, SequenceContent } from "@viritura/core";
 import { eventId, eventSuffix, noteheadId, resolveEventLocation } from "../score/ElementPath";
+import type { FixProposal } from "./proposals";
 import type { Finding, Severity, SourceLocation } from "./report";
 
 export interface IssueAnchor {
@@ -17,6 +18,8 @@ export interface IssueMarker {
 export interface ScoreIssue {
   finding: Finding;
   anchor: IssueAnchor | null;
+  /** Scorelint's proposed fix for this finding, bound to the analyzed snapshot. */
+  proposal?: FixProposal;
 }
 
 function wireValue(value: unknown, path: readonly string[]): unknown {

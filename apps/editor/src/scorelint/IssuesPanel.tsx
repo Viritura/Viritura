@@ -4,9 +4,12 @@ import { Button, Checkbox, FormInput } from "@viritura/ui";
 import type { Score } from "@viritura/core";
 import type { MeasureRange } from "../store/selectionUtils";
 import type { ScoreIssue } from "./anchors";
-import type { AnalysisState } from "./analysisSession";
+import type { AnalysisState, ProposalState } from "./analysisSession";
+import type { FixProposal } from "./proposals";
 import type { CoverageStatus, Report } from "./report";
 import styles from "./IssuesPanel.module.css";
+
+type PreviewFixes = (title: string, proposals: readonly FixProposal[]) => void;
 
 interface IssuesPanelProps {
   state: AnalysisState;
@@ -14,6 +17,7 @@ interface IssuesPanelProps {
   scope: MeasureRange | null;
   issues: readonly ScoreIssue[];
   onReveal: (issue: ScoreIssue) => string | undefined;
+  onPreviewFixes?: PreviewFixes;
 }
 
 const SEVERITY_ORDER = { error: 0, warning: 1, info: 2 };
@@ -88,8 +92,18 @@ function CoverageSummary({ report }: { report: Report }) {
   );
 }
 
-function FindingDetail({ issue, score, navigation }: { issue: ScoreIssue; score: Score | null; navigation?: string }) {
-  const { finding } = issue;
+function FindingDetail({
+  issue,
+  score,
+  navigation,
+  onPreviewFixes,
+}: {
+  issue: ScoreIssue;
+  score: Score | null;
+  navigation?: string;
+  onPreviewFixes?: PreviewFixes;
+}) {
+  const { finding, proposal } = issue;
   return (
     <section className={styles.detail} aria-label="Finding details">
       <h3>{finding.ruleId}</h3>
@@ -107,9 +121,40 @@ function FindingDetail({ issue, score, navigation }: { issue: ScoreIssue; score:
       )}
       <FindingNotes heading="Assumptions" items={finding.assumptions} />
       <FindingNotes heading="Evidence" items={finding.evidence} />
+      {proposal && onPreviewFixes && (
+        <p className={styles.fix}>
+          <span>
+            <strong>Proposed fix:</strong> {proposal.description}
+          </span>
+          <Button size="sm" onClick={() => onPreviewFixes(`Preview fix: ${finding.ruleId}`, [proposal])}>
+            Preview fix
+          </Button>
+        </p>
+      )}
       {navigation && <p role="status">{navigation}</p>}
     </section>
   );
+}
+
+function ProposalStatus({ proposals }: { proposals: ProposalState }) {
+  switch (proposals.kind) {
+    case "pending":
+      return (
+        <p className={styles.status} role="status">
+          Preparing proposed fixes
+        </p>
+      );
+    case "unavailable":
+      return <p className={styles.status}>This Scorelint version does not propose fixes.</p>;
+    case "error":
+      return (
+        <p className={styles.status} role="alert">
+          Scorelint could not propose fixes: {proposals.message}
+        </p>
+      );
+    case "ready":
+      return null;
+  }
 }
 
 function FindingNotes({ heading, items }: { heading: string; items?: readonly string[] }) {
@@ -147,7 +192,7 @@ export function IssuesToolbar({
   );
 }
 
-export function IssuesPanel({ state, score, scope, issues, onReveal }: IssuesPanelProps) {
+export function IssuesPanel({ state, score, scope, issues, onReveal, onPreviewFixes }: IssuesPanelProps) {
   const [measure, setMeasure] = useState("");
   const [selectionOnly, setSelectionOnly] = useState(false);
   const [selected, setSelected] = useState<{ issue: ScoreIssue; navigation?: string }>();
@@ -162,11 +207,15 @@ export function IssuesPanel({ state, score, scope, issues, onReveal }: IssuesPan
         left.finding.ruleId.localeCompare(right.finding.ruleId) ||
         partName(left, score).localeCompare(partName(right, score)),
     );
-    return Map.groupBy(
-      sorted,
-      (issue) => `${issue.finding.severity} · ${issue.finding.ruleId} · ${partName(issue, score)}`,
+    const byRule = Map.groupBy(sorted, (issue) => `${issue.finding.severity} · ${issue.finding.ruleId}`);
+    return new Map(
+      [...byRule].map(([heading, items]) => [heading, Map.groupBy(items, (issue) => partName(issue, score))]),
     );
   }, [issues, measure, scope, score, selectionOnly]);
+  const fixesByRule = useMemo(() => {
+    const fixable = issues.flatMap(({ proposal }) => (proposal ? [proposal] : []));
+    return Map.groupBy(fixable, (proposal) => proposal.ruleId);
+  }, [issues]);
   if (state.kind === "idle") return <p className={styles.status}>Open a score to check it for issues.</p>;
   if (state.kind === "pending")
     return (
@@ -204,36 +253,64 @@ export function IssuesPanel({ state, score, scope, issues, onReveal }: IssuesPan
         />
       </div>
       <CoverageSummary report={state.report} />
+      <ProposalStatus proposals={state.proposals} />
       <div className={styles.split}>
         <div className={styles.findings} aria-label="Findings">
           {!issues.length && <p>No findings from the checks that ran. See check coverage for what was not checked.</p>}
           {issues.length > 0 && !groups.size && <p>No findings match these filters.</p>}
-          {[...groups].map(([heading, items]) => (
-            <section key={heading}>
-              <h3>
-                {heading} ({items.length})
-              </h3>
-              <ul>
-                {items.map((issue, index) => (
-                  <li key={index}>
-                    <Button
-                      className={styles.finding}
-                      aria-pressed={active?.issue === issue}
-                      onClick={() => setSelected({ issue, navigation: onReveal(issue) })}
-                    >
-                      <span className={styles.dot} data-severity={issue.finding.severity} aria-hidden="true" />
-                      <span>
-                        <strong>{locationLabel(issue, score)}</strong>
-                        <span>{issue.finding.message}</span>
-                      </span>
+          {[...groups].map(([heading, parts]) => {
+            const ruleId = heading.slice(heading.indexOf(" · ") + 3);
+            const fixes = fixesByRule.get(ruleId) ?? [];
+            const count = [...parts.values()].reduce((total, items) => total + items.length, 0);
+            const title = `Fix all ${fixes.length} ${ruleId}`;
+            return (
+              <section key={heading}>
+                <div className={styles.rule}>
+                  <h3>
+                    {heading} ({count})
+                  </h3>
+                  {onPreviewFixes && fixes.length > 1 && (
+                    <Button size="sm" onClick={() => onPreviewFixes(title, fixes)}>
+                      {title}
                     </Button>
-                  </li>
+                  )}
+                </div>
+                {[...parts].map(([part, items]) => (
+                  <section key={part}>
+                    <h4>
+                      {part} ({items.length})
+                    </h4>
+                    <ul>
+                      {items.map((issue, index) => (
+                        <li key={index}>
+                          <Button
+                            className={styles.finding}
+                            aria-pressed={active?.issue === issue}
+                            onClick={() => setSelected({ issue, navigation: onReveal(issue) })}
+                          >
+                            <span className={styles.dot} data-severity={issue.finding.severity} aria-hidden="true" />
+                            <span>
+                              <strong>{locationLabel(issue, score)}</strong>
+                              <span>{issue.finding.message}</span>
+                            </span>
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
                 ))}
-              </ul>
-            </section>
-          ))}
+              </section>
+            );
+          })}
         </div>
-        {active && <FindingDetail issue={active.issue} score={score} navigation={active.navigation} />}
+        {active && (
+          <FindingDetail
+            issue={active.issue}
+            score={score}
+            navigation={active.navigation}
+            onPreviewFixes={onPreviewFixes}
+          />
+        )}
       </div>
     </div>
   );

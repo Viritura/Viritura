@@ -153,6 +153,9 @@ function writePartMeasureField(measure: PartMeasure, update: PartMeasureField): 
     case "staffConfigs":
       assign(target, "staffConfigs", update.value);
       return;
+    case "beams":
+      assign(target, "beams", update.value);
+      return;
     default: {
       const _exhaustive: never = update;
       throw new Error(`Unhandled PartMeasureField: ${JSON.stringify(_exhaustive)}`);

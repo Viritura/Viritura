@@ -1,7 +1,7 @@
 import type { ComponentProps, CSSProperties, RefObject } from "react";
 import { Panel } from "@viritura/ui";
 import { ToolbarPortal } from "../components/AppShell";
-import { IssuesPanel, IssuesToolbar, useIssuesWorkspace } from "../scorelint";
+import { FixReviewDialog, IssuesPanel, IssuesToolbar, useIssuesWorkspace } from "../scorelint";
 import type { WorkspaceMode } from "./workspaceMode";
 import { AppBanners } from "./AppBanners";
 import { AppWorkspace } from "./AppWorkspace";
@@ -107,6 +107,7 @@ export function AppInnerView({
                           scope={issues.scope}
                           issues={issues.issues}
                           onReveal={issues.reveal}
+                          onPreviewFixes={issues.fixes.preview}
                         />
                       </Panel>,
                     ]
@@ -115,6 +116,14 @@ export function AppInnerView({
             : mode
         }
       />
+      {issuesAvailable && (
+        <FixReviewDialog
+          review={issues.fixes.review}
+          stale={issues.fixes.stale}
+          onAccept={issues.fixes.accept}
+          onReject={issues.fixes.reject}
+        />
+      )}
       <AppOverlays {...overlays} />
     </div>
   );

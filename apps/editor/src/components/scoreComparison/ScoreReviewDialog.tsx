@@ -20,6 +20,8 @@ interface ScoreReviewDialogProps {
   readonly summary: string;
   readonly change: ReviewChange;
   readonly changeDetails?: readonly string[];
+  /** When set, Accept is disabled and this reason is announced (for example, a stale proposal). */
+  readonly blockedReason?: string;
   readonly onAccept: () => void;
   readonly onReject: () => void;
 }
@@ -29,6 +31,7 @@ export function ScoreReviewDialog({
   summary,
   change,
   changeDetails,
+  blockedReason,
   onAccept,
   onReject,
 }: ScoreReviewDialogProps) {
@@ -53,11 +56,16 @@ export function ScoreReviewDialog({
             <DialogCancelButton>
               <X size={14} /> Reject
             </DialogCancelButton>
-            <DialogPrimaryButton onClick={onAccept} disabled={!review}>
+            <DialogPrimaryButton onClick={onAccept} disabled={!review || blockedReason !== undefined}>
               <Check size={14} /> Accept
             </DialogPrimaryButton>
           </div>
         </header>
+        {blockedReason !== undefined && (
+          <p className={styles.details} role="alert">
+            {blockedReason}
+          </p>
+        )}
         {review ? (
           <ReviewExcerpts review={review} changeDetails={changeDetails} />
         ) : (

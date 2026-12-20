@@ -3,12 +3,15 @@ import type { ScoreCanvasHandle } from "../components/ScoreCanvas";
 import { useSelection, useSelectionActions } from "../store/selectionStore";
 import { resolveSelectionScope } from "../store/selectionUtils";
 import { resolveIssueAnchor, type IssueMarker, type ScoreIssue } from "./anchors";
+import { proposalsByFinding } from "./proposals";
+import { useFixReview } from "./useFixReview";
 import { useScorelint } from "./useScorelint";
 
 const EMPTY_ISSUES: readonly ScoreIssue[] = [];
 
 export function useIssuesWorkspace(available: boolean, canvasRef: RefObject<ScoreCanvasHandle | null>) {
   const { score, documentGeneration, state, isCurrent } = useScorelint(available);
+  const fixes = useFixReview({ score, documentGeneration, wire: state.kind === "report" ? state.wire : undefined });
   const [open, setOpen] = useState(false);
   const selection = useSelection();
   const { selectElement, selectMeasure } = useSelectionActions();
@@ -16,16 +19,18 @@ export function useIssuesWorkspace(available: boolean, canvasRef: RefObject<Scor
     () => (score && open ? resolveSelectionScope(selection, score) : null),
     [open, score, selection],
   );
-  const issues = useMemo(
-    () =>
-      state.kind === "report" && score
-        ? state.report.findings.map((finding) => ({
-            finding,
-            anchor: resolveIssueAnchor(score, state.wire, finding.location),
-          }))
-        : EMPTY_ISSUES,
-    [score, state],
-  );
+  const issues = useMemo(() => {
+    if (state.kind !== "report" || !score) return EMPTY_ISSUES;
+    const proposals =
+      state.proposals.kind === "ready"
+        ? proposalsByFinding(state.report.findings, state.proposals.set.proposals)
+        : undefined;
+    return state.report.findings.map((finding) => ({
+      finding,
+      anchor: resolveIssueAnchor(score, state.wire, finding.location),
+      proposal: proposals?.get(finding),
+    }));
+  }, [score, state]);
   const markers = useMemo(
     () =>
       issues.flatMap(({ anchor, finding }): IssueMarker[] => (anchor ? [{ anchor, severity: finding.severity }] : [])),
@@ -45,5 +50,5 @@ export function useIssuesWorkspace(available: boolean, canvasRef: RefObject<Scor
     return undefined;
   }
 
-  return { score, documentGeneration, state, issues, markers, scope, open, setOpen, reveal };
+  return { score, documentGeneration, state, issues, markers, scope, open, setOpen, reveal, fixes };
 }
