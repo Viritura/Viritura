@@ -22,7 +22,7 @@ export function FixReviewDialog({ review, stale, onAccept, onReject }: FixReview
       summary={review.summary}
       change={change}
       changeDetails={review.details}
-      blockedReason={stale ? STALE_FIX_MESSAGE : undefined}
+      acceptDisabledReason={stale ? STALE_FIX_MESSAGE : undefined}
       onAccept={onAccept}
       onReject={onReject}
     />

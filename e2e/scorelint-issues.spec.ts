@@ -158,8 +158,7 @@ test("previews one proposed fix, applies it on Accept, and undoes it in one step
   await panel.getByRole("button", { name: "Preview fix" }).click();
   const review = page.getByRole("dialog");
   await expect(review.getByRole("heading", { name: "Preview fix: spelling/accidental-churn" })).toBeVisible();
-  await expect(review).toContainText("1 changed measure.");
-  await expect(review.getByText(/Before: .* · After: /)).toBeVisible();
+  await expect(review.getByText(/^1 changed measure · Before .* · After /)).toBeVisible();
 
   await review.getByRole("button", { name: "Reject" }).click();
   await expect(review).toHaveCount(0);
@@ -201,6 +200,8 @@ test("Fix all applies every proposal for a rule as one undo step and refuses sta
   await fixAll.click();
   await expect(review.getByRole("button", { name: "Accept" })).toBeEnabled();
   await page.keyboard.press("ControlOrMeta+Shift+Z");
-  await expect(review.getByRole("alert")).toContainText("The score changed after these fixes were proposed");
+  await expect(
+    review.getByRole("status").filter({ hasText: "The score changed after these fixes were proposed" }),
+  ).toBeVisible();
   await expect(review.getByRole("button", { name: "Accept" })).toBeDisabled();
 });

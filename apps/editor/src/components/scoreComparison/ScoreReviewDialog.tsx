@@ -1,14 +1,16 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, X } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   ButtonGroup,
   Checkbox,
   Dialog,
+  DialogActions,
+  DialogBody,
   DialogCancelButton,
+  DialogHeader,
   DialogPrimaryButton,
-  DialogTitle,
-  PanelActionButton,
-  PreviewStatusBar,
+  IconButton,
+  StatusZoomControls,
 } from "@viritura/ui";
 import { useDiffEngine } from "../../hooks/useDiffEngine";
 import { MAX_ZOOM, MIN_ZOOM } from "../../viewport";
@@ -25,18 +27,20 @@ interface ScoreReviewDialogProps {
   readonly summary: string;
   readonly change: ReviewChange;
   readonly changeDetails?: readonly string[];
-  /** When set, Accept is disabled and this reason is announced (for example, a stale proposal). */
-  readonly blockedReason?: string;
+  /** When set, Accept is disabled and this reason is shown beside it (for example a stale proposal). */
+  readonly acceptDisabledReason?: string;
   readonly onAccept: () => void;
   readonly onReject: () => void;
 }
+
+const UNPREVIEWABLE = "This change cannot be previewed against the current score.";
 
 export function ScoreReviewDialog({
   title,
   summary,
   change,
   changeDetails,
-  blockedReason,
+  acceptDisabledReason,
   onAccept,
   onReject,
 }: ScoreReviewDialogProps) {
@@ -48,46 +52,41 @@ export function ScoreReviewDialog({
       return null;
     }
   }, [change]);
+  const blocked = acceptDisabledReason ?? (review ? undefined : UNPREVIEWABLE);
 
+  // Closing the dialog (Reject, the close button or Escape) rejects the change through `onClose`.
   return (
     <Dialog open onClose={onReject} size="full" dismissOnOutsideClick={false}>
-      <div className={styles.root}>
-        <header className={styles.header}>
-          <div>
-            <DialogTitle>{title}</DialogTitle>
-            <p>{summary}</p>
-          </div>
-          <div className={styles.actions}>
-            <DialogCancelButton>
-              <X size={14} /> Reject
-            </DialogCancelButton>
-            <DialogPrimaryButton onClick={onAccept} disabled={!review || blockedReason !== undefined}>
-              <Check size={14} /> Accept
-            </DialogPrimaryButton>
-          </div>
-        </header>
-        {blockedReason !== undefined && (
-          <p className={styles.details} role="alert">
-            {blockedReason}
-          </p>
-        )}
+      <DialogHeader title={title} onClose={onReject} />
+      <DialogBody className={styles.body}>
         {review ? (
-          <ReviewExcerpts review={review} changeDetails={changeDetails} />
+          <ReviewExcerpts review={review} summary={summary} changeDetails={changeDetails} />
         ) : (
-          <p className={styles.details} role="alert">
-            This change cannot be previewed against the current score.
-          </p>
+          <p className={styles.summary}>{summary}</p>
         )}
-      </div>
+      </DialogBody>
+      <DialogActions>
+        {blocked && (
+          <span className={styles.blocked} role="status">
+            {blocked}
+          </span>
+        )}
+        <DialogCancelButton>Reject</DialogCancelButton>
+        <DialogPrimaryButton onClick={onAccept} disabled={blocked !== undefined}>
+          Accept
+        </DialogPrimaryButton>
+      </DialogActions>
     </Dialog>
   );
 }
 
 function ReviewExcerpts({
   review,
+  summary,
   changeDetails,
 }: {
   review: ReturnType<typeof prepareReview>;
+  summary: string;
   changeDetails?: readonly string[];
 }) {
   const [selected, setSelected] = useState(0);
@@ -115,17 +114,21 @@ function ReviewExcerpts({
     };
   }, [range]);
   const details = [
-    review.changedMeasures === 0
-      ? "No measure content changes."
-      : `${review.changedMeasures} changed measure${review.changedMeasures === 1 ? "" : "s"}.`,
     ...(review.metadataChanged ? ["Score information changed."] : []),
     ...(review.scoreWide ? ["Score or part settings changed; some changes may not appear in notation."] : []),
     ...(changeDetails ?? []),
   ];
+  const changed =
+    review.changedMeasures === 0
+      ? "No measure content changes"
+      : `${review.changedMeasures} changed measure${review.changedMeasures === 1 ? "" : "s"}`;
   return (
     <>
-      <p className={styles.details}>{details.join(" ")}</p>
-      {range && (
+      <div className={styles.summary}>
+        <p>{summary}</p>
+        {details.length > 0 && <p className={styles.details}>{details.join(" ")}</p>}
+      </div>
+      {range ? (
         <ExcerptComparison
           original={original}
           modified={modified}
@@ -133,9 +136,26 @@ function ReviewExcerpts({
           contextMeasures={contextMeasures}
           navigation={
             <>
-              <span aria-live="polite">
-                Before: {describeRange(range.before)} · After: {describeRange(range.after)}
+              <span className={styles.range} aria-live="polite">
+                {changed} · Before {describeRange(range.before)} · After {describeRange(range.after)}
               </span>
+              {review.ranges.length > 1 && (
+                <div className={styles.group} role="group" aria-label="Excerpts">
+                  <IconButton tooltip="Previous excerpt" disabled={index === 0} onClick={() => setSelected(index - 1)}>
+                    <ChevronLeft size={14} />
+                  </IconButton>
+                  <span>
+                    {index + 1} of {review.ranges.length}
+                  </span>
+                  <IconButton
+                    tooltip="Next excerpt"
+                    disabled={index === review.ranges.length - 1}
+                    onClick={() => setSelected(index + 1)}
+                  >
+                    <ChevronRight size={14} />
+                  </IconButton>
+                </div>
+              )}
               {range.parts && (
                 <Checkbox
                   label="Show all staves"
@@ -143,25 +163,11 @@ function ReviewExcerpts({
                   onChange={(event) => setShowAllStaves(event.target.checked)}
                 />
               )}
-              {review.ranges.length > 1 && (
-                <div className={styles.actions}>
-                  <PanelActionButton disabled={index === 0} onClick={() => setSelected(index - 1)}>
-                    Previous excerpt
-                  </PanelActionButton>
-                  <span>
-                    Excerpt {index + 1} of {review.ranges.length}
-                  </span>
-                  <PanelActionButton
-                    disabled={index === review.ranges.length - 1}
-                    onClick={() => setSelected(index + 1)}
-                  >
-                    Next excerpt
-                  </PanelActionButton>
-                </div>
-              )}
             </>
           }
         />
+      ) : (
+        <p className={styles.range}>{changed}</p>
       )}
     </>
   );
@@ -233,27 +239,24 @@ function ExcerptComparison({
   }
   return (
     <>
-      <div className={styles.navigation}>
+      <div className={styles.toolbar} role="toolbar" aria-label="Excerpt view">
         {navigation}
-        <ButtonGroup
-          className={styles.arrangement}
-          ariaLabel="Comparison layout"
-          options={ARRANGEMENTS}
-          value={arrangement}
-          onChange={setChoice}
-        />
+        <div className={styles.viewControls}>
+          <ButtonGroup ariaLabel="Comparison layout" options={ARRANGEMENTS} value={arrangement} onChange={setChoice} />
+          <StatusZoomControls
+            zoom={engine.viewport.zoom}
+            zoomLabel={formatZoomPercent(engine.viewport.zoom)}
+            minZoom={MIN_ZOOM}
+            maxZoom={MAX_ZOOM}
+            onZoomChange={engine.setZoom}
+            onResetZoom={() => engine.setZoom(getLifeSizeZoom())}
+            onZoomToFit={fit}
+          />
+        </div>
       </div>
       <div className={styles.comparison} ref={areaRef}>
         <NotationComparison engine={engine} layout={arrangement} />
       </div>
-      <PreviewStatusBar
-        zoom={engine.viewport.zoom}
-        zoomLabel={formatZoomPercent(engine.viewport.zoom)}
-        minZoom={MIN_ZOOM}
-        maxZoom={MAX_ZOOM}
-        onZoomChange={engine.setZoom}
-        onResetZoom={fit}
-      />
     </>
   );
 }
