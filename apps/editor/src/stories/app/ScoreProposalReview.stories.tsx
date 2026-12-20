@@ -79,24 +79,30 @@ const beamScore: Score = {
   ],
 };
 
-const splitBeamScore = structuredClone(beamScore);
-const brokenBeam = (index: number) => `m${BROKEN_BEAM_MEASURE}beam${index}`;
-splitBeamScore.parts[0]!.measures[BROKEN_BEAM_MEASURE]!.beams!.splice(
-  0,
-  1,
-  { events: [0, 1].map(brokenBeam) },
-  { events: [2, 3].map(brokenBeam) },
-);
+/** Break the first beam of each listed measure at beat 2, as a beam-boundary fix does. */
+function breakBeams(measures: readonly number[]): Score {
+  const score = structuredClone(beamScore);
+  for (const measure of measures) {
+    const event = (index: number) => `m${measure}beam${index}`;
+    score.parts[0]!.measures[measure]!.beams!.splice(
+      0,
+      1,
+      { events: [0, 1].map(event) },
+      { events: [2, 3].map(event) },
+    );
+  }
+  return score;
+}
 
-function ReviewStory({ variant = "pitch" }: { variant?: "pitch" | "metadata" | "beam" }) {
+const splitBeamScore = breakBeams([BROKEN_BEAM_MEASURE]);
+const fixAllScore = breakBeams([2, 3, 5, 12]);
+
+function ReviewStory({ variant = "pitch" }: { variant?: "pitch" | "metadata" | "beam" | "fixAll" }) {
   const [decision, setDecision] = useState<"Accepted" | "Rejected" | null>(null);
   if (decision) return <p role="status">{decision}</p>;
   const change =
-    variant === "beam"
-      ? {
-          current: beamScore,
-          proposed: splitBeamScore,
-        }
+    variant === "beam" || variant === "fixAll"
+      ? { current: beamScore, proposed: variant === "beam" ? splitBeamScore : fixAllScore }
       : variant === "metadata"
         ? {
             current,
@@ -109,6 +115,7 @@ function ReviewStory({ variant = "pitch" }: { variant?: "pitch" | "metadata" | "
       summary={
         {
           beam: "Break the first beam of measure 9 at beat 2",
+          fixAll: "Fix all rhythm/beam-boundary issues in measures 3, 4, 6 and 13",
           metadata: "Rename the score to Étude in C",
           pitch: "Raise one note in measures 16 and 42",
         }[variant]
@@ -138,3 +145,4 @@ type Story = StoryObj<typeof meta>;
 export const AffectedExcerpts: Story = {};
 export const ScoreInformation: Story = { args: { variant: "metadata" } };
 export const BeamBreak: Story = { args: { variant: "beam" } };
+export const BeamFixAll: Story = { args: { variant: "fixAll" } };

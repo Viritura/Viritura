@@ -94,6 +94,8 @@ export interface UseDiffEngineOptions {
   showSource?: boolean;
   /** Page-mode spacing for excerpts; complete documents use horizon layout. */
   spacing?: ExcerptSpacing;
+  /** Measures shown only for context on each side, washed toward the paper colour. */
+  contextMeasures?: { original: ReadonlySet<number>; modified: ReadonlySet<number> };
 }
 
 export interface UseDiffEngineResult {
@@ -128,6 +130,8 @@ export interface UseDiffEngineResult {
 
   // Zoom
   setZoom: (zoom: number) => void;
+  /** Zoom so the whole score fits the pane. */
+  fitToContent: () => void;
 
   // Refs (consumers attach to DOM)
   leftCanvasRef: React.RefObject<HTMLCanvasElement | null>;
@@ -151,6 +155,7 @@ export function useDiffEngine({
   useWritten,
   showSource = true,
   spacing,
+  contextMeasures,
 }: UseDiffEngineOptions): UseDiffEngineResult {
   const originalText = originalJson;
   const modifiedText = modifiedJson;
@@ -283,6 +288,7 @@ export function useDiffEngine({
     rightContainerRef,
     isDragging: isViewportDragging,
     setZoom,
+    fitToContent,
     scrollTo,
   } = useSyncedViewport({
     leftContentWidth: originalContentSize.width,
@@ -369,6 +375,7 @@ export function useDiffEngine({
     side: "original",
     bounds: originalBounds,
     notationDiff: notationDiff?.original,
+    contextMeasures: contextMeasures?.original,
     measureDiff,
     focusedMeasure,
     focusRect: originalFocusRect ?? (focusedMeasure === null ? null : (origMeasureRects.get(focusedMeasure) ?? null)),
@@ -383,6 +390,7 @@ export function useDiffEngine({
     side: "modified",
     bounds: modifiedBounds,
     notationDiff: notationDiff?.modified,
+    contextMeasures: contextMeasures?.modified,
     measureDiff,
     focusedMeasure,
     focusRect: modifiedFocusRect ?? (focusedMeasure === null ? null : (modMeasureRects.get(focusedMeasure) ?? null)),
@@ -536,6 +544,7 @@ export function useDiffEngine({
     splitPercent,
     handleSplitterMouseDown,
     setZoom,
+    fitToContent,
     leftCanvasRef,
     rightCanvasRef,
     leftContainerRef,

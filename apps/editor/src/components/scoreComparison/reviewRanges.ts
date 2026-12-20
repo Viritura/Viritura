@@ -7,6 +7,10 @@ import { pageLayoutParameters } from "../ScoreCanvas/computeDisplayList";
 import { PX_PER_MM } from "../ScoreCanvas/constants";
 
 const MEASURES_PER_EXCERPT = 6;
+/** Unchanged measures shown on each side of a changed region for orientation. */
+const CONTEXT_MEASURES = 1;
+/** Excerpt page margin in staff spaces: enough padding without wasting zoomed width. */
+const EXCERPT_MARGIN_SP = 2;
 const MAX_ALIGNMENT_CELLS = 1_000_000;
 
 export type ReviewChange =
@@ -17,6 +21,8 @@ type Range = readonly [start: number, end: number];
 interface ReviewRange {
   readonly before: Range | undefined;
   readonly after: Range | undefined;
+  /** Unchanged measures included only for context, by score measure index. */
+  readonly context: { readonly before: readonly number[]; readonly after: readonly number[] };
 }
 
 function measureContent(score: Score, index: number) {
@@ -99,18 +105,44 @@ function bounds(rows: readonly AlignmentEntry[], key: "originalIndex" | "modifie
   return first === undefined || last === undefined ? undefined : [first, last];
 }
 
-function excerptRanges(rows: readonly AlignmentEntry[], scoreWide: boolean): ReviewRange[] {
-  const ranges: ReviewRange[] = [];
-  for (let index = 0; index < rows.length;) {
-    if (!scoreWide && rows.length > MEASURES_PER_EXCERPT && rows[index]?.status === "matched") {
-      index++;
-      continue;
+function excerpt(rows: readonly AlignmentEntry[]): ReviewRange {
+  const context = rows.filter((row) => row.status === "matched");
+  return {
+    before: bounds(rows, "originalIndex"),
+    after: bounds(rows, "modifiedIndex"),
+    context: {
+      before: context.flatMap((row) => row.originalIndex ?? []),
+      after: context.flatMap((row) => row.modifiedIndex ?? []),
+    },
+  };
+}
+
+/** Group changed rows that are close enough for their context measures to touch. */
+function changedRegions(rows: readonly AlignmentEntry[]): Array<readonly [number, number]> {
+  const regions: Array<[number, number]> = [];
+  rows.forEach((row, index) => {
+    if (row.status === "matched") return;
+    const last = regions.at(-1);
+    if (last && index - last[1] - 1 <= 2 * CONTEXT_MEASURES && index - last[0] < MEASURES_PER_EXCERPT) {
+      last[1] = index;
+    } else {
+      regions.push([index, index]);
     }
-    const excerpt = rows.slice(index, index + MEASURES_PER_EXCERPT);
-    ranges.push({ before: bounds(excerpt, "originalIndex"), after: bounds(excerpt, "modifiedIndex") });
-    index += excerpt.length;
+  });
+  return regions;
+}
+
+function excerptRanges(rows: readonly AlignmentEntry[], scoreWide: boolean): ReviewRange[] {
+  if (scoreWide) {
+    const ranges: ReviewRange[] = [];
+    for (let index = 0; index < rows.length; index += MEASURES_PER_EXCERPT) {
+      ranges.push({ ...excerpt(rows.slice(index, index + MEASURES_PER_EXCERPT)), context: { before: [], after: [] } });
+    }
+    return ranges;
   }
-  return ranges;
+  return changedRegions(rows).map(([start, end]) =>
+    excerpt(rows.slice(Math.max(0, start - CONTEXT_MEASURES), end + CONTEXT_MEASURES + 1)),
+  );
 }
 
 function scoreContext({ parts, global, metadata: _metadata, ...score }: Score) {
@@ -150,12 +182,18 @@ export function serializeExcerpt(score: Score, range: Range | undefined): string
  */
 export function excerptSpacing(score: Score, referenceText: string, measures: Range): ExcerptSpacing {
   const setup = resolveScorePageSetup(score, 0);
-  const { sp, pageWidthPx, pageSetupJson } = pageLayoutParameters({ ...setup, continuousVertical: true }, "page");
+  const page = pageLayoutParameters(setup, "page");
+  const margin = EXCERPT_MARGIN_SP * setup.spatiumMm;
+  const excerpt = pageLayoutParameters(
+    { ...setup, continuousVertical: true, margins: { top: margin, bottom: margin, left: margin, right: margin } },
+    "page",
+  );
   return {
-    page: { spatium: sp, pageWidth: pageWidthPx, pageSetupJson },
+    page: { spatium: page.sp, pageWidth: page.pageWidthPx, pageSetupJson: page.pageSetupJson },
+    excerptPage: { spatium: excerpt.sp, pageWidth: excerpt.pageWidthPx, pageSetupJson: excerpt.pageSetupJson },
     referenceText,
     measures,
-    marginRight: setup.margins.right * PX_PER_MM,
+    marginRight: margin * PX_PER_MM,
   };
 }
 

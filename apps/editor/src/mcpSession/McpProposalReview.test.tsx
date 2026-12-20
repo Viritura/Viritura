@@ -126,8 +126,8 @@ it("navigates distant changes without accepting the proposal", async () => {
   });
   renderProposal();
 
-  expect(screen.getByText("Before: Measures 12–17 · After: Measures 12–17")).toBeTruthy();
+  expect(screen.getByText("Before: Measures 11–13 · After: Measures 11–13")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Next excerpt" }));
-  expect(screen.getByText("Before: Measures 38–43 · After: Measures 38–43")).toBeTruthy();
+  expect(screen.getByText("Before: Measures 37–39 · After: Measures 37–39")).toBeTruthy();
   expect(useMcpSessionStore.getState().proposals["proposal-2"]?.status).toBe("pending");
 });
