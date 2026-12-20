@@ -322,6 +322,108 @@
           ]
         }
       ]
+    },
+    {
+      "id": "avoid",
+      "name": "Flutes 1.2",
+      "measures": [
+        {
+          "clefs": [
+            {
+              "clef": {
+                "sign": "G",
+                "staffPosition": -2
+              }
+            }
+          ],
+          "sequences": [
+            {
+              "content": [
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5
+                      }
+                    },
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "D",
+                        "octave": 5
+                      }
+                    },
+                    {
+                      "pitch": {
+                        "step": "F",
+                        "octave": 5
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5
+                      }
+                    },
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "event",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5
+                      }
+                    },
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ],
   "layouts": [
@@ -329,18 +431,27 @@
       "id": "spec",
       "content": [
         {
+          "type": "staff",
+          "label": "Intended",
+          "sources": [
+            {
+              "part": "intended"
+            }
+          ]
+        },
+        {
+          "type": "staff",
+          "label": "Avoid",
+          "sources": [
+            {
+              "part": "avoid"
+            }
+          ]
+        },
+        {
           "type": "group",
           "symbol": "bracket",
           "content": [
-            {
-              "type": "staff",
-              "label": "Flutes 1.2",
-              "sources": [
-                {
-                  "part": "intended"
-                }
-              ]
-            },
             {
               "type": "staff",
               "label": "Flute 1",

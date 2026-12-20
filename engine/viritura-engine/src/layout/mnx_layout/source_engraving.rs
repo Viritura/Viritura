@@ -89,7 +89,7 @@ pub(super) fn incompatible_mode(staff: &FlatStaff, score: &Score, measure: usize
                     })
         })
     {
-        MergeMode::Divisi
+        MergeMode::SplitStems
     } else {
         active_index.map_or(MergeMode::AllRest, MergeMode::Solo)
     }
@@ -237,7 +237,7 @@ pub(super) fn keeps_entry_label(
     score: &Score,
     measure: usize,
 ) -> bool {
-    if !matches!(mode, Some(MergeMode::AllRest | MergeMode::Divisi))
+    if !matches!(mode, Some(MergeMode::AllRest | MergeMode::SplitStems))
         || !mixed_instruments(staff, score, measure)
     {
         return false;

@@ -116,7 +116,7 @@ fn condensed_divisi_preserves_tuplet_voices_with_rests() {
                 .map(|part| &part.measures[0])
                 .collect::<Vec<_>>()
         ),
-        MergeMode::Divisi
+        MergeMode::SplitStems
     );
     let mut cache = LayoutCache::new();
     for display in [
@@ -257,18 +257,18 @@ fn condensed_note_slides_preserve_conflicting_sources() {
         (
             ["C", "C", "C"],
             [None, Some("scoop"), None],
-            MergeMode::Divisi,
+            MergeMode::SplitStems,
         ),
         (["C", "C", "C"], [Some("scoop"); 3], MergeMode::Unison),
         (
             ["C", "E", "E"],
             [None, Some("scoop"), Some("plop")],
-            MergeMode::Divisi,
+            MergeMode::SplitStems,
         ),
         (
             ["G", "E", "C"],
             [None, Some("scoop"), Some("plop")],
-            MergeMode::Amalgamate,
+            MergeMode::SharedStem,
         ),
     ] {
         let parts: Vec<_> = steps

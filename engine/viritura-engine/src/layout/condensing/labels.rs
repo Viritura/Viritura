@@ -21,10 +21,10 @@ pub(crate) enum MergeMode {
     Unison,
     /// Sources have the same rhythm but different pitches, with compatible markings.
     /// Render as a single voice with combined chords, "+N" courtesy label.
-    Amalgamate,
+    SharedStem,
     /// Sources have different rhythms or conflicting markings.
     /// Render as separate voices with stem up/down.
-    Divisi,
+    SplitStems,
     /// Only one source is active (the other(s) rest for the entire measure).
     /// Render as a single voice with solo label ("1." or "2.").
     Solo(usize), // index of the active source
@@ -46,8 +46,8 @@ pub(crate) fn preserve_enclosed_and_positioned_content(
                         .as_ref()
                         .is_some_and(|text| !text.is_empty()))
         }),
-        MergeMode::Unison | MergeMode::Amalgamate => {
-            (matches!(analyzed, MergeMode::Divisi)
+        MergeMode::Unison | MergeMode::SharedStem => {
+            (matches!(analyzed, MergeMode::SplitStems)
                 && measures
                     .iter()
                     .any(|measure| super::super::enclosures::measure_has_enclosure(measure)))
@@ -60,7 +60,7 @@ pub(crate) fn preserve_enclosed_and_positioned_content(
         _ => false,
     };
     if would_lose_content {
-        MergeMode::Divisi
+        MergeMode::SplitStems
     } else {
         mode
     }
@@ -197,7 +197,7 @@ pub(crate) fn analyze_merge_mode(part_measures: &[&PartMeasure]) -> MergeMode {
             .iter()
             .any(super::super::enclosures::sequence_has_enclosed_rest)
     }) {
-        return MergeMode::Divisi;
+        return MergeMode::SplitStems;
     }
 
     // Extract event timelines from each source
@@ -225,7 +225,7 @@ pub(crate) fn analyze_merge_mode(part_measures: &[&PartMeasure]) -> MergeMode {
                     .as_ref()
                     .is_some_and(|text| !text.is_empty())
         }) {
-            return MergeMode::Divisi;
+            return MergeMode::SplitStems;
         }
         return MergeMode::Solo(active_sources[0]);
     }
@@ -267,7 +267,7 @@ pub(crate) fn analyze_merge_mode(part_measures: &[&PartMeasure]) -> MergeMode {
         || any_slurs_conflict
         || any_beams_conflict
     {
-        return MergeMode::Divisi;
+        return MergeMode::SplitStems;
     }
 
     // All active sources share rhythm + non-conflicting per-measure directions.
@@ -289,7 +289,7 @@ pub(crate) fn analyze_merge_mode(part_measures: &[&PartMeasure]) -> MergeMode {
     }
 
     if !all_markings_match {
-        return MergeMode::Divisi;
+        return MergeMode::SplitStems;
     }
     if all_pitches_identical {
         MergeMode::Unison
@@ -297,9 +297,9 @@ pub(crate) fn analyze_merge_mode(part_measures: &[&PartMeasure]) -> MergeMode {
         .windows(2)
         .any(|pair| voices_cross(&timelines[pair[0]], &timelines[pair[1]]))
     {
-        MergeMode::Divisi
+        MergeMode::SplitStems
     } else {
-        MergeMode::Amalgamate
+        MergeMode::SharedStem
     }
 }
 
@@ -333,7 +333,7 @@ pub(crate) fn label_for_mode_styled(
                 _ => PlayerLabel::Unis,
             }
         }
-        (MergeMode::Amalgamate, LabelStyle::Orchestral) => {
+        (MergeMode::SharedStem, LabelStyle::Orchestral) => {
             // Amalgamate = same rhythm, different pitches. The chord notation
             // already shows both players are active, so "a N" is only needed
             // when returning from Solo (courtesy "+N").
@@ -342,15 +342,15 @@ pub(crate) fn label_for_mode_styled(
                 _ => PlayerLabel::None,
             }
         }
-        (MergeMode::Amalgamate, LabelStyle::StringSection) => {
+        (MergeMode::SharedStem, LabelStyle::StringSection) => {
             // For string sections, amalgamation prints as Div. on first entry
             match prev_mode {
-                Some(MergeMode::Amalgamate) | Some(MergeMode::Divisi) => PlayerLabel::None,
+                Some(MergeMode::SharedStem) | Some(MergeMode::SplitStems) => PlayerLabel::None,
                 _ => PlayerLabel::Div,
             }
         }
-        (MergeMode::Divisi, LabelStyle::StringSection) => match prev_mode {
-            Some(MergeMode::Divisi) | Some(MergeMode::Amalgamate) => PlayerLabel::None,
+        (MergeMode::SplitStems, LabelStyle::StringSection) => match prev_mode {
+            Some(MergeMode::SplitStems) | Some(MergeMode::SharedStem) => PlayerLabel::None,
             _ => PlayerLabel::Div,
         },
         (MergeMode::Solo(idx), LabelStyle::Orchestral) => PlayerLabel::Solo(*idx as u32 + 1),
@@ -361,7 +361,7 @@ pub(crate) fn label_for_mode_styled(
                 _ => PlayerLabel::SoloItalic,
             }
         }
-        (MergeMode::Divisi, LabelStyle::Orchestral) => PlayerLabel::None,
+        (MergeMode::SplitStems, LabelStyle::Orchestral) => PlayerLabel::None,
         (MergeMode::AllRest, _) => PlayerLabel::None,
     }
 }

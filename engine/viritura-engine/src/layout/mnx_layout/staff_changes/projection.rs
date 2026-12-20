@@ -393,7 +393,7 @@ mod tests {
             false,
             Some(&span),
         );
-        assert_eq!(mode, Some(crate::layout::condensing::MergeMode::Amalgamate));
+        assert_eq!(mode, Some(crate::layout::condensing::MergeMode::SharedStem));
         assert_eq!(measure.sequences.len(), 1);
         let SequenceContent::Event(chord) = &measure.sequences[0].content[1] else {
             panic!("expected chord at the span start");

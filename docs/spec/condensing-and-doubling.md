@@ -31,7 +31,7 @@ graph TB
     P3 --> CSStaff
 
     FS -->|"rendering context:<br/>doubling behavior"| Doubling["Active-instrument switching<br/>+ instrument change labels"]
-    CS -->|"rendering context:<br/>condensing behavior"| Condensing["Merge analysis<br/>(a2 / amalgamate / divisi)"]
+    CS -->|"rendering context:<br/>condensing behavior"| Condensing["Merge analysis<br/>(unison / shared stem / split stems)"]
 
     style Data fill:#E3F2FD,stroke:#1565C0
     style FS fill:#E8F5E9,stroke:#2E7D32
@@ -121,39 +121,47 @@ The condensed score's layout uses multi-source staves:
 
 ### Merge decisions happen at render time
 
-There is no synthesized condensed-parts data. The Rust layout engine computes merge mode (a2 / amalgamate / divisi) from the source parts' music as it renders.
+There is no synthesized condensed-parts data. The Rust layout engine computes merge mode (unison / shared stem / split stems) from the source parts' music as it renders.
 The intended unit of decision is a **segment** bounded by beam breaks, not a whole measure; see
 [Segments and switch minimization](#8a-segments-and-switch-minimization-planned).
 
 ```mermaid
 flowchart TD
     Start([Two sources playing in this segment]) --> Q1{Same pitches<br/>+ same rhythm<br/>+ same markings?}
-    Q1 -->|Yes| A2["**a2**<br/>Single voice, 'a 2' label"]
+    Q1 -->|Yes| A2["**Unison**<br/>Single voice, 'a 2' label"]
     Q1 -->|No| Q2{Same rhythm<br/>+ compatible markings<br/>+ uncrossed pitches?}
-    Q2 -->|Yes| Amalg["**Amalgamate**<br/>Single voice, combined chord<br/>'+2' courtesy label"]
+    Q2 -->|Yes| Shared["**Shared stem**<br/>Single voice, combined chord<br/>'+2' courtesy label"]
     Q2 -->|No| Q3{"Readable as two voices<br/>on one staff for this system?<br/>(decided per system)"}
-    Q3 -->|Yes| Divisi["**Divisi**<br/>Two voices (stems up/down)<br/>'1.' / '2.' labels"]
-    Q3 -->|No| Split["**Separate staves**<br/>One staff per player<br/>for the whole system"]
+    Q3 -->|Yes| SplitStems["**Split stems**<br/>Two voices (stems up/down)<br/>'1.' / '2.' labels"]
+    Q3 -->|No| SplitStaves["**Split staves**<br/>One staff per player<br/>for the whole system"]
 
     style A2 fill:#C8E6C9,stroke:#2E7D32
-    style Amalg fill:#FFF9C4,stroke:#F9A825
-    style Divisi fill:#FFCCBC,stroke:#D84315
-    style Split fill:#E1BEE7,stroke:#6A1B9A
+    style Shared fill:#FFF9C4,stroke:#F9A825
+    style SplitStems fill:#FFCCBC,stroke:#D84315
+    style SplitStaves fill:#E1BEE7,stroke:#6A1B9A
 ```
 
-| Music relationship                                                    | Merge mode          | Rendering                          |
-| --------------------------------------------------------------------- | ------------------- | ---------------------------------- |
-| Identical content                                                     | **a2**              | Single voice, "a 2" text           |
-| Same rhythm, different pitches in player order                        | **Amalgamate**      | Single voice, combined chords      |
-| A lower-numbered player crosses below a higher-numbered player        | **Divisi**          | Separate player stems              |
-| Different rhythms                                                     | **Divisi**          | Two voices (stems up / stems down) |
-| Independent lines that crowd one staff for most of a system (Planned) | **Separate staves** | One staff per player, per system   |
+| Music relationship                                                    | Merge mode       | Rendering                          |
+| --------------------------------------------------------------------- | ---------------- | ---------------------------------- |
+| Identical content                                                     | **Unison**       | Single voice, "a 2" text           |
+| Same rhythm, different pitches in player order                        | **Shared stem**  | Single voice, combined chords      |
+| A lower-numbered player crosses below a higher-numbered player        | **Split stems**  | Separate player stems              |
+| Different rhythms                                                     | **Split stems**  | Two voices (stems up / stems down) |
+| Independent lines that crowd one staff for most of a system (Planned) | **Split staves** | One staff per player, per system   |
 
-Separate staves are a per-system choice, not a per-segment mode: staff count
-cannot change mid-system, so the solver weighs divisi against splitting for
+Split staves are a per-system choice, not a per-segment mode: staff count
+cannot change mid-system, so the solver weighs split stems against split staves for
 the whole system ([Splitting onto separate staves](#splitting-onto-separate-staves)).
 
-Merge analysis considers the **full musical content** at each evaluation point — pitches, rhythms, dynamics, articulations, slurs, hairpins, text expressions, ornaments, and other markings. Conflicting markings force divisi even when pitches/rhythms would amalgamate. See [§8](#8-merge-analysis-non-note-content) for the full rules.
+Mode names describe the notation, not a performance instruction. _Divisi_ is a
+string-section instruction to divide the players, so it is not used as a mode
+name; it survives only as the string-section `Div.` label. Stored
+`condensingOverride` values (`"divisi"`, `"amalgamate"`) and the editor's
+condensing popover keep the old names until the
+[position-bearing condensing changes](#position-bearing-condensing-changes)
+migration renames them.
+
+Merge analysis considers the **full musical content** at each evaluation point — pitches, rhythms, dynamics, articulations, slurs, hairpins, text expressions, ornaments, and other markings. Conflicting markings force split stems even when pitches/rhythms could share a stem. See [§8](#8-merge-analysis-non-note-content) for the full rules.
 
 ## 3. Per-system condensing
 
@@ -255,11 +263,11 @@ When viewing a condensed score, each condensed staff can be expanded to reveal i
 - Source staves render as **full independent staves** (own clefs, key sigs, time sigs, all notation) so the condensed and expanded views always match.
 - Edits propagate both ways live (edits target source parts; condensed staff re-renders from sources).
 
-| Edit target              | What happens                                                      |
-| ------------------------ | ----------------------------------------------------------------- |
-| Condensed staff (a2)     | Edit broadcasts to both source parts → source staves update       |
-| Condensed staff (divisi) | Edit goes to the specific source part → that source staff updates |
-| Expanded source staff    | Edit goes to that source part → condensed staff re-renders        |
+| Edit target                   | What happens                                                      |
+| ----------------------------- | ----------------------------------------------------------------- |
+| Condensed staff (a2)          | Edit broadcasts to both source parts → source staves update       |
+| Condensed staff (split stems) | Edit goes to the specific source part → that source staff updates |
+| Expanded source staff         | Edit goes to that source part → condensed staff re-renders        |
 
 ## 5. The condensing popover — routing & changes
 
@@ -314,22 +322,22 @@ The routing mode persists until the user changes it or reaches a new condensing 
 When no explicit mode is set:
 
 1. **Voice 1** broadcasts to all sources, as in `a 2`.
-2. **Voice 2 and later** write to the source with the same index, as in divisi.
+2. **Voice 2 and later** write to the source with the same index, as in split stems.
 3. (Planned) The status bar shows the active routing.
 
 ### Auto mode switching
 
-Breaking a unison by changing a pitch automatically triggers re-render as divisi — no user action needed. The merge analyzer runs every render.
+Breaking a unison by changing a pitch automatically triggers re-render with split stems — no user action needed. The merge analyzer runs every render.
 
 ## 6. Editing in condensed view
 
 Because condensing is layout-only, every rendered element retains **provenance** — which source part it came from.
 
-| Mode           | Click target               | Edit behavior                                        |
-| -------------- | -------------------------- | ---------------------------------------------------- |
-| **Divisi**     | Voice 1 / Voice 2          | Unambiguous — each voice maps to one source          |
-| **Amalgamate** | Specific notehead in chord | Engine tracks which note = which source              |
-| **a2**         | Single rendered note       | Broadcasts to all sources (correct: a2 = same thing) |
+| Mode            | Click target               | Edit behavior                                        |
+| --------------- | -------------------------- | ---------------------------------------------------- |
+| **Split stems** | Voice 1 / Voice 2          | Unambiguous — each voice maps to one source          |
+| **Shared stem** | Specific notehead in chord | Engine tracks which note = which source              |
+| **a2**          | Single rendered note       | Broadcasts to all sources (correct: a2 = same thing) |
 
 The provenance plumbing lives in `apps/editor/src/score/condensingRouter.ts`.
 
@@ -374,23 +382,23 @@ bars, and context-menu actions.
 
 Merge analysis evaluates the **full musical content**, not just pitch and rhythm. The engine considers all attached markings when deciding merge mode.
 
-| Category             | Examples                          | Identical                 | Conflicting                       |
-| -------------------- | --------------------------------- | ------------------------- | --------------------------------- |
-| **Dynamics**         | f, pp, sfz, fp                    | Same marking → shared     | Different dynamics → divisi       |
-| **Hairpins**         | cresc., dim., < >                 | Same span + direction     | Different direction/span → divisi |
-| **Articulations**    | staccato, accent, tenuto, marcato | Same set on note → shared | Different articulations → divisi  |
-| **Slurs**            | Slur start/end                    | Same start+end points     | Different slur spans → divisi     |
-| **Text expressions** | "dolce", "espress."               | Same text → shared        | Different text → divisi           |
-| **Ornaments**        | trill, turn, mordent              | Same ornament → shared    | Different ornaments → divisi      |
-| **Tremolos**         | single/double/buzzroll            | Same type → shared        | Different types → divisi          |
-| **Technique**        | pizz., arco, con sord.            | Same technique → shared   | Different techniques → divisi     |
+| Category             | Examples                          | Identical                 | Conflicting                            |
+| -------------------- | --------------------------------- | ------------------------- | -------------------------------------- |
+| **Dynamics**         | f, pp, sfz, fp                    | Same marking → shared     | Different dynamics → split stems       |
+| **Hairpins**         | cresc., dim., < >                 | Same span + direction     | Different direction/span → split stems |
+| **Articulations**    | staccato, accent, tenuto, marcato | Same set on note → shared | Different articulations → split stems  |
+| **Slurs**            | Slur start/end                    | Same start+end points     | Different slur spans → split stems     |
+| **Text expressions** | "dolce", "espress."               | Same text → shared        | Different text → split stems           |
+| **Ornaments**        | trill, turn, mordent              | Same ornament → shared    | Different ornaments → split stems      |
+| **Tremolos**         | single/double/buzzroll            | Same type → shared        | Different types → split stems          |
+| **Technique**        | pizz., arco, con sord.            | Same technique → shared   | Different techniques → split stems     |
 
 ### Decision rules
 
 1. **All identical** (same notes, same markings) → **a2** — render once, shared markings.
-2. **Same rhythm + compatible markings + uncrossed pitches** → **Amalgamate** — combined chord, shared markings.
-3. **Same rhythm + conflicting markings** → **Divisi** — pitches could amalgamate, but markings force separation.
-4. **Different rhythms** → **Divisi**.
+2. **Same rhythm + compatible markings + uncrossed pitches** → **Shared stem** — combined chord, shared markings.
+3. **Same rhythm + conflicting markings** → **Split stems** — pitches could share a stem, but markings force separation.
+4. **Different rhythms** → **Split stems**.
 
 These rules decide which modes are _feasible_ for one segment. Which feasible
 mode is engraved depends on the surrounding passage; see
@@ -400,17 +408,17 @@ that the segment model generalizes: an established unison may keep a matching
 opening (including a complete triplet) on one stem until the rhythms split at
 a beat boundary that does not break a beam, and a player who begins with rests
 and joins the other in the same rhythm at a new beam group keeps the opening
-rests and amalgamates where the players join.
+rests and shares a stem where the players join.
 
 ### Key principle
 
-Two sources playing identical notes with the same rhythm but **different dynamics** (Fl 1 at _ff_, Fl 2 at _pp_) render as divisi — not a2 — because the dynamics need separate placement. The same applies to conflicting articulations, slurs, or any other per-voice marking.
+Two sources playing identical notes with the same rhythm but **different dynamics** (Fl 1 at _ff_, Fl 2 at _pp_) render with split stems — not a2 — because the dynamics need separate placement. The same applies to conflicting articulations, slurs, or any other per-voice marking.
 
 System-level markings (tempo, rehearsal marks, time/key signatures) are not part of merge analysis — they belong to the system, not to individual voices.
 
-### Amalgamation with shared markings
+### Shared stems with shared markings
 
-When sources amalgamate (same rhythm, different pitches, same markings), the marking renders **once** on the combined chord — not duplicated.
+When sources share a stem (same rhythm, different pitches, same markings), the marking renders **once** on the combined chord — not duplicated.
 Matching tuplets retain one tuplet group, with both players' pitches on each
 shared stem.
 
@@ -480,17 +488,17 @@ Each segment is analyzed with the [§8 decision rules](#decision-rules) applied
 to that segment's content only, producing a **set** of feasible modes rather
 than one answer:
 
-| Mode       | Feasible when                                                                |
-| ---------- | ---------------------------------------------------------------------------- |
-| AllRest    | No source sounds in the segment                                              |
-| Solo(p)    | Only player `p` sounds; the others rest throughout the segment               |
-| Unison     | All sounding sources match pitch, rhythm, and markings                       |
-| Amalgamate | Same rhythm, compatible markings, crossing within tolerance, no shared pitch |
-| Divisi     | Always (except AllRest, which needs no voices)                               |
+| Mode        | Feasible when                                                                |
+| ----------- | ---------------------------------------------------------------------------- |
+| AllRest     | No source sounds in the segment                                              |
+| Solo(p)     | Only player `p` sounds; the others rest throughout the segment               |
+| Unison      | All sounding sources match pitch, rhythm, and markings                       |
+| Shared stem | Same rhythm, compatible markings, crossing within tolerance, no shared pitch |
+| Split stems | Always (except AllRest, which needs no voices)                               |
 
 A pitch both players sound together would print as one notehead on one stem
-inside a chord and read as a single player, so by default it makes Amalgamate
-infeasible for that segment; the segment needs Unison or Divisi, where the
+inside a chord and read as a single player, so by default it makes Shared stem
+infeasible for that segment; the segment needs Unison or Split stems, where the
 shared notehead takes two stems. The house-style option **Unison inside
 chords** can allow it instead.
 
@@ -499,10 +507,10 @@ over their full extent. A spanning marking that conflicts between players makes
 every single-voice mode infeasible in each segment it touches.
 
 Crossing tolerance is a house-style option. The default is none: a
-lower-numbered player sounding below a higher-numbered player makes Amalgamate
+lower-numbered player sounding below a higher-numbered player makes Shared stem
 infeasible, which matches the current engine.
 
-A brief unison inside a divisi passage stays Divisi; the shared pitch is
+A brief unison inside a split-stems passage stays Split stems; the shared pitch is
 engraved as one notehead with two stems. Whether a longer unison collapses to a
 single stem with `a 2` is decided by the solver, and the house-style option
 **Single-stem unison** can restrict it to low-cost breakpoints.
@@ -512,20 +520,20 @@ single stem with `a 2` is decided by the solver, and the house-style option
 The solver partitions each condensed staff into **passages** between chosen
 breakpoints and gives each passage one mode. A mode is feasible for a passage
 when it is feasible for every segment in it; all-rest segments are compatible
-with any mode. Divisi is feasible for every passage that sounds, so a
+with any mode. Split stems is feasible for every passage that sounds, so a
 solution always exists.
 
 The total cost of a partition is the sum of:
 
-- **Mode cost.** Simpler notation is cheaper: Unison < Solo < Amalgamate <
-  Divisi, scaled by the passage's duration, so a long unison is worth more
+- **Mode cost.** Simpler notation is cheaper: Unison < Solo < Shared stem <
+  Split stems, scaled by the passage's duration, so a long unison is worth more
   than a one-beat unison.
 - **Breakpoint cost.** The [cost](#breakpoint-cost) of each boundary where a
   new passage starts. Adjacent passages must differ in mode; otherwise
   joining them is always cheaper.
 - **Label cost.** Each label a passage prints at its start (`a 2`, `1.`, `+2`,
   `Div.`), which depends on the previous passage's mode and the label style.
-- **Rest visibility.** A Divisi passage shows a resting player's rests; a Solo
+- **Rest visibility.** A split-stems passage shows a resting player's rests; a Solo
   passage hides them and prints a player label. Solo is infeasible for a rest
   shorter than the house-style minimum hidden rest length.
 - **Authored changes.** An authored condensing change is a required
@@ -542,14 +550,14 @@ as a chain of same-mode-feasible candidates through a cheap boundary.
 Because each passage carries one mode, frequent labels inside a short figure
 are never cheaper than one mode for the whole figure:
 
-- a short figure whose notes would alternate `a 2`, amalgamated, `a 2` is one
-  divisi passage with no labels inside it, because two extra breakpoints and
-  two labels cost more than divisi over a few notes;
-- a passage that is mostly divisi does not flip to `a 2` for one matching beat
+- a short figure whose notes would alternate `a 2`, shared stem, `a 2` is one
+  split-stems passage with no labels inside it, because two extra breakpoints and
+  two labels cost more than split stems over a few notes;
+- a passage that is mostly split stems does not flip to `a 2` for one matching beat
   and back;
 - a long unison that diverges for one beam group breaks only around that
   group, because the unison on either side outweighs two breakpoints;
-- a brief rest in one player inside a divisi passage keeps divisi with a
+- a brief rest in one player inside a split-stems passage keeps split stems with a
   visible rest instead of switching to `1.` and back;
 - ties are broken deterministically: prefer fewer passages, then cheaper
   breakpoints, then earlier ones.
@@ -562,7 +570,7 @@ solve's, so the cost of an edit tracks how far its effect actually reaches.
 
 ### Splitting onto separate staves
 
-Some passages read better on separate staves than as divisi on one. Staff
+Some passages read better on separate staves than as split stems on one. Staff
 count is decided per system, because changing it mid-system needs ossia-style
 infrastructure ([§11](#mid-system-staff-count-changes)). Within each system,
 the passage solver still chooses modes for whichever staves exist.
@@ -583,7 +591,7 @@ its staves plus a cost per added staff for the vertical space it takes.
 Different clefs are not a forced split: the condensed staff uses the top
 player's clef ([Clef handling](#clef-handling)).
 
-**Preferred splits.** Combined divisi costs more on one staff when the players'
+**Preferred splits.** Split stems cost more on one staff when the players'
 rhythms are independent for most of the system, their ranges need many ledger
 lines in opposite directions (including lines caused by the shared clef),
 chords in both voices collide, or crossing
@@ -650,11 +658,11 @@ these defaults:
 | Restate at page turn          | On, off                                               | Off                |
 | Single-stem unison            | Always, only at low-cost breakpoints, never           | Always             |
 | Crossing tolerance            | None, a step, any                                     | None               |
-| Unison inside chords          | Two stems (Divisi), single stem                       | Two stems          |
+| Unison inside chords          | Two stems (split stems), single stem                  | Two stems          |
 | Hide rests of a silent player | Off, from a minimum length                            | From one measure   |
 | Switch stability              | Low, normal, high (scales breakpoint and label costs) | Normal             |
 | Maximum players per stem      | 2, 3, 4                                               | 2                  |
-| Separate staves               | Only when forced, when clearer, eagerly               | When clearer       |
+| Split staves                  | Only when forced, when clearer, eagerly               | When clearer       |
 | Condensed staff clef          | Top player, per-staff override                        | Top player         |
 | Staff-count stability         | Low, normal, high                                     | Normal             |
 
@@ -673,15 +681,16 @@ never share a stem.
 
 ### Worked examples
 
-Each example is the target the engine must reproduce. Its image shows the
-hand-written condensed staff on top (the spec, with the
-[default house style](#house-style-options)) and the players as written below
-it. The sources live in [`mnx/fixtures/condensing/`](../../mnx/fixtures/condensing/),
+Each example is the target the engine must reproduce. Its image shows four
+staves: **Intended**, the hand-written condensed staff (the spec, with the
+[default house style](#house-style-options)); **Avoid**, a plausible but worse
+condensing the solver must not choose; and the players as written below them.
+The sources live in [`mnx/fixtures/condensing/`](../../mnx/fixtures/condensing/),
 one `.mnx` per example with its rendered `.svg` beside it. Each document has
-two views: **Spec**, the image shown here, where the top staff is engraved from
-a separate hand-written part rather than by the condenser; and **Condensed**,
-the players on one staff condensed by the engine, which acceptance tests
-compare against the hand-written staff. Regenerate the images with
+two views: **Spec**, the image shown here, where the Intended and Avoid staves
+are engraved from separate hand-written parts rather than by the condenser; and
+**Condensed**, the players on one staff condensed by the engine, which
+acceptance tests compare against the Intended staff. Regenerate the images with
 `pnpm --filter @viritura/website generate:condensing-examples`.
 
 Each derivation lists the segments, the modes feasible in each, and why the
@@ -695,75 +704,175 @@ every beat a segment boundary unless a longer note spans it.
 Every segment allows Unison. One Unison passage needs no breakpoint and one
 `a 2` label, which no other partition beats.
 
-#### Amalgamate
+**Avoid:** split stems throughout. It is always feasible, but doubles every
+stem and hides that the players are in unison.
 
-![Shared-stem chords](../../mnx/fixtures/condensing/amalgamate.svg)
+#### Shared stem
+
+![Shared-stem chords](../../mnx/fixtures/condensing/shared-stem.svg)
 
 Every segment has the same rhythm, no shared pitch, and no crossing, so
-Amalgamate is feasible throughout. One Amalgamate passage prints no label,
+Shared stem is feasible throughout. One shared-stem passage prints no label,
 because the previous mode is not a solo.
 
-#### Divisi
+**Avoid:** split stems for matching rhythms. It costs more than Shared stem
+over the same passage and doubles every stem for no gain in clarity.
 
-![Opposite stems](../../mnx/fixtures/condensing/divisi.svg)
+#### Split stems
+
+![Opposite stems](../../mnx/fixtures/condensing/split-stems.svg)
 
 Flute 1's half notes span the quarter-note boundaries, so each half-bar is one
-segment, and in each the rhythms differ. Only Divisi is feasible.
+segment, and in each the rhythms differ. Only Split stems is feasible.
+
+**Avoid:** chords in the faster player's rhythm. Repeating Flute 1's half notes
+as quarters changes what Flute 1 plays, so it is never a feasible mode.
 
 #### Crossing
 
-![Divisi for the whole bar](../../mnx/fixtures/condensing/crossing.svg)
+![Split stems for the whole bar](../../mnx/fixtures/condensing/crossing.svg)
 
-Beat 3 crosses (Flute 1 below Flute 2), so only Divisi is feasible there; the
-other beats also allow Amalgamate. Amalgamate, Divisi, Amalgamate would need
+Beat 3 crosses (Flute 1 below Flute 2), so only Split stems is feasible there; the
+other beats also allow Shared stem. Shared stem, Split stems, Shared stem would need
 two high-cost breakpoints at weak beam breaks inside one measure, which costs
-more than Divisi for three extra beats.
+more than Split stems for three extra beats.
+
+**Avoid:** chords throughout. On beat 3 the chord C5+E5 reads as Flute 1 on
+E5, but Flute 1 plays C5; crossing beyond the tolerance makes Shared stem
+infeasible there.
 
 #### Short figure
 
-![Divisi with no labels](../../mnx/fixtures/condensing/short-figure.svg)
+![Split stems with no labels](../../mnx/fixtures/condensing/short-figure.svg)
 
-The unison hits allow Unison or Divisi (a shared pitch rules out Amalgamate);
-the beat-3 hit allows Amalgamate or Divisi; the shared rests are compatible
+The unison hits allow Unison or Split stems (a shared pitch rules out Shared stem);
+the beat-3 hit allows Shared stem or Split stems; the shared rests are compatible
 with anything. `a 2`, chord, `a 2` needs two breakpoints and two `a 2` labels
-within a few beats. One Divisi passage needs none, so it wins even though the
+within a few beats. One split-stems passage needs none, so it wins even though the
 rests make those breakpoints cheap. The unison hits take one notehead with two
 stems.
 
+**Avoid:** `a 2`, chord, `a 2` restated at the next bar. Three label changes
+inside one short figure are noise. See also [Passing chord](#passing-chord),
+which pulls the other way.
+
 #### Cadence split
 
-![a 2, then divisi at the cadence](../../mnx/fixtures/condensing/cadence-split.svg)
+![a 2, then split stems at the cadence](../../mnx/fixtures/condensing/cadence-split.svg)
 
 The first six beats allow Unison. Flute 1's final half note spans beat 4, so
-beats 3 and 4 of bar 2 form one segment where the rhythms differ: Divisi only.
-Unison for six beats, then Divisi, costs one medium breakpoint (a primary beat)
-and one label; Divisi throughout would pay Divisi's cost over the whole line.
+beats 3 and 4 of bar 2 form one segment where the rhythms differ: Split stems only.
+Unison for six beats, then Split stems, costs one medium breakpoint (a primary beat)
+and one label; Split stems throughout would pay Split stems' cost over the whole line.
+
+**Avoid:** split stems for the whole line because its last two beats diverge.
 
 #### Brief rest
 
-![Divisi with a visible rest](../../mnx/fixtures/condensing/brief-rest.svg)
+![Split stems with a visible rest](../../mnx/fixtures/condensing/brief-rest.svg)
 
 The opening half-bar has only Flute 1 sounding, so Solo(1) would be feasible,
 but the rest is shorter than the default one-measure minimum for hiding rests.
-Every other segment is Divisi only, so the passage stays Divisi and Flute 2's
+Every other segment is Split stems only, so the passage stays Split stems and Flute 2's
 rest stays visible.
+
+**Avoid:** `1.` over the first half-bar with Flute 2's rest hidden, then split
+stems. A half-bar solo label inside a split passage costs a label and a
+breakpoint to save one rest. Even when an authored override forces `1.` here,
+the solo note takes its default stem direction and no rest is drawn; stems are
+forced up or down only where both voices sound.
 
 #### Solo entry
 
 ![1. then a 2](../../mnx/fixtures/condensing/solo-entry.svg)
 
-Bar 1 allows Solo(1) (a whole-measure rest meets the minimum) or Divisi; bar 2
-allows Unison or Divisi. Solo then Unison costs one breakpoint where a player
-enters (low cost) and two labels, `1.` and `a 2`; Divisi throughout would show
+Bar 1 allows Solo(1) (a whole-measure rest meets the minimum) or Split stems; bar 2
+allows Unison or Split stems. Solo then Unison costs one breakpoint where a player
+enters (low cost) and two labels, `1.` and `a 2`; Split stems throughout would show
 a bar of rests and lose the unison.
+
+**Avoid:** split stems throughout, with a whole-bar rest for Flute 2.
 
 #### Top player's clef
 
 ![Shared chords in tenor clef](../../mnx/fixtures/condensing/top-clef.svg)
 
-The derivation matches [Amalgamate](#amalgamate). The clefs differ, which
+The derivation matches [Shared stem](#shared-stem). The clefs differ, which
 never forces a split: the staff uses Bassoon 1's tenor clef, and Bassoon 2's
 part keeps its bass clef.
+
+**Avoid:** split stems because the source clefs differ (what the engine does
+today).
+
+### Judgment calls (Decisions needed)
+
+These examples have more than one defensible answer. Each states a provisional
+**Intended** choice and the reasoning; the solver's costs are tuned to these
+only once each decision is confirmed.
+
+#### Passing chord
+
+![a 2 with one chord, no restatement](../../mnx/fixtures/condensing/passing-chord.svg)
+
+A unison line in which Flute 2 takes a lower note for one beat, in the same
+rhythm. **Intended:** one `a 2` passage that shows the divergent beat as a
+chord, with no restatement afterward; under `a 2`, a chord already says both
+players are playing. **Avoid:** restating `a 2` on the next beat.
+
+_Decision needed._ This requires a new kind of passage: Unison that may contain
+Shared-stem segments without a breakpoint. It conflicts with
+[Short figure](#short-figure), which chooses split stems over `a 2`, chord,
+`a 2`. One consistent rule: a Unison passage may contain chords where the
+players share a rhythm, and only rhythmic divergence ends it. Under that rule
+Short figure would also become `a 2` with one chord.
+
+#### Rhythmic blip
+
+![a 2 with split stems for one beat](../../mnx/fixtures/condensing/rhythmic-blip.svg)
+
+A unison line in which Flute 1 divides one quarter into two eighths. **Intended:**
+`a 2` throughout, with split stems for that beat only and no restatement.
+**Avoid:** split stems for both bars, which doubles every stem to show one
+beat of difference.
+
+_Decision needed._ Whether returning to one stem after a split needs `a 2`
+again. This example says no when the split is shorter than a beat group and
+both voices start and end on the same pitches; some house styles restate.
+
+#### Overlapping handoff
+
+![1., overlap, 2.](../../mnx/fixtures/condensing/overlapping-handoff.svg)
+
+Flute 1 finishes a phrase as Flute 2 enters, overlapping by one beat.
+**Intended:** `1.`, split stems for the overlap bar, then `2.`. **Avoid:** split
+stems for all three bars, with a whole-bar rest for each player in turn.
+
+_Decision needed._ Where `2.` goes: at Flute 2's entry inside the split bar (on
+its voice) or where it becomes the only player (shown here).
+
+#### Rhythm flips
+
+![split stems, then a 2](../../mnx/fixtures/condensing/rhythm-flips.svg)
+
+The players match on beats 1 and 3 and differ in rhythm on beats 2 and 4, then
+rejoin in bar 2. **Intended:** split stems for bar 1, `a 2` at bar 2.
+**Avoid:** `a 2` restated on every matching beat.
+
+This is the rhythmic counterpart of [Short figure](#short-figure) and follows
+from the costs as written: four breakpoints and three labels in one bar cost
+more than split stems for four beats.
+
+#### Solo gap
+
+![a 2, 1., a 2](../../mnx/fixtures/condensing/solo-gap.svg)
+
+Flute 2 drops out for one full bar of a unison line. **Intended:** `a 2`, `1.`,
+`a 2`, one label per bar. **Avoid:** split stems throughout with a whole-bar
+rest.
+
+_Decision needed._ Whether a one-bar gap is worth two label changes. The
+default one-measure minimum for hiding rests says yes; a house style that
+prefers fewer labels might show the rest instead.
 
 Not yet illustrated: automatic splits onto separate staves (they need a
 multi-system example), three or more players, the string-section idiom, and
@@ -781,7 +890,7 @@ today per measure. Layout-only transitions never modify the source parts.
 ### Voice capacity
 
 - Up to **4 independent voices** on a condensed staff (matches the multi-voice input system). Handles two instruments × two internal voices each.
-- **Unlimited amalgamation** — a4, a6, or larger chords stack naturally. Hollywood scores routinely use a6 for string sections.
+- **Unlimited shared-stem chords** — a4, a6, or larger chords stack naturally. Hollywood scores routinely use a6 for string sections.
 - For normal orchestral instruments, multi-voice + condensing is unusual. If an instrument uses internal multi-voice writing, it typically shouldn't be condensed.
 
 ### Player labels and rest handling
@@ -791,15 +900,21 @@ today per measure. Layout-only transitions never modify the source parts.
 | Only player 1 playing                   | Normal stems (no direction forced) | `1.`                             |
 | Player 2 joins in unison                | Single voice                       | `a 2`                            |
 | Player 2 joins in harmony (same rhythm) | Single voice, combined chord       | `+2` (courtesy)                  |
-| Players diverge (different rhythms)     | Divisi (stems up/down)             | `1.` / `2.` on respective voices |
+| Players diverge (different rhythms)     | Split stems (stems up/down)        | `1.` / `2.` on respective voices |
 
 Player labels attach to the first sounding note of the passage, not to an
 opening rest. This includes entries inside tuplets; labels for a mid-measure
 unison entry remain attached to the point where the players join.
 
-**Rest hiding rule.** Prefer hiding rests by showing a player label (`1.`) when the other player rests through a passage. A rest that only lasts part of a divisi passage stays visible rather than causing a switch; the [passage solver](#choosing-breakpoints-and-passages) decides between the two.
+**Rest hiding rule.** Prefer hiding rests by showing a player label (`1.`) when the other player rests through a passage. A rest that only lasts part of a split-stems passage stays visible rather than causing a switch; the [passage solver](#choosing-breakpoints-and-passages) decides between the two.
 
-In divisi mode, only entirely resting sequences are suppressed. Notes inside
+A hidden rest and a forced stem direction never appear together. A solo
+segment, chosen by the solver or by an authored override, uses default stem
+directions and draws no rest for the silent player, even inside a measure that
+splits stems elsewhere. Stems are forced up or down only while both voices
+are shown.
+
+In split-stems mode, only entirely resting sequences are suppressed. Notes inside
 tuplets (including nested tuplets) and multi-note tremolos count as active music;
 a sequence containing those notes plus ordinary rests must remain visible.
 This includes trailing rests when one player stops while the other continues.
@@ -845,10 +960,10 @@ sounding source's clef, even if the source declared it in an earlier measure.
 If source parts use different clefs while sharing a condensed staff, the staff
 engraves every player in the **top player's clef**; each source part keeps its
 own clef. Standard engraving practice routinely gives a condensed score a
-different clef from the parts. Clef conflicts never force divisi or a split by
+different clef from the parts. Clef conflicts never force split stems or split staves by
 themselves; ledger-line burden in the shared clef feeds the
 [split cost](#splitting-onto-separate-staves) instead. (Planned: the engine
-currently forces divisi when source clefs differ.)
+currently forces split stems when source clefs differ.)
 
 Scores can **override the clef** for a condensed staff — e.g., Bassoon 1+2 share tenor clef in the condensed score while Bassoon 2's individual part keeps bass clef. The clef override lives on the condensed staff's layout definition and does not affect source parts.
 
@@ -935,11 +1050,11 @@ the condensed score.
 
 Acceptance starts from the [worked examples](#worked-examples): the engine's
 condensed view of each example must engrave the same as its intended view.
-It should also cover unison-to-divisi and divisi-to-unison transitions within
+It should also cover unison-to-split-stems and split-stems-to-unison transitions within
 one measure, including automatic beam breaks, player labels, and conflicting
 markings; passages where switching is avoided (one matching beat inside
-divisi, a brief rest inside divisi, a unison inside a slur, a short phrase with
-rests whose fragments would alternate `a 2` and amalgamated); a condensed staff
+split stems, a brief rest inside split stems, a unison inside a slur, a short phrase with
+rests whose fragments would alternate `a 2` and shared-stem chords); a condensed staff
 in the top player's clef while the parts keep theirs; switches
 preferred where one player rests or at strong beats over weak beam breaks;
 each restatement option; automatic splits onto separate staves, their
@@ -957,7 +1072,7 @@ Manual overrides currently live on
 `parts[].measures[]._x.viritura.condensingOverride`, even though the decision
 belongs to a multi-source layout staff rather than one source part. Use
 [`stemmedSolo`](viritura-extensions.md#condensingoverride) when stem direction
-should identify a solo player without forcing divisi or splitting a shared
+should identify a solo player without forcing split stems or splitting a shared
 unison. Replace the whole-measure representation
 with `global.measures[]._x.viritura.condensingChanges[]`, where each entry has a
 rhythmic `position`, stable layout-staff reference, and mode.

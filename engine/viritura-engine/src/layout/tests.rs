@@ -12,6 +12,7 @@ mod test_caesura;
 mod test_chord_displacement;
 mod test_color;
 mod test_condensing;
+mod test_condensing_targets;
 mod test_cross_staff;
 mod test_dependency_compaction;
 mod test_dependent_solve;

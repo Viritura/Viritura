@@ -286,7 +286,7 @@ pub(super) fn label_split_opening(
 ) {
     use super::super::condensing::{condensing_label_expression, unison_onset_position, MergeMode};
 
-    if !matches!(mode, Some(MergeMode::Divisi))
+    if !matches!(mode, Some(MergeMode::SplitStems))
         || part.sequences.len() < 2
         || part.uses_stemmed_solo()
     {

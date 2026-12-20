@@ -118,7 +118,7 @@ pub(super) fn build_virtual_part_measure(
     let (mut part, mode) =
         build_virtual_measure(flat_staff, measure_index, score, force_divisi, None);
     if !force_divisi
-        && matches!(mode, Some(MergeMode::Divisi))
+        && matches!(mode, Some(MergeMode::SplitStems))
         && !super::solo_handoff::merge_solo_handoff(&mut part, flat_staff, score, measure_index)
     {
         super::unison_opening::preserve_unison_opening(&mut part, flat_staff, score, measure_index);
@@ -183,7 +183,7 @@ pub(super) fn build_virtual_measure(
     // --- Condensing merge mode analysis ---
     // When condensing with multiple sources, analyze parts to determine rendering mode.
     let condensing_mode = if flat_staff.is_condensing() && force_divisi {
-        Some(MergeMode::Divisi)
+        Some(MergeMode::SplitStems)
     } else if flat_staff.is_condensing() {
         if super::source_engraving::different_written_states(
             flat_staff
@@ -195,7 +195,7 @@ pub(super) fn build_virtual_measure(
             Some(if span.is_none() {
                 super::source_engraving::incompatible_mode(flat_staff, score, measure_index)
             } else {
-                MergeMode::Divisi
+                MergeMode::SplitStems
             })
         } else {
             let available: Vec<_> = flat_staff
@@ -222,8 +222,8 @@ pub(super) fn build_virtual_measure(
                         .as_deref()
                         .and_then(|s| match s {
                             "unison" => Some(MergeMode::Unison),
-                            "amalgamate" => Some(MergeMode::Amalgamate),
-                            "divisi" => Some(MergeMode::Divisi),
+                            "amalgamate" => Some(MergeMode::SharedStem),
+                            "divisi" => Some(MergeMode::SplitStems),
                             "solo1" => Some(MergeMode::Solo(0)),
                             "solo2" => Some(MergeMode::Solo(1)),
                             _ => None,
@@ -240,7 +240,7 @@ pub(super) fn build_virtual_measure(
                 // One staff can only display one active clef, so conflicting clefs require
                 // separate voices. Ref: docs/plans/condensing-and-doubling.md ┬º8.6
                 let mode = match mode {
-                    MergeMode::Unison | MergeMode::Amalgamate => {
+                    MergeMode::Unison | MergeMode::SharedStem => {
                         let first_clef = available[0]
                             .clefs
                             .as_ref()
@@ -252,7 +252,7 @@ pub(super) fn build_virtual_measure(
                         if clefs_match {
                             mode
                         } else {
-                            MergeMode::Divisi
+                            MergeMode::SplitStems
                         }
                     }
                     other => other,
@@ -270,12 +270,12 @@ pub(super) fn build_virtual_measure(
     // Determine which sources to include and whether to chord-merge or use stem overrides
     let use_chord_merge = matches!(
         &condensing_mode,
-        Some(MergeMode::Unison) | Some(MergeMode::Amalgamate) | Some(MergeMode::AllRest)
+        Some(MergeMode::Unison) | Some(MergeMode::SharedStem) | Some(MergeMode::AllRest)
     );
 
     // For condensing divisi: auto-assign stem directions (first up, second down)
     let condensing_stem_overrides: Vec<Option<bool>> = match &condensing_mode {
-        Some(MergeMode::Divisi) => {
+        Some(MergeMode::SplitStems) => {
             flat_staff
                 .sources
                 .iter()
@@ -371,7 +371,7 @@ pub(super) fn build_virtual_measure(
         // For Unison/Amalgamate/Solo: only take directions from the first active source
         // (they're identical or we only show one). For Divisi: merge from all.
         let include_directions = match &condensing_mode {
-            Some(MergeMode::Unison) | Some(MergeMode::Amalgamate) => src_idx == active_sources[0],
+            Some(MergeMode::Unison) | Some(MergeMode::SharedStem) => src_idx == active_sources[0],
             Some(MergeMode::Solo(_)) => true, // only one source is active
             _ => true,                        // Divisi / AllRest / non-condensing: merge all
         };
@@ -533,7 +533,7 @@ pub(super) fn build_virtual_measure(
     // Rest hiding for condensing: in divisi mode, suppress sequences that contain
     // only unmarked rests (no pitched notes). Enclosed rests must stay visible.
     // Ref: docs/plans/condensing-and-doubling.md ┬º8.4
-    let all_sequences = if matches!(condensing_mode, Some(MergeMode::Divisi)) {
+    let all_sequences = if matches!(condensing_mode, Some(MergeMode::SplitStems)) {
         all_sequences
             .into_iter()
             .filter(|seq| {
@@ -605,7 +605,7 @@ pub(super) fn append_partial_unison_label(
     if cur_pms.len() < 2 {
         return false;
     }
-    if matches!(mode, Some(MergeMode::Divisi))
+    if matches!(mode, Some(MergeMode::SplitStems))
         && (virtual_pm.sequences.len() == 1 || virtual_pm.uses_stemmed_solo())
     {
         if let Some((labels, ends_in_unison)) =
@@ -629,8 +629,8 @@ pub(super) fn append_partial_unison_label(
         }
     }
     let onset_beat = match mode {
-        Some(MergeMode::Amalgamate) => find_unison_onset_beat(&cur_pms),
-        Some(MergeMode::Divisi) => find_partial_unison_onset_beat(&cur_pms),
+        Some(MergeMode::SharedStem) => find_unison_onset_beat(&cur_pms),
+        Some(MergeMode::SplitStems) => find_partial_unison_onset_beat(&cur_pms),
         _ => return false,
     };
     let Some(onset_beat) = onset_beat else {
