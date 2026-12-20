@@ -103,6 +103,11 @@ describe("bar instrument changes", () => {
     expect(error).toBeUndefined();
     const added = score.parts[1]!;
     expect(added._x?.viritura?.instrumentId).toBe("wind.flutes.flute.piccolo");
+    // Piccolo is conventionally notated at written pitch even in concert scores.
+    expect(added.transposition).toMatchObject({
+      interval: { halfSteps: -12, staffDistance: -7 },
+      prefersWrittenPitches: true,
+    });
     expect(score.performers).toEqual([
       expect.objectContaining({
         parts: ["fl", added.id],
