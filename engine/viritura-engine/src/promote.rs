@@ -53,6 +53,7 @@ pub(crate) mod layout;
 pub(crate) mod measure;
 pub(crate) mod note;
 pub(crate) mod part;
+mod performer;
 pub(crate) mod pitch;
 pub(crate) mod repeat;
 pub(crate) mod root;
@@ -85,8 +86,11 @@ pub enum PromoteError {
     /// Retired Viritura navigation data must be written with native MNX fields.
     UnsupportedNavigationExtension(String),
     UnsupportedEventArpeggio,
-    /// Provisional instrument change cannot be engraved or decoded safely.
+    /// Instrument-change house style is malformed, or a document uses the retired
+    /// single-part doubling extension instead of native performers.
     UnsupportedInstrumentChange(String),
+    /// A root `performers` entry references unknown parts or measures.
+    InvalidPerformer(String),
     InvalidHarpPedals(String),
     /// A `condensingLabels` entry is malformed or repeats a slot.
     InvalidCondensingLabels(String),
@@ -133,6 +137,7 @@ impl std::fmt::Display for PromoteError {
             Self::UnsupportedInstrumentChange(s) => {
                 write!(f, "MNX instrument change is not supported: {s}")
             }
+            Self::InvalidPerformer(s) => write!(f, "MNX performers: {s}"),
             Self::InvalidHarpPedals(s) => write!(f, "Viritura harpPedals: {s}"),
             Self::InvalidCondensingLabels(s) => write!(f, "Viritura condensingLabels: {s}"),
             Self::InvalidStaffChange(s) => write!(f, "MNX staffChanges: {s}"),

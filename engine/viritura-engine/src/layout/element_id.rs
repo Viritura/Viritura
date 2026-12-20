@@ -227,30 +227,16 @@ pub fn text_expression(
     )
 }
 
-/// Instrument-change label: `p{part}/m{measure}/expr-instchange{index}`.
-/// The `/expr` infix keeps the label in expression stacking passes.
-pub fn instrument_change(part: usize, measure: usize, index: usize) -> String {
-    format!("p{}/m{}/expr-instchange{}", part, measure, index)
-}
-
-/// Advance reminder for the change in `measure`: `p{part}/m{measure}/expr-instreminder{index}`.
-pub fn instrument_change_reminder(part: usize, measure: usize, index: usize) -> String {
-    format!("p{}/m{}/expr-instreminder{}", part, measure, index)
-}
-
 /// Generated shared-staff label owned by `part`:
-/// `p{part}/m{measure}/expr-condlabel-{slot}`.
+/// `p{part}/m{measure}/expr-condlabel-{slot}`. Performer change labels and
+/// advance reminders use the incoming part and change measure. The `/expr`
+/// infix keeps the label in expression stacking passes.
 pub fn condensing_label(
     part: usize,
     measure: usize,
     slot: crate::model::CondensingLabelSlot,
 ) -> String {
     format!("p{}/m{}/expr-condlabel-{}", part, measure, slot.as_str())
-}
-
-/// Starting-instrument label: `p{part}/m0/expr-instinitial`.
-pub fn initial_instrument_label(part: usize) -> String {
-    format!("p{}/m0/expr-instinitial", part)
 }
 
 /// Global harmony event: `m{measure}/chord{index}`.

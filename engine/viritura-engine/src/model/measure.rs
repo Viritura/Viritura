@@ -239,9 +239,6 @@ pub struct PartMeasure {
     /// [`crate::model::staff_meter`].
     #[serde(skip_serializing_if = "Option::is_none", rename = "staffMeters")]
     pub staff_meters: Option<Vec<StaffMeterChange>>,
-    /// Provisional instrument/transposition changes from `_x.viritura`.
-    #[serde(skip_serializing_if = "Option::is_none", rename = "instrumentChanges")]
-    pub instrument_changes: Option<Vec<super::instrument::InstrumentChange>>,
     /// Overrides for generated shared-staff labels owned by this part
     /// (Viritura extension `_x.viritura.condensingLabels[]`).
     #[serde(skip_serializing_if = "Option::is_none", rename = "condensingLabels")]
@@ -256,6 +253,9 @@ pub enum CondensingLabelSlot {
     Entry,
     /// The mid-measure "a N" label where players join.
     Unison,
+    /// The advance reminder ("To Picc.") before a performer instrument change,
+    /// owned by the incoming part at the change measure.
+    Reminder,
 }
 
 impl CondensingLabelSlot {
@@ -263,6 +263,7 @@ impl CondensingLabelSlot {
         match self {
             Self::Entry => "entry",
             Self::Unison => "unison",
+            Self::Reminder => "reminder",
         }
     }
 }

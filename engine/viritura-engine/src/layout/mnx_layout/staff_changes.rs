@@ -12,7 +12,7 @@ pub(super) use tuning::TuningCarry;
 pub(super) fn source_transpositions(
     staff: &FlatStaff,
     score: &Score,
-    measure: usize,
+    _measure: usize,
     use_written: bool,
     key: &crate::model::KeySignature,
 ) -> HashMap<usize, Option<(i32, i32)>> {
@@ -23,12 +23,8 @@ pub(super) fn source_transpositions(
         .sources
         .iter()
         .map(|source| {
-            let (interval, flip) = crate::model::ActiveInstrument::at(
-                &score.parts[source.part_index],
-                measure,
-                (0, 1),
-            )
-            .display_transposition(use_written);
+            let (interval, flip) =
+                score.parts[source.part_index].display_transposition(use_written);
             let (_, adjust) = crate::layout::resolve::resolve_display_key(key, interval, flip);
             (
                 source.part_index,
@@ -48,6 +44,19 @@ pub(in crate::layout) struct StaffSourceSpan {
     start: StaffChangePosition,
     end: Option<StaffChangePosition>,
     sources: Vec<FlatSource>,
+}
+
+impl StaffSourceSpan {
+    /// Where the span starts within its measure.
+    pub(super) fn start_fraction(&self) -> Option<(u32, u32)> {
+        let (numerator, denominator) = self.start.fraction;
+        (numerator > 0).then(|| {
+            (
+                u32::try_from(numerator).unwrap_or(u32::MAX),
+                u32::try_from(denominator).unwrap_or(u32::MAX),
+            )
+        })
+    }
 }
 
 pub(super) fn sources_at(staff: &FlatStaff, fraction: (u32, u32)) -> &[FlatSource] {

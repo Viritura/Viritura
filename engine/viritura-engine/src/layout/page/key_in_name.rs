@@ -1,7 +1,7 @@
 //! Whether an automatic instrument name states its key ("Trumpet in C").
 
 use super::{transposition_key_name, PITCH_NAMES};
-use crate::model::{ActiveInstrument, Part, TranspositionInName};
+use crate::model::{Part, TranspositionInName};
 
 /// Standard engraving practice: instruments built in several keys state the
 /// key in every name, even "in C", because players otherwise assume the usual
@@ -49,20 +49,24 @@ fn convention(instrument_id: &str) -> Option<Option<&'static str>> {
         .map(|&(_, usual_key)| usual_key)
 }
 
-/// The key an automatic name for `part` states while `active` sounds, if any.
+/// The key an automatic name for `part` states, if any.
 /// Unknown instruments keep the plain rule: state the key only when transposing.
-pub(crate) fn name_key(part: &Part, active: ActiveInstrument<'_>) -> Option<&'static str> {
-    let transposing =
-        transposition_key_name(active.transposition.map_or(0, |t| t.interval.half_steps));
+pub(crate) fn name_key(part: &Part) -> Option<&'static str> {
+    let transposing = transposition_key_name(
+        part.transposition
+            .as_ref()
+            .map_or(0, |t| t.interval.half_steps),
+    );
     let show = match part.instrument_extensions.transposition_in_name {
         Some(TranspositionInName::Show) => true,
         Some(TranspositionInName::Hide) => false,
         Some(TranspositionInName::Auto) | None => {
-            let instrument_id = active
-                .definition
-                .map(|d| d.instrument_id.as_str())
-                .or(part.instrument_extensions.instrument_id.as_deref());
-            match instrument_id.and_then(convention) {
+            match part
+                .instrument_extensions
+                .instrument_id
+                .as_deref()
+                .and_then(convention)
+            {
                 Some(usual_key) => usual_key != Some(transposing.unwrap_or(PITCH_NAMES[0])),
                 None => return transposing,
             }

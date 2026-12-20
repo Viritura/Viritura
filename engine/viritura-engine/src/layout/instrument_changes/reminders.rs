@@ -184,14 +184,11 @@ impl PartSounds {
     pub(super) fn anchor(
         &self,
         index: usize,
-        change: &InstrumentChange,
+        fraction: (u32, u32),
     ) -> Option<(usize, RhythmicPosition, u32)> {
         let boundary = add(
             *self.starts.get(index)?,
-            Fraction::new(
-                u64::from(change.fraction().0),
-                u64::from(change.fraction().1),
-            ),
+            Fraction::new(u64::from(fraction.0), u64::from(fraction.1)),
         )?;
         let release = self
             .sounds

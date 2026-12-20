@@ -69,9 +69,15 @@ pub(super) fn display_transposition_at(
     if !use_written {
         return None;
     }
-    let source = score.parts.get(staff.chord_symbol_source?)?;
-    crate::model::ActiveInstrument::at(source, measure_index, (0, 1))
+    let mut source = staff.chord_symbol_source?;
+    if staff.performer_parts.contains(&source) {
+        source = super::performer_staff::active_part(staff, score, measure_index).unwrap_or(source);
+    }
+    score
+        .parts
+        .get(source)?
         .transposition
+        .as_ref()
         .map(|transposition| {
             (
                 transposition.interval.staff_distance,
@@ -133,15 +139,7 @@ pub(super) fn routed_global_chord_symbols(
                 }
                 let owner = owner?;
                 let transposition = use_written
-                    .then(|| {
-                        crate::model::ActiveInstrument::at(
-                            &score.parts[owner],
-                            measure,
-                            chord.position.fraction,
-                        )
-                        .display_transposition(true)
-                        .0
-                    })
+                    .then(|| score.parts[owner].display_transposition(true).0)
                     .flatten();
                 Some(chord_for_source(score, chord, index, owner, transposition))
             })

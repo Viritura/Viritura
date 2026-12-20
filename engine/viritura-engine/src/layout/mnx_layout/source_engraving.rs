@@ -2,10 +2,10 @@ use super::super::condensing::{
     condensing_label_expression, label_for_mode_styled, LabelStyle, MergeMode,
 };
 use super::super::full_score::{FlatSource, FlatStaff};
-use super::super::instrument_changes::{label_frame, source_instrument_name};
+use super::super::instrument_changes::label_frame;
 use crate::model::{
-    ActiveInstrument, Clef, CondensingLabelSlot, Part, PartMeasure, PositionedClef,
-    RhythmicPosition, Score, TextExpression,
+    Clef, CondensingLabelSlot, Part, PartMeasure, PositionedClef, RhythmicPosition, Score,
+    TextExpression,
 };
 use std::ops::Range;
 
@@ -40,33 +40,34 @@ fn active_sources<'a>(
     })
 }
 
-fn instrument_at(part: &Part, measure: usize) -> ActiveInstrument<'_> {
-    ActiveInstrument::at(part, measure, (0, 1))
+/// The instrument name without a player number ("Flute 2" is a flute).
+fn source_instrument_name(part: &Part) -> &str {
+    let name = part.name.trim();
+    name.rsplit_once(' ').map_or(name, |(base, suffix)| {
+        if suffix.parse::<u32>().is_ok()
+            || suffix
+                .chars()
+                .all(|c| matches!(c, 'I' | 'V' | 'X' | 'i' | 'v' | 'x'))
+        {
+            base.trim_end()
+        } else {
+            name
+        }
+    })
 }
-
-fn instrument_id<'a>(part: &'a Part, instrument: ActiveInstrument<'a>) -> Option<&'a str> {
-    instrument
-        .definition
-        .map(|definition| definition.instrument_id.as_str())
-        .or(part.instrument_extensions.instrument_id.as_deref())
-}
-
-fn mixed_instruments(staff: &FlatStaff, score: &Score, measure: usize) -> bool {
+fn mixed_instruments(staff: &FlatStaff, score: &Score, _measure: usize) -> bool {
     let Some((first, rest)) = staff.sources.split_first() else {
         return false;
     };
     let first = &score.parts[first.part_index];
-    let first_instrument = instrument_at(first, measure);
     rest.iter().any(|source| {
         let part = &score.parts[source.part_index];
-        let instrument = instrument_at(part, measure);
         match (
-            instrument_id(first, first_instrument),
-            instrument_id(part, instrument),
+            first.instrument_extensions.instrument_id.as_deref(),
+            part.instrument_extensions.instrument_id.as_deref(),
         ) {
             (Some(a), Some(b)) => a != b,
-            _ => !source_instrument_name(first, first_instrument)
-                .eq_ignore_ascii_case(source_instrument_name(part, instrument)),
+            _ => !source_instrument_name(first).eq_ignore_ascii_case(source_instrument_name(part)),
         }
     })
 }
@@ -104,12 +105,15 @@ pub(super) fn notation_source<'a>(
     if rest.is_empty() || !staff.source_spans.is_empty() {
         return Some(first);
     }
-    let first_instrument = instrument_at(&score.parts[first.part_index], measure);
-    if rest.iter().all(|source| {
-        let instrument = instrument_at(&score.parts[source.part_index], measure);
-        instrument.display_transposition(use_written)
-            == first_instrument.display_transposition(use_written)
-    }) {
+    if let Some(active) = super::performer_staff::active_part(staff, score, measure) {
+        return staff
+            .sources
+            .iter()
+            .find(|source| source.part_index == active);
+    }
+    let written =
+        |source: &FlatSource| score.parts[source.part_index].display_transposition(use_written);
+    if rest.iter().all(|source| written(source) == written(first)) {
         return Some(first);
     }
     // Keep the last written context across rests, not the first listed instrument's.
@@ -158,13 +162,23 @@ pub(super) fn layout_depends_on_activity(
         LayoutContent::Group(group) => {
             layout_depends_on_activity(&group.content, score, part_ids, use_written)
         }
-        LayoutContent::Staff(staff) => different_written_states(
-            staff
+        LayoutContent::Staff(staff) => {
+            // A doubling player's parts follow the performer timeline, so
+            // only states that differ between players depend on activity.
+            let parts: Vec<usize> = staff
                 .sources
                 .iter()
-                .filter_map(|source| part_ids.get(&source.part).map(|&index| &score.parts[index])),
-            use_written,
-        ),
+                .filter_map(|source| part_ids.get(&source.part).copied())
+                .collect();
+            let player = |part: usize| score.switching_performer_index(part).ok_or(part);
+            parts.iter().enumerate().any(|(index, &a)| {
+                parts[..index].iter().any(|&b| {
+                    player(a) != player(b)
+                        && written_state(&score.parts[a], use_written)
+                            != written_state(&score.parts[b], use_written)
+                })
+            })
+        }
     })
 }
 
@@ -325,14 +339,7 @@ pub(super) fn entry_label(
     if let MergeMode::Solo(index) = mode {
         if mixed_instruments(staff, score, measure) {
             let part = &score.parts[staff.sources[*index].part_index];
-            let name = match instrument_at(part, measure).definition {
-                Some(instrument) => instrument
-                    .short_name
-                    .as_deref()
-                    .or(instrument.name.as_deref()),
-                None => part.short_name.as_deref(),
-            }
-            .unwrap_or(&part.name);
+            let name = part.short_name.as_deref().unwrap_or(&part.name);
             if !name.trim().is_empty() {
                 return Some(EntryLabel {
                     text: EntryLabelText::Instrument(name.to_string()),

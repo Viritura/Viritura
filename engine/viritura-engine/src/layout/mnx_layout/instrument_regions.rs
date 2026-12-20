@@ -69,14 +69,14 @@ pub(super) fn automatic_instrument_regions(
         let Some(&index) = part_id_map.get(&id) else {
             continue;
         };
-        for (index, measure) in score.parts[index].measures.iter().enumerate().take(count) {
-            if measure
-                .instrument_changes
-                .as_ref()
-                .is_some_and(|changes| !changes.is_empty())
-            {
-                boundaries.push(index);
-            }
+        if let Some(performer) = score.switching_performer(index) {
+            boundaries.extend(
+                performer
+                    .changes
+                    .iter()
+                    .map(|change| change.measure)
+                    .filter(|&measure| measure < count),
+            );
         }
     }
     boundaries.sort_unstable();
