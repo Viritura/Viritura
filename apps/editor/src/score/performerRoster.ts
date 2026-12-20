@@ -65,28 +65,29 @@ export function buildPerformerRoster(score: Pick<Score, "parts" | "performers">)
   return entries;
 }
 
-/** The performer's name, or its parts' display names joined ("Flute 2 / Piccolo"). */
-export function performerDisplayName(performer: Performer, parts: readonly Part[]): string {
-  if (performer.name?.trim()) return performer.name;
+/** The display names of the performer's parts, in its authored order, joined with " / ". */
+function joinedPartNames(
+  performer: Performer,
+  parts: readonly Part[],
+  key: "displayName" | "displayShortName",
+): string {
   const names = resolvePartDisplayNames(parts);
   return performer.parts
     .flatMap((id) => {
       const index = parts.findIndex((part) => part.id === id);
-      return index >= 0 ? [names[index]!.displayName] : [];
+      return index >= 0 ? [names[index]![key]] : [];
     })
     .join(" / ");
 }
 
+/** The performer's name, or its parts' display names joined ("Flute 2 / Piccolo"). */
+export function performerDisplayName(performer: Performer, parts: readonly Part[]): string {
+  return performer.name?.trim() ? performer.name : joinedPartNames(performer, parts, "displayName");
+}
+
 /** The performer's short name, or its parts' short names joined. */
 export function performerShortDisplayName(performer: Performer, parts: readonly Part[]): string {
-  if (performer.shortName?.trim()) return performer.shortName;
-  const names = resolvePartDisplayNames(parts);
-  return performer.parts
-    .flatMap((id) => {
-      const index = parts.findIndex((part) => part.id === id);
-      return index >= 0 ? [names[index]!.displayShortName] : [];
-    })
-    .join(" / ");
+  return performer.shortName?.trim() ? performer.shortName : joinedPartNames(performer, parts, "displayShortName");
 }
 
 /**
