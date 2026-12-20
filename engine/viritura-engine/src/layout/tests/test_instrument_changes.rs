@@ -948,3 +948,77 @@ fn cached_auto_label_margins_follow_performers_policies_styles_and_groups() {
         assert!(cache.auto_label_margin_state().unwrap().0 .0 > scaled.0);
     }
 }
+
+/// Flute in bars 1 and 3, piccolo in bar 2, each with one whole note at
+/// sounding C5, C6, and C5.
+fn flute_piccolo_document(use_written: bool, prefers_written: bool) -> Value {
+    let mut transposition = interval(-12, -7);
+    if prefers_written {
+        transposition["prefersWrittenPitches"] = json!(true);
+    }
+    let mut value = performer_document(
+        vec![
+            flute(),
+            part(
+                "picc",
+                "Piccolo",
+                Some("Picc."),
+                "wind.flutes.flute.piccolo",
+                transposition,
+            ),
+        ],
+        &[0, 1, 0],
+    );
+    for (part, bar, octave) in [(0, 0, 5), (1, 1, 6), (0, 2, 5)] {
+        value["parts"][part]["measures"][bar]["sequences"][0]["content"][0]["notes"][0]["pitch"]
+            ["octave"] = json!(octave);
+    }
+    value["scores"][0]["useWritten"] = json!(use_written);
+    value
+}
+
+/// Vertical positions of the three whole notes, in bar order.
+fn whole_note_ys(value: &Value) -> Vec<f64> {
+    let display = layout_with_mnx_scores(&parse(value), &LayoutConfig::default(), 0);
+    let mut heads: Vec<(f64, f64)> = display
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawGlyph {
+                x, y, codepoint, ..
+            } if *codepoint == crate::render::smufl::smufl::NOTEHEAD_WHOLE => Some((*x, *y)),
+            _ => None,
+        })
+        .collect();
+    heads.sort_by(|a, b| a.0.total_cmp(&b.0));
+    heads.into_iter().map(|(_, y)| y).collect()
+}
+
+#[test]
+fn performer_staff_writes_the_active_parts_octave_transposition() {
+    // Written view: the piccolo's sounding C6 is written C5, level with the
+    // flute's C5 on either side; the switch back restores no transposition.
+    let ys = whole_note_ys(&flute_piccolo_document(true, false));
+    assert_eq!(ys.len(), 3);
+    assert!((ys[0] - ys[1]).abs() < 1e-6, "{ys:?}");
+    assert!((ys[2] - ys[0]).abs() < 1e-6, "{ys:?}");
+}
+
+#[test]
+fn performer_staff_shows_sounding_pitch_in_concert_view() {
+    let ys = whole_note_ys(&flute_piccolo_document(false, false));
+    assert_eq!(ys.len(), 3);
+    assert!(
+        ys[1] < ys[0] - 1.0,
+        "the piccolo sounds an octave higher: {ys:?}"
+    );
+    assert!((ys[2] - ys[0]).abs() < 1e-6, "{ys:?}");
+}
+
+#[test]
+fn performer_staff_honours_prefers_written_pitches_in_concert_view() {
+    let ys = whole_note_ys(&flute_piccolo_document(false, true));
+    assert_eq!(ys.len(), 3);
+    assert!((ys[0] - ys[1]).abs() < 1e-6, "{ys:?}");
+    assert!((ys[2] - ys[0]).abs() < 1e-6, "{ys:?}");
+}
