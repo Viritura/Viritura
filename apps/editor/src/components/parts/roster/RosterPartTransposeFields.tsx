@@ -42,12 +42,7 @@ export function RosterPartTransposeFields(props: Props) {
   } = props;
 
   return (
-    <section className={styles.root} aria-labelledby={`transposition-${partId ?? "part"}`}>
-      <div className={styles.heading}>
-        <span id={`transposition-${partId ?? "part"}`} className={styles.sectionLabel}>
-          Transposition
-        </span>
-      </div>
+    <section className={styles.root} aria-label="Transposition">
       <TranspositionPitchFields
         instrumentId={instrumentId}
         halfSteps={chromatic}

@@ -145,17 +145,19 @@ describe("buildJumpBarActions", () => {
     settings: [{ id: "appearance", label: "Appearance", keywords: ["theme", "dark", "light"] }],
   });
 
-  it("offers a single bar instrument/tuning command with transposition search keywords", () => {
-    const changeBarInstrument = vi.fn();
-    const built = buildJumpBarActions({ ...baseCallbacks, changeBarInstrument });
-    const changes = built.filter(
-      (action) => action.label.startsWith("Change instrument") || action.label === "Change transposition",
-    );
-    expect(changes).toHaveLength(1);
-    expect(changes[0]).toMatchObject({ label: "Change instrument or tuning" });
-    expect(changes[0]?.keywords).toContain("transposition");
-    changes[0]?.execute();
-    expect(changeBarInstrument).toHaveBeenCalledOnce();
+  it("offers adding an instrument or tuning for the player with transposition search keywords", () => {
+    const addBarInstrument = vi.fn();
+    const addBarTuning = vi.fn();
+    const built = buildJumpBarActions({ ...baseCallbacks, addBarInstrument, addBarTuning });
+    const instrument = built.find((action) => action.label === "Add instrument for this player");
+    const tuning = built.find((action) => action.label === "Add tuning for this player");
+    expect(built.some((action) => action.label === "Change instrument or tuning")).toBe(false);
+    expect(instrument?.keywords).toContain("doubling");
+    expect(tuning?.keywords).toContain("transposition");
+    instrument?.execute();
+    tuning?.execute();
+    expect(addBarInstrument).toHaveBeenCalledOnce();
+    expect(addBarTuning).toHaveBeenCalledOnce();
   });
 
   describe("chord distribution commands", () => {

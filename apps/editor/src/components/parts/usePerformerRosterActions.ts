@@ -1,12 +1,13 @@
 import { useCallback } from "react";
 import type { Performer, Score } from "@viritura/core";
 import { addDoublingInstrument, removeInstrumentFromScore } from "../../score/instrumentMutations";
-import { renamePerformer } from "../../score/performerRoster";
+import { renamePerformer, setPerformerChangeLabels, type PerformerChangeLabels } from "../../score/performerRoster";
 
 export interface PerformerRosterActions {
   /** Add a catalog instrument played by the player of `hostPartId`. */
   addInstrumentToPlayer: (hostPartId: string, instrumentId: string) => void;
   renamePlayer: (performerIndex: number, updates: Partial<Pick<Performer, "name" | "shortName">>) => void;
+  setChangeLabels: (performerIndex: number, updates: Partial<PerformerChangeLabels>) => void;
   /** Remove every part the player plays. */
   removePlayer: (partIds: readonly string[]) => void;
 }
@@ -30,6 +31,12 @@ export function usePerformerRosterActions(
     },
     [score, updateScore],
   );
+  const setChangeLabels = useCallback(
+    (performerIndex: number, updates: Partial<PerformerChangeLabels>) => {
+      if (score) updateScore(setPerformerChangeLabels(score, performerIndex, updates));
+    },
+    [score, updateScore],
+  );
   const removePlayer = useCallback(
     (partIds: readonly string[]) => {
       if (!score || partIds.length >= score.parts.length) return;
@@ -37,5 +44,5 @@ export function usePerformerRosterActions(
     },
     [score, updateScore],
   );
-  return { addInstrumentToPlayer, renamePlayer, removePlayer };
+  return { addInstrumentToPlayer, renamePlayer, setChangeLabels, removePlayer };
 }

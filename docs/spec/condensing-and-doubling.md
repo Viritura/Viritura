@@ -72,9 +72,9 @@ A performer with no `instrumentChanges` (for example a multi-percussion setup) m
 
 ### UI
 
-- **Setup → Instruments** lists performers as top-level roster entries with the instruments they play nested beneath; single-instrument players stay plain rows.
+- **Setup → Performers** lists every player on one line, with the instruments it holds as secondary text; single-instrument players are rows too. A player opens a page with its names, instruments and change-label visibility; an instrument opens a page with its type, names, transposition and tuning, and change-label text.
 - **Setup → Scores** adds or removes a doubling by creating, extending, or removing the performer, and builds the staff tree from performers.
-- **Change instrument or tuning** opens a compact list of the performer's instruments, ending with **Add another instrument**, which adds a new part to the performer and swaps to it at the selected bar.
+- **Change instrument** is a submenu listing the performer's instruments (the active one checked); picking one switches at the selected bar with no dialog. **Add instrument** adds a new part to the performer and switches to it; **Add tuning** adds a transposition-only part (such as a horn crook).
 
 ## 2. The condensed score is a score definition, not a toggle
 

@@ -7,7 +7,7 @@ import {
   soundingPitchLabel,
 } from "../components/parts/transpositionPitch";
 import { buildTransposition } from "../components/parts/roster/transposition";
-import styles from "./BarInstrumentChangeDialog.module.css";
+import styles from "./BarInstrumentDialogs.module.css";
 
 interface Props {
   instrumentId: string;

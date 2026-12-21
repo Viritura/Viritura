@@ -37,6 +37,10 @@ export interface Performer {
   parts: string[];
   /** Which part is active and where the performer switches; at least two when present. */
   instrumentChanges?: InstrumentChange[];
+  /** Shows or hides the label at each of this performer's changes (`_x.viritura`); absent follows the house style. */
+  showChangeLabel?: boolean;
+  /** Shows or hides the advance reminder before each change (`_x.viritura`); absent follows the house style. */
+  showAdvanceReminder?: boolean;
 }
 
 /** An instrument change resolved to a global measure index. */

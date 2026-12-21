@@ -57,6 +57,8 @@ export function serializePart(part: Part, helpers: PartSerializerHelpers): Obj {
   }
   if (part.chordSymbolVisibility !== undefined) ext["chordSymbolVisibility"] = part.chordSymbolVisibility;
   if (part.transpositionInName !== undefined) ext["transpositionInName"] = part.transpositionInName;
+  if (part.changeLabelText) ext["changeLabelText"] = part.changeLabelText;
+  if (part.changeReminderText) ext["changeReminderText"] = part.changeReminderText;
   if (Object.keys(ext).length > 0) {
     partObj["_x"] = { viritura: ext };
   }
@@ -90,6 +92,10 @@ export function serializePerformer(performer: Performer): Obj {
       },
     }));
   }
+  const ext: Obj = {};
+  if (performer.showChangeLabel !== undefined) ext["showChangeLabel"] = performer.showChangeLabel;
+  if (performer.showAdvanceReminder !== undefined) ext["showAdvanceReminder"] = performer.showAdvanceReminder;
+  if (Object.keys(ext).length > 0) out["_x"] = { viritura: ext };
   return out;
 }
 

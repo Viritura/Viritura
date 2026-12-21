@@ -1,2 +1,8 @@
-export { BarInstrumentChangeDialogHost, BarInstrumentChangeDialogs } from "./BarInstrumentChangeDialog";
-export { resolveBarInstrumentTarget, switchToInstrument } from "./barChanges";
+export { BarInstrumentDialogHost, BarInstrumentDialogs } from "./BarInstrumentDialogs";
+export { switchToInstrument } from "./barChanges";
+export {
+  instrumentChangeMenuState,
+  removeSelectedBarInstrumentChange,
+  switchSelectedBarInstrument,
+} from "./changeMenu";
+export { useBarInstrumentChangeMenu } from "./useBarInstrumentChangeMenu";

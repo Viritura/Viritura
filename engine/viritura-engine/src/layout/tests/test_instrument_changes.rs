@@ -389,6 +389,60 @@ fn performer_change_overrides_replace_hide_and_show_generated_labels() {
 }
 
 #[test]
+fn performer_and_instrument_label_settings_apply_to_every_change() {
+    let mut value = document();
+    value["parts"][1]["_x"]["viritura"]["changeLabelText"] = json!("Take Fl.");
+    value["parts"][1]["_x"]["viritura"]["changeReminderText"] = json!("Muta in Fl.");
+    let display = layout_with_mnx_scores(&parse(&value), &LayoutConfig::default(), 0);
+    assert_eq!(tagged_text(&display, ENTRY), Some("Take Fl."));
+    assert_eq!(tagged_text(&display, REMINDER), Some("Muta in Fl."));
+
+    // The performer's setting outranks the house style; one change's override outranks both.
+    value["_x"] = json!({"viritura":{"instrumentChangeStyle":{"showChangeLabel": false}}});
+    value["performers"][0]["_x"] = json!({"viritura":{
+        "showChangeLabel": true, "showAdvanceReminder": false
+    }});
+    let display = layout_with_mnx_scores(&parse(&value), &LayoutConfig::default(), 0);
+    assert_eq!(tagged_text(&display, ENTRY), Some("Take Fl."));
+    assert_eq!(tagged_text(&display, REMINDER), None);
+
+    set_override(
+        &mut value,
+        1,
+        1,
+        json!([{"slot":"entry","hidden":true},{"slot":"reminder","hidden":false,"text":"To flute"}]),
+    );
+    let display = layout_with_mnx_scores(&parse(&value), &LayoutConfig::default(), 0);
+    assert_eq!(tagged_text(&display, ENTRY), None);
+    assert_eq!(tagged_text(&display, REMINDER), Some("To flute"));
+}
+
+#[test]
+fn instrument_change_label_settings_invalidate_cached_directions() {
+    let config = LayoutConfig::default();
+    let mut value = document();
+    let mut cache = crate::layout::cache::LayoutCache::new();
+    crate::layout::layout_with_mnx_scores_cached(&parse(&value), &config, 0, Some(&mut cache));
+    value["parts"][1]["_x"]["viritura"]["changeReminderText"] = json!("Muta in Fl.");
+    let score = parse(&value);
+    let cached = crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    assert_eq!(
+        texts(&cached),
+        texts(&layout_with_mnx_scores(&score, &config, 0))
+    );
+    assert_eq!(tagged_text(&cached, REMINDER), Some("Muta in Fl."));
+
+    value["performers"][0]["_x"] = json!({"viritura":{"showAdvanceReminder": false}});
+    let score = parse(&value);
+    let cached = crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    assert_eq!(
+        texts(&cached),
+        texts(&layout_with_mnx_scores(&score, &config, 0))
+    );
+    assert_eq!(tagged_text(&cached, REMINDER), None);
+}
+
+#[test]
 fn performer_house_style_invalidates_cached_directions() {
     let value = document();
     let mut cache = crate::layout::cache::LayoutCache::new();

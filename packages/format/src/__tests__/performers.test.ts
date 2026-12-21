@@ -143,4 +143,36 @@ describe("native performers", () => {
     };
     expect(validateRawScore(measureChange).ok).toBe(false);
   });
+
+  it("round-trips performer change-label visibility and instrument change text", () => {
+    const source = doubling({
+      performer: { _x: { viritura: { showChangeLabel: false, showAdvanceReminder: true } } },
+    });
+    (source.parts[1] as Record<string, unknown>)["_x"] = {
+      viritura: { changeLabelText: "Muta in Picc.", changeReminderText: "To Picc." },
+    };
+    expect(errors(source)).toEqual([]);
+    const score = parseMnx(source);
+    expect(score.performers?.[0]).toMatchObject({ showChangeLabel: false, showAdvanceReminder: true });
+    expect(score.parts[1]).toMatchObject({ changeLabelText: "Muta in Picc.", changeReminderText: "To Picc." });
+    const serialized = serializeMnx(score) as typeof source;
+    expect(serialized.performers[0]!["_x"]).toEqual({
+      viritura: { showChangeLabel: false, showAdvanceReminder: true },
+    });
+    expect((serialized.parts[1] as Record<string, unknown>)["_x"]).toMatchObject({
+      viritura: { changeLabelText: "Muta in Picc.", changeReminderText: "To Picc." },
+    });
+    expect(errors(serialized)).toEqual([]);
+  });
+
+  it("rejects per-instrument visibility and unknown performer extension fields", () => {
+    const perPart = doubling();
+    (perPart.parts[1] as Record<string, unknown>)["_x"] = {
+      viritura: { instrumentChangeLabels: { showChangeLabel: false } },
+    };
+    expect(validateRawScore(perPart).ok).toBe(false);
+    expect(validateRawScore(doubling({ performer: { _x: { viritura: { changeLabelText: "Picc." } } } })).ok).toBe(
+      false,
+    );
+  });
 });

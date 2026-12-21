@@ -62,6 +62,10 @@ export interface Part {
   chordSymbolVisibility?: "auto" | "show" | "hide";
   /** Whether automatic part names state the instrument key ("Trumpet in C"); unset/auto follows instrument convention. */
   transpositionInName?: "auto" | "show" | "hide";
+  /** Replaces the generated label at each performer change to this part (`_x.viritura.changeLabelText`). */
+  changeLabelText?: string;
+  /** Replaces the generated advance reminder before each change to this part (`_x.viritura.changeReminderText`). */
+  changeReminderText?: string;
   /** Transposition for transposing instruments (MNX `transposition`). */
   transposition?: Transposition;
   /** Drum-kit component map (MNX `kit`). Key = component ID (referenced by

@@ -55,7 +55,7 @@ export function ContextMenu({ state, onClose }: ContextMenuProps) {
         top = view.innerHeight - rect.height - 4;
       }
       setPos({ top: Math.max(4, top), left: Math.max(4, left) });
-      el.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus();
+      el.querySelector<HTMLButtonElement>('[role^="menuitem"]:not(:disabled)')?.focus();
     });
     setPos({ top, left });
   }, [state, doc, view]);
@@ -91,7 +91,7 @@ export function ContextMenu({ state, onClose }: ContextMenuProps) {
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
     const items = Array.from(
-      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [],
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]:not(:disabled)') ?? [],
     );
     if (items.length === 0) return;
     event.preventDefault();

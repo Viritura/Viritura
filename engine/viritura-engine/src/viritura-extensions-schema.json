@@ -1292,6 +1292,32 @@
           "type": "string",
           "enum": ["auto", "show", "hide"],
           "description": "Whether the part's automatic instrument name states its key (e.g. 'Trumpet in C'). Unset or auto follows instrument convention from the active `instrumentId`: instruments built in several keys (clarinet, trumpet, horn, cornet) always state it; other recognized instruments omit only their usual key and state any different key, including C. Defaults depend on subtype (e.g. alto saxophone in E-flat, tenor saxophone in B-flat, alto flute in G), ignoring octave differences. Unknown instruments state the key only when transposing. show always states the key, including 'in C'; hide never does."
+        },
+        "changeLabelText": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Literal text for the label at each native performer instrument change to this part, replacing the generated instrument name. A part measure's condensingLabels entry override for one change takes precedence."
+        },
+        "changeReminderText": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Literal text for the advance reminder before each native performer instrument change to this part, replacing the generated 'To …' text. A part measure's condensingLabels reminder override for one change takes precedence."
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "performer-extensions": {
+      "type": "object",
+      "description": "Viritura vendor extensions on a native MNX performer (the `_x.viritura` dict on a root performers entry).",
+      "properties": {
+        "showChangeLabel": {
+          "type": "boolean",
+          "description": "Show (true) or hide (false) the label at each of this performer's instrument changes; absent follows the root instrumentChangeStyle.showChangeLabel."
+        },
+        "showAdvanceReminder": {
+          "type": "boolean",
+          "description": "Show (true) or hide (false) the advance reminder before each of this performer's instrument changes; absent follows the root instrumentChangeStyle.showAdvanceReminder."
         }
       },
       "additionalProperties": false
@@ -2326,7 +2352,7 @@
             "showChangeLabel": { "type": "boolean", "default": true },
             "showAdvanceReminder": { "type": "boolean", "default": true }
           },
-          "description": "Score-wide visibility defaults for labels generated at native performer instrument changes: the instrument name at the change and the advance reminder before it. A part measure's condensingLabels entry or reminder override with hidden false explicitly shows; hidden true hides; absent inherits."
+          "description": "Score-wide visibility defaults for labels generated at native performer instrument changes: the instrument name at the change and the advance reminder before it. The performer's own showChangeLabel and showAdvanceReminder override these defaults, and a part measure's condensingLabels entry or reminder override for one change overrides both (hidden false explicitly shows; hidden true hides; absent inherits)."
         },
         "soundProfile": {
           "$ref": "#/$defs/sound-profile-assignment",

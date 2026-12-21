@@ -18,6 +18,7 @@ const extensionDefinitions = [
   "swing",
   "gradual-tempo",
   "part-extensions",
+  "performer-extensions",
   "kit-component-extensions",
   "part-measure-extensions",
   "tuplet-extensions",

@@ -10,7 +10,11 @@ import {
   switchToPart,
   switchToTuning,
 } from "./barChanges";
-import { applyChangeLabels, readChangeLabels } from "./changeLabels";
+import {
+  instrumentChangeMenuState,
+  removeSelectedBarInstrumentChange,
+  switchSelectedBarInstrument,
+} from "./changeMenu";
 
 const note = (step: "C" | "D" | "E") => ({
   sequences: [
@@ -174,26 +178,32 @@ describe("bar instrument changes", () => {
     expect(removeBarInstrumentChange(score, BAR_2).error).toMatch(/no instrument change/);
   });
 
-  it("stores change label and reminder overrides on the incoming part", () => {
-    const switched = switchToPart(flutePiccolo(), BAR_2, 1).score;
-    const labelled = applyChangeLabels(switched, BAR_2, {
-      text: "To piccolo",
-      hidden: undefined,
-      reminderText: "",
-      reminderHidden: false,
+  it("lists the player's instruments for the submenu and switches with no dialog", () => {
+    const selection = {
+      kind: "measure",
+      startPartIndex: 0,
+      endPartIndex: 0,
+      startStaffIndex: 0,
+      endStaffIndex: 0,
+      startMeasure: 1,
+      endMeasure: 1,
+    } as const;
+    const score = flutePiccolo();
+    expect(instrumentChangeMenuState(score, selection)).toEqual({
+      choices: [
+        { partIndex: 0, label: "Flute", active: true },
+        { partIndex: 1, label: "Piccolo", active: false },
+      ],
+      canAddTuning: true,
+      canRemoveChange: false,
     });
-    expect(labelled.parts[1]?.measures[1]?.condensingLabels).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ slot: "entry", text: "To piccolo" }),
-        expect.objectContaining({ slot: "reminder", hidden: false }),
-      ]),
-    );
-    expect(labelled.parts[0]?.measures[1]?.condensingLabels).toBeUndefined();
-    expect(readChangeLabels(labelled, BAR_2)).toEqual({
-      text: "To piccolo",
-      hidden: undefined,
-      reminderText: "",
-      reminderHidden: false,
+    const switched = switchSelectedBarInstrument(score, selection, 1)!.score;
+    expect(instrumentChangeMenuState(switched, selection)).toMatchObject({
+      choices: [{ active: false }, { active: true }],
+      canRemoveChange: true,
     });
+    const removed = removeSelectedBarInstrumentChange(switched, selection)!.score;
+    expect(instrumentChangeMenuState(removed, selection)?.canRemoveChange).toBe(false);
+    expect(instrumentChangeMenuState(score, { kind: "none" })).toBeUndefined();
   });
 });

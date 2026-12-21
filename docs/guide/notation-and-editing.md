@@ -386,8 +386,9 @@ diagram completes the setting.
 ### String tuning
 
 Fretted instruments use their string tuning for tablature and for choosing
-which string plays each note. In **Setup → Instruments**, right-click the
-instrument or open **Instrument actions**, then choose **Edit string tuning**.
+which string plays each note. In **Setup → Performers**, open the player,
+right-click the instrument or open its actions menu, then choose **Edit string
+tuning**.
 Pick a preset or step each string by a semitone, add or remove strings, and
 choose **Apply**. Click a pitch to hear the open string, or drag across the
 strings to strum. **Remove string tuning** in the same menu clears it.
@@ -398,17 +399,22 @@ strings to strum. **Remove string tuning** in the same menu clears it.
 ### Instrument changes
 
 To switch a player to another instrument partway through, select a single bar
-in that instrument and choose **Edit → Change instrument or tuning** (also in
-the right-click menu and jump bar). A short list shows the instruments that
-player already plays; pick one to switch at that bar. To switch to a new
-instrument, choose **Add another instrument** at the end of the list and pick
-it from the full instrument list. It is added to the player and the switch
-happens right away. The change lasts until the next instrument change.
-Sounding pitches are preserved, so written notes respell for the new
-transposition. The dialog can customize the tuning and set the printed label
-and an advance reminder. Automatic labels do not add the key when switching
-instruments, but show it when changing the same instrument's tuning. House
-style controls whether these labels appear; see
+in that instrument and open **Edit → Change instrument** (also in the
+right-click menu). The submenu lists the instruments that player already plays,
+with a check next to the one playing at that bar; pick another to switch there.
+To switch to a new instrument, choose **Add instrument** at the end of the
+submenu and pick it from the full instrument list. It is added to the player
+and the switch happens right away. **Add tuning** switches to the same
+instrument in another key, such as a horn changing crook. The change lasts
+until the next instrument change. Sounding pitches are preserved, so written
+notes respell for the new transposition.
+
+Labels are set up once per player rather than at each change. In
+**Setup → Performers**, open the player to choose whether the label at each
+change and the advance reminder appear, and open an instrument to set the text
+used whenever the player switches to it. Automatic labels do not add the key
+when switching instruments, but show it when changing the same instrument's
+tuning. The house style supplies the defaults; see
 [Engraving & Layout](/docs/engraving-and-layout).
 
 To remove an instrument change, click its label in the score and press
