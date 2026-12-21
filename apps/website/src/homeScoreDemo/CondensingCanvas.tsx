@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import type { DisplayList, Engine, MeasureGeometry } from "@viritura/score-engine";
 import {
   STAVES,
@@ -17,14 +17,15 @@ import { ScoreNoteTarget } from "./ScoreNoteTarget";
 interface DemoLayout {
   readonly displayList: DisplayList;
   readonly measures: readonly MeasureGeometry[];
-  readonly grids: ReadonlyMap<number, readonly number[]>;
+  readonly grids: ReadonlyMap<MeasureGeometry, readonly number[]>;
   readonly width: number;
+  readonly top: number;
   readonly height: number;
   readonly bands: readonly { readonly top: number; readonly bottom: number; readonly ink: string }[];
 }
 
-/** CSS pixels per layout unit; keeps a 10 px staff space at any window width. */
-const BOARD_SCALE = 1.25;
+/** A fixed reading scale keeps all six staves compact without fitting the viewport. */
+const BOARD_SCALE = 0.85;
 const MIN_QUARTER_SPACING = 5;
 const MAX_QUARTER_SPACING = 16;
 const CONDENSED_INK = "#1c2822";
@@ -51,23 +52,24 @@ function engraveDemo(engine: Engine, score: DemoScore, availableWidth: number): 
   const measures = engine.measures(displayList);
   const staves = STAVES.map((_, index) => measures.find((measure) => measure.staffIndex === index));
   if (staves.some((staff) => !staff)) throw new Error("The score did not produce every staff.");
-  const height = Math.ceil(Math.max(...measures.map((measure) => measure.y + measure.height))) + 60;
+  // Measure boxes cover staff lines, not ink such as slurs or dynamics.
+  const paper = engine.horizonPaper(displayList);
+  // Leave room for the ascenders of system text above its reported bounds.
+  const top = Math.floor(paper.y - staves[0]!.height);
+  const bottom = Math.ceil(paper.y + paper.height);
   const boundaries = staves.map((staff, index) =>
-    index === 0 ? 0 : (staves[index - 1]!.y + staves[index - 1]!.height + staff!.y) / 2,
+    index === 0 ? top : (staves[index - 1]!.y + staves[index - 1]!.height + staff!.y) / 2,
   );
   return {
     displayList,
     measures,
-    grids: new Map(
-      measures
-        .filter((bounds) => bounds.staffIndex === 0)
-        .map((bounds) => [bounds.index, measureGrid(engine, displayList, measures, bounds, score)]),
-    ),
+    grids: new Map(measures.map((bounds) => [bounds, measureGrid(measures, bounds)])),
     width: Math.ceil(displayList.width),
-    height,
+    top,
+    height: bottom - top,
     bands: boundaries.map((top, index) => ({
       top,
-      bottom: boundaries[index + 1] ?? height,
+      bottom: boundaries[index + 1] ?? bottom,
       ink: isCondensed(index) ? CONDENSED_INK : SOURCE_INK,
     })),
   };
@@ -81,15 +83,14 @@ function paintDemo(canvas: HTMLCanvasElement, engine: Engine, layout: DemoLayout
   canvas.width = Math.ceil(width * dpr);
   canvas.height = Math.ceil(height * dpr);
   ctx.setTransform(canvas.width / layout.width, 0, 0, canvas.height / layout.height, 0, 0);
+  ctx.translate(0, -layout.top);
 
   // Every staff shares one native layout; recolor each source staff's band.
   for (const { top, bottom, ink } of layout.bands) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, top, layout.width, bottom - top);
-    ctx.clip();
-    engine.paint(ctx, layout.displayList, { ink });
-    ctx.restore();
+    engine.paint(ctx, layout.displayList, {
+      ink,
+      region: { x: 0, y: top, width: layout.width, height: bottom - top },
+    });
   }
   return true;
 }
@@ -98,10 +99,12 @@ interface CondensingCanvasProps {
   readonly engine: Engine;
   readonly score: DemoScore;
   readonly duration: DemoDuration;
+  readonly writing: boolean;
   readonly selection: DemoNoteSelection | null;
   readonly onWrite: (staff: DemoStaff, note: DemoNote) => void;
   readonly onSelect: (selection: DemoNoteSelection | null) => void;
   readonly onDelete: () => void;
+  readonly onEscape: () => void;
   readonly onMove: (message: string) => void;
   readonly onPaint: () => void;
   readonly onError: (message: string) => void;
@@ -111,10 +114,12 @@ export function CondensingCanvas({
   engine,
   score,
   duration,
+  writing,
   selection,
   onWrite,
   onSelect,
   onDelete,
+  onEscape,
   onMove,
   onPaint,
   onError,
@@ -122,6 +127,8 @@ export function CondensingCanvas({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [availableWidth, setAvailableWidth] = useState(0);
+  const pan = useRef<{ pointerId: number; x: number; scrollLeft: number } | null>(null);
+  const [panning, setPanning] = useState(false);
 
   useEffect(() => {
     const scroller = scrollRef.current;
@@ -133,6 +140,43 @@ export function CondensingCanvas({
     observer.observe(scroller);
     return () => observer.disconnect();
   }, []);
+
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const shiftWheel = (event: WheelEvent) => {
+      if (!event.shiftKey || event.ctrlKey || event.metaKey || event.deltaX || !event.deltaY) return;
+      if (scroller.scrollWidth <= scroller.clientWidth) return;
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? scroller.clientWidth : 1;
+      scroller.scrollLeft += event.deltaY * unit;
+      event.preventDefault();
+    };
+    scroller.addEventListener("wheel", shiftWheel, { passive: false });
+    return () => scroller.removeEventListener("wheel", shiftWheel);
+  }, []);
+
+  function startPan(event: PointerEvent<HTMLDivElement>) {
+    const scroller = event.currentTarget;
+    const onCanvas = event.target === canvasRef.current;
+    const primaryPan = event.button === 0 && !event.ctrlKey && !event.metaKey && (event.shiftKey || onCanvas);
+    if (event.pointerType !== "mouse" || pan.current || (!primaryPan && event.button !== 1)) return;
+    event.preventDefault();
+    scroller.setPointerCapture(event.pointerId);
+    pan.current = { pointerId: event.pointerId, x: event.clientX, scrollLeft: scroller.scrollLeft };
+    setPanning(true);
+  }
+
+  function movePan(event: PointerEvent<HTMLDivElement>) {
+    const start = pan.current;
+    if (start?.pointerId !== event.pointerId) return;
+    event.currentTarget.scrollLeft = start.scrollLeft + start.x - event.clientX;
+  }
+
+  function endPan(event: PointerEvent<HTMLDivElement>) {
+    if (pan.current?.pointerId !== event.pointerId) return;
+    pan.current = null;
+    setPanning(false);
+  }
 
   const result = useMemo(() => {
     if (!availableWidth) return null;
@@ -163,7 +207,19 @@ export function CondensingCanvas({
 
   const layout = result?.ok ? result.layout : null;
   return (
-    <div className="score-demo-scroll" ref={scrollRef}>
+    <div
+      className="score-demo-scroll"
+      ref={scrollRef}
+      data-panning={panning}
+      onPointerDown={startPan}
+      onPointerMove={movePan}
+      onPointerUp={endPan}
+      onLostPointerCapture={endPan}
+      onPointerCancel={endPan}
+      onAuxClick={(event) => {
+        if (event.button === 1) event.preventDefault();
+      }}
+    >
       {layout && (
         <div
           className="score-demo-board"
@@ -176,7 +232,7 @@ export function CondensingCanvas({
             return (
               <ScoreNoteTarget
                 key={`${staff}-${bounds.index}`}
-                grid={layout.grids.get(bounds.index)!}
+                grid={layout.grids.get(bounds)!}
                 bounds={bounds}
                 staff={staff}
                 band={layout.bands[staff]!}
@@ -184,10 +240,13 @@ export function CondensingCanvas({
                 selection={selection?.staff === staff && selection.note.measure === bounds.index ? selection : null}
                 width={layout.width}
                 height={layout.height}
+                boardTop={layout.top}
                 duration={duration}
+                writing={writing}
                 onWrite={onWrite}
                 onSelect={onSelect}
                 onDelete={onDelete}
+                onEscape={onEscape}
                 onMove={onMove}
               />
             );

@@ -7,8 +7,8 @@ export function HeroSection({ links, children }: { links: SiteLinks; children: R
       <div className="hero-copy">
         <h1>One score, from first note to final handoff.</h1>
         <p>
-          Viritura is free music notation software for writing, engraving, and sharing scores. Edit the conductor score
-          or a player&rsquo;s part and keep both in sync.
+          Viritura is free music notation software for writing, engraving, and sharing scores. Get music to players
+          faster, with parts for print and notation that reflows to fit the screen.
         </p>
         <div className="hero-buttons">
           <a href={links.app} className="btn btn-primary">

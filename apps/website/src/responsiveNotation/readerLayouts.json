@@ -1,0 +1,135 @@
+{
+  "measureCount": 502,
+  "staffMm": 6,
+  "marginRatio": 0.07142857142857142,
+  "print": {
+    "source": "https://imslp.org/wiki/Special:ImagefromIndex/35621",
+    "pageCount": 2
+  },
+  "layouts": [
+    {
+      "id": "ipad-pro",
+      "model": "Apple iPad Pro",
+      "sizeLabel": "13-inch display",
+      "specs": "https://www.apple.com/ipad-pro/specs/",
+      "width": 749,
+      "height": 998,
+      "body": {
+        "width": 814,
+        "height": 1064,
+        "radius": 46,
+        "screenRadius": 13.2,
+        "finish": "space-black",
+        "rim": 2.6,
+        "sensors": [
+          {
+            "offset": -26.5,
+            "size": 4.5,
+            "kind": "sensor",
+            "edge": null
+          },
+          {
+            "offset": 0,
+            "size": 9.1,
+            "kind": "camera",
+            "edge": null
+          },
+          {
+            "offset": 18.9,
+            "size": 4.5,
+            "kind": "sensor",
+            "edge": null
+          },
+          {
+            "offset": 30.2,
+            "size": 6,
+            "kind": "sensor",
+            "edge": null
+          }
+        ]
+      },
+      "systemStarts": [
+        1, 22, 44, 57, 70, 89, 101, 112, 122, 146, 162, 172, 195, 210, 244, 268, 291, 303, 318, 348, 359, 371, 382, 394,
+        414, 425, 437, 456, 468, 481, 498
+      ]
+    },
+    {
+      "id": "surface-pro",
+      "model": "Microsoft Surface Pro",
+      "sizeLabel": "13-inch display",
+      "specs": "https://www.microsoft.com/en-us/surface/devices/surface-pro",
+      "width": 692,
+      "height": 1038,
+      "body": {
+        "width": 790,
+        "height": 1085,
+        "radius": 26.5,
+        "screenRadius": 9.4,
+        "finish": "platinum",
+        "rim": 5.3,
+        "sensors": [
+          {
+            "offset": -45.4,
+            "size": 5.3,
+            "kind": "sensor",
+            "edge": null
+          },
+          {
+            "offset": -26.5,
+            "size": 7.6,
+            "kind": "sensor",
+            "edge": null
+          },
+          {
+            "offset": 0,
+            "size": 9.8,
+            "kind": "camera",
+            "edge": null
+          },
+          {
+            "offset": 26.5,
+            "size": 4.5,
+            "kind": "sensor",
+            "edge": null
+          }
+        ]
+      },
+      "systemStarts": [
+        1, 21, 36, 53, 64, 83, 95, 105, 115, 125, 148, 163, 173, 195, 209, 242, 251, 287, 299, 312, 342, 352, 363, 374,
+        386, 396, 415, 426, 437, 455, 466, 478, 494
+      ]
+    },
+    {
+      "id": "galaxy-tab-s12-ultra",
+      "model": "Samsung Galaxy Tab S12 Ultra",
+      "sizeLabel": "14.6-inch display",
+      "specs": "https://developer.samsung.com/galaxy-emulator-skin/galaxy-tab.html",
+      "width": 742,
+      "height": 1189,
+      "body": {
+        "width": 788,
+        "height": 1233,
+        "radius": 41,
+        "screenRadius": 18.9,
+        "finish": "graphite",
+        "rim": 3.4,
+        "sensors": [
+          {
+            "offset": 0,
+            "size": 8.3,
+            "kind": "camera",
+            "edge": 3.8
+          }
+        ],
+        "notch": {
+          "length": 45.4,
+          "depth": 10.6
+        }
+      },
+      "systemStarts": [
+        1, 22, 43, 56, 68, 87, 99, 110, 120, 144, 161, 171, 194, 208, 242, 252, 288, 301, 315, 345, 356, 367, 378, 390,
+        406, 421, 434, 453, 465, 477, 494
+      ]
+    }
+  ]
+}
