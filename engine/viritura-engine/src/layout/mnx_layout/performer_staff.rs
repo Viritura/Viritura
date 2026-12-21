@@ -5,7 +5,6 @@
 //! that part's clef, transposition, and name, and marks each switch with the
 //! performer's change label instead of condensing labels.
 
-use super::super::condensing::MergeMode;
 use super::super::full_score::{FlatSource, FlatStaff};
 use super::source_engraving::clef_before_measure;
 use crate::layout::page::same_instrument;
@@ -112,49 +111,15 @@ pub(super) fn active_part(staff: &FlatStaff, score: &Score, measure: usize) -> O
         .filter(|active| staff.performer_parts.contains(active))
 }
 
-/// Build `measure` from the performer parts played in it (plus any other
-/// sources), or `None` when every source plays. Solo indices are mapped
-/// back to `staff.sources`.
-pub(super) fn build_active_sources(
-    staff: &FlatStaff,
-    measure: usize,
-    score: &Score,
-    build: impl FnOnce(&FlatStaff) -> (PartMeasure, Option<MergeMode>),
-) -> Option<(PartMeasure, Option<MergeMode>)> {
-    if staff.performer_parts.is_empty() {
-        return None;
-    }
-    let kept: Vec<usize> = staff
-        .sources
-        .iter()
-        .enumerate()
-        .filter(|(_, source)| {
-            !staff.performer_parts.contains(&source.part_index)
-                || plays_in(score, source.part_index, measure)
-        })
-        .map(|(index, _)| index)
-        .collect();
-    if kept.is_empty() || kept.len() == staff.sources.len() {
-        return None;
-    }
-    let mut reduced = staff.clone();
-    reduced.sources = kept
-        .iter()
-        .map(|&index| staff.sources[index].clone())
-        .collect();
-    let (mut part, mode) = build(&reduced);
-    let mode = mode.map(|mode| match mode {
-        MergeMode::Solo(index) => MergeMode::Solo(kept[index]),
-        other => other,
-    });
-    restore_switch_clef(&mut part, staff, score, measure);
-    Some((part, mode))
-}
-
 /// Standard engraving practice: when a player switches instruments, the
 /// staff restates the incoming instrument's clef if it differs from the clef
 /// in force.
-fn restore_switch_clef(part: &mut PartMeasure, staff: &FlatStaff, score: &Score, measure: usize) {
+pub(super) fn restore_switch_clef(
+    part: &mut PartMeasure,
+    staff: &FlatStaff,
+    score: &Score,
+    measure: usize,
+) {
     if measure == 0 || part.start_clef().is_some() {
         return;
     }

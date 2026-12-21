@@ -6,9 +6,8 @@
 
 use super::super::cache::{self, measure_content_hash};
 use super::super::condensing::{
-    analyze_merge_mode, condensing_label_expression, find_partial_unison_onset_beat,
-    find_unison_onset_beat, label_for_mode_styled, preserve_enclosed_and_positioned_content,
-    unison_onset_position, LabelStyle, MergeMode,
+    condensing_label_expression, find_partial_unison_onset_beat, find_unison_onset_beat,
+    unison_onset_position, MergeMode,
 };
 use super::super::config::LayoutConfig;
 use super::super::element_id;
@@ -140,6 +139,7 @@ pub(super) fn build_virtual_part_measure(
         measure_index,
         mode.as_ref(),
     );
+    super::performer_staff::restore_switch_clef(&mut part, flat_staff, score, measure_index);
     (part, mode)
 }
 
@@ -151,13 +151,6 @@ pub(super) fn build_virtual_measure(
     force_divisi: bool,
     span: Option<&super::StaffSourceSpan>,
 ) -> (PartMeasure, Option<MergeMode>) {
-    if let Some(built) =
-        super::performer_staff::build_active_sources(flat_staff, measure_index, score, |staff| {
-            build_virtual_measure(staff, measure_index, score, force_divisi, span)
-        })
-    {
-        return built;
-    }
     let sequences_for = |pm: &PartMeasure, source: &FlatSource, index| {
         let mut sequences = filter_sequences_for_source(pm, source, index);
         if let Some(span) = span {
@@ -180,92 +173,14 @@ pub(super) fn build_virtual_measure(
     let mut grouping_display_overrides: Option<Vec<StaffGroupingDisplayOverride>> = None;
     let mut beams = Vec::new();
 
-    // --- Condensing merge mode analysis ---
-    // When condensing with multiple sources, analyze parts to determine rendering mode.
-    let condensing_mode = if flat_staff.is_condensing() && force_divisi {
-        Some(MergeMode::SplitStems)
-    } else if flat_staff.is_condensing() {
-        if super::source_engraving::different_written_states(
-            flat_staff
-                .sources
-                .iter()
-                .map(|source| &score.parts[source.part_index]),
-            true,
-        ) {
-            Some(if span.is_none() {
-                super::source_engraving::incompatible_mode(flat_staff, score, measure_index)
-            } else {
-                MergeMode::SplitStems
-            })
-        } else {
-            let available: Vec<_> = flat_staff
-                .sources
-                .iter()
-                .enumerate()
-                .filter_map(|(index, source)| {
-                    let pm = score.parts[source.part_index].measures.get(measure_index)?;
-                    Some(if let Some(span) = span {
-                        let mut projected = pm.clone();
-                        projected.sequences = sequences_for(pm, source, index);
-                        span.project_directions(&mut projected);
-                        std::borrow::Cow::Owned(projected)
-                    } else {
-                        std::borrow::Cow::Borrowed(pm)
-                    })
-                })
-                .collect();
-            if available.len() > 1 {
-                // Check for user-specified condensing override on the first source's part measure
-                let user_override =
-                    available[0]
-                        .condensing_override
-                        .as_deref()
-                        .and_then(|s| match s {
-                            "unison" => Some(MergeMode::Unison),
-                            "amalgamate" => Some(MergeMode::SharedStem),
-                            "divisi" => Some(MergeMode::SplitStems),
-                            "solo1" => Some(MergeMode::Solo(0)),
-                            "solo2" => Some(MergeMode::Solo(1)),
-                            _ => None,
-                        });
-
-                let available_refs: Vec<_> =
-                    available.iter().map(std::borrow::Cow::as_ref).collect();
-                let analyzed = analyze_merge_mode(&available_refs);
-                let mode = user_override.unwrap_or_else(|| analyzed.clone());
-                let mode =
-                    preserve_enclosed_and_positioned_content(&available_refs, mode, &analyzed);
-
-                // Clef handling: if sources use different clefs at this measure, force divisi.
-                // One staff can only display one active clef, so conflicting clefs require
-                // separate voices. Ref: docs/plans/condensing-and-doubling.md ┬º8.6
-                let mode = match mode {
-                    MergeMode::Unison | MergeMode::SharedStem => {
-                        let first_clef = available[0]
-                            .clefs
-                            .as_ref()
-                            .and_then(|c| c.first().map(|pc| &pc.clef));
-                        let clefs_match = available.iter().skip(1).all(|pm| {
-                            let clef = pm.clefs.as_ref().and_then(|c| c.first().map(|pc| &pc.clef));
-                            clef == first_clef
-                        });
-                        if clefs_match {
-                            mode
-                        } else {
-                            MergeMode::SplitStems
-                        }
-                    }
-                    other => other,
-                };
-
-                Some(mode)
-            } else {
-                None
-            }
-        }
-    } else {
-        None
-    };
+    let (condensing_mode, active_sources) = super::player_merge::analyze(
+        flat_staff,
+        score,
+        measure_index,
+        force_divisi,
+        span,
+        sequences_for,
+    );
 
     // Determine which sources to include and whether to chord-merge or use stem overrides
     let use_chord_merge = matches!(
@@ -273,48 +188,14 @@ pub(super) fn build_virtual_measure(
         Some(MergeMode::Unison) | Some(MergeMode::SharedStem) | Some(MergeMode::AllRest)
     );
 
-    // For condensing divisi: auto-assign stem directions (first up, second down)
-    let condensing_stem_overrides: Vec<Option<bool>> = match &condensing_mode {
-        Some(MergeMode::SplitStems) => {
-            flat_staff
-                .sources
-                .iter()
-                .enumerate()
-                .map(|(i, _)| {
-                    Some(i == 0) // first source stems up, rest stems down
-                })
-                .collect()
-        }
-        _ if flat_staff.is_condensing()
-            && flat_staff
-                .sources
-                .iter()
-                .all(|s| s.stem_direction.is_none())
-            && condensing_mode.is_none() =>
-        {
-            // Fallback: no merge analysis result (shouldn't happen normally)
-            flat_staff
-                .sources
-                .iter()
-                .enumerate()
-                .map(|(i, _)| Some(i == 0))
-                .collect()
-        }
-        _ => flat_staff.sources.iter().map(|_| None).collect(),
-    };
-
-    // For Solo mode, only include the active source
-    let active_sources: Vec<usize> = match &condensing_mode {
-        Some(MergeMode::Solo(idx)) => vec![*idx],
-        _ => (0..flat_staff.sources.len()).collect(),
-    };
-
-    for (src_idx, source) in flat_staff.sources.iter().enumerate() {
-        // Skip inactive sources in solo mode
-        if !active_sources.contains(&src_idx) {
-            continue;
-        }
-
+    let direction_owner = active_sources.iter().copied().find(|&index| {
+        score.parts[flat_staff.sources[index].part_index]
+            .measures
+            .get(measure_index)
+            .is_some()
+    });
+    for (voice, &src_idx) in active_sources.iter().enumerate() {
+        let source = &flat_staff.sources[src_idx];
         let part = &score.parts[source.part_index];
         if measure_index >= part.measures.len() {
             continue;
@@ -371,7 +252,9 @@ pub(super) fn build_virtual_measure(
         // For Unison/Amalgamate/Solo: only take directions from the first active source
         // (they're identical or we only show one). For Divisi: merge from all.
         let include_directions = match &condensing_mode {
-            Some(MergeMode::Unison) | Some(MergeMode::SharedStem) => src_idx == active_sources[0],
+            Some(MergeMode::Unison) | Some(MergeMode::SharedStem) => {
+                Some(src_idx) == direction_owner
+            }
             Some(MergeMode::Solo(_)) => true, // only one source is active
             _ => true,                        // Divisi / AllRest / non-condensing: merge all
         };
@@ -509,11 +392,11 @@ pub(super) fn build_virtual_measure(
 
         let seqs = sequences_for(pm, source, src_idx);
         // Apply condensing stem overrides if no explicit stem direction
-        let seqs: Vec<Sequence> = if let Some(forced) = condensing_stem_overrides[src_idx] {
+        let seqs: Vec<Sequence> = if matches!(condensing_mode, Some(MergeMode::SplitStems)) {
             seqs.into_iter()
                 .map(|mut s| {
                     if s.forced_stem_up.is_none() {
-                        s.forced_stem_up = Some(forced);
+                        s.forced_stem_up = Some(voice == 0);
                     }
                     s.source_part_index = Some(source.part_index);
                     s
@@ -593,18 +476,33 @@ pub(super) fn append_partial_unison_label(
     measure_index: usize,
 ) -> bool {
     super::solo_handoff::label_split_opening(virtual_pm, mode, flat_staff, score, measure_index);
-    let source_count = flat_staff.sources.len() as u32;
-    if source_count < 2 {
+    if !matches!(mode, Some(MergeMode::SharedStem | MergeMode::SplitStems)) {
         return false;
     }
-    let cur_pms: Vec<&PartMeasure> = flat_staff
-        .sources
+    let active = super::staff_players::staff_players(flat_staff, score, measure_index, (0, 1));
+    let mut participants: Vec<_> = active
         .iter()
-        .filter_map(|src| score.parts.get(src.part_index)?.measures.get(measure_index))
+        .filter(|source| source.active)
+        .filter_map(|source| {
+            let pm = score.parts[source.part].measures.get(measure_index)?;
+            super::source_engraving::source_is_sounding(
+                &flat_staff.sources[source.source_index],
+                score,
+                measure_index,
+                false,
+            )
+            .then_some((source, pm))
+        })
         .collect();
-    if cur_pms.len() < 2 {
+    participants.sort_by_key(|(source, _)| source.ordinal);
+    if participants.len() < 2
+        || participants
+            .windows(2)
+            .any(|pair| pair[0].0.player == pair[1].0.player)
+    {
         return false;
     }
+    let cur_pms: Vec<&PartMeasure> = participants.iter().map(|(_, pm)| *pm).collect();
     if matches!(mode, Some(MergeMode::SplitStems))
         && (virtual_pm.sequences.len() == 1 || virtual_pm.uses_stemmed_solo())
     {
@@ -636,14 +534,22 @@ pub(super) fn append_partial_unison_label(
     let Some(onset_beat) = onset_beat else {
         return false;
     };
+    let count = participants.len();
+    let text = if count < flat_staff.condensing_players.len() {
+        let numbers = participants
+            .iter()
+            .map(|(source, _)| (source.ordinal + 1).to_string())
+            .collect::<Vec<_>>()
+            .join(".");
+        format!("{numbers} a {count}")
+    } else {
+        format!("a {count}")
+    };
     // A hidden label still claims the onset so no other "a N" is placed for it.
     if let Some(expression) = super::source_engraving::apply_label_override(
-        condensing_label_expression(
-            format!("a {source_count}"),
-            unison_onset_position(onset_beat),
-        ),
+        condensing_label_expression(text, unison_onset_position(onset_beat)),
         score,
-        flat_staff.sources[0].part_index,
+        participants[0].0.part,
         measure_index,
         crate::model::CondensingLabelSlot::Unison,
     ) {

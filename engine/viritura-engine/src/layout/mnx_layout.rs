@@ -25,6 +25,7 @@ mod page_turn_planning;
 mod patch_dependents;
 mod pedal_continuations;
 mod performer_staff;
+mod player_merge;
 mod render_hashing;
 mod render_setup;
 mod resolve_condensing;

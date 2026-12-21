@@ -12,9 +12,11 @@ use crate::render::*;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+mod label_placement;
 mod repeat_scope;
 mod scoped_resolve;
 mod staff_meter;
+use label_placement::{label_style, place_early_unison};
 use repeat_scope::{RepeatScopeResult, RepeatStaffEdit};
 use scoped_resolve::resolve_staff_scoped;
 pub(super) use staff_meter::{
@@ -495,6 +497,9 @@ pub(super) fn resolve_staves_salt(
     measure_count.hash(&mut hasher);
     flat_staves.len().hash(&mut hasher);
     for s in flat_staves {
+        s.condensing_players.hash(&mut hasher);
+        s.authored_player_count.hash(&mut hasher);
+        s.legacy_players.hash(&mut hasher);
         s.chord_symbol_source.hash(&mut hasher);
         s.chord_symbol_transposition.hash(&mut hasher);
         s.sources.len().hash(&mut hasher);
@@ -514,6 +519,7 @@ pub(super) fn resolve_staves_salt(
 /// `boundary_states` and `boundary_fps` vectors are returned empty — saving
 /// the per-measure JSON-into-hash cost (~20 ms total on Rhapsody) on the
 /// today's full path where no future scoped resolve will consume them.
+#[allow(clippy::type_complexity)] // The resolved measures and their parallel phase outputs stay separate.
 pub(super) fn resolve_staff_full(
     score: &Score,
     flat_staff: &FlatStaff,
@@ -529,12 +535,13 @@ pub(super) fn resolve_staff_full(
     Vec<ResolvedMeasure>,
     Vec<cache::BoundaryState>,
     Vec<u64>,
-    Vec<Option<MergeMode>>,
+    Vec<super::staff_changes::MeasureModes>,
 ) {
     let repeat_navigation = repeat_graph.is_some();
     let mut state = initial.clone();
     let mut resolved = Vec::with_capacity(measure_count);
-    let mut condensing_modes: Vec<Option<MergeMode>> = Vec::with_capacity(measure_count);
+    let mut condensing_modes = Vec::with_capacity(measure_count);
+    let mut previous = None;
     let mut repeat_accidental_states = Vec::new();
     let mut boundary_states: Vec<cache::BoundaryState> = if track_state {
         Vec::with_capacity(measure_count)
@@ -555,7 +562,24 @@ pub(super) fn resolve_staff_full(
             &mut state,
             meter_state,
             repeat_navigation,
+            previous.as_ref(),
         );
+        match &mode {
+            super::staff_changes::MeasureModes::Projected { last, .. } => previous.clone_from(last),
+            super::staff_changes::MeasureModes::Whole(mode)
+                if !super::source_engraving::keeps_entry_label(
+                    mode.as_ref(),
+                    flat_staff,
+                    score,
+                    mi,
+                ) =>
+            {
+                previous = mode.as_ref().map(|mode| {
+                    super::source_engraving::entry_mode(mode, flat_staff, score, (mi, (0, 1)), None)
+                });
+            }
+            super::staff_changes::MeasureModes::Whole(_) => {}
+        }
         resolved.push(rm);
         condensing_modes.push(mode);
         if repeat_navigation {
@@ -603,7 +627,8 @@ pub(super) fn resolve_one_measure_phase1(
     state: &mut cache::BoundaryState,
     meter_state: &FlatStaffMeterState,
     repeat_navigation: bool,
-) -> (ResolvedMeasure, Option<MergeMode>) {
+    previous: Option<&super::source_engraving::EntryMode>,
+) -> (ResolvedMeasure, super::staff_changes::MeasureModes) {
     let (transposition, key_fifths_flip_at) =
         super::structure_flattening::flat_staff_transposition_at(
             flat_staff,
@@ -640,8 +665,13 @@ pub(super) fn resolve_one_measure_phase1(
         state.active_key = k.clone();
     }
     state.effective_staff_meter = meter_state.effective.clone();
-    let (mut virtual_pm, condensing_mode) =
-        build_virtual_part_measure(flat_staff, mi, score, !meter_state.compatible);
+    let (mut virtual_pm, condensing_mode) = super::staff_changes::build_measure(
+        flat_staff,
+        mi,
+        score,
+        !meter_state.compatible,
+        previous,
+    );
     super::super::tablature::carry_string_configs(&mut virtual_pm, &mut state.active_string_config);
     crate::layout::resolve::drop_rest_beam_members(&mut virtual_pm);
     meter_state.apply_authored_change(&mut virtual_pm);
@@ -728,7 +758,16 @@ pub(super) fn resolve_one_measure_phase1(
         active_staff_lines: measure_staff_lines,
         transposition,
         written_diatonic_adjustment: diatonic_adjustment,
-        source_transpositions: Default::default(),
+        source_transpositions: super::staff_changes::source_transpositions(
+            flat_staff,
+            score,
+            matches!(
+                condensing_mode,
+                super::staff_changes::MeasureModes::Projected { .. }
+            ),
+            use_written,
+            &state.active_key,
+        ),
         condensing_change: false, // set in Phase 2 (condensing staves only)
         kit: flat_staff
             .sources
@@ -751,91 +790,48 @@ pub(super) fn apply_condensing_labels(
     resolved: &mut [ResolvedMeasure],
     flat_staff: &FlatStaff,
     score: &Score,
-    condensing_modes: &[Option<MergeMode>],
+    condensing_modes: &[super::staff_changes::MeasureModes],
     measure_count: usize,
 ) {
-    let source_count = flat_staff.sources.len() as u32;
-    // Detect label style from the staff's instrument family. String sections
-    // use Unis./Div. idioms; everything else (winds, brass, etc.) uses the
-    // orchestral a 2 / 1. / 2. / +2 idiom.
-    let label_style = {
-        let is_string_section = flat_staff.sources.iter().all(|src| {
-            let name = score
-                .parts
-                .get(src.part_index)
-                .map(|p| p.name.as_str())
-                .unwrap_or("")
-                .to_lowercase();
-            name.contains("violin")
-                || name.contains("viola")
-                || name.contains("violoncello")
-                || name.contains("cello")
-                || name.contains("contrabass")
-                || name.contains("double bass")
-        });
-        if is_string_section && source_count >= 2 {
-            LabelStyle::StringSection
-        } else {
-            LabelStyle::Orchestral
-        }
-    };
-    let mut prev_mode: Option<&MergeMode> = None;
+    let label_style = label_style(flat_staff, score);
+    let mut prev_mode = None;
     let mut a2_placed: HashSet<usize> = HashSet::new();
     for mi in 0..measure_count {
-        let mode = condensing_modes[mi].as_ref();
+        let mode = match &condensing_modes[mi] {
+            super::staff_changes::MeasureModes::Whole(mode) => mode.as_ref(),
+            super::staff_changes::MeasureModes::Projected { last, changed } => {
+                prev_mode.clone_from(last);
+                resolved[mi].condensing_change = *changed;
+                continue;
+            }
+        };
+        let player_mode = mode.map(|mode| {
+            super::source_engraving::entry_mode(mode, flat_staff, score, (mi, (0, 1)), None)
+        });
         let is_condensing_change = if let Some(m) = mode {
-            let mode_changed = prev_mode != Some(m);
+            let mode_changed = prev_mode != player_mode;
             if mode_changed
                 || (matches!(m, MergeMode::Solo(_))
                     && super::solo_handoff::resumes_solo_number(flat_staff, score, mi))
             {
                 if let Some(label) = super::source_engraving::entry_label(
                     m,
-                    prev_mode,
+                    prev_mode.as_ref().map(|previous| &previous.mode),
                     label_style,
                     flat_staff,
                     score,
                     mi,
                 ) {
-                    let placed_early = if mi > 0 && matches!(m, MergeMode::Unison) {
-                        let prev_pms: Vec<Option<&PartMeasure>> = flat_staff
-                            .sources
-                            .iter()
-                            .map(|src| {
-                                let part = &score.parts[src.part_index];
-                                if mi - 1 < part.measures.len() {
-                                    Some(&part.measures[mi - 1])
-                                } else {
-                                    None
-                                }
-                            })
-                            .collect();
-                        let available: Vec<&PartMeasure> =
-                            prev_pms.iter().filter_map(|pm| *pm).collect();
-                        if available.len() > 1 && !a2_placed.contains(&(mi - 1)) {
-                            if let Some(onset_beat) = find_unison_onset_beat(&available) {
-                                let position = unison_onset_position(onset_beat);
-                                // Keyed to `mi`, the bar whose unison decision it marks.
-                                if let Some(expression) =
-                                    label.clone().into_expression(score, mi, position)
-                                {
-                                    resolved[mi - 1]
-                                        .part
-                                        .expressions
-                                        .get_or_insert_with(Vec::new)
-                                        .push(expression);
-                                }
-                                a2_placed.insert(mi - 1);
-                                true
-                            } else {
-                                false
-                            }
-                        } else {
-                            available.len() > 1 && a2_placed.contains(&(mi - 1))
-                        }
-                    } else {
-                        false
-                    };
+                    let placed_early = mi > 0
+                        && matches!(m, MergeMode::Unison)
+                        && place_early_unison(
+                            resolved,
+                            flat_staff,
+                            score,
+                            mi,
+                            &label,
+                            &mut a2_placed,
+                        );
                     if !placed_early {
                         let ratio = resolved[mi]
                             .effective_staff_meter
@@ -873,7 +869,7 @@ pub(super) fn apply_condensing_labels(
         }
 
         if !super::source_engraving::keeps_entry_label(mode, flat_staff, score, mi) {
-            prev_mode = mode;
+            prev_mode = player_mode;
         }
     }
 }

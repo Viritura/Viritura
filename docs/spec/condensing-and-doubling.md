@@ -54,7 +54,7 @@ A doubling player (one human, multiple instruments) is modeled as **separate par
 
 In the full-score layout the performer's parts are `sources` of one staff; the engine shows whichever part is active at each point. Documents may instead route the active part with `system.staffChanges`. A switching performer counts as **one player** when a condensed staff references several of its parts, so merge analysis operates on player count, not raw source count.
 
-Without native performers, player identity falls back to the full-score layout: parts that share a full-score staff represent one player.
+Without native performers, a separate full-score layout supplies the fallback grouping: parts that share a full-score staff represent one player. A standalone layout without that context treats its parts as independent players.
 
 ```json
 {
@@ -1061,11 +1061,12 @@ clef changes, and chord-symbol ownership follow the active sources.
 ### Beam-break-granularity merge analysis
 
 Implement [§8a](#8a-segments-and-switch-minimization-planned). Merge mode is
-currently evaluated once per measure, and labels compare each measure only
-with the previous one. Known label gaps in the current engine: `Solo(i)` prints
-the source's position rather than its player number, a source without a
-measure shifts later sources' numbers, only the first source's override is
-read, and the string-section idiom is chosen by matching part names.
+currently evaluated per measure, with additional boundaries at performer switches
+and staff changes. Labels use the staff's player order, so missing measures and
+inactive doubling parts do not shift player numbers. The first applicable
+condensing-mode override in player order wins; an inactive doubling part cannot
+override its player's active part. String-section idiom is still chosen by
+matching part names.
 
 Before implementing this, replace the provisional whole-measure override shape
 described below so manual and automatic transitions use the same positional

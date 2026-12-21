@@ -84,6 +84,12 @@ pub(super) fn flatten_layout_for_measures(
             use_written,
         },
     );
+    let legacy_players = super::staff_players::legacy_players(content, part_id_map, score);
+    for staff in &mut staves {
+        staff.legacy_players.clone_from(&legacy_players);
+        super::staff_players::extend_player_order(staff, score);
+        staff.authored_player_count = staff.condensing_players.len();
+    }
     resolve_chord_symbol_sources(&mut staves, score);
     let mut visible_part_staves: HashMap<usize, Vec<u32>> = HashMap::new();
     for source in staves.iter().flat_map(|staff| &staff.sources) {
@@ -219,6 +225,9 @@ fn flatten_content_recursive(
                     chord_symbol_transposition: None,
                     tablature: staff.tablature,
                     performer_parts: Vec::new(),
+                    condensing_players: Vec::new(),
+                    authored_player_count: 0,
+                    legacy_players: Vec::new(),
                 };
                 let mut flat_staff = flat_staff;
                 flat_staff.performer_parts =
@@ -393,26 +402,12 @@ fn label_components(
     components
 }
 
-/// Number of players among the staff's sources: a switching performer's
-/// parts count as one player.
-fn player_count(sources: &[FlatSource], score: &Score) -> usize {
-    let mut players = Vec::new();
-    for source in sources {
-        let player = score
-            .switching_performer_index(source.part_index)
-            .map_or(source.part_index, |index| usize::MAX - index);
-        if !players.contains(&player) {
-            players.push(player);
-        }
-    }
-    players.len()
-}
-
 fn staff_labels(
     staff: &crate::model::LayoutStaff,
     part_id_map: &HashMap<String, usize>,
     score: &Score,
 ) -> (Vec<FlatLabel>, Vec<u32>) {
+    let mut players = HashSet::new();
     let flat_sources: Vec<FlatSource> = staff
         .sources
         .iter()
@@ -451,7 +446,12 @@ fn staff_labels(
         .collect::<Vec<_>>();
     source_labels.dedup();
     let condensed = staff.is_condensing()
-        && player_count(&flat_sources, score) > 1
+        && flat_sources
+            .iter()
+            .map(|source| score.player_of(source.part_index))
+            .collect::<HashSet<_>>()
+            .len()
+            > 1
         && source_labels.is_empty()
         && staff
             .label_ref
@@ -476,6 +476,7 @@ fn staff_labels(
             .sources
             .iter()
             .filter_map(|source| part_id_map.get(&source.part))
+            .filter(|&&index| players.insert(score.player_of(index)))
             .filter_map(|&index| names[index].number.map(|number| number as u32))
             .collect()
     } else {

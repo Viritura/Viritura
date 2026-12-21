@@ -4,14 +4,10 @@
 //! onto or off a staff by `system.staffChanges` counts where it is engraved,
 //! not where the layout authored it.
 
-#![cfg_attr(
-    not(test),
-    allow(dead_code, reason = "player query consumed by staff condensing")
-)]
-
 use super::super::full_score::{FlatSource, FlatStaff};
 use super::staff_changes::sources_at;
-use crate::model::{PlayerId, Score};
+use crate::model::{LayoutContent, PlayerId, Score};
+use std::collections::HashMap;
 use std::ops::Range;
 
 /// One source of a staff, with the player who plays it.
@@ -22,13 +18,87 @@ pub(in crate::layout) struct StaffSourcePlayer {
     pub part: usize,
     pub staff_number: Option<u32>,
     pub player: PlayerId,
-    /// 0-based position of the player among this staff's players at the
-    /// queried point, ordered by the player's first source on the staff.
+    /// 0-based position in the staff's player order, before sources are filtered.
     pub ordinal: usize,
     /// Whether the player plays one part at a time.
     pub exclusive: bool,
     /// Whether the part may have content at the queried point.
     pub active: bool,
+}
+
+pub(super) fn player_of(staff: &FlatStaff, score: &Score, part: usize) -> PlayerId {
+    staff
+        .legacy_players
+        .iter()
+        .find_map(|&(member, player)| (member == part).then_some(PlayerId::Part(player)))
+        .unwrap_or_else(|| score.player_of(part))
+}
+
+pub(super) fn extend_player_order(staff: &mut FlatStaff, score: &Score) {
+    for source in &staff.sources {
+        let player = player_of(staff, score, source.part_index);
+        if !staff.condensing_players.contains(&player) {
+            staff.condensing_players.push(player);
+        }
+    }
+}
+
+pub(super) fn legacy_players(
+    content: &[LayoutContent],
+    parts: &HashMap<String, usize>,
+    score: &Score,
+) -> Vec<(usize, usize)> {
+    if !score.performers.is_empty() {
+        return Vec::new();
+    }
+    let Some(full) = score.scores.first() else {
+        return Vec::new();
+    };
+    let layout = full
+        .layout
+        .as_ref()
+        .or_else(|| full.pages.first()?.systems.first()?.layout.as_ref());
+    let Some(layout) = layout.and_then(|id| score.layouts.iter().find(|layout| layout.id == *id))
+    else {
+        return Vec::new();
+    };
+    // A standalone layout does not distinguish an authored doubling from
+    // two independent players already sharing its staff.
+    if std::ptr::eq(content, layout.content.as_slice()) {
+        return Vec::new();
+    }
+    fn groups(
+        layout: &[LayoutContent],
+        parts: &HashMap<String, usize>,
+        result: &mut Vec<(usize, usize)>,
+    ) {
+        for item in layout {
+            match item {
+                LayoutContent::Group(group) => groups(&group.content, parts, result),
+                LayoutContent::Staff(staff) => {
+                    let mut members = staff
+                        .sources
+                        .iter()
+                        .filter_map(|source| parts.get(&source.part));
+                    if let Some(&first) = members.next() {
+                        result.extend(
+                            members
+                                .filter(|&&part| part != first)
+                                .map(|&part| (part, first)),
+                        );
+                    }
+                }
+            }
+        }
+    }
+    let mut result = Vec::new();
+    groups(&layout.content, parts, &mut result);
+    result
+}
+
+pub(super) fn ordinal(staff: &FlatStaff, score: &Score, part: usize) -> Option<usize> {
+    let player = player_of(staff, score, part);
+    staff.condensing_players.iter().position(|&id| id == player)
 }
 
 /// The sources engraved on `staff` at `fraction` of `measure`, with their
@@ -39,11 +109,11 @@ pub(in crate::layout) fn staff_players(
     measure: usize,
     fraction: (u32, u32),
 ) -> Vec<StaffSourcePlayer> {
-    let mut players: Vec<PlayerId> = Vec::new();
+    let mut players = staff.condensing_players.clone();
     sources_at(staff, fraction)
         .iter()
         .map(|source| {
-            let player = score.player_of(source.part_index);
+            let player = player_of(staff, score, source.part_index);
             let ordinal = players
                 .iter()
                 .position(|known| *known == player)

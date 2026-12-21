@@ -1,5 +1,7 @@
 use super::{grace_order, StaffSourceSpan};
+use crate::layout::condensing::MergeMode;
 use crate::layout::full_score::FlatStaff;
+use crate::layout::mnx_layout::source_engraving::EntryMode;
 use crate::model::{
     Duration, PartMeasure, Score, Sequence, SequenceContent, Space, TupletDuration,
 };
@@ -290,32 +292,92 @@ impl StaffSourceSpan {
     }
 }
 
+pub(in crate::layout::mnx_layout) enum MeasureModes {
+    Whole(Option<MergeMode>),
+    Projected {
+        last: Option<EntryMode>,
+        changed: bool,
+    },
+}
+
 pub(in crate::layout::mnx_layout) fn build_measure(
     staff: &FlatStaff,
     measure: usize,
     score: &Score,
     force_divisi: bool,
-) -> (PartMeasure, Option<crate::layout::condensing::MergeMode>) {
-    let build = crate::layout::mnx_layout::shared::build_virtual_part_measure;
-    if staff.source_spans.is_empty() {
-        return build(staff, measure, score, force_divisi);
+    previous: Option<&EntryMode>,
+) -> (PartMeasure, MeasureModes) {
+    use crate::layout::condensing::{first_sounding_position, LabelStyle};
+    use crate::layout::mnx_layout::{shared, source_engraving, staff_players};
+
+    let build = || {
+        let (part, mode) = shared::build_virtual_part_measure(staff, measure, score, force_divisi);
+        (part, MeasureModes::Whole(mode))
+    };
+    if staff.source_spans.is_empty()
+        && (score.performers.is_empty()
+            || (!staff.is_condensing() && staff.performer_parts.is_empty()))
+    {
+        return build();
     }
+    let changes = staff_players::player_changes_in(staff, score, measure..measure + 1);
+    if staff.source_spans.is_empty() && changes.is_empty() {
+        return build();
+    }
+    let spans = split_at_player_changes(staff, changes);
     let mut result = PartMeasure::default();
-    for (index, span) in staff.source_spans.iter().enumerate() {
+    let mut previous = previous.cloned();
+    let mut changed = false;
+    for (index, span) in spans.iter().enumerate() {
         let mut selected = staff.clone();
         selected.sources.clone_from(&span.sources);
-        let (mut part, _) = crate::layout::mnx_layout::shared::build_virtual_measure(
-            &selected,
-            measure,
-            score,
-            force_divisi,
-            Some(span),
-        );
+        selected.source_spans.clear();
+        let (mut part, mode) =
+            shared::build_virtual_measure(&selected, measure, score, force_divisi, Some(span));
         span.project_directions(&mut part);
+        let fraction = span.start_fraction().unwrap_or((0, 1));
+        let label_mode = mode.as_ref().map(|mode| {
+            source_engraving::entry_mode(mode, &selected, score, (measure, fraction), Some(span))
+        });
+        if label_mode != previous {
+            if let Some(mode) = mode.as_ref() {
+                changed |= previous.is_some();
+                if let Some(label) = source_engraving::entry_label_at(
+                    mode,
+                    previous.as_ref().map(|previous| &previous.mode),
+                    LabelStyle::Orchestral,
+                    &selected,
+                    score,
+                    (measure, fraction),
+                    Some(span),
+                ) {
+                    let position = first_sounding_position(&part, 1.0);
+                    if let Some(expression) = label.into_expression(score, measure, position) {
+                        part.expressions
+                            .get_or_insert_with(Vec::new)
+                            .push(expression);
+                    }
+                }
+            }
+        }
+        if !source_engraving::keeps_entry_label(mode.as_ref(), &selected, score, measure) {
+            previous = label_mode;
+        }
         span.project_string_configs(&mut part, score, measure, index == 0);
+        let mut clef_span = span.clone();
+        if let Some(MergeMode::Solo(source)) = mode {
+            clef_span.sources = vec![selected.sources[source].clone()];
+        } else {
+            clef_span
+                .sources
+                .retain(|source| score.part_is_active_at(source.part_index, measure, fraction));
+            clef_span
+                .sources
+                .sort_by_key(|source| staff_players::ordinal(staff, score, source.part_index));
+        }
         restate_incoming_clef(
             &mut part,
-            span,
+            &clef_span,
             score,
             measure,
             result
@@ -324,26 +386,76 @@ pub(in crate::layout::mnx_layout) fn build_measure(
                 .and_then(|clefs| clefs.last())
                 .map(|clef| &clef.clef),
         );
-        if index == 0 {
-            result.grouping_display_overrides = part.grouping_display_overrides;
-        }
-        result.sequences.extend(part.sequences);
-        append(&mut result.clefs, part.clefs);
-        append(&mut result.staff_configs, part.staff_configs);
-        append(&mut result.string_configs, part.string_configs);
-        result
-            .projected_string_configs
-            .extend(part.projected_string_configs);
-        append(&mut result.expressions, part.expressions);
-        append(&mut result.dynamics, part.dynamics);
-        append(&mut result.pedals, part.pedals);
-        append(&mut result.harp_pedals, part.harp_pedals);
-        append(&mut result.ottavas, part.ottavas);
-        append(&mut result.beams, part.beams);
-        append(&mut result.arpeggios, part.arpeggios);
-        append(&mut result.non_arpeggios, part.non_arpeggios);
+        append_projection(&mut result, part, index == 0);
     }
-    (result, None)
+    (
+        result,
+        MeasureModes::Projected {
+            last: previous,
+            changed,
+        },
+    )
+}
+
+fn split_at_player_changes(
+    staff: &FlatStaff,
+    changes: Vec<(usize, (u32, u32))>,
+) -> Vec<StaffSourceSpan> {
+    let mut spans = if staff.source_spans.is_empty() {
+        vec![StaffSourceSpan {
+            start: super::BAR_START,
+            end: None,
+            sources: staff.sources.clone(),
+        }]
+    } else {
+        staff.source_spans.clone()
+    };
+    for (_, (numerator, denominator)) in changes {
+        if spans.iter().any(|span| {
+            let (n, d) = span.start.fraction;
+            u128::from(n) * u128::from(denominator) == u128::from(d) * u128::from(numerator)
+        }) {
+            continue;
+        }
+        let position = crate::model::StaffChangePosition {
+            fraction: (numerator.into(), denominator.into()),
+            grace_index: None,
+        };
+        if let Some(index) = spans.iter().position(|span| {
+            super::compare(span.start, position).is_lt()
+                && span
+                    .end
+                    .is_none_or(|end| super::compare(position, end).is_lt())
+        }) {
+            let mut next = spans[index].clone();
+            next.start = position;
+            spans[index].end = Some(position);
+            spans.insert(index + 1, next);
+        }
+    }
+    spans
+}
+
+fn append_projection(result: &mut PartMeasure, part: PartMeasure, first: bool) {
+    if first {
+        result.grouping_display_overrides = part.grouping_display_overrides;
+        result.measure_repeat = part.measure_repeat;
+    }
+    result.sequences.extend(part.sequences);
+    append(&mut result.clefs, part.clefs);
+    append(&mut result.staff_configs, part.staff_configs);
+    append(&mut result.string_configs, part.string_configs);
+    result
+        .projected_string_configs
+        .extend(part.projected_string_configs);
+    append(&mut result.expressions, part.expressions);
+    append(&mut result.dynamics, part.dynamics);
+    append(&mut result.pedals, part.pedals);
+    append(&mut result.harp_pedals, part.harp_pedals);
+    append(&mut result.ottavas, part.ottavas);
+    append(&mut result.beams, part.beams);
+    append(&mut result.arpeggios, part.arpeggios);
+    append(&mut result.non_arpeggios, part.non_arpeggios);
 }
 
 #[cfg(test)]

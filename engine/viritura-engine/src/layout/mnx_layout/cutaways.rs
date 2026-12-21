@@ -101,7 +101,8 @@ fn collapse_empty_rows(
             }
             let mut lines = state.staff_lines_for(staff, score, measures.start);
             let can_collapse = measures.clone().all(|index| {
-                let projected = super::staff_changes::build_measure(staff, index, score, false).0;
+                let projected =
+                    super::staff_changes::build_measure(staff, index, score, false, None).0;
                 let start =
                     resolve_measure_staff_lines(&mut lines, projected.staff_configs.as_deref());
                 // Conservatively retain all lanes of the part when there could be cross-staff ink.

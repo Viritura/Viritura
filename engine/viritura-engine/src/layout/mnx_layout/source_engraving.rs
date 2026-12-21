@@ -16,28 +16,37 @@ fn active_sources<'a>(
     include_repeat_continuations: bool,
 ) -> impl Iterator<Item = (usize, &'a FlatSource)> {
     sources.iter().enumerate().filter(move |(_, source)| {
-        let part = &score.parts[source.part_index];
-        let Some(pm) = part.measures.get(measure) else {
-            return false;
-        };
-        let mut events = Vec::new();
-        for sequence in &pm.sequences {
-            if source
-                .staff_number
-                .is_none_or(|n| sequence.staff.unwrap_or(1) == n)
-                && source
-                    .voice_filter
-                    .as_ref()
-                    .is_none_or(|v| sequence.voice.as_ref() == Some(v))
-            {
-                super::empty_staves::collect_events(&sequence.content, &mut events);
-            }
-        }
-        events.iter().any(|event| !event.is_rest())
-            || pm.measure_repeat.is_some()
-            || (include_repeat_continuations
-                && crate::layout::resolve::measure_is_covered_by_repeat(&part.measures, measure))
+        source_is_sounding(source, score, measure, include_repeat_continuations)
     })
+}
+
+pub(super) fn source_is_sounding(
+    source: &FlatSource,
+    score: &Score,
+    measure: usize,
+    include_repeat_continuations: bool,
+) -> bool {
+    let part = &score.parts[source.part_index];
+    let Some(pm) = part.measures.get(measure) else {
+        return false;
+    };
+    let mut events = Vec::new();
+    for sequence in &pm.sequences {
+        if source
+            .staff_number
+            .is_none_or(|n| sequence.staff.unwrap_or(1) == n)
+            && source
+                .voice_filter
+                .as_ref()
+                .is_none_or(|v| sequence.voice.as_ref() == Some(v))
+        {
+            super::empty_staves::collect_events(&sequence.content, &mut events);
+        }
+    }
+    events.iter().any(|event| !event.is_rest())
+        || pm.measure_repeat.is_some()
+        || (include_repeat_continuations
+            && crate::layout::resolve::measure_is_covered_by_repeat(&part.measures, measure))
 }
 
 /// The instrument name without a player number ("Flute 2" is a flute).
@@ -72,11 +81,20 @@ fn mixed_instruments(staff: &FlatStaff, score: &Score, _measure: usize) -> bool 
     })
 }
 
-pub(super) fn incompatible_mode(staff: &FlatStaff, score: &Score, measure: usize) -> MergeMode {
-    let mut active = active_sources(&staff.sources, score, measure, true);
-    let active_index = active.next().map(|(index, _)| index);
+pub(super) fn incompatible_mode(
+    staff: &FlatStaff,
+    score: &Score,
+    measure: usize,
+    sources: &[usize],
+) -> MergeMode {
+    let mut active = sources
+        .iter()
+        .copied()
+        .filter(|&index| source_is_sounding(&staff.sources[index], score, measure, true));
+    let active_index = active.next();
     if active.next().is_some()
-        || staff.sources.iter().enumerate().any(|(i, source)| {
+        || sources.iter().copied().any(|i| {
+            let source = &staff.sources[i];
             Some(i) != active_index
                 && score.parts[source.part_index]
                     .measures
@@ -329,14 +347,113 @@ pub(super) fn entry_label(
     score: &Score,
     measure: usize,
 ) -> Option<EntryLabel> {
+    entry_label_at(mode, previous, style, staff, score, (measure, (0, 1)), None)
+}
+
+#[derive(Clone, PartialEq)]
+pub(super) struct EntryMode {
+    pub(super) mode: MergeMode,
+    players: Vec<crate::model::PlayerId>,
+}
+
+pub(super) fn entry_mode(
+    mode: &MergeMode,
+    staff: &FlatStaff,
+    score: &Score,
+    at: (usize, (u32, u32)),
+    span: Option<&super::StaffSourceSpan>,
+) -> EntryMode {
+    use super::staff_players::{ordinal, player_of};
+    match mode {
+        MergeMode::Solo(source) => {
+            let part = staff.sources[*source].part_index;
+            EntryMode {
+                mode: MergeMode::Solo(ordinal(staff, score, part).unwrap_or(*source)),
+                players: vec![player_of(staff, score, part)],
+            }
+        }
+        _ => EntryMode {
+            mode: mode.clone(),
+            players: if matches!(mode, MergeMode::Unison) {
+                sounding_players(staff, score, at, span)
+                    .iter()
+                    .map(|source| source.player)
+                    .collect()
+            } else {
+                Vec::new()
+            },
+        },
+    }
+}
+
+fn sounding_players(
+    staff: &FlatStaff,
+    score: &Score,
+    (measure, fraction): (usize, (u32, u32)),
+    span: Option<&super::StaffSourceSpan>,
+) -> Vec<super::staff_players::StaffSourcePlayer> {
+    let active = super::staff_players::staff_players(staff, score, measure, fraction);
+    let mut sounding: Vec<_> = active
+        .into_iter()
+        .filter(|source| {
+            let flat = &staff.sources[source.source_index];
+            source.active
+                && span.map_or_else(
+                    || source_is_sounding(flat, score, measure, true),
+                    |span| {
+                        score.parts[source.part]
+                            .measures
+                            .get(measure)
+                            .is_some_and(|pm| {
+                                super::shared::filter_sequences_for_source(
+                                    pm,
+                                    flat,
+                                    source.source_index,
+                                )
+                                .into_iter()
+                                .any(|mut sequence| {
+                                    if !span.project_sequence(&mut sequence, measure) {
+                                        return false;
+                                    }
+                                    let mut events = Vec::new();
+                                    super::empty_staves::collect_events(
+                                        &sequence.content,
+                                        &mut events,
+                                    );
+                                    events.iter().any(|event| !event.is_rest())
+                                })
+                            })
+                    },
+                )
+        })
+        .collect();
+    sounding.sort_by_key(|source| source.ordinal);
+    sounding.dedup_by_key(|source| source.player);
+    sounding
+}
+
+pub(super) fn entry_label_at(
+    mode: &MergeMode,
+    previous: Option<&MergeMode>,
+    style: LabelStyle,
+    staff: &FlatStaff,
+    score: &Score,
+    at @ (measure, _): (usize, (u32, u32)),
+    span: Option<&super::StaffSourceSpan>,
+) -> Option<EntryLabel> {
+    use super::staff_players::ordinal;
     if let MergeMode::Solo(index) = mode {
-        if mixed_instruments(staff, score, measure) {
-            let part = &score.parts[staff.sources[*index].part_index];
+        let part_index = staff.sources[*index].part_index;
+        if staff.performer_parts.is_empty()
+            && score.switching_performer(part_index).is_none()
+            && mixed_instruments(staff, score, measure)
+        {
+            let part = &score.parts[part_index];
             let name = part.short_name.as_deref().unwrap_or(&part.name);
             if !name.trim().is_empty() {
                 return Some(EntryLabel {
                     text: EntryLabelText::Instrument(name.to_string()),
-                    owner: staff.sources[*index].part_index,
+                    owner: part_index,
                 });
             }
         }
@@ -344,17 +461,40 @@ pub(super) fn entry_label(
             return None;
         }
     }
-    let owner = match mode {
-        MergeMode::Solo(index) => staff.sources.get(*index),
-        _ => staff.sources.first(),
-    }?
-    .part_index;
-    label_for_mode_styled(mode, staff.sources.len() as u32, previous, style)
-        .text()
-        .map(|text| EntryLabel {
-            text: EntryLabelText::Player(text),
-            owner,
-        })
+    let sounding = if matches!(mode, MergeMode::Solo(_)) {
+        Vec::new()
+    } else {
+        sounding_players(staff, score, at, span)
+    };
+    let (owner, player_mode) = match mode {
+        MergeMode::Solo(index) => {
+            let part = staff.sources.get(*index)?.part_index;
+            (
+                part,
+                MergeMode::Solo(ordinal(staff, score, part).unwrap_or(*index)),
+            )
+        }
+        _ => (sounding.first()?.part, mode.clone()),
+    };
+    let count = sounding.len() as u32;
+    if matches!(mode, MergeMode::Unison | MergeMode::SharedStem) && count < 2 {
+        return None;
+    }
+    let mut text = label_for_mode_styled(&player_mode, count, previous, style).text()?;
+    if matches!(mode, MergeMode::Unison)
+        && style == LabelStyle::Orchestral
+        && (count as usize) < staff.condensing_players.len()
+    {
+        let numbers = sounding
+            .iter()
+            .map(|source| (source.ordinal + 1).to_string())
+            .collect::<Vec<_>>();
+        text = format!("{} {text}", numbers.join("."));
+    }
+    Some(EntryLabel {
+        text: EntryLabelText::Player(text),
+        owner,
+    })
 }
 
 /// The clef in effect on one staff of a part at the start of `measure`: the

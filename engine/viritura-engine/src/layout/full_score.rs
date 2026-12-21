@@ -782,6 +782,11 @@ pub(super) struct FlatStaff {
     /// Source parts that belong to one switching performer with at least two
     /// parts on this staff. The staff engraves whichever of them is active.
     pub(crate) performer_parts: Vec<usize>,
+    /// Player order before staff-change projection replaces the sources.
+    pub(crate) condensing_players: Vec<crate::model::PlayerId>,
+    pub(crate) authored_player_count: usize,
+    /// Legacy doubling identity, inferred from a separate full-score layout.
+    pub(crate) legacy_players: Vec<(usize, usize)>,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -811,18 +816,16 @@ impl FlatStaff {
     /// indicate a manual divisi layout (not auto-condensing).
     /// The parts of one switching performer count as a single player.
     pub(crate) fn is_condensing(&self) -> bool {
-        let player = |source: &FlatSource| {
-            if self.performer_parts.contains(&source.part_index) {
-                None
-            } else {
-                Some(source.part_index)
-            }
+        let multiple_players = if self.condensing_players.is_empty() {
+            self.sources.iter().enumerate().any(|(index, source)| {
+                self.sources[..index]
+                    .iter()
+                    .any(|previous| previous.part_index != source.part_index)
+            })
+        } else {
+            self.condensing_players.len() > 1
         };
-        self.sources.iter().enumerate().any(|(index, source)| {
-            self.sources[..index]
-                .iter()
-                .any(|previous| player(previous) != player(source))
-        }) && self.sources.iter().all(|s| s.stem_direction.is_none())
+        multiple_players && self.sources.iter().all(|s| s.stem_direction.is_none())
     }
 
     /// Whether any source staff carries lyrics anywhere in its part.

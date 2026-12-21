@@ -69,8 +69,13 @@ pub(super) fn timeline_from_parts(
         .flat_map(|staff| staff.sources.iter().map(|source| source.part_index))
         .collect();
     let mut reminder_parts: Vec<(usize, Vec<ChangePoint>)> = Vec::new();
-    for performer in score.performers.iter().filter(|p| p.is_switching()) {
+    for (index, performer) in score.performers.iter().enumerate() {
         if !performer.parts.iter().any(|part| shown.contains(part)) {
+            continue;
+        }
+        index.hash(&mut hasher);
+        if !performer.is_switching() {
+            performer.parts.hash(&mut hasher);
             continue;
         }
         performer.hash(&mut hasher);

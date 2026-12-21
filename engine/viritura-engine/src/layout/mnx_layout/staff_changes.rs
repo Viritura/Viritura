@@ -6,17 +6,17 @@ use std::ops::Range;
 
 mod projection;
 mod tuning;
-pub(super) use projection::build_measure;
+pub(super) use projection::{build_measure, MeasureModes};
 pub(super) use tuning::TuningCarry;
 
 pub(super) fn source_transpositions(
     staff: &FlatStaff,
     score: &Score,
-    _measure: usize,
+    projected: bool,
     use_written: bool,
     key: &crate::model::KeySignature,
 ) -> HashMap<usize, Option<(i32, i32)>> {
-    if staff.source_spans.is_empty() {
+    if !projected {
         return HashMap::new();
     }
     staff
@@ -271,6 +271,9 @@ pub(super) fn resolve_changes(
                     if !staff.sources.contains(source) {
                         staff.sources.push(source.clone());
                     }
+                    super::staff_players::extend_player_order(staff, score);
+                    staff.performer_parts =
+                        super::performer_staff::performer_parts(&staff.sources, score);
                 }
                 if spans.len() > 1 {
                     staff.source_spans = spans;

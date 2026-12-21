@@ -70,7 +70,7 @@ pub(super) fn resolve_staff_scoped(
 
     let mut converged_at: Option<usize> = None;
     for mi in dirty_start..measure_count {
-        let (rm, mode) = resolve_one_measure_phase1(
+        let (rm, _) = resolve_one_measure_phase1(
             mi,
             score,
             flat_staff,
@@ -78,13 +78,13 @@ pub(super) fn resolve_staff_scoped(
             &mut state,
             &meter_states[mi],
             false,
+            None,
         );
         update_duration_histogram(&mut duration_histogram, &resolved_mut[mi], &rm);
         ottavas_unchanged &= resolved_mut[mi].part.ottavas == rm.part.ottavas;
         // Phase O: in-place overwrite of the cached entries for the re-run
         // range, instead of building parallel Vecs and clone-extending.
         resolved_mut[mi] = rm;
-        debug_assert!(mode.is_none(), "scoped resolver is non-condensing only");
         boundary_states[mi] = state.clone();
         let fp = cache::boundary_state_fingerprint(&state, transposition, key_fifths_flip_at);
         let prior_fp = boundary_fps[mi];

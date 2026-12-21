@@ -145,7 +145,7 @@ impl RepeatStaffEdit<'_> {
         meter: &FlatStaffMeterState,
         index: usize,
     ) -> Option<(ResolvedMeasure, BoundaryState)> {
-        let (mut fresh, mode) = resolve_one_measure_phase1(
+        let (mut fresh, _) = resolve_one_measure_phase1(
             index,
             self.score,
             self.staff,
@@ -153,8 +153,8 @@ impl RepeatStaffEdit<'_> {
             &mut state,
             meter,
             true,
+            None,
         );
-        debug_assert!(mode.is_none());
 
         let old = &prior.resolved[index];
         let prior_state = &prior.boundary_states[index];

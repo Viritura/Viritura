@@ -16,14 +16,23 @@ pub(super) fn overrides_merge_mode(measure: &PartMeasure) -> bool {
 }
 
 pub(super) fn uses_solo_stems(staff: &FlatStaff, score: &Score, measure: usize) -> bool {
-    let [first, _] = staff.sources.as_slice() else {
+    if !staff.source_spans.is_empty() || !staff.is_condensing() {
+        return false;
+    }
+    let active = super::staff_players::staff_players(staff, score, measure, (0, 1));
+    let mut sources: Vec<_> = active.iter().filter(|source| source.active).collect();
+    sources.sort_by_key(|source| source.ordinal);
+    let [first, second] = sources.as_slice() else {
         return false;
     };
-    staff.source_spans.is_empty()
-        && score.parts[first.part_index]
-            .measures
-            .get(measure)
-            .is_some_and(PartMeasure::uses_stemmed_solo)
+    first.player != second.player
+        && [first, second].into_iter().find_map(|source| {
+            score.parts[source.part]
+                .measures
+                .get(measure)?
+                .condensing_override
+                .as_deref()
+        }) == Some(PartMeasure::STEMMED_SOLO)
 }
 
 pub(super) fn resumes_solo_number(staff: &FlatStaff, score: &Score, measure: usize) -> bool {
@@ -47,6 +56,12 @@ fn single_voice_source(staff: &FlatStaff, score: &Score, measure: usize) -> Opti
     let [a, b] = staff.sources.as_slice() else {
         return None;
     };
+    if !staff.is_condensing()
+        || !score.part_is_active_at(a.part_index, measure, (0, 1))
+        || !score.part_is_active_at(b.part_index, measure, (0, 1))
+    {
+        return None;
+    }
     if [a, b].iter().any(|source| {
         source.staff_number.unwrap_or(1) != 1
             || source.voice_filter.is_some()
@@ -172,10 +187,21 @@ pub(super) fn restore_solo_rests(
     if !uses_solo_stems(staff, score, measure) {
         return;
     }
+    let active = super::staff_players::staff_players(staff, score, measure, (0, 1));
+    let Some(solo) = active.iter().find(|source| source.source_index == player) else {
+        return;
+    };
+    let Some(other) = active
+        .iter()
+        .find(|source| source.active && source.player != solo.player)
+    else {
+        return;
+    };
+    let upper = solo.ordinal < other.ordinal;
+    let other = &staff.sources[other.source_index];
     for sequence in &mut part.sequences {
-        sequence.forced_stem_up.get_or_insert(player == 0);
+        sequence.forced_stem_up.get_or_insert(upper);
     }
-    let other = &staff.sources[1 - player];
     let Some(source_measure) = score.parts[other.part_index].measures.get(measure) else {
         return;
     };
@@ -188,12 +214,12 @@ pub(super) fn restore_solo_rests(
                 return None;
             }
             sequence.source_part_index = Some(other.part_index);
-            sequence.forced_stem_up.get_or_insert(player != 0);
+            sequence.forced_stem_up.get_or_insert(!upper);
             Some(sequence)
         })
         .collect::<Vec<_>>();
     if !rests.is_empty() {
-        let index = if player == 0 { part.sequences.len() } else { 0 };
+        let index = if upper { part.sequences.len() } else { 0 };
         part.sequences.splice(index..index, rests);
         part.condensing_override = Some(PartMeasure::STEMMED_SOLO.into());
     }
@@ -295,8 +321,10 @@ pub(super) fn label_split_opening(
     let Some((player, beat)) = split_opening_solo(staff, score, measure) else {
         return;
     };
+    let ordinal = super::staff_players::ordinal(staff, score, staff.sources[player].part_index)
+        .unwrap_or(player);
     let label =
-        condensing_label_expression(format!("{}.", player + 1), unison_onset_position(beat));
+        condensing_label_expression(format!("{}.", ordinal + 1), unison_onset_position(beat));
     if let Some(expression) = super::source_engraving::apply_label_override(
         label,
         score,

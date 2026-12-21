@@ -633,6 +633,9 @@ mod tests {
             chord_symbol_transposition: None,
             tablature: None,
             performer_parts: Vec::new(),
+            condensing_players: Vec::new(),
+            authored_player_count: 0,
+            legacy_players: Vec::new(),
         }];
         let mut config = LayoutConfig {
             sp: 1.0,

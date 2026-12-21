@@ -1,6 +1,7 @@
 //! Per-system measure-layout construction for authored MNX systems.
 
 pub(super) mod repeat_signatures;
+mod staff_state;
 
 use super::super::cache::LayoutCache;
 use super::super::condensing::{first_sounding_position, LabelStyle, MergeMode};
@@ -23,6 +24,7 @@ use crate::render::PageLayout;
 use std::collections::{HashMap, HashSet};
 
 type StaffKey = (usize, u32);
+pub(super) use staff_state::PersistentStaffState;
 
 /// Inputs shared by every authored system's layout and render pass.
 pub(super) struct ExplicitSystemCtx<'a> {
@@ -52,18 +54,6 @@ pub(super) struct ExplicitSystemCtx<'a> {
 pub(super) struct ExplicitSystemLayouts<'a> {
     pub(super) layouts: Vec<Vec<MeasureLayout>>,
     pub(super) measure_staves: Vec<HashMap<usize, &'a FlatStaff>>,
-}
-
-/// Per-physical-staff state carried across explicit system boundaries.
-#[derive(Clone, Default)]
-pub(super) struct PersistentStaffState {
-    last_clef: HashMap<StaffKey, PositionedClef>,
-    active_time: HashMap<StaffKey, TimeSignature>,
-    active_key: HashMap<StaffKey, KeySignature>,
-    prev_condensing: HashMap<StaffKey, MergeMode>,
-    /// Staves whose previous measure ended under an "a N" label.
-    trailing_unison: HashSet<StaffKey>,
-    active_staff_lines: HashMap<StaffKey, u32>,
 }
 
 pub(super) fn explicit_system_horizontal_geometry(
@@ -125,46 +115,6 @@ pub(super) fn prepare_explicit_system<'a>(
         state,
         cache,
     )
-}
-
-impl PersistentStaffState {
-    pub(super) fn forget(&mut self, key: StaffKey) {
-        self.active_staff_lines.remove(&key);
-        self.last_clef.remove(&key);
-        self.active_time.remove(&key);
-        self.active_key.remove(&key);
-        self.prev_condensing.remove(&key);
-        self.trailing_unison.remove(&key);
-    }
-
-    pub(super) fn staff_lines_for(
-        &self,
-        staff: &FlatStaff,
-        score: &Score,
-        before_measure: usize,
-    ) -> u32 {
-        let key = (
-            staff.sources.first().map_or(0, |source| source.part_index),
-            staff
-                .sources
-                .first()
-                .and_then(|source| source.staff_number)
-                .unwrap_or(1),
-        );
-        if let Some(&lines) = self.active_staff_lines.get(&key) {
-            return lines;
-        }
-        let mut lines = super::super::staff_lines::DEFAULT_STAFF_LINES;
-        for measure_index in 0..before_measure {
-            let prior_measure =
-                super::staff_changes::build_measure(staff, measure_index, score, false).0;
-            super::super::staff_lines::resolve_measure_staff_lines(
-                &mut lines,
-                prior_measure.staff_configs.as_deref(),
-            );
-        }
-        lines
-    }
 }
 
 /// Build all measure layouts for one explicit system.
@@ -494,11 +444,12 @@ pub(super) fn build_explicit_system_layouts<'a>(
                     .nth(measure_index)
                     .expect("global measure has a staff-meter state")
             };
-            let (mut virtual_part, condensing_mode) = super::staff_changes::build_measure(
+            let (mut virtual_part, staff_modes) = super::staff_changes::build_measure(
                 effective_staff,
                 measure_index,
                 score,
                 !meter_state.compatible,
+                previous_condensing.as_ref(),
             );
             crate::layout::resolve::drop_rest_beam_members(&mut virtual_part);
             meter_state.apply_authored_change(&mut virtual_part);
@@ -513,8 +464,24 @@ pub(super) fn build_explicit_system_layouts<'a>(
                 virtual_part.staff_configs.as_deref(),
             );
 
+            let (condensing_mode, projected_changed) = match staff_modes {
+                super::staff_changes::MeasureModes::Whole(mode) => (mode, None),
+                super::staff_changes::MeasureModes::Projected { last, changed } => {
+                    previous_condensing = last;
+                    (None, Some(changed))
+                }
+            };
+            let player_mode = condensing_mode.as_ref().map(|mode| {
+                super::source_engraving::entry_mode(
+                    mode,
+                    effective_staff,
+                    score,
+                    (measure_index, (0, 1)),
+                    None,
+                )
+            });
             let is_condensing_change = if let Some(mode) = &condensing_mode {
-                let changed = previous_condensing.as_ref() != Some(mode);
+                let changed = previous_condensing != player_mode;
                 // Standard engraving practice: "a N" marks where a unison
                 // starts. A unison that began late in the previous bar simply
                 // continues across the bar line and is not labelled again.
@@ -528,7 +495,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
                 if (changed || resumes_solo_number) && !continues_unison {
                     if let Some(label) = super::source_engraving::entry_label(
                         mode,
-                        previous_condensing.as_ref(),
+                        previous_condensing.as_ref().map(|previous| &previous.mode),
                         LabelStyle::Orchestral,
                         effective_staff,
                         score,
@@ -551,7 +518,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
                 }
                 changed && previous_condensing.is_some()
             } else {
-                false
+                projected_changed.unwrap_or(false)
             };
             trailing_unison = append_partial_unison_label(
                 &mut virtual_part,
@@ -560,13 +527,15 @@ pub(super) fn build_explicit_system_layouts<'a>(
                 score,
                 measure_index,
             );
-            if !super::source_engraving::keeps_entry_label(
-                condensing_mode.as_ref(),
-                effective_staff,
-                score,
-                measure_index,
-            ) {
-                previous_condensing = condensing_mode;
+            if projected_changed.is_none()
+                && !super::source_engraving::keeps_entry_label(
+                    condensing_mode.as_ref(),
+                    effective_staff,
+                    score,
+                    measure_index,
+                )
+            {
+                previous_condensing = player_mode;
             }
 
             tuning.carry(effective_staff, score, measure_index, &mut virtual_part);
@@ -676,7 +645,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
                 source_transpositions: super::staff_changes::source_transpositions(
                     effective_staff,
                     score,
-                    measure_index,
+                    projected_changed.is_some(),
                     use_written,
                     &active_key,
                 ),

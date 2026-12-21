@@ -2213,6 +2213,193 @@ fn condensing_label_texts(display: &DisplayList) -> Vec<(String, String)> {
         .collect()
 }
 
+fn performer_condensing_document() -> serde_json::Value {
+    use serde_json::json;
+    let bar = |id, step| {
+        json!({"sequences":[{"content":[
+            {"id":id,"duration":{"base":"whole"},"notes":[{"pitch":{"step":step,"octave":5}}]}
+        ]}]})
+    };
+    let rest = json!({"sequences":[{"content":[{"duration":{"base":"whole"},"rest":{}}]}]});
+    json!({
+        "mnx":{"version":1},
+        "global":{"measures":[{"id":"m1","time":{"count":4,"unit":4}},{"id":"m2"},{"id":"m3"}]},
+        "parts":[
+            {"id":"a","name":"Flute","measures":[bar("a1","C"),rest.clone(),rest.clone()]},
+            {"id":"b","name":"Flute","measures":[bar("b1","C"),bar("b2","D"),bar("b3","C")]},
+            {"id":"alt","name":"Flute","measures":[rest,bar("alt2","E"),bar("alt3","C")]}
+        ],
+        "performers":[{"id":"player","parts":["a","alt"],"_x":{"viritura":{
+            "showChangeLabel":false,"showAdvanceReminder":false
+        }},"instrumentChanges":[
+            {"location":{"measure":"m1","position":{"fraction":[0,1]}},"part":"a"},
+            {"location":{"measure":"m2","position":{"fraction":[0,1]}},"part":"alt"}
+        ]}],
+        "layouts":[{"id":"L","content":[{"type":"staff","id":"s","sources":[
+            {"part":"a"},{"part":"b"},{"part":"alt"}
+        ]}]}],
+        "scores":[{"name":"Condensed","layout":"L"}]
+    })
+}
+
+#[test]
+fn condensing_counts_performers_and_uses_the_active_parts_override() {
+    use serde_json::json;
+    let mut document = performer_condensing_document();
+    document["parts"][0]["measures"][1]["_x"] = json!({"viritura":{"condensingOverride":"solo1"}});
+    document["parts"][2]["measures"][1]["_x"] = json!({"viritura":{"condensingOverride":"solo2"}});
+    document["parts"][1]["measures"][1]["_x"] = json!({"viritura":{"condensingOverride":"divisi"}});
+    for authored in [false, true] {
+        if authored {
+            document["scores"][0]["pages"] = json!([{"systems":[{"measure":"m1"}]}]);
+        }
+        let score = parse_mnx(&document.to_string()).unwrap();
+        let display = layout_with_mnx_scores(&score, &default_config(), 0);
+        assert_eq!(
+            condensing_label_texts(&display),
+            [
+                ("p0/m0/expr-condlabel-entry".into(), "a 2".into()),
+                ("p1/m1/expr-condlabel-entry".into(), "2.".into()),
+                ("p2/m2/expr-condlabel-entry".into(), "a 2".into()),
+            ],
+            "authored={authored}"
+        );
+        assert!(display
+            .element_ids
+            .iter()
+            .flatten()
+            .any(|id| id.contains("/b2/")));
+        assert!(!display
+            .element_ids
+            .iter()
+            .flatten()
+            .any(|id| id.contains("/alt2/")));
+    }
+}
+
+#[test]
+fn condensing_keeps_the_other_players_number_when_the_first_has_no_measure() {
+    let mut score = parse_mnx(&performer_condensing_document().to_string()).unwrap();
+    score.parts[2].measures.truncate(2);
+    let display = layout_with_mnx_scores(&score, &default_config(), 0);
+    assert!(condensing_label_texts(&display)
+        .contains(&("p1/m2/expr-condlabel-entry".into(), "2.".into())));
+    assert!(display
+        .element_ids
+        .iter()
+        .flatten()
+        .any(|id| id.contains("/b3/")));
+}
+
+#[test]
+fn condensing_restates_unison_when_the_players_change() {
+    use serde_json::json;
+    let mut document = performer_condensing_document();
+    document.as_object_mut().unwrap().remove("performers");
+    document["parts"][2]["measures"][0] = document["parts"][0]["measures"][0].clone();
+    document["parts"][2]["measures"][0]["sequences"][0]["content"][0]["id"] = json!("alt1");
+    for (part, prefix) in [(1, "b"), (2, "alt")] {
+        document["parts"][part]["measures"][1]["sequences"][0]["content"] = json!((0..4)
+            .map(
+                |index| json!({"id":format!("{prefix}-q{index}"),"duration":{"base":"quarter"},
+                "notes":[{"pitch":{"step":"C","octave":5}}]})
+            )
+            .collect::<Vec<_>>());
+    }
+    let score = parse_mnx(&document.to_string()).unwrap();
+    let display = layout_with_mnx_scores(&score, &default_config(), 0);
+    let labels = condensing_label_texts(&display);
+    assert!(labels.contains(&("p0/m0/expr-condlabel-entry".into(), "a 3".into())));
+    assert!(labels.contains(&("p1/m1/expr-condlabel-entry".into(), "2.3 a 2".into())));
+    assert!(display
+        .element_ids
+        .iter()
+        .flatten()
+        .any(|id| id.contains("/b-q3/")));
+}
+
+#[test]
+fn condensing_falls_back_to_player_grouping_in_a_separate_full_score_layout() {
+    use serde_json::json;
+    let mut document = performer_condensing_document();
+    document.as_object_mut().unwrap().remove("performers");
+    document["layouts"].as_array_mut().unwrap().push(json!({
+        "id":"full","content":[
+            {"type":"staff","sources":[{"part":"a"},{"part":"alt"}]},
+            {"type":"staff","sources":[{"part":"b"}]}
+        ]
+    }));
+    document["scores"]
+        .as_array_mut()
+        .unwrap()
+        .insert(0, json!({"name":"Full Score","layout":"full"}));
+    let mut score = parse_mnx(&document.to_string()).unwrap();
+    score.parts[2].measures.truncate(2);
+    let display = layout_with_mnx_scores(&score, &default_config(), 1);
+    assert!(condensing_label_texts(&display)
+        .contains(&("p1/m2/expr-condlabel-entry".into(), "2.".into())));
+}
+
+#[test]
+fn condensing_preserves_simultaneous_parts_played_by_one_performer() {
+    use serde_json::json;
+    let mut document = performer_condensing_document();
+    document["performers"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("instrumentChanges");
+    document["parts"][0]["measures"][1] = json!({"sequences":[{"content":[
+        {"id":"a2","duration":{"base":"whole"},"notes":[{"pitch":{"step":"C","octave":5}}]}
+    ]}]});
+    let score = parse_mnx(&document.to_string()).unwrap();
+    let display = layout_with_mnx_scores(&score, &default_config(), 0);
+    let ids = display.element_ids.iter().flatten().collect::<Vec<_>>();
+    for expected in ["/a2/", "/b2/", "/alt2/"] {
+        assert!(
+            ids.iter().any(|id| id.contains(expected)),
+            "missing {expected}"
+        );
+    }
+}
+
+#[test]
+fn condensing_tracks_the_same_player_through_a_mid_bar_staff_change() {
+    use serde_json::json;
+    let mut document = performer_condensing_document();
+    let half = |id, step| json!({"id":id,"duration":{"base":"half"},"notes":[{"pitch":{"step":step,"octave":5}}]});
+    let rest = json!({"duration":{"base":"half"},"rest":{}});
+    document["parts"][0]["measures"][0]["sequences"][0]["content"] =
+        json!([half("out", "G"), rest.clone()]);
+    document["parts"][1]["measures"][0]["sequences"][0]["content"] =
+        json!([rest.clone(), rest.clone()]);
+    document["parts"][2]["measures"][0]["sequences"][0]["content"] = json!([rest, half("in", "C")]);
+    let switch = json!({"measure":"m1","position":{"fraction":[1,2]}});
+    document["performers"][0]["instrumentChanges"][1]["location"] = switch.clone();
+    document["layouts"][0]["content"][0]["sources"] = json!([{"part":"a"},{"part":"b"}]);
+    document["scores"][0]["pages"] = json!([{"systems":[{"measure":"m1","staffChanges":[{
+        "staff":"s","start":switch,"sources":[{"part":"b"},{"part":"alt"}]
+    }]}]}]);
+    let score = parse_mnx(&document.to_string()).unwrap();
+    let display = layout_with_mnx_scores(&score, &default_config(), 0);
+    assert_eq!(
+        condensing_label_texts(&display)
+            .into_iter()
+            .filter(|(id, _)| id.contains("/m0/"))
+            .collect::<Vec<_>>(),
+        [("p0/m0/expr-condlabel-entry".into(), "1.".into())]
+    );
+    assert!(display
+        .element_ids
+        .iter()
+        .flatten()
+        .any(|id| id.contains("p0/m0/s0/out/")));
+    assert!(display
+        .element_ids
+        .iter()
+        .flatten()
+        .any(|id| id.contains("p2/m0/s0/in/")));
+}
+
 #[test]
 fn generated_condensing_labels_take_part_measure_overrides() {
     use serde_json::json;
