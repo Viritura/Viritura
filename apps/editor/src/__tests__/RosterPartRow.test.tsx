@@ -75,4 +75,12 @@ describe("RosterPartRow", () => {
     expect(screen.queryByText("Remove instrument")).toBeNull();
     expect(onContextMenu).toHaveBeenCalledTimes(2);
   });
+  it("shows where a player switches to this instrument", () => {
+    render(
+      <TooltipPrimitives.Provider>
+        <RosterPartRow part={PART} expanded={false} onToggle={() => {}} detail="bars 1, 20" />
+      </TooltipPrimitives.Provider>,
+    );
+    expect(screen.getByText("bars 1, 20")).toBeTruthy();
+  });
 });

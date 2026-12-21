@@ -13,6 +13,8 @@ export interface InstrumentContextMenuArgs {
   hasStringTuning?: boolean;
   onRemoveStringTuning?: (partId: string) => void;
   onRemove?: (partId: string) => void;
+  /** Add another instrument played by this part's player (a doubling). */
+  onAddDoubling?: (partId: string) => void;
 }
 
 function instrumentContextMenuState(
@@ -47,6 +49,7 @@ export function buildInstrumentContextMenuItems({
   hasStringTuning,
   onRemoveStringTuning,
   onRemove,
+  onAddDoubling,
 }: InstrumentContextMenuArgs): MenuItemDef[] {
   const items: MenuItemDef[] = [
     {
@@ -54,6 +57,9 @@ export function buildInstrumentContextMenuItems({
       action: () => onChangeInstrument(partId),
     },
   ];
+  if (onAddDoubling) {
+    items.push({ label: "Add instrument for this player", action: () => onAddDoubling(partId) });
+  }
   if (isPercussion && onEditDrumKit) {
     items.push({
       label: "Edit percussion map",
@@ -82,4 +88,32 @@ export function buildInstrumentContextMenuItems({
     );
   }
   return items;
+}
+
+export interface PlayerContextMenuArgs {
+  onAddInstrument: () => void;
+  /** Remove the player and every instrument it plays; omitted when it plays every part in the score. */
+  onRemovePlayer?: () => void;
+}
+
+export function buildPlayerContextMenuItems({ onAddInstrument, onRemovePlayer }: PlayerContextMenuArgs): MenuItemDef[] {
+  const items: MenuItemDef[] = [{ label: "Add instrument for this player", action: onAddInstrument }];
+  if (onRemovePlayer) items.push({ separator: true }, { label: "Remove player", action: onRemovePlayer });
+  return items;
+}
+
+export function createPlayerContextMenuHandler(
+  args: PlayerContextMenuArgs,
+  setState: (state: ContextMenuState) => void,
+): MouseEventHandler<HTMLButtonElement> {
+  return (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const triggerBounds = event.currentTarget.getBoundingClientRect();
+    setState({
+      x: event.clientX || triggerBounds.right,
+      y: event.clientY || triggerBounds.bottom,
+      items: buildPlayerContextMenuItems(args),
+    });
+  };
 }

@@ -8,6 +8,7 @@
  * performer object.
  */
 import {
+  locateInstrumentChanges,
   type LayoutStaff,
   performersOfPart,
   resolvePartDisplayNames,
@@ -64,16 +65,29 @@ export function buildPerformerRoster(score: Pick<Score, "parts" | "performers">)
   return entries;
 }
 
-/** The performer's name, or its parts' display names joined ("Flute 2 / Piccolo"). */
-export function performerDisplayName(performer: Performer, parts: readonly Part[]): string {
-  if (performer.name?.trim()) return performer.name;
+/** The display names of the performer's parts, in its authored order, joined with " / ". */
+function joinedPartNames(
+  performer: Performer,
+  parts: readonly Part[],
+  key: "displayName" | "displayShortName",
+): string {
   const names = resolvePartDisplayNames(parts);
   return performer.parts
     .flatMap((id) => {
       const index = parts.findIndex((part) => part.id === id);
-      return index >= 0 ? [names[index]!.displayName] : [];
+      return index >= 0 ? [names[index]![key]] : [];
     })
     .join(" / ");
+}
+
+/** The performer's name, or its parts' display names joined ("Flute 2 / Piccolo"). */
+export function performerDisplayName(performer: Performer, parts: readonly Part[]): string {
+  return performer.name?.trim() ? performer.name : joinedPartNames(performer, parts, "displayName");
+}
+
+/** The performer's short name, or its parts' short names joined. */
+export function performerShortDisplayName(performer: Performer, parts: readonly Part[]): string {
+  return performer.shortName?.trim() ? performer.shortName : joinedPartNames(performer, parts, "displayShortName");
 }
 
 /**
@@ -85,6 +99,15 @@ export function performerBlockPartIds(score: Pick<Score, "parts" | "performers">
   const block = new Set([partId]);
   for (const performer of performersOfPart(score, partId)) for (const id of performer.parts) block.add(id);
   return score.parts.flatMap((part) => (part.id !== undefined && block.has(part.id) ? [part.id] : []));
+}
+
+/** Where each part of a switching performer starts playing, as 1-based bar numbers. */
+export function performerPartEntryBars(score: Pick<Score, "global">, performer: Performer): Map<string, number[]> {
+  const bars = new Map<string, number[]>();
+  for (const change of locateInstrumentChanges(score, performer)) {
+    bars.set(change.part, [...(bars.get(change.part) ?? []), change.measureIndex + 1]);
+  }
+  return bars;
 }
 
 /** Assign the performer an id unique among the score's ids, returning the updated score and the id. */

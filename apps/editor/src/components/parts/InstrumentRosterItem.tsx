@@ -14,9 +14,11 @@ export interface InstrumentDropTarget {
   after: boolean;
 }
 
-interface InstrumentRosterItemProps {
+export interface InstrumentRosterItemProps {
   part: Part;
   info?: PartDisplayInfo;
+  /** Secondary header text, such as where the player switches to this instrument. */
+  detail?: string;
   expanded: boolean;
   canRemove: boolean;
   reorderable: boolean;
@@ -30,6 +32,7 @@ interface InstrumentRosterItemProps {
   onEditStringTuning?: (partId: string) => void;
   onRemoveStringTuning?: (partId: string) => void;
   onRemove: PartListPanelProps["onRemoveInstrument"];
+  onAddDoubling?: (partId: string) => void;
   onDrop: () => void;
   setDragPartId: Dispatch<SetStateAction<string | null>>;
   setDropTarget: Dispatch<SetStateAction<InstrumentDropTarget | null>>;
@@ -43,6 +46,7 @@ function rowWrapStyle(isDragging: boolean): CSSProperties {
 export function InstrumentRosterItem({
   part,
   info,
+  detail,
   expanded,
   canRemove,
   reorderable,
@@ -56,6 +60,7 @@ export function InstrumentRosterItem({
   onEditStringTuning,
   onRemoveStringTuning,
   onRemove,
+  onAddDoubling,
   onDrop,
   setDragPartId,
   setDropTarget,
@@ -77,6 +82,7 @@ export function InstrumentRosterItem({
           hasStringTuning: partHasStringTuning(part),
           onRemoveStringTuning,
           onRemove,
+          onAddDoubling,
         },
         setContextMenu,
       )
@@ -123,6 +129,7 @@ export function InstrumentRosterItem({
       <RosterPartRow
         part={part}
         info={info}
+        detail={detail}
         expanded={expanded}
         onToggle={onToggle}
         onUpdate={onUpdate}

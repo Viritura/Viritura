@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import { Button, ContextMenu, PanelFooter, PanelScrollArea, SectionLabel, type ContextMenuState } from "@viritura/ui";
 import { InstrumentsEmptyState } from "./InstrumentsEmptyState";
-import type { Part } from "@viritura/core";
+import { performersOfPart, type Part, type PartDisplayInfo, type Score } from "@viritura/core";
 import { buildPartDisplayMap } from "./partDisplayMap";
 import { useDocumentStore } from "../../store/DocumentContext";
 import { type CatalogInstrument } from "../../score/InstrumentCatalog";
@@ -16,13 +16,24 @@ import { useDragAutoscroll } from "../../hooks/useDragAutoscroll";
 import { ConfirmationDialog } from "../ConfirmationDialog";
 import { useChangeInstrument } from "./useChangeInstrument";
 import { InstrumentPickerDialog } from "./InstrumentPickerDialog";
-import { InstrumentRosterItem, type InstrumentDropTarget } from "./InstrumentRosterItem";
+import { InstrumentRosterItem, type InstrumentRosterItemProps } from "./InstrumentRosterItem";
+import { PerformerRosterGroup } from "./roster/PerformerRosterGroup";
+import { useRosterDrag } from "./useRosterDrag";
+import { createPlayerContextMenuHandler } from "./instrumentContextMenu";
+import { usePerformerRosterActions } from "./usePerformerRosterActions";
+import {
+  buildPerformerRoster,
+  performerDisplayName,
+  performerPartEntryBars,
+  performerShortDisplayName,
+} from "../../score/performerRoster";
 
 const INSTRUMENTS_NO_SCORE_STYLE: CSSProperties = {
   padding: 16,
   fontSize: "var(--type-small-size)",
   color: "var(--text-muted)",
 };
+const EMPTY_PARTS: readonly Part[] = [];
 const INSTRUMENTS_ROOT_STYLE: CSSProperties = {
   display: "flex",
   flexDirection: "column",
@@ -62,8 +73,6 @@ export function InstrumentsMode({
   const [pendingInst, setPendingInst] = useState<CatalogInstrument | null>(null);
   /** Layout ids of the multi-instrument scores that should include it. */
   const [targetLayoutIds, setTargetLayoutIds] = useState<Set<string>>(new Set());
-  const [dragPartId, setDragPartId] = useState<string | null>(null);
-  const [dropTarget, setDropTarget] = useState<InstrumentDropTarget | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const { onEditDrumKit } = usePartListDrumKit(score);
   const { onEditStringTuning, onRemoveStringTuning } = usePartListStringTuning(score);
@@ -83,6 +92,18 @@ export function InstrumentsMode({
   const partDisplayMap = useMemo(() => {
     return buildPartDisplayMap(score?.parts ?? []);
   }, [score]);
+  const roster = useMemo(() => (score ? buildPerformerRoster(score) : []), [score]);
+  const canRemove = (score?.parts.length ?? 0) > 1;
+  const reorderable = !!onReorderInstrument && canRemove;
+  const { dragPartId, dropTarget, setDragPartId, setDropTarget, handleDrop, playerDragProps } = useRosterDrag(
+    score?.parts ?? EMPTY_PARTS,
+    reorderable,
+    onReorderInstrument,
+  );
+  const performerActions = usePerformerRosterActions(score, updateScore);
+  /** The part whose player is getting another instrument, while the picker is open. */
+  const [doublingHostId, setDoublingHostId] = useState<string | null>(null);
+  const openDoublingPicker = useCallback((partId: string) => setDoublingHostId(partId), []);
   const handleAdd = useCallback(
     (inst: CatalogInstrument) => {
       setPendingInst(inst);
@@ -121,31 +142,11 @@ export function InstrumentsMode({
     setExpandedPartId((prev) => (prev === partId ? null : partId));
   }, []);
 
-  const handleDrop = useCallback(
-    (parts: readonly Part[]) => {
-      if (!dragPartId || !dropTarget || !onReorderInstrument) return;
-      if (dragPartId === dropTarget.partId) return;
-      // Skip moves that resolve to the part's current slot (no-op).
-      const fromIdx = parts.findIndex((p) => p.id === dragPartId);
-      const toIdx = parts.findIndex((p) => p.id === dropTarget.partId);
-      if (fromIdx < 0 || toIdx < 0) return;
-      const insertIdx = dropTarget.after ? toIdx + 1 : toIdx;
-      const finalIdx = fromIdx < insertIdx ? insertIdx - 1 : insertIdx;
-      if (finalIdx !== fromIdx) {
-        onReorderInstrument(dragPartId, dropTarget.partId, dropTarget.after);
-      }
-      setDragPartId(null);
-      setDropTarget(null);
-    },
-    [dragPartId, dropTarget, onReorderInstrument],
-  );
-
   if (!score) {
     return <div style={INSTRUMENTS_NO_SCORE_STYLE}>No score loaded.</div>;
   }
 
-  const canRemove = score.parts.length > 1;
-  const reorderable = !!onReorderInstrument && score.parts.length > 1;
+  const doublingHostName = doublingHostId ? playerNameOf(score, doublingHostId, partDisplayMap) : "";
 
   return (
     <div style={INSTRUMENTS_ROOT_STYLE}>
@@ -155,30 +156,68 @@ export function InstrumentsMode({
         {score.parts.length === 0 ? (
           <InstrumentsEmptyState onAddEnsemble={onAddEnsemble} />
         ) : (
-          score.parts.map((part) => (
-            <InstrumentRosterItem
-              key={part.id ?? part.name}
-              part={part}
-              info={part.id ? partDisplayMap.get(part.id) : undefined}
-              expanded={!!part.id && expandedPartId === part.id}
-              canRemove={canRemove}
-              reorderable={reorderable}
-              dragPartId={dragPartId}
-              dropTarget={dropTarget}
-              kitRows={part.id === expandedPartId ? expandedKitRows : null}
-              onToggle={() => part.id && handleToggle(part.id)}
-              onUpdate={onPartUpdate}
-              onChangeInstrument={changeInstrument.setPartId}
-              onEditDrumKit={onEditDrumKit}
-              onEditStringTuning={onEditStringTuning}
-              onRemoveStringTuning={onRemoveStringTuning}
-              onRemove={onRemoveInstrument}
-              onDrop={() => handleDrop(score.parts)}
-              setDragPartId={setDragPartId}
-              setDropTarget={setDropTarget}
-              setContextMenu={setContextMenu}
-            />
-          ))
+          roster.map((entry) => {
+            const itemProps = (part: Part, nested: boolean, detail?: string): InstrumentRosterItemProps => ({
+              part,
+              info: part.id ? partDisplayMap.get(part.id) : undefined,
+              detail,
+              expanded: !!part.id && expandedPartId === part.id,
+              canRemove,
+              reorderable: reorderable && !nested,
+              dragPartId,
+              dropTarget: nested ? null : dropTarget,
+              kitRows: part.id === expandedPartId ? expandedKitRows : null,
+              onToggle: () => part.id && handleToggle(part.id),
+              onUpdate: onPartUpdate,
+              onChangeInstrument: changeInstrument.setPartId,
+              onEditDrumKit,
+              onEditStringTuning,
+              onRemoveStringTuning,
+              onRemove: onRemoveInstrument,
+              onAddDoubling: openDoublingPicker,
+              onDrop: handleDrop,
+              setDragPartId,
+              setDropTarget,
+              setContextMenu,
+            });
+            if (entry.kind === "part") {
+              const { part } = entry;
+              return <InstrumentRosterItem key={part.id ?? part.name} {...itemProps(part, false)} />;
+            }
+            const partIds = entry.parts.flatMap((part) => (part.id ? [part.id] : []));
+            const entryBars = performerPartEntryBars(score, entry.performer);
+            const displayName = performerDisplayName(entry.performer, score.parts);
+            return (
+              <PerformerRosterGroup
+                key={`performer-${partIds.join("-")}`}
+                performer={entry.performer}
+                displayName={displayName}
+                defaultName={performerDisplayName({ ...entry.performer, name: undefined }, score.parts)}
+                defaultShortName={performerShortDisplayName({ ...entry.performer, shortName: undefined }, score.parts)}
+                instrumentCount={entry.parts.length}
+                onRename={(updates) => performerActions.renamePlayer(entry.performerIndex, updates)}
+                onOpenMenu={createPlayerContextMenuHandler(
+                  {
+                    onAddInstrument: () => partIds[0] && openDoublingPicker(partIds[0]),
+                    onRemovePlayer:
+                      partIds.length < score.parts.length ? () => performerActions.removePlayer(partIds) : undefined,
+                  },
+                  setContextMenu,
+                )}
+                {...playerDragProps(
+                  partIds,
+                  partIds.some((id) => id === expandedPartId),
+                )}
+              >
+                {entry.parts.map((part) => (
+                  <InstrumentRosterItem
+                    key={part.id ?? part.name}
+                    {...itemProps(part, true, entryBarsLabel(part.id ? entryBars.get(part.id) : undefined))}
+                  />
+                ))}
+              </PerformerRosterGroup>
+            );
+          })
         )}
       </PanelScrollArea>
 
@@ -197,6 +236,16 @@ export function InstrumentsMode({
           onConfirm={handleConfirmAdd}
         />
       )}
+      <InstrumentPickerDialog
+        mode="double"
+        open={doublingHostId !== null}
+        playerName={doublingHostName}
+        onClose={() => setDoublingHostId(null)}
+        onSelect={(instrument) => {
+          if (doublingHostId) performerActions.addInstrumentToPlayer(doublingHostId, instrument.id);
+          setDoublingHostId(null);
+        }}
+      />
       <ChangeInstrumentWorkflow workflow={changeInstrument} />
       <ConfirmationDialog
         open={changeInstrument.pending !== null}
@@ -212,6 +261,18 @@ export function InstrumentsMode({
       />
     </div>
   );
+}
+
+/** "bar 1" or "bars 1, 20" for where a switching player takes up this instrument. */
+function entryBarsLabel(bars: readonly number[] | undefined): string | undefined {
+  if (!bars || bars.length === 0) return undefined;
+  return `${bars.length === 1 ? "bar" : "bars"} ${bars.join(", ")}`;
+}
+
+function playerNameOf(score: Score, partId: string, displayMap: Map<string, PartDisplayInfo>): string {
+  const performer = performersOfPart(score, partId)[0];
+  if (performer) return performerDisplayName(performer, score.parts);
+  return displayMap.get(partId)?.displayName ?? score.parts.find((part) => part.id === partId)?.name ?? partId;
 }
 
 function ChangeInstrumentWorkflow({ workflow }: { workflow: ReturnType<typeof useChangeInstrument> }) {
@@ -254,7 +315,7 @@ function AddInstrumentWorkflow({
     <>
       <PanelFooter>
         <Button fullWidth size="sm" onClick={() => setOpen(true)}>
-          Add instrument…
+          Add instrument
         </Button>
       </PanelFooter>
       <InstrumentPickerDialog

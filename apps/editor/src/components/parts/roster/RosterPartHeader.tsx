@@ -13,6 +13,8 @@ function chevronStyle(expanded: boolean): CSSProperties {
 }
 interface Props {
   displayName: string;
+  /** Secondary text after the name, such as where a doubling instrument is played. */
+  detail?: string;
   expanded: boolean;
   onToggle: () => void;
   onContextMenu?: MouseEventHandler<HTMLButtonElement>;
@@ -20,7 +22,7 @@ interface Props {
 }
 
 /** Collapsed header row in the parts roster — disclosure and instrument name. */
-export function RosterPartHeader({ displayName, expanded, onToggle, onContextMenu, onOpenMenu }: Props) {
+export function RosterPartHeader({ displayName, detail, expanded, onToggle, onContextMenu, onOpenMenu }: Props) {
   return (
     <div className={styles.headerRow}>
       <ListRow
@@ -33,6 +35,7 @@ export function RosterPartHeader({ displayName, expanded, onToggle, onContextMen
         leading={<ChevronRight size={11} style={chevronStyle(expanded)} />}
       >
         {displayName}
+        {detail && <span className={styles.headerDetail}>{detail}</span>}
       </ListRow>
       {onOpenMenu && (
         <Button
