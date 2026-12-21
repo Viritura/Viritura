@@ -536,11 +536,7 @@ export class PlaybackEngine {
     for (const ev of this.timeline.events) {
       if (ev.time > startScoreTime) break;
       const routingKey = this.routingKeyForEvent(ev);
-      if (ev.instrumentChange) {
-        lastProgram.delete(routingKey);
-        lastCc.get(routingKey)?.delete(74);
-        lastCc.get(routingKey)?.delete(71);
-      } else if (ev.type === "programChange" && ev.program !== undefined) {
+      if (ev.type === "programChange" && ev.program !== undefined) {
         lastProgram.set(routingKey, ev.program);
       } else if (ev.type === "controlChange" && ev.cc !== undefined && ev.value !== undefined) {
         let ccMap = lastCc.get(routingKey);
@@ -585,8 +581,7 @@ export class PlaybackEngine {
   };
 
   private samplerForEvent(event: MidiEvent): ISampler | undefined {
-    const sampler = this.samplers.get(this.routingKeyForEvent(event));
-    return event.playbackInstrumentKey === undefined ? (sampler ?? this.samplers.get(event.partIndex)) : sampler;
+    return this.samplers.get(this.routingKeyForEvent(event)) ?? this.samplers.get(event.partIndex);
   }
 
   private routingKeyForEvent(event: MidiEvent): string | number {
@@ -601,19 +596,10 @@ export class PlaybackEngine {
     if (hidden) return;
 
     const sampler = this.samplerForEvent(event);
-    if (!sampler) {
-      if (event.playbackInstrumentKey !== undefined) {
-        this.emit("error", {
-          message: `Instrument sampler "${event.playbackInstrumentKey}" is unavailable.`,
-          type: "sampler",
-        });
-      }
-      return;
-    }
+    if (!sampler) return;
 
     try {
       dispatchSamplerEvent(sampler, event, audioTime);
-      if (event.type === "programChange" && event.instrumentChange) return;
       this.filterContinuity.record(event, audioTime, true);
     } catch (err) {
       this.emit("error", {

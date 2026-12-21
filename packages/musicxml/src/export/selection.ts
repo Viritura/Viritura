@@ -153,6 +153,7 @@ export function selectExport(
       throw new Error("Layout contains an invalid staff number.");
     return {
       part,
+      members: [part],
       sourceIndex,
       xmlId: `P${outputIndex + 1}`,
       sources: partSources,

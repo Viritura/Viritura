@@ -164,19 +164,6 @@ describe("slash accompaniment", () => {
     expect(onsets(bass)[0]!.midiNote).toBe(24);
   });
 
-  it("uses the changed instrument rather than the initial program to choose free comping attacks", () => {
-    const input = score(24);
-    input.parts[0]!._x!.viritura!.instruments = { bass: { instrumentId: "pluck.bass", midiProgram: 32 } };
-    input.parts[0]!.measures[0]!.instrumentChanges = [{ position: { fraction: [1, 2] }, instrument: "bass" }];
-    const notes = generateTimeline(input, { ...options, partPrograms: [24] }).events.filter(
-      (event) => event.type === "noteOn",
-    );
-    expect([...new Set(notes.filter((note) => note.scoreBeat! < 4).map((note) => note.scoreBeat))]).toEqual([
-      0, 1, 1.5, 2, 3,
-    ]);
-    expect(notes.filter((note) => note.scoreBeat! >= 2).every((note) => note.midiNote < 52)).toBe(true);
-  });
-
   it("shares generated pitches and attacks between browser and native performance", () => {
     const input = score(32);
     const browser = onsets(input).map((note) => [note.midiNote, note.time]);

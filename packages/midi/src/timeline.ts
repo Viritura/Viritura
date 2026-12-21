@@ -10,7 +10,7 @@
  * 2. Build a tempo map from the expanded global measures
  * 3. For each part, walk the expanded measures and emit MIDI events
  * 4. Resolve ties (suppress intermediate noteOn/noteOff pairs)
- * 5. Realize instruments, navigation and glissandos per part, then merge the
+ * 5. Realize navigation and glissandos per part, then merge the
  *    parts' sorted events by time
  */
 
@@ -38,7 +38,7 @@ import type {
   Octave,
   MultiNoteTremolo,
 } from "@viritura/core";
-import { pitchToMidi, isRest, SHARP_ORDER, FLAT_ORDER, listInstrumentChanges } from "@viritura/core";
+import { pitchToMidi, isRest, SHARP_ORDER, FLAT_ORDER } from "@viritura/core";
 import { expandMeasureOrder, scorePlaybackItinerary } from "./repeatExpansion";
 import { beatInPlayedSpan, playedSpansContinue, realizeNavigationFrame, type PlayedMeasureSpan } from "./navigation";
 import { durationBeats } from "./durationBeats";
@@ -81,7 +81,6 @@ import {
   type TiePlaybackTargets,
 } from "./tiePlayback";
 import { resolveActiveTime, resolvePartStaffMeterTable, staffMeterRatioAt } from "./staffMeterTiming";
-import { playbackInstruments, playbackInstrumentKeyAt, type InstrumentPrograms } from "./instrumentPlayback";
 export { expandMeasureOrder };
 export { durationBeats };
 
@@ -151,8 +150,6 @@ export interface TimelineOptions {
   onDiagnostic?: (diagnostic: TimelineDiagnostic) => void;
   /** GM program number per part index (used for tremolo sound selection). */
   partPrograms?: number[];
-  /** Resolved profile programs by part and playback instrument key. */
-  instrumentPrograms?: InstrumentPrograms;
   /** Include the global derived Chords stream (default true). Full-score and
    *  current-part extracts include it. Explicit selected-instrument callers
    *  must pass false unless the entire visible score is selected. */
@@ -170,9 +167,9 @@ export interface TimelineOptions {
  * Per-part shared context threaded through every process* helper.
  * Pulled out so the process* signatures don't carry 13–15 parameters each.
  *
- * `partIndex`/`channel`/`kitMidiMap`/`tieTargets`/
+ * `partIndex`/`channel`/`gmProgram`/`kitMidiMap`/`tieTargets`/
  * `pendingTieOffs`/`out`/`tempoMap` are invariant for the lifetime of a
- * single part's traversal; `gmProgram` follows the active timbre, and per-event state (measureStartTime, beatOffset,
+ * single part's traversal; per-event state (measureStartTime, beatOffset,
  * baseVelocity, tupletRatio) stays as explicit parameters because it
  * mutates per recursion step.
  */
@@ -209,9 +206,7 @@ export interface PartCtx {
   voiceKey: string;
   readonly out: MidiEvent[];
   readonly tremoloNotes: Set<MidiEvent>;
-  gmProgram: number;
-  /** Optional timbre resolver on the global-measure beat axis. */
-  instrumentAtBeatOffset?: (beatOffset: number) => { key: string; program: number };
+  readonly gmProgram: number;
   /** Meter driving beat semantics (metric accent) for the sequence currently
    *  being processed: the global measure's time signature, or a staff-local
    *  meter's own time signature when the current sequence's staff carries an
@@ -360,7 +355,6 @@ export function generateTimeline(inputScore: Score, options?: TimelineOptions): 
   const passes: PartPassContext = {
     score,
     written,
-    instrumentTiming: { model, measureStartBeats, measureOrder },
     frame: navigation ? realizeNavigationFrame(written, navigation) : { ...writtenFrame, playedSpans: spans },
     navigation,
   };
@@ -399,7 +393,6 @@ export function generateTimeline(inputScore: Score, options?: TimelineOptions): 
   cache.merge = merged.tree;
 
   const diagnostics = [
-    ...outputs.flatMap((output) => output.instrumentDiagnostics),
     ...outputs.flatMap((output) => output.rhythmDiagnostics),
     ...outputs.flatMap((output) => output.glissandoDiagnostics),
     ...channels.diagnostics,
@@ -471,7 +464,6 @@ function partCacheKeys(
       partIdx,
       partChannels[partIdx],
       options?.partPrograms?.[partIdx] ?? -1,
-      [...(options?.instrumentPrograms?.get(partIdx) ?? [])],
       impliedSectionDynamics.get(partIdx) ?? [],
     ]),
   );
@@ -484,7 +476,6 @@ function timelineOptionsKey(options: TimelineOptions): string {
     options.includeGlobalChords ?? true,
     options.accompanimentSeed ?? "",
     options.partPrograms ?? [],
-    [...(options.instrumentPrograms ?? [])].map(([partIndex, programs]) => [partIndex, [...programs]]),
   ]);
 }
 
@@ -548,7 +539,6 @@ function collectPartOutputs(
         partIdx,
         partEvents,
         continuations,
-        options?.instrumentPrograms?.get(partIdx),
         options?.partPrograms?.[partIdx],
         tremoloNotes,
       );
@@ -651,16 +641,6 @@ function retainCrossJumpNoteOffs(
   }
 }
 
-function partInstrumentLookup(part: Score["parts"][number]): {
-  instruments: Map<string, Score["parts"][number]>;
-  instrumentChanges: ReturnType<typeof listInstrumentChanges>;
-} {
-  return {
-    instruments: new Map(playbackInstruments(part).map(({ key, part: instrumentPart }) => [key, instrumentPart])),
-    instrumentChanges: listInstrumentChanges(part),
-  };
-}
-
 /**
  * Generate every MIDI event for a single part, appending to `allEvents`.
  * Extracted from generateTimeline so neither function exceeds the
@@ -713,12 +693,10 @@ function processPart(
   }
 
   // Persistent pizz/arco + con sord. keyswitch state.
-  let techniqueState: TechniqueState = { program: gmProgram, muted: false, instrumentKey: "initial" };
-  const { instruments, instrumentChanges } = partInstrumentLookup(part);
-  const programForInstrument = (key: string): number =>
-    key === "initial"
-      ? gmProgram
-      : (options?.instrumentPrograms?.get(partIdx)?.get(key) ?? instruments.get(key)?._x?.viritura?.midiProgram ?? -1);
+  const bowCapable = ARCO_CAPABLE_PROGRAMS.has(gmProgram);
+  const muteFamily = muteFamilyForProgram(gmProgram);
+  const techniqueEnabled = bowCapable || muteFamily !== null;
+  let techniqueState: TechniqueState = { program: gmProgram, muted: false };
 
   for (let expandedIdx = 0; expandedIdx < measureOrder.length; expandedIdx++) {
     const origMeasureIdx = measureOrder[expandedIdx]!;
@@ -748,14 +726,6 @@ function processPart(
 
     const measureStartTime = measureStartTimes[expandedIdx]!;
     const measureStartBeat = measureStartBeats[expandedIdx]!;
-    const instrumentKey = playbackInstrumentKeyAt(part, origMeasureIdx, 0, instrumentChanges);
-    const activeProgram = programForInstrument(instrumentKey);
-    const bowCapable = ARCO_CAPABLE_PROGRAMS.has(activeProgram);
-    const muteFamily = muteFamilyForProgram(activeProgram);
-    const techniqueEnabled = bowCapable || muteFamily !== null;
-    if (instrumentKey !== techniqueState.instrumentKey) {
-      techniqueState = { program: activeProgram, muted: false, instrumentKey };
-    }
     const activeTime = resolveActiveTime(globalMeasures, origMeasureIdx);
     const activeKeyFifths = resolveActiveKeyFifths(globalMeasures, origMeasureIdx);
 
@@ -785,14 +755,7 @@ function processPart(
       voiceKey: "",
       out: allEvents,
       tremoloNotes,
-      gmProgram: activeProgram,
-      instrumentAtBeatOffset:
-        instruments.size > 1
-          ? (offset) => {
-              const key = playbackInstrumentKeyAt(part, origMeasureIdx, offset, instrumentChanges);
-              return { key, program: programForInstrument(key) };
-            }
-          : undefined,
+      gmProgram,
       timeSig: activeTime,
       staffMeterRatio: 1,
       keyFifths: activeKeyFifths,
@@ -807,7 +770,7 @@ function processPart(
       fermataGroups,
     };
 
-    if (techniqueEnabled || instruments.size > 1) {
+    if (techniqueEnabled) {
       techniqueState = applyMeasureTechniques(
         partMeasure.expressions?.filter((expression) =>
           beatInPlayedSpan(
@@ -1069,7 +1032,6 @@ function processNoteEvent(
   tupletRatio: number,
 ): number {
   const event = withSoundingNotes(writtenEvent);
-  ctx.gmProgram = ctx.instrumentAtBeatOffset?.(beatOffset * ctx.staffMeterRatio).program ?? ctx.gmProgram;
   const { partIndex, channel, out, timeSig, kitMidiMap, kitAltProgramMap } = ctx;
   const beats = durationBeats(event.duration) * tupletRatio;
   if (!beatInPlayedSpan(beatOffset * ctx.staffMeterRatio, ctx.playedSpan)) return beats;
@@ -1202,7 +1164,6 @@ function processNoteEvent(
         partIndex,
         channel,
         drumKitProgram,
-        ...(ctx.instrumentAtBeatOffset ? { scoreBeat: ctx.measureStartBeat + beatOffset * ctx.staffMeterRatio } : {}),
       });
     }
   }
@@ -1300,7 +1261,6 @@ function emitFreshNote(
       velocity: 0,
       partIndex,
       channel,
-      ...(ctx.instrumentAtBeatOffset ? metadata : {}),
     });
   } else {
     // Standalone or interior-slur note. Build the noteOff at its natural
@@ -1314,7 +1274,6 @@ function emitFreshNote(
       velocity: 0,
       partIndex,
       channel,
-      ...(ctx.instrumentAtBeatOffset ? metadata : {}),
     };
     if (legatoOut) pushVoiceLegato(ctx.pendingLegato, ctx.voiceKey, off);
     else out.push(off);
@@ -1409,7 +1368,6 @@ function processKitRoll(
       partIndex,
       channel,
       drumKitProgram,
-      ...(ctx.instrumentAtBeatOffset ? { scoreBeat: ctx.measureStartBeat + beatOffset * ctx.staffMeterRatio } : {}),
     });
   }
 
@@ -1477,7 +1435,6 @@ function processSingleNoteTremolo(
         velocity: 0,
         partIndex,
         channel,
-        ...(ctx.instrumentAtBeatOffset ? { scoreBeat: ctx.measureStartBeat + beatOffset * ctx.staffMeterRatio } : {}),
       });
     }
 
@@ -1519,9 +1476,6 @@ function processSingleNoteTremolo(
         velocity: 0,
         partIndex,
         channel,
-        ...(ctx.instrumentAtBeatOffset
-          ? { scoreBeat: ctx.measureStartBeat + subBeatOffset * ctx.staffMeterRatio }
-          : {}),
       });
     }
   }
@@ -1649,9 +1603,6 @@ function tryProcessTrill(
         velocity: 0,
         partIndex,
         channel,
-        ...(ctx.instrumentAtBeatOffset
-          ? { scoreBeat: ctx.measureStartBeat + subBeatOffset * ctx.staffMeterRatio }
-          : {}),
       });
     }
   }

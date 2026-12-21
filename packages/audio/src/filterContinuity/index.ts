@@ -6,7 +6,7 @@ interface NoteSpan {
   end?: MidiEvent;
 }
 
-// Unit separator cannot appear in lane or instrument identifiers, so plain
+// Unit separator cannot appear in lane identifiers, so plain
 // concatenation stays collision-free without per-event JSON encoding.
 const SEP = "\u001f";
 
@@ -15,7 +15,7 @@ function channelKey(event: MidiEvent): string {
 }
 
 function noteKey(channel: string, event: MidiEvent): string {
-  return `${channel}${SEP}${event.playbackInstrumentKey ?? ""}${SEP}${event.midiNote ?? ""}${SEP}${event.drumKitProgram ?? ""}`;
+  return `${channel}${SEP}${event.midiNote ?? ""}${SEP}${event.drumKitProgram ?? ""}`;
 }
 
 /** Logical note lifetimes include pedal sustain, independently of audible voices. */

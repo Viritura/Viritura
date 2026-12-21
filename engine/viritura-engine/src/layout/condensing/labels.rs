@@ -158,6 +158,7 @@ pub(crate) fn condensing_label_expression(
         source_part_index: None,
         source_expression_index: None,
         instrument_reminder: false,
+        instrument_change: false,
         manual_offset: None,
         avoid_collisions: None,
     }

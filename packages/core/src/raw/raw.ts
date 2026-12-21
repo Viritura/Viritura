@@ -247,6 +247,10 @@ export interface components {
             end: components["schemas"]["id"];
             start: components["schemas"]["id"];
         };
+        "instrument-change": {
+            location: components["schemas"]["measure-rhythmic-position"];
+            part: components["schemas"]["id"];
+        } & components["schemas"]["global-attrs"];
         "integer-signed": number;
         "integer-unsigned": number;
         interval: {
@@ -448,6 +452,12 @@ export interface components {
             prefersWrittenPitches?: boolean;
         } & components["schemas"]["global-attrs"];
         "perform-options": components["schemas"]["global-attrs"];
+        performer: {
+            instrumentChanges?: components["schemas"]["instrument-change"][];
+            name?: components["schemas"]["string"];
+            parts: components["schemas"]["id"][];
+            shortName?: components["schemas"]["string"];
+        } & components["schemas"]["global-attrs"];
         pitch: {
             alter?: components["schemas"]["alter"];
             octave: components["schemas"]["octave"];
@@ -501,6 +511,7 @@ export interface components {
             layouts?: components["schemas"]["system-layout"][];
             mnx: components["schemas"]["mnx"];
             parts: components["schemas"]["part"][];
+            performers?: components["schemas"]["performer"][];
             scores?: components["schemas"]["score"][];
         } & components["schemas"]["global-attrs"];
         score: {
@@ -789,6 +800,7 @@ export type Grace = components["schemas"]["grace"];
 export type GraceType = components["schemas"]["grace-type"];
 export type Id = components["schemas"]["id"];
 export type IdPair = components["schemas"]["id-pair"];
+export type InstrumentChange = components["schemas"]["instrument-change"];
 export type IntegerSigned = components["schemas"]["integer-signed"];
 export type IntegerUnsigned = components["schemas"]["integer-unsigned"];
 export type Interval = components["schemas"]["interval"];
@@ -841,6 +853,7 @@ export type PartName = components["schemas"]["part-name"];
 export type PartShortName = components["schemas"]["part-short-name"];
 export type PartTransposition = components["schemas"]["part-transposition"];
 export type PerformOptions = components["schemas"]["perform-options"];
+export type Performer = components["schemas"]["performer"];
 export type Pitch = components["schemas"]["pitch"];
 export type Placement = components["schemas"]["placement"];
 export type PositionedClef = components["schemas"]["positioned-clef"];

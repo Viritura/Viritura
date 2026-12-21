@@ -42,7 +42,7 @@ function linesForPart(score: Score, partIndex: number): Line[] {
 }
 
 function noteKey(event: MidiEvent): string {
-  return JSON.stringify([event.partIndex, event.playbackLaneId, event.playbackInstrumentKey, event.midiNote]);
+  return JSON.stringify([event.partIndex, event.playbackLaneId, event.midiNote]);
 }
 
 function releasesFor(events: readonly MidiEvent[]): Map<MidiEvent, MidiEvent> {

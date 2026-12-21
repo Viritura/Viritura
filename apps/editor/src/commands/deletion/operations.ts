@@ -30,7 +30,6 @@ import {
 import { produce } from "../../score/scoreClone";
 import { deleteTextFrameInScore, textFrameIdFromElementId, textFramesForScore } from "../../score/textFrameMutations";
 import { removeTuplet } from "../tupletCommands";
-import { deleteInstrumentChangeByElementId } from "../../instrumentChanges";
 import { hideCondensingLabelByElementId } from "../../generatedLabels";
 import type { DeletionContext, DeletionOperation, DeletionTarget, DeletionTargetKind } from "./types";
 import { deleteClefByElementId, deleteSlurByElementId, deleteTieByElementId } from "./structuralTargets";
@@ -195,7 +194,6 @@ export const deletionOperations: Record<DeletionTargetKind, DeletionOperation> =
   slur: connector(deleteSlurByElementId),
   tie: connector(deleteTieByElementId),
   clef: { kind: "leaf", remove: deleteClefByElementId },
-  "instrument-change": { kind: "leaf", remove: deleteInstrumentChangeByElementId },
   "condensing-label": { kind: "leaf", remove: hideCondensingLabelByElementId },
   fingering: unsupported("Individual fingering deletion is not implemented."),
   tremolo: unsupported("Delete the participating events or edit tremolo properties instead."),

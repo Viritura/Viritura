@@ -1,7 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Score } from "@viritura/core";
-import { resolveActiveInstrument } from "@viritura/core";
 import { createDocumentStore } from "../store/documentStore";
 import { INSTRUMENT_CATALOG, type CatalogInstrument } from "../score/InstrumentCatalog";
 import { useScoreListActions } from "./useScoreListActions";
@@ -51,45 +50,88 @@ function scoreWithPartEntry(): Score {
 }
 
 describe("useScoreListActions", () => {
-  it("keeps the initial definition consistent when Setup changes transposition", () => {
-    const score = scoreWithPartEntry();
-    score.global.measures = [{}, {}];
-    score.parts[0] = {
-      id: "p1",
-      name: "Flute",
-      _x: {
-        viritura: {
-          instrumentId: "wind.flutes.flute",
-          initialInstrument: "fl",
-          instruments: {
-            fl: { instrumentId: "wind.flutes.flute", name: "Flute" },
-            ob: { instrumentId: "wind.reed.oboe", name: "Oboe" },
-          },
-        },
-      },
-      measures: [
-        { sequences: [{ content: [] }] },
-        { sequences: [{ content: [] }], instrumentChanges: [{ instrument: "ob" }] },
-      ],
-    };
+  function renderActions(score: Score, selectedScoreIndex = 0) {
     const store = createDocumentStore();
     store.setState({ score, workingScore: score });
     const updateScore = vi.fn<(score: Score) => void>();
+    const setSelectedScoreIndex = vi.fn();
     const { result } = renderHook(() =>
       useScoreListActions({
         store,
         updateScore,
-        selectedScoreIndex: 0,
-        setSelectedScoreIndex: vi.fn(),
+        selectedScoreIndex,
+        setSelectedScoreIndex,
         setExpandedCondensingStaves: vi.fn(),
       }),
     );
+    return { actions: result, updateScore, setSelectedScoreIndex };
+  }
+
+  function doublingScore(): Score {
+    return {
+      mnx: { version: 1 },
+      global: { measures: [{}, {}] },
+      parts: [
+        { id: "fl", name: "Flute", measures: [] },
+        { id: "picc", name: "Piccolo", measures: [] },
+        { id: "ob", name: "Oboe", measures: [] },
+      ],
+      performers: [{ parts: ["fl", "picc"] }],
+      layouts: [
+        {
+          id: "full",
+          content: [
+            { type: "staff", sources: [{ part: "fl" }, { part: "picc" }] },
+            { type: "staff", sources: [{ part: "ob" }] },
+          ],
+        },
+      ],
+      scores: [{ name: "Full Score", layout: "full" }],
+    };
+  }
+
+  it("changes only the edited part's transposition", () => {
+    const { actions, updateScore } = renderActions(doublingScore());
     act(() =>
-      result.current.handlePartUpdate("p1", { transposition: { interval: { halfSteps: 2, staffDistance: 1 } } }),
+      actions.current.handlePartUpdate("picc", { transposition: { interval: { halfSteps: 12, staffDistance: 0 } } }),
     );
-    const part = updateScore.mock.calls[0]![0].parts[0]!;
-    expect(resolveActiveInstrument(part, 0).instrument?.transposition?.interval.halfSteps).toBe(2);
-    expect(resolveActiveInstrument(part, 1).transposition).toBeUndefined();
+    const updated = updateScore.mock.calls[0]![0];
+    expect(updated.parts[1]!.transposition?.interval.halfSteps).toBe(12);
+    expect(updated.parts[0]!.transposition).toBeUndefined();
+    expect(updated.performers).toEqual([{ parts: ["fl", "picc"] }]);
+  });
+
+  it("builds a performer's part score with all of its parts and a player label", () => {
+    const { actions, updateScore } = renderActions(doublingScore());
+    act(() => actions.current.handleAddScore("part", "picc"));
+    const updated = updateScore.mock.calls[0]![0];
+    const definition = updated.scores!.at(-1)!;
+    expect(definition.name).toBe("Flute / Piccolo");
+    const layout = updated.layouts!.find((candidate) => candidate.id === definition.layout)!;
+    expect(updated.performers).toEqual([{ id: "performer-1", parts: ["fl", "picc"] }]);
+    expect(layout.content).toEqual([
+      {
+        type: "staff",
+        sources: [{ part: "fl" }, { part: "picc" }],
+        labelRef: { target: "performer-1", ref: "auto" },
+      },
+    ]);
+  });
+
+  it("removes a doubling and the performer it leaves with one part", () => {
+    const { actions, updateScore } = renderActions(doublingScore());
+    act(() => actions.current.handleRemoveDoubling([0], 1));
+    const updated = updateScore.mock.calls[0]![0];
+    expect(updated.parts.map((part) => part.id)).toEqual(["fl", "ob"]);
+    expect(updated.performers).toBeUndefined();
+    expect(updated.layouts![0]!.content[0]).toEqual({ type: "staff", sources: [{ part: "fl" }] });
+  });
+
+  it("does not delete a part paired on a condensed staff", () => {
+    const score = scoreWithPartEntry();
+    const { actions, updateScore } = renderActions(score, 1);
+    act(() => actions.current.handleRemoveDoubling([0], 1));
+    expect(updateScore).not.toHaveBeenCalled();
   });
   it.each([
     ["full", "Full Score (copy)"],
@@ -165,7 +207,10 @@ describe("useScoreListActions", () => {
       const score = scoreWithPartEntry();
       score.global.measures = [{}, {}];
 
-      const added = addDoubling(score, customInstrument.id).parts.at(-1)!;
+      const updated = addDoubling(score, customInstrument.id);
+      const added = updated.parts.find((part) => part.id === "P4")!;
+
+      expect(updated.performers).toEqual([{ parts: ["p1", "P4"] }]);
 
       expect(added.measures).toHaveLength(2);
       expect(added.measures[0]!.clefs).toEqual([
@@ -185,7 +230,8 @@ describe("useScoreListActions", () => {
 
       const updated = addDoubling(score, "wind.flutes.flute");
 
-      expect(updated.parts.map((part) => part.id)).toEqual(["P1", "P3", "P4"]);
+      expect(updated.parts.map((part) => part.id)).toEqual(["P1", "P4", "P3"]);
+      expect(updated.performers).toEqual([{ parts: ["P1", "P4"] }]);
       expect(updated.layouts![0]!.content).toEqual([{ type: "staff", sources: [{ part: "P1" }, { part: "P4" }] }]);
     });
   });

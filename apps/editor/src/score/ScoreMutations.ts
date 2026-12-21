@@ -34,9 +34,7 @@ import { collectReferencedLayoutIds } from "./staffVisibilityMutations";
 export {
   addInstrumentToScore,
   applyPlayerChanges,
-  buildNewPart,
   extractPlayersFromScore,
-  nextUniquePartId,
   removeInstrumentFromScore,
   reorderInstrumentInScore,
   synchronizePartScoreDefinitions,

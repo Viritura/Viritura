@@ -30,16 +30,10 @@ function scoreWithQuarterNotes(): Score {
 }
 
 describe("applyChordSymbolEdit", () => {
-  it("converts displayed chord roots and bass using the instrument at the harmony position", () => {
+  it("converts displayed chord roots and bass using the part's transposition", () => {
     const score = scoreWithQuarterNotes();
     score.scores = [{ useWritten: true }];
-    score.parts[0]!.transposition = { interval: { halfSteps: -12, staffDistance: -7 } };
-    score.parts[0]!.measures[0]!.instrumentChanges = [
-      {
-        position: { fraction: [1, 4] },
-        transposition: { interval: { halfSteps: 2, staffDistance: 1 } },
-      },
-    ];
+    score.parts[0]!.transposition = { interval: { halfSteps: 2, staffDistance: 1 } };
     const updated = applyChordSymbolEdit(
       score,
       {

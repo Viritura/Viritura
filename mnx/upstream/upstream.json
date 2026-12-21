@@ -1,11 +1,11 @@
 {
   "upstreamRepository": "https://github.com/w3c-cg/mnx",
-  "upstreamCommit": "345a0a14e30c553d2c89f914ed5836b69d80f2e1",
+  "upstreamCommit": "4b3b68c42ab95255d0f1877e3d670316fbc567a7",
   "catalogPath": "doctools/mnx-examples.json",
   "schema": {
     "upstreamPath": "docs/mnx-schema.json",
-    "schemaId": "https://w3c-cg.github.io/mnx/docs/mnx-schema.json/version/66",
-    "sha256": "fbc92b670b352334e1d6adca28e2a8404362705592049713d05873672c84d86b"
+    "schemaId": "https://w3c-cg.github.io/mnx/docs/mnx-schema.json/version/67",
+    "sha256": "59f3ca82216fd97b02cd88d67113db54054643cdd4d8767805d6aad8036d148d"
   },
   "examples": [
     {
@@ -229,6 +229,18 @@
       "filename": "organ-layout.mnx",
       "upstreamPath": "doctools/media/examples/json/organ-layout.json",
       "sha256": "92a41c4da2e4f4b7deb2b62ec8016a4b577c0df003ff9336a80898541336f151"
+    },
+    {
+      "id": "instrument-doubling",
+      "filename": "instrument-doubling.mnx",
+      "upstreamPath": "doctools/media/examples/json/instrument-doubling.json",
+      "sha256": "fc3e9cd393244457b51f8009c3d8808038df8f5da518a05b410414a75a650ce7"
+    },
+    {
+      "id": "multi-percussion",
+      "filename": "multi-percussion.mnx",
+      "upstreamPath": "doctools/media/examples/json/multi-percussion.json",
+      "sha256": "463493db77dde7ea0ff75c7ee5bf34d12cc8d4bb8bbb21521b95b42235332c3d"
     },
     {
       "id": "multimeasure-rests",

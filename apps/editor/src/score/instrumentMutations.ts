@@ -6,7 +6,20 @@
  */
 
 import type { LayoutContent, LayoutGroup, LayoutStaff, Part, Score, ScoreDefinition } from "@viritura/core";
-import { pruneFretboards, pruneMixerSettings, resolvePartDisplayNames } from "@viritura/core";
+import {
+  performersOfPart,
+  pruneFretboards,
+  pruneMixerSettings,
+  removePartsFromPerformers,
+  resolvePartDisplayNames,
+} from "@viritura/core";
+import {
+  addPerformerPart,
+  foldPerformerStaves,
+  performersOnSharedStaves,
+  removePerformerPart,
+} from "./performerMutations";
+import { performerBlockPartIds, performerDisplayName } from "./performerRoster";
 import {
   type Player,
   FAMILY_META,
@@ -184,7 +197,7 @@ function updateExistingPart(existing: Part, player: Player, partId: string): Par
 }
 
 /** Build a brand-new Part with empty measures for a player without prior data. */
-export function buildNewPart(player: Player, partId: string, measureCount: number): Part {
+function buildNewPart(player: Player, partId: string, measureCount: number): Part {
   const inst = getCatalogInstrument(player.instrumentId);
   const staves = inst?.staves ?? 1;
   return {
@@ -238,8 +251,20 @@ export function applyPlayerChanges(score: Score, change: PlayerChange): Score {
     content: carryStaffTablature(layout.content, previousLayouts.get(layout.id)),
   }));
   const scores = buildScoreDefinitions(players, partIds);
+  const kept = new Set(partIds);
+  const removed = new Set(score.parts.flatMap((part) => (part.id && !kept.has(part.id) ? [part.id] : [])));
+  const performers = removePartsFromPerformers(score.performers, removed);
+  const shared = performersOnSharedStaves(score);
+  const { performers: _previous, ...rest } = score;
+  const rebuilt: Score = { ...rest, parts: newParts, layouts, scores, ...(performers ? { performers } : {}) };
+  const folded = foldPerformerStaves(
+    rebuilt,
+    (performers ?? []).filter((performer) =>
+      shared.some((original) => performer.parts.every((id) => original.parts.includes(id))),
+    ),
+  );
 
-  return pruneMixerSettings({ ...score, parts: newParts, layouts, scores });
+  return pruneMixerSettings(folded);
 }
 
 // ─── Remove a part from layout content ──────────────────────────
@@ -382,24 +407,33 @@ function canonicalLayoutContent(
   );
 }
 
-/** Synchronize per-part score definitions with derived part display names. */
+/**
+ * Synchronize per-part score definitions with derived part display names. A
+ * part score whose layout also shows the rest of that part's performer is
+ * named after the performer.
+ */
 export function synchronizePartScoreDefinitions(
   parts: readonly Part[],
   scores: readonly ScoreDefinition[],
+  context: Pick<Score, "performers" | "layouts"> = {},
 ): ScoreDefinition[] {
   const displayNames = resolvePartDisplayNames(parts);
+  const derive = (part: Part, index: number, layoutId: string) => {
+    const layout = context.layouts?.find((candidate) => candidate.id === layoutId);
+    const shown = layout ? collectLayoutPartIds(layout.content) : undefined;
+    const performer = shown && shown.size > 1 ? performersOfPart(context, part.id)[0] : undefined;
+    const name =
+      performer && [...shown!].every((id) => performer.parts.includes(id))
+        ? performerDisplayName(performer, parts)
+        : displayNames[index]!.displayName;
+    return { name, useWritten: part.transposition ? (true as const) : undefined };
+  };
   const byLayout = new Map<string, { name: string; useWritten: true | undefined }>(
     parts.flatMap((part, index) =>
       part.id
         ? [
-            [
-              `L-${part.id}`,
-              { name: displayNames[index]!.displayName, useWritten: part.transposition ? true : undefined },
-            ] as const,
-            [
-              `part-${part.id}`,
-              { name: displayNames[index]!.displayName, useWritten: part.transposition ? true : undefined },
-            ] as const,
+            [`L-${part.id}`, derive(part, index, `L-${part.id}`)] as const,
+            [`part-${part.id}`, derive(part, index, `part-${part.id}`)] as const,
           ]
         : [],
     ),
@@ -479,7 +513,10 @@ export function addInstrumentToScore(score: Score, instrumentId: string, targetL
     pageSetupRole: "part",
     ...(inst.transposition ? { useWritten: true } : {}),
   };
-  const newScores = synchronizePartScoreDefinitions(newParts, [...(score.scores ?? []), newScoreDef]);
+  const newScores = synchronizePartScoreDefinitions(newParts, [...(score.scores ?? []), newScoreDef], {
+    performers: score.performers,
+    layouts: newLayouts,
+  });
 
   let newGlobal = score.global;
   if (Object.keys(newSounds).length > 0) {
@@ -492,6 +529,45 @@ export function addInstrumentToScore(score: Score, instrumentId: string, targetL
   return { ...score, global: newGlobal, parts: newParts, layouts: newLayouts, scores: newScores };
 }
 
+// ─── Add a doubling ──────────────────────────────────────────────
+
+/**
+ * Add a catalog instrument that the player of `hostPartId` doubles on. The
+ * new part joins the host's performer (created when needed), shares every
+ * staff the host appears on, and starts silent. Part scores that show the
+ * host now show the whole performer and take its name.
+ */
+export function addDoublingInstrument(
+  score: Score,
+  hostPartId: string,
+  instrumentId: string,
+): { score: Score; part: Part } | null {
+  const inst = getCatalogInstrument(instrumentId);
+  if (!inst || !score.parts.some((part) => part.id === hostPartId)) return null;
+  const { part, sounds } = createCatalogPart(
+    inst,
+    nextUniquePartId(score),
+    persistedPartNames(inst, { name: inst.name, shortName: inst.shortName }),
+    score.global.measures.length,
+    score.parts.length,
+    undefined,
+    new Set(Object.keys(score.global.sounds ?? {})),
+  );
+  const added = addPerformerPart(score, hostPartId, part);
+  const global =
+    Object.keys(sounds).length > 0
+      ? { ...added.global, sounds: { ...(added.global.sounds ?? {}), ...sounds } }
+      : added.global;
+  return {
+    score: {
+      ...added,
+      global,
+      ...(added.scores ? { scores: synchronizePartScoreDefinitions(added.parts, added.scores, added) } : {}),
+    },
+    part,
+  };
+}
+
 // ─── Remove an instrument ────────────────────────────────────────
 
 /**
@@ -501,62 +577,81 @@ export function addInstrumentToScore(score: Score, instrumentId: string, targetL
  * removed. They are harmless because nothing references them.
  *
  * without rebuilding other layouts. Removes the Part, its staff nodes
- * from all layouts, its per-part layout, and its score definition.
+ * from all layouts, its per-part layout, and its score definition. A part
+ * that a performer plays leaves only its own sources, so staves it shares
+ * with the performer's other parts remain, and the ranges it played return
+ * to the part that resumes.
  */
 export function removeInstrumentFromScore(score: Score, partId: string): Score {
   const partIndex = score.parts.findIndex((p) => p.id === partId);
   if (partIndex < 0) return score;
   if (score.parts.length <= 1) return score;
 
-  const newParts = score.parts.filter((p) => p.id !== partId).map((p) => ({ ...p }));
-
   const perPartLayoutId = `L-${partId}`;
-  const newLayouts = (score.layouts ?? [])
+  const inPerformer = performersOfPart(score, partId).length > 0;
+  const base = inPerformer ? removePerformerPart(score, partId) : score;
+  const newParts = base.parts.filter((p) => p.id !== partId).map((p) => ({ ...p }));
+  const newLayouts = (base.layouts ?? [])
     .filter((l) => l.id !== perPartLayoutId)
-    .map((layout) => ({ ...layout, content: removePartFromContent(layout.content, partId) }));
+    .map((layout) => (inPerformer ? layout : { ...layout, content: removePartFromContent(layout.content, partId) }));
+  const performers = removePartsFromPerformers(base.performers, new Set([partId]));
 
   const newScores = synchronizePartScoreDefinitions(
     newParts,
-    (score.scores ?? []).filter((sd) => sd.layout !== perPartLayoutId),
+    (base.scores ?? []).filter((sd) => sd.layout !== perPartLayoutId),
+    { performers, layouts: newLayouts },
   );
 
-  return pruneMixerSettings(pruneFretboards({ ...score, parts: newParts, layouts: newLayouts, scores: newScores }));
+  const { performers: _performers, ...rest } = base;
+  return pruneMixerSettings(
+    pruneFretboards({
+      ...rest,
+      parts: newParts,
+      layouts: newLayouts,
+      scores: newScores,
+      ...(performers ? { performers } : {}),
+    }),
+  );
 }
 
 // ─── Reorder an instrument ───────────────────────────────────────
 
-/** Does this node's subtree reference `partId` at all? */
-function subtreeReferencesPart(node: LayoutContent, partId: string): boolean {
-  if (node.type === "group") return (node as LayoutGroup).content.some((c) => subtreeReferencesPart(c, partId));
-  return (node as LayoutStaff).sources.some((s) => s.part === partId);
+/** Does this node's subtree reference any of `partIds`? */
+function subtreeReferencesParts(node: LayoutContent, partIds: ReadonlySet<string>): boolean {
+  if (node.type === "group") return node.content.some((c) => subtreeReferencesParts(c, partIds));
+  return node.sources.some((s) => partIds.has(s.part));
 }
 
-/** Does this node's subtree reference *only* `partId` (and nothing else)? */
-function subtreeReferencesOnlyPart(node: LayoutContent, partId: string): boolean {
+/** Does this node's subtree reference *only* `partIds` (and nothing else)? */
+function subtreeReferencesOnlyParts(node: LayoutContent, partIds: ReadonlySet<string>): boolean {
   if (node.type === "group") {
-    const content = (node as LayoutGroup).content;
-    return content.length > 0 && content.every((c) => subtreeReferencesOnlyPart(c, partId));
+    return node.content.length > 0 && node.content.every((c) => subtreeReferencesOnlyParts(c, partIds));
   }
-  const sources = (node as LayoutStaff).sources;
-  return sources.length > 0 && sources.every((s) => s.part === partId);
+  return node.sources.length > 0 && node.sources.every((s) => partIds.has(s.part));
+}
+
+interface OwnerPosition {
+  container: LayoutContent[];
+  index: number;
 }
 
 /**
- * Locate the top-most node that belongs entirely to `partId`, returning its
- * live container array and index. For a single-staff part this is the staff
- * node; for a multi-staff (brace) part it is the brace group; for a part
- * nested inside a mixed family group it is the staff node within that group.
+ * Locate, in tree order, the top-most nodes that belong entirely to
+ * `partIds`, returning each one's live container array and index. For a
+ * single-staff part this is the staff node; for a multi-staff (brace) part it
+ * is the brace group; for a part nested inside a mixed family group it is the
+ * staff node within that group. A performer's parts may own one shared staff
+ * or several separate ones.
  */
-function findPartOwner(content: LayoutContent[], partId: string): { container: LayoutContent[]; index: number } | null {
+function findPartOwners(content: LayoutContent[], partIds: ReadonlySet<string>, out: OwnerPosition[] = []) {
   for (let i = 0; i < content.length; i++) {
     const node = content[i]!;
-    if (subtreeReferencesOnlyPart(node, partId)) return { container: content, index: i };
-    if (node.type === "group" && subtreeReferencesPart(node, partId)) {
-      const inner = findPartOwner((node as LayoutGroup).content, partId);
-      if (inner) return inner;
+    if (subtreeReferencesOnlyParts(node, partIds)) out.push({ container: content, index: i });
+    else if (node.type === "group" && subtreeReferencesParts(node, partIds)) {
+      findPartOwners(node.content, partIds, out);
     }
   }
-  return null;
+  return out;
 }
 
 /** Drop empty groups left behind after a node is moved out of them. */
@@ -569,33 +664,36 @@ function pruneEmptyGroups(content: LayoutContent[]): LayoutContent[] {
 }
 
 /**
- * Move the node owned by `fromPartId` so it sits immediately before/after the
- * node owned by `toPartId`, joining the target's container (so a part dragged
- * next to members of a family group joins that group). Preserves brace groups
- * and other groupings of the moved part.
+ * Move the nodes owned by `fromPartIds` so they sit immediately before/after
+ * the nodes owned by `toPartIds`, joining the target's container (so a part
+ * dragged next to members of a family group joins that group). Preserves brace
+ * groups and other groupings of the moved parts.
  */
-function movePartOwnerNode(
+function movePartOwnerNodes(
   content: LayoutContent[],
-  fromPartId: string,
-  toPartId: string,
+  fromPartIds: ReadonlySet<string>,
+  toPartIds: ReadonlySet<string>,
   placeAfter: boolean,
 ): LayoutContent[] {
-  const tree = JSON.parse(JSON.stringify(content)) as LayoutContent[];
-  const from = findPartOwner(tree, fromPartId);
-  if (!from) return content;
-  const [movedNode] = from.container.splice(from.index, 1);
-  if (!movedNode) return content;
+  const tree = structuredClone(content);
+  const from = findPartOwners(tree, fromPartIds);
+  if (from.length === 0) return content;
+  const moved = from.map(({ container, index }) => container[index]!);
+  for (const { container, index } of [...from].reverse()) container.splice(index, 1);
   const pruned = pruneEmptyGroups(tree);
-  const to = findPartOwner(pruned, toPartId);
-  if (!to) return content;
-  to.container.splice(placeAfter ? to.index + 1 : to.index, 0, movedNode);
+  const to = findPartOwners(pruned, toPartIds);
+  const anchor = placeAfter ? to.at(-1) : to[0];
+  if (!anchor) return content;
+  anchor.container.splice(placeAfter ? anchor.index + 1 : anchor.index, 0, ...moved);
   return pruned;
 }
 
 /**
  * Reorder an instrument in the ensemble roster, moving `fromPartId` to sit
- * immediately before/after `toPartId`. Updates both the `parts` array (the
- * roster order) and the full-score layout(s) so the engraved score follows.
+ * immediately before/after `toPartId`. A part a performer plays moves with
+ * the performer's other parts, and lands before or after the whole of the
+ * target's performer. Updates both the `parts` array (the roster order) and
+ * the full-score layout(s) so the engraved score follows.
  */
 export function reorderInstrumentInScore(
   score: Score,
@@ -604,20 +702,22 @@ export function reorderInstrumentInScore(
   placeAfter: boolean,
 ): Score {
   if (fromPartId === toPartId) return score;
+  if (!score.parts.some((p) => p.id === fromPartId) || !score.parts.some((p) => p.id === toPartId)) return score;
 
-  const fromIndex = score.parts.findIndex((p) => p.id === fromPartId);
-  const toIndex = score.parts.findIndex((p) => p.id === toPartId);
-  if (fromIndex < 0 || toIndex < 0) return score;
+  const fromBlock = new Set(performerBlockPartIds(score, fromPartId));
+  const toBlock = new Set(performerBlockPartIds(score, toPartId));
+  if (fromBlock.has(toPartId)) return score;
 
-  const newParts = score.parts.map((p) => ({ ...p }));
-  const [movedPart] = newParts.splice(fromIndex, 1);
-  const insertAt = newParts.findIndex((p) => p.id === toPartId);
-  newParts.splice(placeAfter ? insertAt + 1 : insertAt, 0, movedPart!);
+  const movedParts = score.parts.filter((p) => p.id !== undefined && fromBlock.has(p.id)).map((p) => ({ ...p }));
+  const newParts = score.parts.filter((p) => p.id === undefined || !fromBlock.has(p.id)).map((p) => ({ ...p }));
+  const targetIndices = newParts.flatMap((p, index) => (p.id !== undefined && toBlock.has(p.id) ? [index] : []));
+  const insertAt = placeAfter ? targetIndices.at(-1)! + 1 : targetIndices[0]!;
+  newParts.splice(insertAt, 0, ...movedParts);
 
   const fullScoreLayoutIds = collectFullScoreLayoutIds(score);
   const newLayouts = (score.layouts ?? []).map((layout) =>
     fullScoreLayoutIds.has(layout.id)
-      ? { ...layout, content: movePartOwnerNode(layout.content, fromPartId, toPartId, placeAfter) }
+      ? { ...layout, content: movePartOwnerNodes(layout.content, fromBlock, toBlock, placeAfter) }
       : layout,
   );
 

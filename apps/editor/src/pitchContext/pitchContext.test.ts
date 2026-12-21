@@ -1,36 +1,50 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { pitchToMidi, type Score } from "@viritura/core";
 import { resolveDisplayKeyFifths, resolveDisplayTransposition } from "./index";
-import { resolveEntryPitch, resolveWrittenPitchFromSounding } from "../commands/transposeCommands";
+import { activePerformerPartIndex } from "../score/performerActivePart";
+import { resolveEntryPitch } from "../commands/transposeCommands";
 import { handleMidiNoteEntry, handleNoteEntry } from "../keyboard/noteEntryHandler";
 import type { KeyboardHandlerContext } from "../keyboard/types";
 import { useNoteInputStore, type NoteInputState } from "../store/noteInputStore";
 
+const PICCOLO = 0;
+const CLARINET = 1;
+const FLUTE = 2;
+
+function emptyMeasures() {
+  return [0, 1, 2].map(() => ({ sequences: [{ content: [] }] }));
+}
+
+/** One player: piccolo in bar 1, clarinet in B-flat in bar 2, flute from bar 3, on one shared staff. */
 function changingScore(): Score {
   return {
     mnx: { version: 1 },
-    global: { measures: [{ time: { count: 4, unit: 4 }, key: { fifths: 0 } }, {}, {}] },
+    global: {
+      measures: [{ id: "m1", time: { count: 4, unit: 4 }, key: { fifths: 0 } }, { id: "m2" }, { id: "m3" }],
+    },
     scores: [{ useWritten: false }, { useWritten: true }],
     parts: [
       {
+        id: "picc",
         transposition: { interval: { halfSteps: -12, staffDistance: -7 }, prefersWrittenPitches: true },
-        _x: {
-          viritura: {
-            initialInstrument: "piccolo",
-            instruments: {
-              piccolo: { instrumentId: "wind.flutes.flute.piccolo" },
-              clarinet: {
-                instrumentId: "wind.reed.clarinet",
-                transposition: { interval: { halfSteps: 2, staffDistance: 1 } },
-              },
-              flute: { instrumentId: "wind.flutes.flute" },
-            },
-          },
-        },
-        measures: [
-          { sequences: [{ content: [] }] },
-          { sequences: [{ content: [] }], instrumentChanges: [{ instrument: "clarinet" }] },
-          { sequences: [{ content: [] }], instrumentChanges: [{ instrument: "flute" }] },
+        _x: { viritura: { instrumentId: "wind.flutes.flute.piccolo" } },
+        measures: emptyMeasures(),
+      },
+      {
+        id: "cl",
+        transposition: { interval: { halfSteps: 2, staffDistance: 1 } },
+        _x: { viritura: { instrumentId: "wind.reed.clarinet.bflat" } },
+        measures: emptyMeasures(),
+      },
+      { id: "fl", _x: { viritura: { instrumentId: "wind.flutes.flute" } }, measures: emptyMeasures() },
+    ],
+    performers: [
+      {
+        parts: ["picc", "cl", "fl"],
+        instrumentChanges: [
+          { location: { measure: "m1", position: { fraction: [0, 1] } }, part: "picc" },
+          { location: { measure: "m2", position: { fraction: [0, 1] } }, part: "cl" },
+          { location: { measure: "m3", position: { fraction: [0, 1] } }, part: "fl" },
         ],
       },
     ],
@@ -103,49 +117,46 @@ function entryHarness(initialScore: Score, measureIndex = 1, scoreIndex = 1) {
 afterEach(() => vi.useRealTimers());
 
 describe("per-position editor pitch context", () => {
-  it("uses active instrument defaults and clears the initial piccolo interval on return to flute", () => {
+  it("uses each performer part's own transposition", () => {
     const score = changingScore();
-    expect(resolveEntryPitch({ step: "C", octave: 5 }, score, 0, 0, 0).sounding).toEqual({ step: "C", octave: 6 });
-    expect(resolveEntryPitch({ step: "C", octave: 5 }, score, 0, 0, 1, [0, 1], 1).sounding).toEqual({
+    expect(resolveEntryPitch({ step: "C", octave: 5 }, score, PICCOLO, 0, 0).sounding).toEqual({
+      step: "C",
+      octave: 6,
+    });
+    expect(resolveEntryPitch({ step: "C", octave: 5 }, score, CLARINET, 0, 1, [0, 1], 1).sounding).toEqual({
       step: "B",
       octave: 4,
       alter: -1,
     });
-    expect(resolveEntryPitch({ step: "C", octave: 5 }, score, 0, 0, 2, [0, 1], 1).sounding).toEqual({
+    expect(resolveEntryPitch({ step: "C", octave: 5 }, score, FLUTE, 0, 2, [0, 1], 1).sounding).toEqual({
       step: "C",
       octave: 5,
     });
-    expect(score.parts[0]!.transposition?.interval.halfSteps).toBe(-12);
   });
 
-  it("respects concert display and the active state's prefersWrittenPitches, not the initial preference", () => {
+  it("respects concert display and the part's prefersWrittenPitches", () => {
     const score = changingScore();
-    expect(resolveDisplayTransposition(score, 0, 1)).toBeUndefined();
-    score.parts[0]!.measures[1]!.instrumentChanges![0]!.transposition = {
+    expect(resolveDisplayTransposition(score, CLARINET, 1)).toBeUndefined();
+    score.parts[CLARINET]!.transposition = {
       interval: { halfSteps: 2, staffDistance: 1 },
       prefersWrittenPitches: true,
     };
-    expect(resolveEntryPitch({ step: "C", octave: 5 }, score, 0, 0, 1).sounding).toEqual({
+    expect(resolveEntryPitch({ step: "C", octave: 5 }, score, CLARINET, 0, 1).sounding).toEqual({
       step: "B",
       octave: 4,
       alter: -1,
     });
   });
 
-  it("applies positioned transposition changes at their exact boundary and carries state onward", () => {
+  it("routes a shared performer staff to the part active at the edited position", () => {
     const score = changingScore();
-    score.parts[0]!.measures[1]!.instrumentChanges = [
-      {
-        position: { fraction: [1, 2] },
-        transposition: { interval: { halfSteps: 2, staffDistance: 1 } },
-      },
-    ];
-    expect(resolveEntryPitch({ step: "C", octave: 5 }, score, 0, 0, 1, [1, 4], 1).sounding.octave).toBe(6);
-    const pair = resolveEntryPitch({ step: "C", octave: 5 }, score, 0, 0, 1, [1, 2], 1);
-    expect(pair.sounding).toEqual({ step: "B", octave: 4, alter: -1 });
-    expect(resolveWrittenPitchFromSounding(pair.sounding, score, 0, 0, 1, [1, 2], 1)).toEqual(pair.written);
-    score.parts[0]!.measures[2]!.instrumentChanges = [];
-    expect(resolveDisplayTransposition(score, 0, 2, [0, 1], 1)?.interval.halfSteps).toBe(2);
+    score.performers![0]!.instrumentChanges![1]!.location.position = { fraction: [1, 2] };
+    expect(activePerformerPartIndex(score, PICCOLO, 1, [1, 4])).toBe(PICCOLO);
+    expect(activePerformerPartIndex(score, PICCOLO, 1, [1, 2])).toBe(CLARINET);
+    expect(activePerformerPartIndex(score, FLUTE, 2)).toBe(FLUTE);
+    expect(activePerformerPartIndex(score, CLARINET, 0)).toBe(PICCOLO);
+    delete score.performers;
+    expect(activePerformerPartIndex(score, CLARINET, 0)).toBe(CLARINET);
   });
 
   it("uses diatonic spelling and the active key flip for displayed keys", () => {
@@ -161,18 +172,22 @@ describe("per-position editor pitch context", () => {
     expect(resolveDisplayKeyFifths(-2, { interval: { halfSteps: -12, staffDistance: -7 } })).toBe(-2);
   });
 
-  it("enters written C5 after a clarinet switch as sounding Bb4 and previews that pitch exactly once", () => {
+  it("enters written C5 on the shared staff into the clarinet part it switched to", () => {
     vi.useFakeTimers();
     const harness = entryHarness(changingScore());
     harness.input.currentAccidental = "natural";
     handleNoteEntry("C", false, harness.ctx);
     vi.runAllTimers();
-    const pitch = harness.getScore().parts[0]!.measures[1]!.sequences[0]!.content[0]!.notes![0]!.pitch;
+    const score = harness.getScore();
+    expect(score.parts[PICCOLO]!.measures[1]!.sequences[0]!.content).toEqual([]);
+    const pitch = score.parts[CLARINET]!.measures[1]!.sequences[0]!.content[0]!.notes![0]!.pitch;
     expect(pitch).toEqual({ step: "B", octave: 4, alter: -1 });
-    expect(harness.previewPitch).toHaveBeenCalledExactlyOnceWith(pitch, 0, { measureIndex: 1, fraction: [0, 1] });
+    expect(harness.previewPitch).toHaveBeenCalledExactlyOnceWith(pitch, CLARINET);
     expect(pitchToMidi(harness.previewPitch.mock.calls[0]![0])).toBe(70);
     expect(harness.setLastPitch).toHaveBeenCalledWith({ step: "C", octave: 5, alter: 0 });
-    expect(harness.setCursor).toHaveBeenCalledWith({ partIndex: 0, staffIndex: 0, measureIndex: 1, beatPosition: 1 });
+    expect(harness.setCursor).toHaveBeenCalledWith(
+      expect.objectContaining({ partIndex: CLARINET, staffIndex: 0, measureIndex: 1, beatPosition: 1 }),
+    );
   });
 
   it("keeps concert entry unchanged after the switch", () => {
@@ -180,30 +195,23 @@ describe("per-position editor pitch context", () => {
     const harness = entryHarness(changingScore(), 1, 0);
     handleNoteEntry("C", false, harness.ctx);
     vi.runAllTimers();
-    expect(harness.getScore().parts[0]!.measures[1]!.sequences[0]!.content[0]!.notes![0]!.pitch).toEqual({
+    expect(harness.getScore().parts[CLARINET]!.measures[1]!.sequences[0]!.content[0]!.notes![0]!.pitch).toEqual({
       step: "C",
       octave: 5,
     });
-    expect(harness.previewPitch).toHaveBeenCalledExactlyOnceWith({ step: "C", octave: 5 }, 0, {
-      measureIndex: 1,
-      fraction: [0, 1],
-    });
+    expect(harness.previewPitch).toHaveBeenCalledExactlyOnceWith({ step: "C", octave: 5 }, CLARINET);
   });
 
-  it("uses the active written key's C-sharp by default instead of the initial octave transposition", () => {
+  it("uses the active written key's C-sharp by default instead of the piccolo's octave transposition", () => {
     vi.useFakeTimers();
     const harness = entryHarness(changingScore());
     handleNoteEntry("C", false, harness.ctx);
     vi.runAllTimers();
-    expect(harness.getScore().parts[0]!.measures[1]!.sequences[0]!.content[0]!.notes![0]!.pitch).toEqual({
+    expect(harness.getScore().parts[CLARINET]!.measures[1]!.sequences[0]!.content[0]!.notes![0]!.pitch).toEqual({
       step: "B",
       octave: 4,
     });
     expect(harness.setLastPitch).toHaveBeenCalledWith({ step: "C", octave: 5, alter: 1 });
-    expect(harness.previewPitch).toHaveBeenCalledExactlyOnceWith({ step: "B", octave: 4 }, 0, {
-      measureIndex: 1,
-      fraction: [0, 1],
-    });
   });
 
   it("previews piccolo's sounding octave once while retaining written octave memory", () => {
@@ -211,35 +219,28 @@ describe("per-position editor pitch context", () => {
     const harness = entryHarness(changingScore(), 0, 0);
     handleNoteEntry("C", false, harness.ctx);
     vi.runAllTimers();
-    expect(harness.previewPitch).toHaveBeenCalledExactlyOnceWith({ step: "C", octave: 6 }, 0, {
-      measureIndex: 0,
-      fraction: [0, 1],
-    });
+    expect(harness.previewPitch).toHaveBeenCalledExactlyOnceWith({ step: "C", octave: 6 }, PICCOLO);
     expect(harness.setLastPitch).toHaveBeenCalledWith({ step: "C", octave: 5 });
   });
 
-  it("enters a key-default flat using the active transposition's enharmonic flip", () => {
+  it("enters a key-default flat using the active part's enharmonic flip", () => {
     vi.useFakeTimers();
     const score = changingScore();
     score.global.measures[0]!.key = { fifths: 5 };
-    score.parts[0]!.measures[1]!.instrumentChanges![0]!.transposition = {
-      interval: { halfSteps: 2, staffDistance: 1 },
-      keyFifthsFlipAt: 6,
-    };
+    score.parts[CLARINET]!.transposition = { interval: { halfSteps: 2, staffDistance: 1 }, keyFifthsFlipAt: 6 };
     const harness = entryHarness(score);
     handleNoteEntry("B", false, harness.ctx);
     vi.runAllTimers();
     expect(harness.setLastPitch).toHaveBeenCalledWith({ step: "B", octave: 4, alter: -1 });
-    expect(harness.previewPitch).toHaveBeenCalledExactlyOnceWith({ step: "A", octave: 4, alter: -1 }, 0, {
-      measureIndex: 1,
-      fraction: [0, 1],
-    });
+    expect(harness.previewPitch).toHaveBeenCalledExactlyOnceWith({ step: "A", octave: 4, alter: -1 }, CLARINET);
   });
 
-  it("recovers written octave memory for MIDI entry from the active clarinet rather than the initial piccolo", () => {
+  it("recovers written octave memory for MIDI entry from the active clarinet rather than the piccolo", () => {
     const harness = entryHarness(changingScore());
     handleMidiNoteEntry(60, harness.ctx);
     expect(harness.setLastPitch).toHaveBeenCalledWith({ step: "D", octave: 4 });
-    expect(pitchToMidi(harness.getScore().parts[0]!.measures[1]!.sequences[0]!.content[0]!.notes![0]!.pitch)).toBe(60);
+    expect(
+      pitchToMidi(harness.getScore().parts[CLARINET]!.measures[1]!.sequences[0]!.content[0]!.notes![0]!.pitch),
+    ).toBe(60);
   });
 });

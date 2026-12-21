@@ -1,14 +1,14 @@
 //! Instrument identities and automatic player numbering at system boundaries.
 
 use super::{abbreviate_part_name, build_display_name, transposition_key_name};
-use crate::model::Part;
+use crate::model::{Part, Score};
 use std::collections::HashMap;
 
 mod required_states;
-pub(crate) use required_states::initial_instruction as initial_instrument_instruction;
-pub(crate) use required_states::instrument_change_name;
+pub(crate) use required_states::{instrument_change_name, same_instrument};
 
 /// Resolved display info for a part.
+#[derive(Clone)]
 pub(crate) struct PartDisplayInfo {
     pub display_name: String,
     pub display_short_name: String,
@@ -21,130 +21,84 @@ pub(crate) struct PartDisplayInfo {
 }
 
 /// Resolve display names for all parts with auto-transposition and auto-numbering.
-/// Groups parts by (name, transposition_key) and numbers duplicates within each group.
+/// Groups parts by (name, transposition) and numbers duplicates within each group.
 pub(crate) fn resolve_part_display_names(parts: &[Part]) -> Vec<PartDisplayInfo> {
-    resolve_part_display_names_at(parts, 0)
+    resolve_names(parts, None)
 }
 
-pub(super) fn resolve_initial_part_display_names(parts: &[Part]) -> Vec<PartDisplayInfo> {
-    resolve_names(parts, 0, false)
+/// Display names that list every instrument a player needs: a switching
+/// performer's parts, in first-use order, on separate lines.
+pub(crate) fn resolve_required_part_display_names(score: &Score) -> Vec<PartDisplayInfo> {
+    resolve_names(&score.parts, Some(score))
 }
 
-pub(crate) fn resolve_required_part_display_names(parts: &[Part]) -> Vec<PartDisplayInfo> {
-    resolve_names(parts, 0, true)
-}
-
-pub(crate) fn resolve_part_display_names_at(
-    parts: &[Part],
-    measure_index: usize,
-) -> Vec<PartDisplayInfo> {
-    resolve_names(parts, measure_index, false)
-}
-
-fn resolve_names(
-    parts: &[Part],
-    measure_index: usize,
-    include_required: bool,
-) -> Vec<PartDisplayInfo> {
+fn resolve_names(parts: &[Part], required: Option<&Score>) -> Vec<PartDisplayInfo> {
+    let index_of = |p: &Part| parts.iter().position(|part| std::ptr::eq(part, p));
     let active_names = |p: &Part| {
-        let required = required_states::names(p);
-        if include_required && required.len() > 1 {
-            return (
-                required
-                    .iter()
-                    .map(|name| name.full.as_str())
-                    .collect::<Vec<_>>()
-                    .join("\n"),
-                Some(
-                    required
-                        .iter()
-                        .map(|name| name.short.as_str())
-                        .collect::<Vec<_>>()
-                        .join("\n"),
-                ),
-                None,
-                None,
-            );
-        }
-        if required.len() > 1 {
-            let active = required_states::active_names(p, measure_index);
-            return (active.full, Some(active.short), None, None);
-        }
-        let state = crate::model::ActiveInstrument::at(p, measure_index, (0, 1));
-        let half_steps = state.transposition.map(|t| t.interval.half_steps);
-        let default_half_steps = state
-            .definition
-            .and_then(|instrument| instrument.transposition.as_ref())
-            .or(p.transposition.as_ref())
-            .map(|t| t.interval.half_steps);
-        let active_name = |name: String| {
-            let old_key = default_half_steps.and_then(transposition_key_name);
-            if old_key != half_steps.and_then(transposition_key_name) {
-                if let Some(key) = old_key {
-                    return name.replace(&format!(" in {key}"), "");
-                }
+        if let Some(score) = required {
+            let required =
+                index_of(p).map_or_else(Vec::new, |index| required_states::names(score, index));
+            if required.len() > 1 {
+                let lines = |line: fn(&required_states::RequiredName) -> &str| {
+                    required.iter().map(line).collect::<Vec<_>>().join("\n")
+                };
+                return (
+                    lines(|name| name.full.as_str()),
+                    Some(lines(|name| name.short.as_str())),
+                    None,
+                    None,
+                );
             }
-            name
-        };
+        }
         (
-            active_name(
-                state
-                    .definition
-                    .and_then(|d| d.name.clone())
-                    .unwrap_or_else(|| p.name.clone()),
-            ),
-            state
-                .definition
-                .map(|d| {
-                    d.short_name.clone().unwrap_or_else(|| {
-                        abbreviate_part_name(d.name.as_deref().unwrap_or(&p.name))
-                    })
-                })
-                .or_else(|| p.short_name.clone())
-                .map(active_name),
-            half_steps,
-            super::name_key(p, state),
+            p.name.clone(),
+            p.short_name.clone(),
+            p.transposition.as_ref().map(|t| t.interval.half_steps),
+            super::name_key(p),
         )
     };
-    // Number active instruments independently of their derived tuning labels.
+    // Number instruments independently of their derived tuning labels.
     let group_key = |p: &Part| -> (String, String) {
-        let (name, _, hs, _) = active_names(p);
-        if !include_required {
-            let state = crate::model::ActiveInstrument::at(p, measure_index, (0, 1));
-            let name = state
-                .definition
-                .and_then(|d| d.name.as_deref())
-                .unwrap_or(&p.name);
-            let interval = state.transposition.map_or((0, 0), |t| {
+        if required.is_none() {
+            let interval = p.transposition.as_ref().map_or((0, 0), |t| {
                 (t.interval.half_steps, t.interval.staff_distance)
             });
-            return (name.to_string(), format!("{interval:?}"));
+            return (p.name.clone(), format!("{interval:?}"));
         }
+        let (name, _, hs, _) = active_names(p);
         let key = hs.and_then(transposition_key_name).unwrap_or("");
         (name, key.to_string())
     };
-
-    // Count occurrences per group
+    // A doubling player is numbered once, through the part it plays first.
+    let representative = |index: usize| {
+        required
+            .and_then(|score| score.switching_performer(index))
+            .and_then(|performer| performer.parts_in_first_use_order().first().copied())
+            .unwrap_or(index)
+    };
     let mut counts: HashMap<(String, String), usize> = HashMap::new();
-    for p in parts {
-        *counts.entry(group_key(p)).or_insert(0) += 1;
+    for (index, p) in parts.iter().enumerate() {
+        if representative(index) == index {
+            *counts.entry(group_key(p)).or_insert(0) += 1;
+        }
     }
-
-    // Assign numbers
     let mut indices: HashMap<(String, String), usize> = HashMap::new();
+    let mut numbers = vec![None; parts.len()];
+    for (index, p) in parts.iter().enumerate() {
+        let group = group_key(p);
+        if representative(index) != index || counts.get(&group).copied().unwrap_or(1) < 2 {
+            continue;
+        }
+        let next = indices.entry(group).or_insert(0);
+        *next += 1;
+        numbers[index] = Some(*next);
+    }
     parts
         .iter()
-        .map(|p| {
-            let group = group_key(p);
+        .enumerate()
+        .map(|(index, p)| {
             let (name, short_name, _, key) = active_names(p);
-            let total = counts.get(&group).copied().unwrap_or(1);
-            let number = if total > 1 {
-                let idx = indices.entry(group).or_insert(0);
-                *idx += 1;
-                Some(*idx)
-            } else {
-                None
-            };
+            let number = numbers[representative(index)];
             let base_name_str = build_display_name(&name, key, None);
             let short_base = short_name.unwrap_or_else(|| abbreviate_part_name(&name));
             let base_short_name_str = build_display_name(&short_base, key, None);

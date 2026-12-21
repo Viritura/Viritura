@@ -350,32 +350,6 @@ describe("harp pedal calculator", () => {
     expect(result.solutions[0]!.spellingEdits).toHaveLength(1);
   });
 
-  it("does not respell a tie chain that includes a source note outside the harp segment", () => {
-    const start = note("start", "C");
-    start.notes![0]!.ties = [{ target: "flute-note-head" }];
-    const source = score(
-      [[start, { type: "space", duration: [1, 4] }, note("flute-note", "C")]],
-      [
-        [
-          {
-            id: "manual",
-            position: { fraction: [0, 1] },
-            tuning: { ...NATURAL, B: 1, C: 1 },
-          },
-        ],
-      ],
-    );
-    source.parts[0]!._x = {
-      viritura: {
-        initialInstrument: "harp",
-        instruments: { harp: { instrumentId: "pluck.harp" }, flute: { instrumentId: "wind.flutes.flute" } },
-      },
-    };
-    source.parts[0]!.measures[0]!.instrumentChanges = [{ instrument: "flute", position: { fraction: [1, 2] } }];
-
-    expect(calculateHarpPedalSolutions(source, 0)).toMatchObject({ solutions: [], error: expect.any(String) });
-  });
-
   it("does not invent an extended notated hold for laissez-vibrer ties", () => {
     const start = note("start", "C");
     start.notes![0]!.ties = [{ lv: true }];

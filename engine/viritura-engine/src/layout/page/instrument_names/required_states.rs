@@ -1,196 +1,118 @@
 //! The instruments and tunings a player actually needs, in first-use order.
+//!
+//! A player who doubles is a native MNX performer of several parts; each part
+//! has one instrument and one transposition.
 
-use crate::model::{ordered_instrument_changes, ActiveInstrument, Part};
-
-struct RequiredState<'a> {
-    active: ActiveInstrument<'a>,
-    identity: String,
-    interval: (i32, i32),
-}
+use crate::model::{Part, Score};
 
 pub(super) struct RequiredName {
     pub full: String,
     pub short: String,
 }
 
-fn state<'a>(part: &'a Part, active: ActiveInstrument<'a>) -> RequiredState<'a> {
-    RequiredState {
-        identity: active.definition.map_or_else(
-            || part.name.clone(),
-            |definition| definition.instrument_id.clone(),
-        ),
-        interval: active.transposition.map_or((0, 0), |t| {
-            (t.interval.half_steps, t.interval.staff_distance)
-        }),
-        active,
+fn interval(part: &Part) -> (i32, i32) {
+    part.transposition.as_ref().map_or((0, 0), |t| {
+        (t.interval.half_steps, t.interval.staff_distance)
+    })
+}
+
+/// Same instrument identity: equal `_x.viritura.instrumentId` base IDs, or
+/// equal names when either part has no ID.
+pub(crate) fn same_instrument(a: &Part, b: &Part) -> bool {
+    match (
+        a.instrument_extensions.instrument_id.as_deref(),
+        b.instrument_extensions.instrument_id.as_deref(),
+    ) {
+        (Some(a), Some(b)) => instrument_base_id(a) == instrument_base_id(b),
+        _ => a.name.trim() == b.name.trim(),
     }
 }
 
-fn required_states(part: &Part) -> Vec<RequiredState<'_>> {
-    let mut active = ActiveInstrument::at(part, 0, (0, 1));
-    let mut states = vec![state(part, active)];
-    for measure in part.measures.iter().skip(1) {
-        for change in ordered_instrument_changes(measure) {
-            active.apply(part, change);
-        }
-        let next = state(part, active);
-        if !states.iter().any(|previous| {
-            previous.identity == next.identity && previous.interval == next.interval
-        }) {
-            states.push(next);
-        }
+fn instrument_base_id(id: &str) -> &str {
+    let Some((base, suffix)) = id.rsplit_once('.') else {
+        return id;
+    };
+    let mut chars = suffix.chars();
+    // Keyed MusicXML sound IDs share an instrument; register names do not.
+    if matches!(chars.next(), Some('a'..='g')) && matches!(chars.as_str(), "" | "flat" | "sharp") {
+        base
+    } else {
+        id
     }
-    states
 }
 
-pub(super) fn names(part: &Part) -> Vec<RequiredName> {
-    let states = required_states(part);
-    states
+/// The parts a player needs, in first-use order: a switching performer's
+/// parts, or the part alone.
+fn player_parts(score: &Score, part_index: usize) -> Vec<usize> {
+    score.switching_performer(part_index).map_or_else(
+        || vec![part_index],
+        |performer| performer.parts_in_first_use_order(),
+    )
+}
+
+pub(super) fn names(score: &Score, part_index: usize) -> Vec<RequiredName> {
+    let parts: Vec<&Part> = player_parts(score, part_index)
+        .into_iter()
+        .map(|index| &score.parts[index])
+        .collect();
+    parts
         .iter()
-        .map(|state| {
-            let full = state
-                .active
-                .definition
-                .and_then(|d| d.name.as_deref())
-                .unwrap_or(&part.name);
-            let short = short_name(part, state.active);
-            let same_pitch_other_octave = states.iter().any(|other| {
-                other.identity == state.identity
-                    && other.interval != state.interval
-                    && other.interval.0.rem_euclid(12) == state.interval.0.rem_euclid(12)
+        .map(|part| {
+            let own = interval(part);
+            let same_pitch_other_octave = parts.iter().any(|other| {
+                same_instrument(part, other)
+                    && interval(other) != own
+                    && interval(other).0.rem_euclid(12) == own.0.rem_euclid(12)
             });
             RequiredName {
-                full: state_name(part, state.active, full, same_pitch_other_octave),
-                short: state_name(part, state.active, &short, same_pitch_other_octave),
+                full: state_name(part, &part.name, same_pitch_other_octave),
+                short: state_name(part, &short_name(part), same_pitch_other_octave),
             }
         })
         .collect()
 }
 
-pub(super) fn active_names(part: &Part, measure_index: usize) -> RequiredName {
-    let active = ActiveInstrument::at(part, measure_index, (0, 1));
-    let current = state(part, active);
-    let distinguish_octave = required_states(part).iter().any(|other| {
-        other.identity == current.identity
-            && other.interval != current.interval
-            && other.interval.0.rem_euclid(12) == current.interval.0.rem_euclid(12)
-    });
-    let full = active
-        .definition
-        .and_then(|d| d.name.as_deref())
-        .unwrap_or(&part.name);
-    RequiredName {
-        full: state_name(part, active, full, distinguish_octave),
-        short: state_name(part, active, &short_name(part, active), distinguish_octave),
-    }
-}
-
-fn state_name(
-    part: &Part,
-    active: ActiveInstrument<'_>,
-    authored: &str,
-    distinguish_octave: bool,
-) -> String {
-    let (interval, default_interval) = active_intervals(part, active);
-    // The part transposition is a default only for the initial instrument.
-    let has_active_default = active.definition.is_none_or(|definition| {
-        definition.transposition.is_some()
-            || ActiveInstrument::initial(part)
-                .definition
-                .is_some_and(|initial| std::ptr::eq(initial, definition))
-    });
-    if !distinguish_octave
-        && interval == (0, 0)
-        && (!has_active_default || interval == default_interval)
-    {
+fn state_name(part: &Part, authored: &str, distinguish_octave: bool) -> String {
+    let interval = interval(part);
+    if !distinguish_octave && interval == (0, 0) {
         return authored.to_string();
     }
     // A pure octave has seven staff steps per twelve semitones.
     if !distinguish_octave
-        && has_active_default
-        && interval == default_interval
         && interval.0 != 0
         && i64::from(interval.0) * 7 == i64::from(interval.1) * 12
     {
         return authored.to_string();
     }
-    active_name(part, active, authored, distinguish_octave)
+    format_name(authored, &part.name, interval, interval, distinguish_octave)
 }
 
-fn active_name(
-    part: &Part,
-    active: ActiveInstrument<'_>,
-    authored: &str,
-    distinguish_octave: bool,
-) -> String {
-    let full = active
-        .definition
-        .and_then(|d| d.name.as_deref())
-        .unwrap_or(&part.name);
-    let (interval, default_interval) = active_intervals(part, active);
-    format_name(
-        authored,
-        full,
-        interval,
-        default_interval,
-        distinguish_octave,
-    )
+fn short_name(part: &Part) -> String {
+    part.short_name
+        .clone()
+        .unwrap_or_else(|| super::super::abbreviate_part_name(&part.name))
 }
 
-fn active_intervals(part: &Part, active: ActiveInstrument<'_>) -> ((i32, i32), (i32, i32)) {
-    let interval = active.transposition.map_or((0, 0), |t| {
-        (t.interval.half_steps, t.interval.staff_distance)
-    });
-    let default_interval = active
-        .definition
-        .and_then(|d| d.transposition.as_ref())
-        .or(part.transposition.as_ref())
-        .map_or((0, 0), |t| {
-            (t.interval.half_steps, t.interval.staff_distance)
-        });
-    (interval, default_interval)
-}
-
-fn short_name(part: &Part, active: ActiveInstrument<'_>) -> String {
-    let full = active
-        .definition
-        .and_then(|d| d.name.as_deref())
-        .unwrap_or(&part.name);
-    active
-        .definition
-        .map(|d| {
-            d.short_name
-                .clone()
-                .unwrap_or_else(|| super::super::abbreviate_part_name(full))
-        })
-        .or_else(|| part.short_name.clone())
-        .unwrap_or_else(|| super::super::abbreviate_part_name(full))
-}
-
+/// The name of `part` at an instrument change: its full name for the change
+/// label, or its short name for an advance reminder. A change of tuning on
+/// the same instrument states the new key ("Clarinet in A").
 pub(crate) fn instrument_change_name(
     part: &Part,
-    active: ActiveInstrument<'_>,
     include_tuning: bool,
     abbreviated: bool,
 ) -> String {
     let name = if abbreviated {
-        short_name(part, active)
+        short_name(part)
     } else {
-        active
-            .definition
-            .and_then(|d| d.name.as_deref())
-            .unwrap_or(&part.name)
-            .to_string()
+        part.name.clone()
     };
+    let interval = interval(part);
     if include_tuning {
-        return active_name(part, active, &name, false);
+        return format_name(&name, &part.name, interval, interval, false);
     }
-    let (interval, default_interval) = active_intervals(part, active);
     let (pitch, _) = tuning(interval);
-    let (default_pitch, _) = tuning(default_interval);
-    without_tuning(&name, &pitch, &default_pitch)
+    without_tuning(&name, &pitch, &pitch)
 }
-
 fn tuning(interval: (i32, i32)) -> (String, i64) {
     let diatonic = -i64::from(interval.1);
     let chromatic = -i64::from(interval.0);
@@ -269,18 +191,4 @@ fn without_tuning(authored: &str, pitch: &str, default_pitch: &str) -> String {
         }
     }
     base
-}
-
-pub(crate) fn initial_instruction(part: &Part) -> Option<String> {
-    let names = names(part);
-    if names.len() < 2
-        || part.measures.first().is_some_and(|measure| {
-            ordered_instrument_changes(measure)
-                .iter()
-                .any(|change| change.instrument.is_some() || change.transposition.is_some())
-        })
-    {
-        return None;
-    }
-    names.into_iter().next().map(|name| name.short)
 }

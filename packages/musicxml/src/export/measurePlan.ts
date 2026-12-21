@@ -1,7 +1,5 @@
 import {
   expandMeasureRepeats,
-  initialInstrumentState,
-  listInstrumentChanges,
   resolveMeter,
   resolveStaffMeterTimeline,
   type DiagnosticCollector,
@@ -11,6 +9,8 @@ import {
 } from "@viritura/core";
 import type { ExportPart, ExportSequence, PartPlan } from "./types";
 import { includesSequence } from "./selection";
+import { xmlInstruments } from "./instruments";
+import { planInstrumentChanges } from "./performers";
 import { compare, ONE, rational, timeSequence, ZERO } from "./rhythm";
 
 export function preparePart(score: Score, original: ExportPart, diagnostics: DiagnosticCollector): PartPlan {
@@ -149,11 +149,11 @@ export function preparePart(score: Score, original: ExportPart, diagnostics: Dia
     }
     return { ...state, duration, sequences, staffMeters };
   });
-  const initialInstrument = initialInstrumentState(selection.part);
-  const instrumentChanges = listInstrumentChanges(selection.part);
-  for (const state of [initialInstrument, ...instrumentChanges.map((change) => change.state)]) {
-    if (state.instrumentKey !== undefined && !state.instrument)
-      throw new Error(`Unknown instrument "${state.instrumentKey}".`);
-  }
-  return { selection, measures, initialInstrument, instrumentChanges };
+  return {
+    selection,
+    sourcePart: original.part,
+    measures,
+    ...planInstrumentChanges(score, original),
+    instruments: xmlInstruments(score, original),
+  };
 }

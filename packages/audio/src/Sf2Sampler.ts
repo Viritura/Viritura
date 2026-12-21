@@ -574,13 +574,6 @@ export class Sf2Sampler implements ISampler {
     this.sendPitchBend(8192, undefined, 2);
   }
 
-  resetInstrument(time?: number): void {
-    if (this.isDrum) return;
-    this.setProgram(this.baselineProgram, time);
-    this.sendControl(74, 64, time);
-    this.sendControl(71, 64, time);
-  }
-
   /**
    * Apply micro-detuning via MIDI pitch bend.
    * Assumes the default pitch bend range of ±2 semitones (200 cents).

@@ -64,10 +64,6 @@ fn unmarked_measure(measure: &PartMeasure, index: usize) -> bool {
         && measure.non_arpeggios.as_ref().is_none_or(Vec::is_empty)
         && measure.beams.as_ref().is_none_or(Vec::is_empty)
         && measure.measure_repeat.is_none()
-        && measure
-            .instrument_changes
-            .as_ref()
-            .is_none_or(Vec::is_empty)
         && measure.staff_meters.as_ref().is_none_or(Vec::is_empty)
         && measure
             .grouping_display_overrides

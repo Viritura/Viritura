@@ -1,14 +1,13 @@
 import type {
-  ActiveInstrumentState,
   DiagnosticCollector,
   EffectiveStaffMeter,
   GlobalMeasure,
   KeySignature,
   LayoutDefinition,
   LayoutSource,
-  LocatedInstrumentChange,
   MnxDiagnostic,
   Part,
+  Performer,
   ScoreDefinition,
   TimeSignature,
 } from "@viritura/core";
@@ -31,7 +30,12 @@ export interface MxlExportResult {
 }
 
 export interface ExportPart {
+  /** The exported content: the source part, or a switching performer's parts combined bar by bar. */
   part: Part;
+  /** The source parts this MusicXML part plays: one, or a switching performer's selected parts. */
+  members: Part[];
+  /** The switching performer whose parts share this MusicXML part. */
+  performer?: Performer;
   sourceIndex: number;
   xmlId: string;
   sources: LayoutSource[];
@@ -63,9 +67,31 @@ interface MeasurePlan {
   staffMeters: Map<number, EffectiveStaffMeter>;
 }
 
+/** A switching performer picking up another of its exported parts. */
+export interface PlanInstrumentChange {
+  measureIndex: number;
+  position: [number, number];
+  previous: Part;
+  part: Part;
+}
+
+/** One `<score-instrument>`: a pitched part or one percussion kit component. */
+export interface XmlInstrument {
+  id: string;
+  name: string;
+  part: Part;
+  kitComponent?: string;
+  sound?: string;
+  program?: number;
+  unpitched?: number;
+}
+
 export interface PartPlan {
   selection: ExportPart;
+  /** The selected part before measure repeats are expanded. */
+  sourcePart: Part;
   measures: MeasurePlan[];
-  initialInstrument: ActiveInstrumentState;
-  instrumentChanges: LocatedInstrumentChange[];
+  initialPart: Part;
+  instrumentChanges: PlanInstrumentChange[];
+  instruments: XmlInstrument[];
 }

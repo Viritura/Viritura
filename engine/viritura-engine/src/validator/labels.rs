@@ -16,7 +16,7 @@ fn check(
         if !part_ids.contains(target) {
             errors.push(dynamic_error(
                 format!("{pointer}/labelRef/target"),
-                format!("must reference a part ('{target}' was not found)"),
+                format!("must reference a part or performer ('{target}' was not found)"),
                 "reference",
             ));
         }
@@ -59,7 +59,14 @@ pub(super) fn errors(value: &Value) -> Vec<RawScoreValidationError> {
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .filter_map(|part| part.get("id").and_then(Value::as_str))
+        .chain(
+            value
+                .get("performers")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten(),
+        )
+        .filter_map(|target| target.get("id").and_then(Value::as_str))
         .collect();
     let mut errors = Vec::new();
     for (index, layout) in value
@@ -148,5 +155,18 @@ mod tests {
         assert!(errors
             .iter()
             .all(|error| error.pointer.ends_with("/labelRef/target")));
+    }
+
+    #[test]
+    fn accepts_performer_label_targets() {
+        let document = json!({
+            "parts": [{"id": "fl"}, {"id": "picc"}],
+            "performers": [{"id": "player", "parts": ["fl", "picc"]}],
+            "layouts": [{"content": [{
+                "type": "staff", "labelRef": {"target": "player"},
+                "sources": [{"part": "fl", "labelRef": {"target": "player"}}]
+            }]}]
+        });
+        assert!(errors(&document).is_empty());
     }
 }

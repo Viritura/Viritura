@@ -7,11 +7,17 @@
 
 ## TL;DR
 
-### MNX v66 contracts
+### MNX v67 contracts
 
 The schema revision is independent of `mnx.version`. Generated wire types,
-validators and decoded models share the vendored v66 schema; no runtime
+validators and decoded models share the vendored v67 schema; no runtime
 old-draft adapter sits between import and the editor.
+
+Root `performers` group the parts one person plays. Doublings are separate
+parts whose `instrumentChanges` switch the active part; semantic validation
+checks part and measure references, change order, exclusive membership, and
+that inactive parts carry no music. The pre-v67 single-part doubling extension
+is rejected.
 
 A kit note's `kitComponent` is a key in its part's `kit` dictionary, not an
 MNX `id`; semantic validation rejects keys that the part does not define.

@@ -1,4 +1,3 @@
-import { listInstrumentChanges } from "../instrumentChange";
 import type { HarpPedalSetting, Score } from "../index";
 import { harpPedalFractionFromNumber } from "./pedalAnalysis";
 import { isHarpInstrumentAt } from "./pedalState";
@@ -101,12 +100,6 @@ export function harpSearchTimeline(
     if (anchors.has(anchor.beat)) return "Two manual harp pedal settings occupy the same score position.";
     addBeat(anchor.beat, { measureIndex: anchor.measureIndex, fraction: anchor.setting.position.fraction });
     anchors.set(anchor.beat, anchor.setting);
-  }
-  for (const change of listInstrumentChanges(part)) {
-    addBeat(
-      offsets[change.measureIndex]! + (change.position[0] / change.position[1]) * durations[change.measureIndex]!,
-      { measureIndex: change.measureIndex, fraction: [...change.position] },
-    );
   }
   let previouslyHarp = false;
   return [...positions.entries()]

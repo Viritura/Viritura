@@ -7,6 +7,7 @@
 import type { Score, LayoutStaff, LayoutContent, LayoutSource, PartMeasure, NoteEvent } from "@viritura/core";
 import { isNoteEvent, isRest } from "@viritura/core";
 import type { CondensingMode } from "../components/CondensingPopover";
+import { activeSourcePartIndices } from "./performerActivePart";
 
 /**
  * Information about a condensing staff relevant to editing.
@@ -20,12 +21,15 @@ export interface CondensingStaffInfo {
 
 /**
  * Find the condensing staff that contains the given partIndex as a source.
- * Returns null if the partIndex is not on a condensing staff.
+ * Returns null if the partIndex is not on a condensing staff. With
+ * `measureIndex`, a switching performer counts only through the part it plays
+ * in that bar, so a staff shared by one performer's parts is not condensing.
  */
 export function findCondensingStaff(
   score: Score,
   layoutId: string | undefined,
   partIndex: number,
+  measureIndex?: number,
 ): CondensingStaffInfo | null {
   if (!score.layouts || !layoutId) return null;
   const layout = score.layouts.find((l) => l.id === layoutId);
@@ -34,7 +38,10 @@ export function findCondensingStaff(
   const partId = score.parts[partIndex]?.id;
   if (!partId) return null;
 
-  return findCondensingStaffInContent(layout.content, score, partId);
+  const staff = findCondensingStaffInContent(layout.content, score, partId);
+  if (!staff || measureIndex === undefined) return staff;
+  const sourcePartIndices = activeSourcePartIndices(score, staff.sourcePartIndices, measureIndex);
+  return sourcePartIndices.length >= 2 ? { ...staff, sourcePartIndices } : null;
 }
 
 function findCondensingStaffInContent(

@@ -321,25 +321,13 @@ pub(crate) fn promote_part_measure(
         }
         positions.push((n, d));
     }
-    let instrument_changes: Option<Vec<crate::model::InstrumentChange>> = original_json
+    if original_json
         .pointer("/_x/viritura/instrumentChanges")
-        .map(|changes| serde_json::from_value(changes.clone()))
-        .transpose()
-        .map_err(|error| PromoteError::UnsupportedInstrumentChange(error.to_string()))?;
-    for (index, change) in instrument_changes.iter().flatten().enumerate() {
-        let (numerator, denominator) = change.fraction();
-        if numerator != 0 || denominator == 0 {
-            return Err(PromoteError::UnsupportedInstrumentChange(format!(
-                "instrumentChanges[{index}] position [{numerator},{denominator}]: \
-                 engraving supports bar-start changes only (fraction numerator must be zero \
-                 and denominator must be positive)"
-            )));
-        }
-        if change.instrument.is_none() && change.transposition.is_none() {
-            return Err(PromoteError::UnsupportedInstrumentChange(format!(
-                "instrumentChanges[{index}] must specify instrument or transposition"
-            )));
-        }
+        .is_some()
+    {
+        return Err(PromoteError::UnsupportedInstrumentChange(
+            "part-measure _x.viritura.instrumentChanges is retired; use root performers".into(),
+        ));
     }
     let condensing_labels: Option<Vec<crate::model::CondensingLabelOverride>> = original_json
         .pointer("/_x/viritura/condensingLabels")
@@ -375,7 +363,6 @@ pub(crate) fn promote_part_measure(
         condensing_override: vendor.condensing_override,
         grouping_display_overrides: vendor.grouping_display_overrides,
         staff_meters: vendor.staff_meters,
-        instrument_changes,
         condensing_labels,
     })
 }

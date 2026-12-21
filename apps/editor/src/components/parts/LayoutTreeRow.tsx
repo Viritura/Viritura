@@ -9,6 +9,7 @@ import { BAR_COL_WIDTH, activeEntryStyle, dropIndicatorStyle, entryStyle } from 
 import type { FlatRowData, BarCell } from "./treeFlatten";
 import type { NodePath, GroupPropertyUpdate } from "./treeOps";
 import { pathsEqual, firstPartId, countStaves } from "./treeOps";
+import { groupStaffSourcesByPerformer } from "../../score/performerRoster";
 
 const ROW_STRETCH_STYLE: CSSProperties = { display: "flex", alignItems: "stretch" };
 const COLLAPSED_GROUP_STYLE: CSSProperties = {
@@ -39,6 +40,11 @@ const CONDENSED_BADGE_STYLE: CSSProperties = {
   background: "color-mix(in srgb, var(--accent, #215e4e) 15%, transparent)",
 };
 const DOUBLINGS_WRAP_STYLE: CSSProperties = { paddingLeft: 8 };
+const PLAYER_HEADER_STYLE: CSSProperties = {
+  padding: "2px 4px 0",
+  fontSize: "var(--type-eyebrow-size)",
+  color: "var(--text-muted)",
+};
 function rowDraggingStyle(isDragging: boolean): CSSProperties {
   return { opacity: isDragging ? 0.4 : 1 };
 }
@@ -213,6 +219,7 @@ export function LayoutTreeRow({
               isNodeSelected={selectedPaths.has(pathKey)}
               canEdit={canEdit}
               partDisplayMap={partDisplayMap}
+              score={score}
               onSelectScore={onSelectScore}
               onDragStart={onDragStart}
               onDragOver={onDragOver}
@@ -358,6 +365,7 @@ interface StaffRowProps {
   isNodeSelected: boolean;
   canEdit: boolean;
   partDisplayMap: Map<string, PartDisplayInfo>;
+  score: Pick<Score, "parts" | "performers">;
   onSelectScore: (index: number) => void;
   onDragStart: (path: NodePath) => void;
   onDragOver: (e: React.DragEvent, path: NodePath, type: "staff" | "group") => void;
@@ -378,6 +386,7 @@ function StaffRow({
   isNodeSelected,
   canEdit,
   partDisplayMap,
+  score,
   onDragStart,
   onDragOver,
   onDragEnd,
@@ -395,9 +404,12 @@ function StaffRow({
   const pathKey = path.join("-");
   const hasDoublings = node.sources.length > 1;
   const isDoublingExpanded = expandedDoublings.has(pathKey);
-  const combinedName = hasDoublings
-    ? node.sources.map((s) => getPartDisplayName(partDisplayMap, s.part)).join(" / ")
-    : displayName;
+  const players = groupStaffSourcesByPerformer(score, node.sources);
+  const playerName = (player: (typeof players)[number]): string =>
+    player.performer?.name?.trim() ||
+    player.sources.map(({ source }) => getPartDisplayName(partDisplayMap, source.part)).join(" / ");
+  const combinedName = hasDoublings ? players.map(playerName).join(" + ") : displayName;
+  const badge = players.length > 1 ? "condensed" : "doubling";
 
   return (
     <>
@@ -429,31 +441,40 @@ function StaffRow({
               <ChevronRight size={12} style={CHEVRON_STYLE} />
             ))}
           <span style={STAFF_NAME_STYLE}>{hasDoublings ? combinedName : displayName}</span>
-          {hasDoublings && <span style={CONDENSED_BADGE_STYLE}>condensed</span>}
+          {hasDoublings && <span style={CONDENSED_BADGE_STYLE}>{badge}</span>}
         </div>
       </Tooltip>
 
       {/* Expanded doubling sub-items */}
       {hasDoublings && isDoublingExpanded && (
         <div style={DOUBLINGS_WRAP_STYLE}>
-          {node.sources.map((src, idx) => {
-            const srcPartName = getPartDisplayName(partDisplayMap, src.part);
-            const srcScoreIndex = partIdToScoreIndex.get(src.part);
-            const isSrcSelected = srcScoreIndex !== undefined && srcScoreIndex === selectedScoreIndex;
-            return (
-              <Tooltip key={`${src.part}-${idx}`} content={srcPartName}>
-                <div
-                  onClick={(e) => {
-                    e.stopPropagation();
-                  }}
-                  onContextMenu={canEdit ? (e) => onStaffContextMenu(e, src.part, path, depth) : undefined}
-                  style={sourceRowStyle(isSrcSelected)}
-                >
-                  <span style={STAFF_NAME_STYLE}>{srcPartName}</span>
-                </div>
-              </Tooltip>
-            );
-          })}
+          {players.flatMap((player) => [
+            ...(player.performer && players.length > 1
+              ? [
+                  <div key={`player-${player.sources[0]!.index}`} style={PLAYER_HEADER_STYLE}>
+                    {playerName(player)}
+                  </div>,
+                ]
+              : []),
+            ...player.sources.map(({ source: src, index: idx }) => {
+              const srcPartName = getPartDisplayName(partDisplayMap, src.part);
+              const srcScoreIndex = partIdToScoreIndex.get(src.part);
+              const isSrcSelected = srcScoreIndex !== undefined && srcScoreIndex === selectedScoreIndex;
+              return (
+                <Tooltip key={`${src.part}-${idx}`} content={srcPartName}>
+                  <div
+                    onClick={(e) => {
+                      e.stopPropagation();
+                    }}
+                    onContextMenu={canEdit ? (e) => onStaffContextMenu(e, src.part, path, depth) : undefined}
+                    style={sourceRowStyle(isSrcSelected)}
+                  >
+                    <span style={STAFF_NAME_STYLE}>{srcPartName}</span>
+                  </div>
+                </Tooltip>
+              );
+            }),
+          ])}
         </div>
       )}
     </>

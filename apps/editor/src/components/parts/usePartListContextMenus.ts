@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import type { LayoutContent, LayoutGroup, Part, PartDisplayInfo } from "@viritura/core";
+import type { LayoutContent, LayoutGroup, Part, PartDisplayInfo, Performer } from "@viritura/core";
 import type { ContextMenuState, MenuItemDef } from "@viritura/ui";
 import { type NodePath, type GroupPropertyUpdate } from "./treeOps";
 import { buildGroupContextMenuItems, buildStaffContextMenuItems } from "./contextMenus";
@@ -34,6 +34,7 @@ export interface UsePartListContextMenusArgs {
   layoutContent: LayoutContent[];
   partDisplayMap: Map<string, PartDisplayInfo>;
   setDoublingStaffPath: (path: NodePath) => void;
+  performers?: Performer[];
 }
 
 export interface UsePartListContextMenusResult {
@@ -70,6 +71,7 @@ export function usePartListContextMenus(args: UsePartListContextMenusArgs): UseP
     layoutContent,
     partDisplayMap,
     setDoublingStaffPath,
+    performers,
   } = args;
 
   const handleSelectionMenu = useCallback(
@@ -128,6 +130,7 @@ export function usePartListContextMenus(args: UsePartListContextMenusArgs): UseP
         layoutContent,
         partDisplayMap,
         setDoublingStaffPath,
+        performers,
       });
       if (items.length > 0) {
         setContextMenu({ x: e.clientX, y: e.clientY, items });
@@ -155,6 +158,7 @@ export function usePartListContextMenus(args: UsePartListContextMenusArgs): UseP
       layoutContent,
       partDisplayMap,
       setDoublingStaffPath,
+      performers,
       setContextMenu,
     ],
   );

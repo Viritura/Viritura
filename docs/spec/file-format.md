@@ -68,7 +68,7 @@ worker and viewer rendering, navigation tempo restoration, intra-measure
 tempo automation and SVG export.
 The published engine deliberately keeps lightweight native parsing rather
 than bundling full schema validators. Native-format import validation and
-playground diagnostics use the pinned v66 schema.
+playground diagnostics use the pinned v67 schema.
 This preserves the existing bundle-size and input-policy contract.
 
 The public playground mirrors all 61 official MNX documentation examples,

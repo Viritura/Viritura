@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildInstrumentContextMenuItems } from "./instrumentContextMenu";
+import { buildInstrumentContextMenuItems, buildPlayerContextMenuItems } from "./instrumentContextMenu";
 
 describe("buildInstrumentContextMenuItems", () => {
   it("offers percussion-specific and removal commands when available", () => {
@@ -90,5 +90,18 @@ describe("buildInstrumentContextMenuItems", () => {
     });
 
     expect(items.map((item) => item.label)).toEqual(["Change instrument"]);
+  });
+});
+
+describe("buildPlayerContextMenuItems", () => {
+  it("offers removing the player only when another player remains", () => {
+    const onRemovePlayer = vi.fn();
+    expect(buildPlayerContextMenuItems({ onAddInstrument: vi.fn() }).map((item) => item.label)).toEqual([
+      "Add instrument for this player",
+    ]);
+    const items = buildPlayerContextMenuItems({ onAddInstrument: vi.fn(), onRemovePlayer });
+    expect(items.map((item) => item.label)).toEqual(["Add instrument for this player", undefined, "Remove player"]);
+    items[2]!.action?.();
+    expect(onRemovePlayer).toHaveBeenCalledOnce();
   });
 });

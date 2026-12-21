@@ -1,8 +1,9 @@
-import type { LayoutContent, LayoutGroup, LayoutStaff, Part, PartDisplayInfo } from "@viritura/core";
+import type { LayoutContent, LayoutGroup, LayoutStaff, Part, PartDisplayInfo, Performer } from "@viritura/core";
 import type { MenuItemDef } from "@viritura/ui";
 import { type NodePath, type GroupPropertyUpdate, getNodeAt } from "./treeOps";
 import { collectPartIdsInLayout } from "../../score/ScoreMutations";
 import { partHasStringTuning } from "../../score/tablature";
+import { doublingPartOnStaff } from "../../score/performerRoster";
 import { SYMBOL_OPTIONS } from "./styles";
 import { CHORD_SYMBOL_VISIBILITY_OPTIONS, type PartChordSymbolUpdate } from "./chordSymbolVisibility";
 import { tablatureDisplayMenu, type StaffTablatureUpdate } from "./tablatureDisplay";
@@ -96,6 +97,8 @@ export interface StaffContextMenuDeps {
   layoutContent: LayoutContent[];
   partDisplayMap: Map<string, PartDisplayInfo>;
   setDoublingStaffPath: (path: NodePath) => void;
+  /** Performers in the document; only a source sharing one with another source is a removable doubling. */
+  performers?: Performer[];
 }
 
 function chordSymbolVisibilityMenu(
@@ -198,11 +201,16 @@ export function buildStaffContextMenuItems(
     if (items.length > 0) items.push({ separator: true });
     items.push({ label: "Add Doubling", action: () => setDoublingStaffPath(path) });
   }
-  if (onRemoveDoubling && node?.type === "staff" && (node as LayoutStaff).sources.length > 1) {
-    const staffNode = node as LayoutStaff;
+  const doublings =
+    node?.type === "staff"
+      ? node.sources.flatMap((src, idx) =>
+          doublingPartOnStaff({ performers: deps.performers }, node, idx) ? [{ src, idx }] : [],
+        )
+      : [];
+  if (onRemoveDoubling && doublings.length > 0) {
     items.push({
       label: "Remove Doubling",
-      children: staffNode.sources.map((src, idx) => ({
+      children: doublings.map(({ src, idx }) => ({
         label: getPartDisplayName(partDisplayMap, src.part),
         action: () => onRemoveDoubling(path, idx),
       })),

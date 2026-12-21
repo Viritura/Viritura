@@ -779,6 +779,9 @@ pub(super) struct FlatStaff {
     pub(crate) chord_symbol_transposition: Option<(i32, i32)>,
     /// Authored layout-staff TAB presentation; unset is automatic.
     pub(crate) tablature: Option<crate::model::TablatureDisplay>,
+    /// Source parts that belong to one switching performer with at least two
+    /// parts on this staff. The staff engraves whichever of them is active.
+    pub(crate) performer_parts: Vec<usize>,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -806,11 +809,19 @@ impl FlatStaff {
     /// A staff is in condensing mode when it has multiple source parts
     /// and none of them specify explicit stem directions. Explicit stems
     /// indicate a manual divisi layout (not auto-condensing).
+    /// The parts of one switching performer count as a single player.
     pub(crate) fn is_condensing(&self) -> bool {
+        let player = |source: &FlatSource| {
+            if self.performer_parts.contains(&source.part_index) {
+                None
+            } else {
+                Some(source.part_index)
+            }
+        };
         self.sources.iter().enumerate().any(|(index, source)| {
             self.sources[..index]
                 .iter()
-                .any(|previous| previous.part_index != source.part_index)
+                .any(|previous| player(previous) != player(source))
         }) && self.sources.iter().all(|s| s.stem_direction.is_none())
     }
 

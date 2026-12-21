@@ -2,13 +2,12 @@ import type { MidiEvent } from "./types";
 
 const EVENT_TYPE_ORDER: Record<string, number> = { noteOff: 0, programChange: 1, controlChange: 1, noteOn: 2 };
 
-/** Time, then noteOff before controllers before noteOn, instrument changes first. */
+/** Time, then noteOff before controllers before noteOn. */
 export function compareEvents(a: MidiEvent, b: MidiEvent): number {
   if (Math.abs(a.time - b.time) > 1e-9) return a.time - b.time;
   const aOrder = EVENT_TYPE_ORDER[a.type] ?? 1;
   const bOrder = EVENT_TYPE_ORDER[b.type] ?? 1;
   if (aOrder !== bOrder) return aOrder - bOrder;
-  if (a.instrumentChange !== b.instrumentChange) return a.instrumentChange ? -1 : 1;
   return a.midiNote - b.midiNote;
 }
 

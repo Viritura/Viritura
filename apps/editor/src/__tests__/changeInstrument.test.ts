@@ -162,3 +162,33 @@ describe("changeInstrumentInScore", () => {
     expect(changed.parts[0]!.kit?.[event.kitNotes![0]!.kitComponent]).toBeDefined();
   });
 });
+
+describe("changing an instrument a player switches to", () => {
+  function switchingScore(): Score {
+    const score = makeScore("wind.flutes.flute");
+    const flute = score.parts[0]!;
+    score.parts.push({ ...flute, id: "picc", name: "Piccolo" });
+    score.performers = [
+      {
+        parts: [flute.id!, "picc"],
+        instrumentChanges: [
+          { location: { measure: "m1", position: { fraction: [0, 1] } }, part: flute.id! },
+          { location: { measure: "m1", position: { fraction: [1, 2] } }, part: "picc" },
+        ],
+      },
+    ];
+    return score;
+  }
+
+  it("blocks a change of staff count on the shared staff", () => {
+    const analysis = analyzeInstrumentChange(switchingScore(), "picc", "keyboard.piano");
+    expect(analysis.allowed).toBe(false);
+  });
+
+  it("changes only that part and keeps the player", () => {
+    const score = switchingScore();
+    const changed = changeInstrumentInScore(score, "picc", "wind.reed.oboe")!;
+    expect(changed.parts.map((part) => part.name)).toEqual(["Flute", "Oboe"]);
+    expect(changed.performers).toEqual(score.performers);
+  });
+});

@@ -9,15 +9,13 @@
  */
 
 import type { Part, Pitch, Score } from "@viritura/core";
-import { initialInstrumentState, listInstrumentChanges, pitchToMidi, walkSequenceEvents } from "@viritura/core";
+import { pitchToMidi, walkSequenceEvents } from "@viritura/core";
 import {
   classifyCatalogNoteRange,
   getCatalogInstrument,
   INSTRUMENT_CATALOG,
   type CatalogInstrument,
 } from "../score/InstrumentCatalog";
-import { catalogAtOnset, catalogForState, type InstrumentCatalogChange } from "../score/instrumentCatalogState";
-import { sequenceEventTiming } from "../commands/noteCommandsDurations";
 import { measureReference, type MeasureReference } from "./measureReferences";
 import { pagination, selectParts } from "./queryFilters";
 
@@ -96,7 +94,7 @@ export function searchInstrumentCatalog(args: unknown): Record<string, unknown> 
 }
 
 function describePart(score: Score, part: Part, index: number, offset: number, limit: number): InstrumentReport {
-  const instrumentId = initialInstrumentId(part);
+  const instrumentId = part._x?.viritura?.instrumentId ?? null;
   const catalog = instrumentId ? (getCatalogInstrument(instrumentId) ?? null) : null;
   const transpositionHalfSteps = part.transposition?.interval.halfSteps ?? 0;
 
@@ -128,29 +126,10 @@ function describePart(score: Score, part: Part, index: number, offset: number, l
   };
 }
 
-function initialInstrumentId(part: Part): string | null {
-  const state = initialInstrumentState(part);
-  if (state.instrumentKey !== undefined) return state.instrument?.instrumentId ?? null;
-  return part._x?.viritura?.instrumentId ?? null;
-}
-
-function catalogChangesByMeasure(part: Part): Map<number, InstrumentCatalogChange[]> {
-  const changesByMeasure = new Map<number, InstrumentCatalogChange[]>();
-  for (const change of listInstrumentChanges(part)) {
-    const measureChanges = changesByMeasure.get(change.measureIndex) ?? [];
-    measureChanges.push({
-      beat: (change.position[0] / change.position[1]) * 4,
-      catalog: catalogForState(part, change.state),
-    });
-    changesByMeasure.set(change.measureIndex, measureChanges);
-  }
-  return changesByMeasure;
-}
-
 function collectPartNotes(
   score: Score,
   part: Part,
-  initialCatalog: CatalogInstrument | null,
+  catalog: CatalogInstrument | null,
   offset: number,
   limit: number,
 ): Pick<
@@ -168,15 +147,9 @@ function collectPartNotes(
     rangeGapCount: 0,
     violations: [],
   };
-  const changesByMeasure = catalogChangesByMeasure(part);
-  let currentCatalog = initialCatalog ?? catalogForState(part, initialInstrumentState(part));
   for (const [measureIndex, measure] of part.measures.entries()) {
-    const measureChanges = changesByMeasure.get(measureIndex) ?? [];
     for (const [voice, sequence] of measure.sequences.entries()) {
       for (const { event, path } of walkSequenceEvents(sequence.content)) {
-        const timing =
-          path.length > 1 || measureChanges.length > 0 ? sequenceEventTiming(sequence.content, path, event) : undefined;
-        const catalog = timing ? catalogAtOnset(currentCatalog, measureChanges, timing.onsetBeat) : currentCatalog;
         for (const note of event.notes ?? []) {
           const soundingMidi = pitchToMidi(note.pitch);
           result.noteCount++;
@@ -207,7 +180,6 @@ function collectPartNotes(
         }
       }
     }
-    if (measureChanges.length > 0) currentCatalog = measureChanges.at(-1)?.catalog;
   }
   return result;
 }

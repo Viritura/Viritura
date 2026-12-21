@@ -1,39 +1,41 @@
-import type { ActiveInstrumentState, KitNote, Note, Score, Transposition } from "@viritura/core";
-import type { ExportPart, PartPlan } from "./types";
+import type { KitNote, Note, Part, Score, Transposition } from "@viritura/core";
+import type { ExportPart, PartPlan, XmlInstrument } from "./types";
+import { performerPartName } from "./performers";
 import { compare, divide, rational, type Rational } from "./rhythm";
 import { node, type XmlContext, type XmlElement } from "./xml";
 
-interface XmlInstrument {
-  id: string;
-  name: string;
-  sound?: string;
-  program?: number;
-  unpitched?: number;
+/**
+ * One score instrument per pitched part and per kit component. Numbering
+ * starts at `I0` when the first part is pitched and `I1` for a kit.
+ */
+export function xmlInstruments(score: Score, selected: ExportPart): XmlInstrument[] {
+  let next = selected.members[0]?.kit ? 1 : 0;
+  return selected.members.flatMap((part): XmlInstrument[] => {
+    if (part.kit) {
+      return Object.entries(part.kit).map(([kitComponent, component]) => ({
+        id: `${selected.xmlId}-I${next++}`,
+        name: component.name ?? part.name,
+        part,
+        kitComponent,
+        unpitched: component.sound ? score.global.sounds?.[component.sound]?.midiNumber : undefined,
+      }));
+    }
+    const ext = part._x?.viritura;
+    return [
+      {
+        id: `${selected.xmlId}-I${next++}`,
+        name: part.name,
+        part,
+        sound: ext?.instrumentId,
+        program: ext?.midiProgram,
+      },
+    ];
+  });
 }
 
-function instruments(score: Score, selected: ExportPart): XmlInstrument[] {
-  const { part, xmlId } = selected;
-  if (part.kit) {
-    return Object.values(part.kit).map((component, i) => ({
-      id: `${xmlId}-I${i + 1}`,
-      name: component.name ?? part.name,
-      unpitched: component.sound ? score.global.sounds?.[component.sound]?.midiNumber : undefined,
-    }));
-  }
-  const ext = part._x?.viritura;
-  return [
-    { id: `${xmlId}-I0`, name: part.name, sound: ext?.instrumentId, program: ext?.midiProgram },
-    ...Object.values(ext?.instruments ?? {}).map((instrument, i) => ({
-      id: `${xmlId}-I${i + 1}`,
-      name: instrument.name ?? part.name,
-      sound: instrument.instrumentId,
-      program: instrument.midiProgram,
-    })),
-  ];
-}
-
-export function partListEntry(context: XmlContext, score: Score, selected: ExportPart): XmlElement {
-  const list = instruments(score, selected);
+export function partListEntry(context: XmlContext, plan: PartPlan): XmlElement {
+  const { selection: selected, instruments: list } = plan;
+  const { name, shortName } = performerPartName(selected);
   const midi = list.filter((instrument) => instrument.program !== undefined || instrument.unpitched !== undefined);
   for (const instrument of midi) {
     if (
@@ -48,11 +50,11 @@ export function partListEntry(context: XmlContext, score: Score, selected: Expor
     context,
     "score-part",
     [
-      node(context, "part-name", selected.part.name, {
+      node(context, "part-name", name, {
         "print-object": selected.nameVisible ? undefined : "no",
       }),
-      selected.part.shortName
-        ? node(context, "part-abbreviation", selected.part.shortName, {
+      shortName
+        ? node(context, "part-abbreviation", shortName, {
             "print-object": selected.abbreviationVisible ? undefined : "no",
           })
         : undefined,
@@ -89,37 +91,37 @@ export function sourcePosition(plan: PartPlan, mi: number, staff: number, positi
   return ratio ? divide(position, rational(ratio.num, ratio.den)) : position;
 }
 
-export function instrumentAt(plan: PartPlan, mi: number, position: Rational): ActiveInstrumentState {
-  let active = plan.initialInstrument;
+/** The MNX part a MusicXML part is playing at a point: its only part, or a performer's active part. */
+export function instrumentAt(plan: PartPlan, mi: number, position: Rational): Part {
+  let active = plan.initialPart;
   for (const located of plan.instrumentChanges) {
     if (
       located.measureIndex > mi ||
       (located.measureIndex === mi && compare(rational(...located.position), position) > 0)
     )
       break;
-    active = located.state;
+    active = located.part;
   }
   return active;
 }
 
-export function displayTransposition(state: ActiveInstrumentState, useWritten: boolean): Transposition | undefined {
-  const transposition = state.transposition;
+export function displayTransposition(part: Part, useWritten: boolean): Transposition | undefined {
+  const transposition = part.transposition;
   const interval = transposition?.interval;
   const octaveOnly = interval && interval.halfSteps % 12 === 0 && interval.staffDistance % 7 === 0;
   if (useWritten) return transposition ?? { interval: { staffDistance: 0, halfSteps: 0 } };
   return octaveOnly && transposition?.prefersWrittenPitches ? transposition : undefined;
 }
 
-export function instrumentNoteId(plan: PartPlan, note: Note | KitNote, state: ActiveInstrumentState): string {
-  const { part, xmlId } = plan.selection;
-  if ("kitComponent" in note) {
-    const i = Object.keys(part.kit ?? {}).indexOf(note.kitComponent);
-    if (i < 0) throw new Error(`Unknown percussion component "${note.kitComponent}".`);
-    return `${xmlId}-I${i + 1}`;
-  }
-  const i =
-    state.instrumentKey === undefined
-      ? -1
-      : Object.keys(part._x?.viritura?.instruments ?? {}).indexOf(state.instrumentKey);
-  return `${xmlId}-I${i + 1}`;
+export function changesTransposition(previous: Part, next: Part): boolean {
+  return JSON.stringify(previous.transposition) !== JSON.stringify(next.transposition);
+}
+
+export function instrumentNoteId(plan: PartPlan, note: Note | KitNote, part: Part): string {
+  const component = "kitComponent" in note ? note.kitComponent : undefined;
+  const instrument = plan.instruments.find(
+    (candidate) => candidate.part === part && candidate.kitComponent === component,
+  );
+  if (!instrument) throw new Error(`Unknown percussion component "${component}".`);
+  return instrument.id;
 }

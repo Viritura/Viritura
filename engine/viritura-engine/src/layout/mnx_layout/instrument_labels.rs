@@ -10,7 +10,8 @@ mod label_epochs;
 pub(in crate::layout) use active_names::resolution_count as label_resolution_count;
 pub(super) use active_names::{
     change_indices as label_change_indices, dependency_hash_at as label_dependency_hash_at,
-    groups_at as active_groups_at, resolve_components, staves_at as active_staves_at,
+    groups_at as active_groups_at, label_names, resolve_components, staves_at as active_staves_at,
+    LabelNames,
 };
 pub(super) use auto_margins::auto_label_margins;
 pub(super) use group_labels::label_column_layout;
