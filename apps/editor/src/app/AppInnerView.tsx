@@ -94,7 +94,7 @@ export function AppInnerView({
                       ...mode.panels,
                       <Panel
                         key="scorelint-issues"
-                        side="bottom"
+                        side="right"
                         width={400}
                         defaultBottomHeight={360}
                         title="Issues"
