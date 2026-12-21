@@ -37,7 +37,9 @@ and have different page setups.
 
 ## The Setup panel
 
-In Setup, **Instruments** lets you add and configure instruments. **Scores**
+In Setup, **Instruments** lets you add and configure instruments. A player
+who doubles on several instruments, such as flute and piccolo, appears as one
+entry with each instrument listed beneath it. **Scores**
 controls which staves appear in scores and parts, as well as their order and
 grouping. **Project** holds the project details.
 
