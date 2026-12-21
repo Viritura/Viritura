@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import type { Score } from "@viritura/core";
 import type { ScoreIssue } from "./anchors";
 import { coverageLine, coverageSections, summarizeReasons } from "./coverageDigest";
-import { compactLocation, groupIssues, scorePartLabel } from "./issueGroups";
+import { SEVERITIES, groupIssues, rowLocation, scorePartLabel } from "./issueGroups";
 import type { Report } from "./report";
 
 const issue = (ruleId: string, severity: "error" | "warning" | "info", partIndex: number, measure: number) =>
@@ -32,25 +32,36 @@ const report = (coverage: Report["coverage"]): Report => ({
   coverage,
 });
 
+const all = new Set(SEVERITIES);
+
 it("groups findings by rule or part with the worst severity first", () => {
-  const byRule = groupIssues(issues, "all", "rule", score);
+  const byRule = groupIssues(issues, all, "rule", score);
   expect(byRule.map((group) => [group.title, group.ruleId, group.issues.length])).toEqual([
     ["spelling/accidental-churn", "spelling/accidental-churn", 1],
     ["rhythm/beam-boundary", "rhythm/beam-boundary", 2],
   ]);
   expect(byRule[1].issues.map((item) => item.finding.location.measure)).toEqual(["145", "146"]);
 
-  const byPart = groupIssues(issues, "all", "part", score);
+  const byPart = groupIssues(issues, all, "part", score);
   expect(byPart.map((group) => [group.title, group.severity, group.ruleId])).toEqual([
     ["Flute", "warning", undefined],
     ["Baritone Saxophone", "info", undefined],
   ]);
-  expect(groupIssues(issues, "warning", "rule", score)).toHaveLength(1);
+  expect(groupIssues(issues, new Set(["warning", "info"] as const), "rule", score)).toHaveLength(2);
+  expect(groupIssues(issues, new Set(), "rule", score)).toEqual([]);
 });
 
-it("uses compact locations that omit the grouped part", () => {
-  expect(compactLocation(issues[0], score, "rule")).toBe("m.146 · Bar. Sax.");
-  expect(compactLocation(issues[0], score, "part")).toBe("m.146");
+it("leads rows with the measure and whichever of part or rule the group does not name", () => {
+  expect(rowLocation(issues[0], score, "rule")).toEqual({ measure: "m.146", context: "Bar. Sax." });
+  expect(rowLocation(issues[0], score, "part")).toEqual({ measure: "m.146", context: "rhythm/beam-boundary" });
+});
+
+it("lifts a message every finding in a group shares onto the group", () => {
+  const [churn, beams] = groupIssues(issues, all, "rule", score);
+  expect(beams?.sharedMessage).toBe("rhythm/beam-boundary");
+  expect(churn?.sharedMessage).toBe("spelling/accidental-churn");
+  const mixed = [issues[0]!, { ...issues[2]!, finding: { ...issues[2]!.finding, message: "Different" } }];
+  expect(groupIssues(mixed, all, "rule", score)[0]?.sharedMessage).toBeUndefined();
 });
 
 it("summarizes per-part coverage reasons and names a single part as the score does", () => {

@@ -46,7 +46,9 @@ it("shows unplaced findings and their evidence without hiding coverage limitatio
   fireEvent.click(coverage);
   expect(screen.getByText("Preparing proposed fixes")).toBeTruthy();
   expect(screen.getByText(/Native plug-in unavailable/)).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: /rest obscures a beat/ }));
+  // The group's only message is shown once, under its header, and the row leads with its location.
+  expect(screen.getAllByText("The rest obscures a beat.")).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: /m\.12\s*Flute$/ }));
   const details = within(screen.getByRole("region", { name: "Finding details" }));
   expect(details.getByText("The rest spans the midpoint.")).toBeTruthy();
   expect(details.getByText("The meter is grouped in two.")).toBeTruthy();
@@ -54,7 +56,7 @@ it("shows unplaced findings and their evidence without hiding coverage limitatio
   expect(onReveal).toHaveBeenCalledWith(issue);
 });
 
-it("starts with rule groups collapsed and filters them by severity", () => {
+it("starts with rule groups collapsed and filters them by any set of severities", () => {
   const finding = (ruleId: string, severity: "error" | "info", measure: number) => ({
     anchor: null,
     finding: {
@@ -64,7 +66,11 @@ it("starts with rule groups collapsed and filters them by severity", () => {
       location: { selector: "/", measure: String(measure) },
     },
   });
-  const issues: ScoreIssue[] = [finding("pitch/range", "error", 3), finding("rhythm/beam-boundary", "info", 5)];
+  const issues: ScoreIssue[] = [
+    finding("pitch/range", "error", 3),
+    finding("pitch/range", "error", 4),
+    finding("rhythm/beam-boundary", "info", 5),
+  ];
   render(
     <IssuesPanel
       score={null}
@@ -82,14 +88,21 @@ it("starts with rule groups collapsed and filters them by severity", () => {
   );
   const errors = screen.getByRole("button", { name: /pitch\/range/ });
   expect(errors.getAttribute("aria-expanded")).toBe("false");
-  expect(screen.queryByRole("button", { name: /pitch\/range in 3/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /m\.3\b/ })).toBeNull();
   fireEvent.click(errors);
-  expect(screen.getByRole("button", { name: /pitch\/range in 3/ })).toBeTruthy();
+  // Messages differ within the group, so each row keeps its own after the location.
+  expect(screen.getByRole("button", { name: /m\.3\s*Score\s*pitch\/range in 3$/ })).toBeTruthy();
 
-  fireEvent.click(screen.getByRole("radio", { name: "Info (1)" }));
+  const severity = screen.getByRole("button", { name: "Severity" });
+  expect(severity.textContent).toBe("All severities");
+  fireEvent.click(severity);
+  expect((screen.getByLabelText("Warnings (0)") as HTMLInputElement).disabled).toBe(true);
+  fireEvent.click(screen.getByLabelText("Errors (2)"));
+  expect(severity.textContent).toBe("Info");
+  expect(screen.getByText("1 of 3 findings")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /pitch\/range/ })).toBeNull();
   // The only remaining group opens on its own.
-  expect(screen.getByRole("button", { name: /beam-boundary in 5/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /m\.5\b/ })).toBeTruthy();
 });
 
 it("keeps the selected finding open when proposals arrive and offers individual and combined previews", () => {

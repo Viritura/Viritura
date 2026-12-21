@@ -4,7 +4,6 @@ import type { PartLabel } from "./coverageDigest";
 import type { Severity } from "./report";
 
 export type GroupBy = "rule" | "part";
-export type SeverityFilter = Severity | "all";
 
 export interface IssueGroup {
   key: string;
@@ -13,9 +12,12 @@ export interface IssueGroup {
   severity: Severity;
   /** Set only when grouping by rule, so the header can offer Fix all. */
   ruleId?: string;
+  /** The message every finding in the group shares, shown once on the header instead of on each row. */
+  sharedMessage?: string;
   issues: ScoreIssue[];
 }
 
+export const SEVERITIES: readonly Severity[] = ["error", "warning", "info"];
 export const SEVERITY_ORDER: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
 export const SEVERITY_LABEL: Record<Severity, string> = { error: "Error", warning: "Warning", info: "Info" };
 
@@ -63,12 +65,20 @@ export function locationLabel(issue: ScoreIssue, score: Score | null): string {
     .join(" · ");
 }
 
-/** Compact row location such as "m.145 · Bar. Sax.", omitting the part when rows are grouped by part. */
-export function compactLocation(issue: ScoreIssue, score: Score | null, groupBy: GroupBy): string {
+export interface RowLocation {
+  /** Measure label such as "m.145". */
+  measure?: string;
+  /** What the group does not already say: the part when grouped by rule, the rule when grouped by part. */
+  context: string;
+}
+
+/** Row location split so the measure and part can lead the row. */
+export function rowLocation(issue: ScoreIssue, score: Score | null, groupBy: GroupBy): RowLocation {
   const measure = measureLabel(issue);
-  return [measure === undefined ? null : `m.${measure}`, groupBy === "part" ? null : partShortName(issue, score)]
-    .filter(Boolean)
-    .join(" · ");
+  return {
+    measure: measure === undefined ? undefined : `m.${measure}`,
+    context: groupBy === "part" ? issue.finding.ruleId : partShortName(issue, score),
+  };
 }
 
 function measureOrder(issue: ScoreIssue): number {
@@ -76,13 +86,18 @@ function measureOrder(issue: ScoreIssue): number {
   return issue.anchor?.measureIndex ?? measureIndex ?? (Number(measure) || Number.MAX_SAFE_INTEGER);
 }
 
+function sharedMessage(items: readonly ScoreIssue[]): string | undefined {
+  const first = items[0]?.finding.message;
+  return items.every((item) => item.finding.message === first) ? first : undefined;
+}
+
 export function groupIssues(
   issues: readonly ScoreIssue[],
-  severity: SeverityFilter,
+  severities: ReadonlySet<Severity>,
   groupBy: GroupBy,
   score: Score | null,
 ): IssueGroup[] {
-  const filtered = issues.filter((issue) => severity === "all" || issue.finding.severity === severity);
+  const filtered = issues.filter((issue) => severities.has(issue.finding.severity));
   const sorted = filtered.toSorted(
     (left, right) =>
       SEVERITY_ORDER[left.finding.severity] - SEVERITY_ORDER[right.finding.severity] ||
@@ -97,6 +112,7 @@ export function groupIssues(
     // Items follow the severity-first sort, so the first is the worst.
     severity: items[0]?.finding.severity ?? "info",
     ruleId: groupBy === "rule" ? key : undefined,
+    sharedMessage: sharedMessage(items),
     issues: items,
   }));
   // Rule groups already follow the severity-first sort; parts read best in score order.

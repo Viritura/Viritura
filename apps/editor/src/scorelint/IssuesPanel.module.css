@@ -25,14 +25,8 @@
 }
 
 .severityFilter {
+  flex: 0 1 11rem;
   min-width: 0;
-}
-
-.segment {
-  align-items: center;
-  display: inline-flex;
-  font-variant-numeric: tabular-nums;
-  gap: 3px;
 }
 
 .toggleAll {
@@ -156,12 +150,44 @@
   min-width: 0;
 }
 
+.groupMessage {
+  color: var(--text-muted);
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-1) var(--space-6);
+}
+
 .row {
   padding-left: var(--space-6);
 }
 
-.location {
+.rowText {
+  align-items: baseline;
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.rowMeasure {
+  flex: none;
   font-variant-numeric: tabular-nums;
+  font-weight: var(--type-control-weight);
+  min-width: 4.5ch;
+}
+
+.rowContext {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowMessage {
+  color: var(--text-muted);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

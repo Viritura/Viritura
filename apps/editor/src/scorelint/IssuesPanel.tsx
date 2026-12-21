@@ -1,6 +1,14 @@
 import { useCallback, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { Button, ButtonGroup, IconButton, ListRow, VirtualList, type ButtonGroupOption } from "@viritura/ui";
+import {
+  Button,
+  ButtonGroup,
+  IconButton,
+  ListRow,
+  MultiSelectPopover,
+  VirtualList,
+  type ButtonGroupOption,
+} from "@viritura/ui";
 import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Wrench } from "lucide-react";
 import type { Score } from "@viritura/core";
 import type { ScoreIssue } from "./anchors";
@@ -8,14 +16,15 @@ import type { AnalysisState, ProposalState } from "./analysisSession";
 import { CoverageSummary } from "./CoverageSummary";
 import { FindingDetail, type PreviewFixes } from "./FindingDetail";
 import {
+  SEVERITIES,
   SEVERITY_ORDER,
-  compactLocation,
   groupIssues,
+  rowLocation,
   scorePartLabel,
   type GroupBy,
   type IssueGroup,
-  type SeverityFilter,
 } from "./issueGroups";
+import type { Severity } from "./report";
 import { SeverityIcon } from "./SeverityIcon";
 import styles from "./IssuesPanel.module.css";
 
@@ -68,24 +77,21 @@ export function IssuesToolbar({
   );
 }
 
-function severityOptions(issues: readonly ScoreIssue[]): ButtonGroupOption<SeverityFilter>[] {
-  const present = (["error", "warning", "info"] as const).flatMap((severity) => {
+function severityGroups(issues: readonly ScoreIssue[]) {
+  const options = SEVERITIES.map((severity) => {
     const count = issues.filter((issue) => issue.finding.severity === severity).length;
-    if (!count) return [];
-    return [
-      {
-        value: severity,
-        tooltip: `${SEVERITY_TITLE[severity]} (${count})`,
-        label: (
-          <span className={styles.segment}>
-            <SeverityIcon severity={severity} size={12} />
-            {count}
-          </span>
-        ),
-      },
-    ];
+    return { value: severity, label: `${SEVERITY_TITLE[severity]} (${count})`, disabled: count === 0 };
   });
-  return [{ value: "all", label: `All ${issues.length}`, tooltip: `All findings (${issues.length})` }, ...present];
+  return [{ label: "Show findings", options }];
+}
+
+/** Names the selected severities, ignoring ones with no findings so "All" means everything shown. */
+function severitySummary(severities: ReadonlySet<Severity>, issues: readonly ScoreIssue[]): string {
+  const present = SEVERITIES.filter((severity) => issues.some((issue) => issue.finding.severity === severity));
+  const chosen = present.filter((severity) => severities.has(severity));
+  if (chosen.length === present.length) return "All severities";
+  if (chosen.length === 0) return "No severities";
+  return chosen.map((severity) => SEVERITY_TITLE[severity]).join(", ");
 }
 
 interface SelectedFinding {
@@ -94,7 +100,8 @@ interface SelectedFinding {
 }
 
 type Row =
-  { kind: "group"; id: string; group: IssueGroup; open: boolean } | { kind: "issue"; id: string; issue: ScoreIssue };
+  | { kind: "group"; id: string; group: IssueGroup; open: boolean }
+  | { kind: "issue"; id: string; issue: ScoreIssue; sharedMessage: boolean };
 
 const ROW_ESTIMATE = { group: 32, issue: 28, detail: 180 } as const;
 const rowKey = (row: Row) => row.id;
@@ -114,49 +121,48 @@ function GroupHeader({
 }) {
   const fixAllTitle = `Fix all ${fixes.length} ${group.ruleId}`;
   return (
-    <div className={styles.groupHeader}>
-      <ListRow
-        density="compact"
-        className={styles.groupToggle}
-        aria-expanded={open}
-        leading={
-          <>
-            <ChevronRight className={styles.chevron} data-open={open || undefined} size={14} aria-hidden="true" />
-            <SeverityIcon severity={group.severity} />
-          </>
-        }
-        trailing={<span className={styles.count}>{group.issues.length}</span>}
-        onClick={onToggle}
-      >
-        {group.title}
-      </ListRow>
-      {onPreviewFixes && group.ruleId && fixes.length > 1 && (
-        <Button
-          size="xs"
-          variant="ghost"
-          className={styles.fixAll}
-          ariaLabel={fixAllTitle}
-          onClick={() => onPreviewFixes(fixAllTitle, fixes)}
+    <div>
+      <div className={styles.groupHeader}>
+        <ListRow
+          density="compact"
+          className={styles.groupToggle}
+          aria-expanded={open}
+          leading={
+            <>
+              <ChevronRight className={styles.chevron} data-open={open || undefined} size={14} aria-hidden="true" />
+              <SeverityIcon severity={group.severity} />
+            </>
+          }
+          trailing={<span className={styles.count}>{group.issues.length}</span>}
+          onClick={onToggle}
         >
-          <Wrench size={12} aria-hidden="true" />
-          Fix all ({fixes.length})
-        </Button>
-      )}
+          {group.title}
+        </ListRow>
+        {onPreviewFixes && group.ruleId && fixes.length > 1 && (
+          <Button
+            size="xs"
+            variant="ghost"
+            className={styles.fixAll}
+            ariaLabel={fixAllTitle}
+            onClick={() => onPreviewFixes(fixAllTitle, fixes)}
+          >
+            <Wrench size={12} aria-hidden="true" />
+            Fix all ({fixes.length})
+          </Button>
+        )}
+      </div>
+      {open && group.sharedMessage && <p className={styles.groupMessage}>{group.sharedMessage}</p>}
     </div>
   );
 }
 
 export function IssuesPanel({ state, score, issues, onReveal, onPreviewFixes }: IssuesPanelProps) {
-  const [severityChoice, setSeverity] = useState<SeverityFilter>("all");
+  const [severities, setSeverities] = useState<ReadonlySet<Severity>>(() => new Set(SEVERITIES));
   const [groupBy, setGroupBy] = useState<GroupBy>("rule");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [selected, setSelected] = useState<SelectedFinding>();
-  // A severity whose findings were all fixed has no segment left, so fall back to All.
-  const severity =
-    severityChoice === "all" || issues.some((issue) => issue.finding.severity === severityChoice)
-      ? severityChoice
-      : "all";
-  const groups = useMemo(() => groupIssues(issues, severity, groupBy, score), [issues, severity, groupBy, score]);
+  const groups = useMemo(() => groupIssues(issues, severities, groupBy, score), [issues, severities, groupBy, score]);
+  const shown = groups.reduce((total, group) => total + group.issues.length, 0);
   const fixesByRule = useMemo(() => {
     const fixable = issues.flatMap(({ proposal }) => (proposal ? [proposal] : []));
     return Map.groupBy(fixable, (proposal) => proposal.ruleId);
@@ -174,7 +180,15 @@ export function IssuesPanel({ state, score, issues, onReveal, onPreviewFixes }: 
         const open = isOpen(group);
         const header: Row = { kind: "group", id, group, open };
         if (!open) return [header];
-        return [header, ...group.issues.map((issue, index): Row => ({ kind: "issue", id: `${id}:${index}`, issue }))];
+        return [
+          header,
+          ...group.issues.map((issue, index): Row => ({
+            kind: "issue",
+            id: `${id}:${index}`,
+            issue,
+            sharedMessage: group.sharedMessage !== undefined,
+          })),
+        ];
       }),
     [groups, groupId, isOpen],
   );
@@ -228,6 +242,7 @@ export function IssuesPanel({ state, score, issues, onReveal, onPreviewFixes }: 
     }
     const { issue } = row;
     const isSelected = selected?.finding === issue.finding;
+    const { measure, context } = rowLocation(issue, score, groupBy);
     return (
       <>
         <ListRow
@@ -237,14 +252,15 @@ export function IssuesPanel({ state, score, issues, onReveal, onPreviewFixes }: 
           aria-pressed={isSelected}
           leading={<SeverityIcon severity={issue.finding.severity} size={12} />}
           trailing={
-            <>
-              <span className={styles.location}>{compactLocation(issue, score, groupBy)}</span>
-              {issue.proposal && <Wrench className={styles.fixMark} size={12} role="img" aria-label="Fix available" />}
-            </>
+            issue.proposal && <Wrench className={styles.fixMark} size={12} role="img" aria-label="Fix available" />
           }
           onClick={() => setSelected({ finding: issue.finding, navigation: onReveal(issue) })}
         >
-          {issue.finding.message}
+          <span className={styles.rowText}>
+            {measure && <span className={styles.rowMeasure}>{measure}</span>}
+            <span className={styles.rowContext}>{context}</span>
+            {!row.sharedMessage && <span className={styles.rowMessage}>{issue.finding.message}</span>}
+          </span>
         </ListRow>
         {isSelected && (
           <FindingDetail issue={issue} score={score} navigation={selected.navigation} onPreviewFixes={onPreviewFixes} />
@@ -256,13 +272,15 @@ export function IssuesPanel({ state, score, issues, onReveal, onPreviewFixes }: 
   return (
     <div className={styles.panel}>
       <div className={styles.filters} role="toolbar" aria-label="Issue filters">
-        <ButtonGroup
-          ariaLabel="Severity"
-          className={styles.severityFilter}
-          value={severity}
-          onChange={setSeverity}
-          options={severityOptions(issues)}
-        />
+        <div className={styles.severityFilter}>
+          <MultiSelectPopover
+            ariaLabel="Severity"
+            value={[...severities]}
+            summary={severitySummary(severities, issues)}
+            groups={severityGroups(issues)}
+            onValueChange={(value) => setSeverities(new Set(value as Severity[]))}
+          />
+        </div>
         <ButtonGroup ariaLabel="Group by" value={groupBy} onChange={setGroupBy} options={GROUP_OPTIONS} />
         <IconButton
           size="sm"
@@ -278,7 +296,9 @@ export function IssuesPanel({ state, score, issues, onReveal, onPreviewFixes }: 
         <span className={styles.total}>
           {worst && <SeverityIcon severity={worst} size={12} />}
           <span role="status">
-            {issues.length} {issues.length === 1 ? "finding" : "findings"}
+            {shown === issues.length
+              ? `${issues.length} ${issues.length === 1 ? "finding" : "findings"}`
+              : `${shown} of ${issues.length} findings`}
           </span>
         </span>
         <span className={styles.proposals}>
@@ -288,6 +308,8 @@ export function IssuesPanel({ state, score, issues, onReveal, onPreviewFixes }: 
       <CoverageSummary report={state.report} partLabel={partLabel} />
       {issues.length === 0 ? (
         <p className={styles.message}>No findings from the checks that ran. Check coverage for what was not checked.</p>
+      ) : shown === 0 ? (
+        <p className={styles.message}>No findings match the selected severities.</p>
       ) : (
         <VirtualList
           className={styles.list}
