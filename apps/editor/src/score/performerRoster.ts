@@ -1,14 +1,13 @@
 /**
  * Roster view of native MNX performers.
  *
- * The Instruments tab lists players: a performer (one person playing two or
- * more parts) is one entry with its parts nested under it, and a part that no
- * performer lists is a plain single-instrument entry. MNX requires a
+ * The Performers tab lists players: a performer (one person playing two or
+ * more parts) is one entry holding its parts, and a part that no performer
+ * lists is a single-instrument entry. MNX requires a
  * performer to list at least two parts, so single-instrument players have no
  * performer object.
  */
 import {
-  locateInstrumentChanges,
   type LayoutStaff,
   performersOfPart,
   resolvePartDisplayNames,
@@ -101,15 +100,6 @@ export function performerBlockPartIds(score: Pick<Score, "parts" | "performers">
   return score.parts.flatMap((part) => (part.id !== undefined && block.has(part.id) ? [part.id] : []));
 }
 
-/** Where each part of a switching performer starts playing, as 1-based bar numbers. */
-export function performerPartEntryBars(score: Pick<Score, "global">, performer: Performer): Map<string, number[]> {
-  const bars = new Map<string, number[]>();
-  for (const change of locateInstrumentChanges(score, performer)) {
-    bars.set(change.part, [...(bars.get(change.part) ?? []), change.measureIndex + 1]);
-  }
-  return bars;
-}
-
 /** Assign the performer an id unique among the score's ids, returning the updated score and the id. */
 export function ensurePerformerId(score: Score, performer: Performer): { score: Score; id: string } {
   if (performer.id) return { score, id: performer.id };
@@ -145,6 +135,29 @@ export function renamePerformer(
     const value = updates[key]?.trim();
     if (value) next[key] = value;
     else delete next[key];
+  }
+  const performers = [...score.performers!];
+  performers[performerIndex] = next;
+  return { ...score, performers };
+}
+
+/** Which instrument-change labels the performer shows at every change; `undefined` follows house style. */
+export type PerformerChangeLabels = Pick<Performer, "showChangeLabel" | "showAdvanceReminder">;
+
+/** Set a performer's change-label visibility; an `undefined` value removes the setting. */
+export function setPerformerChangeLabels(
+  score: Score,
+  performerIndex: number,
+  updates: Partial<PerformerChangeLabels>,
+): Score {
+  const performer = score.performers?.[performerIndex];
+  if (!performer) return score;
+  const next: Performer = { ...performer };
+  for (const key of ["showChangeLabel", "showAdvanceReminder"] as const) {
+    if (!(key in updates)) continue;
+    const value = updates[key];
+    if (value === undefined) delete next[key];
+    else next[key] = value;
   }
   const performers = [...score.performers!];
   performers[performerIndex] = next;

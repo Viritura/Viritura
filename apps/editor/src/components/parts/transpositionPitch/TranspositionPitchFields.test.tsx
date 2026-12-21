@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { TooltipPrimitives } from "@viritura/ui";
 import type { Part } from "@viritura/core";
 import { TranspositionPitchFields, type TranspositionPitchFieldsProps } from "./index";
-import { RosterPartRow } from "../roster/RosterPartRow";
+import { InstrumentPage } from "../performers/InstrumentPage";
 
 afterEach(cleanup);
 
@@ -130,7 +130,7 @@ describe("pitch transposition fields", () => {
   });
 });
 
-describe("Setup roster shared pitch picker", () => {
+describe("Performers instrument page pitch picker", () => {
   it("passes the instrument ID and writes only transposition, retaining written-pitch preference", async () => {
     const part: Part = {
       id: "clarinet",
@@ -148,9 +148,10 @@ describe("Setup roster shared pitch picker", () => {
     const user = userEvent.setup();
     render(
       <TooltipPrimitives.Provider>
-        <RosterPartRow part={part} expanded onToggle={() => {}} onUpdate={onUpdate} />
+        <InstrumentPage part={part} switches={false} kitRows={null} onUpdate={onUpdate} onChangeInstrument={vi.fn()} />
       </TooltipPrimitives.Provider>,
     );
+    await user.click(screen.getByRole("button", { name: "Edit" }));
     await user.click(screen.getByRole("combobox", { name: "Transposition preset" }));
     await user.click(screen.getByRole("option", { name: "Alto clarinet in E♭" }));
     expect(onUpdate).toHaveBeenCalledExactlyOnceWith("clarinet", {

@@ -545,6 +545,8 @@ function partHeaderJson(part: {
   kit?: unknown;
   chordSymbolVisibility?: Part["chordSymbolVisibility"];
   transpositionInName?: Part["transpositionInName"];
+  changeLabelText?: string;
+  changeReminderText?: string;
   _x?: unknown;
 }): string {
   return JSON.stringify({
@@ -561,6 +563,8 @@ function partHeaderJson(part: {
     kit: part.kit,
     chordSymbolVisibility: part.chordSymbolVisibility,
     transpositionInName: part.transpositionInName,
+    changeLabelText: part.changeLabelText,
+    changeReminderText: part.changeReminderText,
     _x: part._x,
   });
 }

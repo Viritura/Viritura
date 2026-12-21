@@ -42,6 +42,7 @@ import type {
 } from "@viritura/core/raw";
 import type {
   PartExtensions as RawPartExt,
+  PerformerExtensions as RawPerformerExt,
   PartMeasureExtensions as RawPartMeasureExt,
   KitComponentExtensions as RawKitComponentExt,
   StaffMeterChange as RawStaffMeterChange,
@@ -81,6 +82,8 @@ function parsePart(raw: RawPart, useLegacyKeyFlipDefault: boolean): Part {
     if (viritura.transpositionInName !== undefined) {
       part.transpositionInName = viritura.transpositionInName;
     }
+    if (viritura.changeLabelText !== undefined) part.changeLabelText = viritura.changeLabelText;
+    if (viritura.changeReminderText !== undefined) part.changeReminderText = viritura.changeReminderText;
     const ext: NonNullable<NonNullable<Part["_x"]>["viritura"]> = {};
     if (typeof viritura.instrumentId === "string") ext.instrumentId = viritura.instrumentId;
     if (typeof viritura.midiProgram === "number") ext.midiProgram = viritura.midiProgram;
@@ -121,6 +124,9 @@ export function parsePerformers(arr: RawPerformer[] | undefined): Performer[] | 
     if (raw.id !== undefined) performer.id = raw.id;
     if (raw.name !== undefined) performer.name = raw.name;
     if (raw.shortName !== undefined) performer.shortName = raw.shortName;
+    const viritura = raw._x?.["viritura"] as RawPerformerExt | undefined;
+    if (viritura?.showChangeLabel !== undefined) performer.showChangeLabel = viritura.showChangeLabel;
+    if (viritura?.showAdvanceReminder !== undefined) performer.showAdvanceReminder = viritura.showAdvanceReminder;
     if (raw.instrumentChanges) {
       performer.instrumentChanges = raw.instrumentChanges.map((change) => ({
         part: change.part,

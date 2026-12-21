@@ -16,4 +16,10 @@ pub struct PartInstrumentExtensions {
     pub instrument_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transposition_in_name: Option<TranspositionInName>,
+    /// Replaces the generated label at each performer change to this part.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub change_label_text: Option<String>,
+    /// Replaces the generated advance reminder before each change to this part.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub change_reminder_text: Option<String>,
 }

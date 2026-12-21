@@ -1,12 +1,20 @@
-import { useCallback, useState, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useState, type Dispatch, type DragEventHandler, type SetStateAction } from "react";
 import type { Part } from "@viritura/core";
-import type { InstrumentDropTarget } from "./InstrumentRosterItem";
-import type { PerformerRosterGroupProps } from "./roster/PerformerRosterGroup";
 
-type PlayerDragProps = Pick<
-  PerformerRosterGroupProps,
-  "draggable" | "isDragging" | "dropIndicator" | "onDragStart" | "onDragOver" | "onDrop" | "onDragEnd"
->;
+interface InstrumentDropTarget {
+  partId: string;
+  after: boolean;
+}
+
+export interface PlayerDragProps {
+  draggable: boolean;
+  isDragging: boolean;
+  dropIndicator: "before" | "after" | null;
+  onDragStart: DragEventHandler<HTMLElement>;
+  onDragOver?: DragEventHandler<HTMLElement>;
+  onDrop?: DragEventHandler<HTMLElement>;
+  onDragEnd: DragEventHandler<HTMLElement>;
+}
 
 export interface RosterDrag {
   dragPartId: string | null;
@@ -19,8 +27,8 @@ export interface RosterDrag {
 }
 
 /**
- * Drag-to-reorder state for the Instruments roster. Single-instrument rows
- * drag by part id; a player's group drags by its first part id and accepts
+ * Drag-to-reorder state for the Performers list. A player's row drags by
+ * its first part id and accepts
  * drops before its first or after its last part, so the score's reorder
  * moves the player's parts together.
  */

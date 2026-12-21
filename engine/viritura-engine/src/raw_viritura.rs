@@ -9287,6 +9287,16 @@ impl ::std::default::Default for PageTurnWeights {
 ///  "description": "Viritura vendor extensions on an MNX part object (the `_x.viritura` dict on a part). Carries instrument identity so the editor and audio engine can resolve a part to a stable instrument without fuzzy name matching, plus its spatial-audio stage placement.",
 ///  "type": "object",
 ///  "properties": {
+///    "changeLabelText": {
+///      "description": "Literal text for the label at each native performer instrument change to this part, replacing the generated instrument name. A part measure's condensingLabels entry override for one change takes precedence.",
+///      "type": "string",
+///      "minLength": 1
+///    },
+///    "changeReminderText": {
+///      "description": "Literal text for the advance reminder before each native performer instrument change to this part, replacing the generated 'To …' text. A part measure's condensingLabels reminder override for one change takes precedence.",
+///      "type": "string",
+///      "minLength": 1
+///    },
 ///    "chordSymbolVisibility": {
 ///      "description": "Source-part display policy for the score-wide harmony track. Unset or auto uses automatic placement; show or hide explicitly controls this part. This is not a layout-staff or per-chord switch.",
 ///      "type": "string",
@@ -9333,6 +9343,20 @@ impl ::std::default::Default for PageTurnWeights {
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct PartExtensions {
+    ///Literal text for the label at each native performer instrument change to this part, replacing the generated instrument name. A part measure's condensingLabels entry override for one change takes precedence.
+    #[serde(
+        rename = "changeLabelText",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub change_label_text: ::std::option::Option<PartExtensionsChangeLabelText>,
+    ///Literal text for the advance reminder before each native performer instrument change to this part, replacing the generated 'To …' text. A part measure's condensingLabels reminder override for one change takes precedence.
+    #[serde(
+        rename = "changeReminderText",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub change_reminder_text: ::std::option::Option<PartExtensionsChangeReminderText>,
     ///Source-part display policy for the score-wide harmony track. Unset or auto uses automatic placement; show or hide explicitly controls this part. This is not a layout-staff or per-chord switch.
     #[serde(
         rename = "chordSymbolVisibility",
@@ -9381,6 +9405,8 @@ impl ::std::convert::From<&PartExtensions> for PartExtensions {
 impl ::std::default::Default for PartExtensions {
     fn default() -> Self {
         Self {
+            change_label_text: Default::default(),
+            change_reminder_text: Default::default(),
             chord_symbol_visibility: Default::default(),
             family: Default::default(),
             instrument_id: Default::default(),
@@ -9389,6 +9415,166 @@ impl ::std::default::Default for PartExtensions {
             spatial: Default::default(),
             transposition_in_name: Default::default(),
         }
+    }
+}
+///Literal text for the label at each native performer instrument change to this part, replacing the generated instrument name. A part measure's condensingLabels entry override for one change takes precedence.
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "description": "Literal text for the label at each native performer instrument change to this part, replacing the generated instrument name. A part measure's condensingLabels entry override for one change takes precedence.",
+///  "type": "string",
+///  "minLength": 1
+///}
+/// ```
+/// </details>
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct PartExtensionsChangeLabelText(::std::string::String);
+impl ::std::ops::Deref for PartExtensionsChangeLabelText {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<PartExtensionsChangeLabelText> for ::std::string::String {
+    fn from(value: PartExtensionsChangeLabelText) -> Self {
+        value.0
+    }
+}
+impl ::std::convert::From<&PartExtensionsChangeLabelText>
+for PartExtensionsChangeLabelText {
+    fn from(value: &PartExtensionsChangeLabelText) -> Self {
+        value.clone()
+    }
+}
+impl ::std::str::FromStr for PartExtensionsChangeLabelText {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for PartExtensionsChangeLabelText {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for PartExtensionsChangeLabelText {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for PartExtensionsChangeLabelText {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for PartExtensionsChangeLabelText {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///Literal text for the advance reminder before each native performer instrument change to this part, replacing the generated 'To …' text. A part measure's condensingLabels reminder override for one change takes precedence.
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "description": "Literal text for the advance reminder before each native performer instrument change to this part, replacing the generated 'To …' text. A part measure's condensingLabels reminder override for one change takes precedence.",
+///  "type": "string",
+///  "minLength": 1
+///}
+/// ```
+/// </details>
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct PartExtensionsChangeReminderText(::std::string::String);
+impl ::std::ops::Deref for PartExtensionsChangeReminderText {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<PartExtensionsChangeReminderText> for ::std::string::String {
+    fn from(value: PartExtensionsChangeReminderText) -> Self {
+        value.0
+    }
+}
+impl ::std::convert::From<&PartExtensionsChangeReminderText>
+for PartExtensionsChangeReminderText {
+    fn from(value: &PartExtensionsChangeReminderText) -> Self {
+        value.clone()
+    }
+}
+impl ::std::str::FromStr for PartExtensionsChangeReminderText {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for PartExtensionsChangeReminderText {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for PartExtensionsChangeReminderText {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for PartExtensionsChangeReminderText {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for PartExtensionsChangeReminderText {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
     }
 }
 ///Source-part display policy for the score-wide harmony track. Unset or auto uses automatic placement; show or hide explicitly controls this part. This is not a layout-staff or per-chord switch.
@@ -10243,6 +10429,59 @@ impl ::std::convert::TryFrom<::std::string::String> for PedalType {
         value.parse()
     }
 }
+///Viritura vendor extensions on a native MNX performer (the `_x.viritura` dict on a root performers entry).
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "description": "Viritura vendor extensions on a native MNX performer (the `_x.viritura` dict on a root performers entry).",
+///  "type": "object",
+///  "properties": {
+///    "showAdvanceReminder": {
+///      "description": "Show (true) or hide (false) the advance reminder before each of this performer's instrument changes; absent follows the root instrumentChangeStyle.showAdvanceReminder.",
+///      "type": "boolean"
+///    },
+///    "showChangeLabel": {
+///      "description": "Show (true) or hide (false) the label at each of this performer's instrument changes; absent follows the root instrumentChangeStyle.showChangeLabel.",
+///      "type": "boolean"
+///    }
+///  },
+///  "additionalProperties": false
+///}
+/// ```
+/// </details>
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct PerformerExtensions {
+    ///Show (true) or hide (false) the advance reminder before each of this performer's instrument changes; absent follows the root instrumentChangeStyle.showAdvanceReminder.
+    #[serde(
+        rename = "showAdvanceReminder",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub show_advance_reminder: ::std::option::Option<bool>,
+    ///Show (true) or hide (false) the label at each of this performer's instrument changes; absent follows the root instrumentChangeStyle.showChangeLabel.
+    #[serde(
+        rename = "showChangeLabel",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub show_change_label: ::std::option::Option<bool>,
+}
+impl ::std::convert::From<&PerformerExtensions> for PerformerExtensions {
+    fn from(value: &PerformerExtensions) -> Self {
+        value.clone()
+    }
+}
+impl ::std::default::Default for PerformerExtensions {
+    fn default() -> Self {
+        Self {
+            show_advance_reminder: Default::default(),
+            show_change_label: Default::default(),
+        }
+    }
+}
 ///Per-document placement overrides keyed by dependent kind. Each entry is a partial `placement-metrics` override merged over the engine's built-in defaults at layout time. Stored at `_x.viritura.placement` on the score root.
 ///
 /// <details><summary>JSON schema</summary>
@@ -10826,7 +11065,7 @@ impl ::std::convert::From<&RhythmicPosition> for RhythmicPosition {
 ///      "$ref": "#/$defs/chord-symbol-style"
 ///    },
 ///    "instrumentChangeStyle": {
-///      "description": "Score-wide visibility defaults for labels generated at native performer instrument changes: the instrument name at the change and the advance reminder before it. A part measure's condensingLabels entry or reminder override with hidden false explicitly shows; hidden true hides; absent inherits.",
+///      "description": "Score-wide visibility defaults for labels generated at native performer instrument changes: the instrument name at the change and the advance reminder before it. The performer's own showChangeLabel and showAdvanceReminder override these defaults, and a part measure's condensingLabels entry or reminder override for one change overrides both (hidden false explicitly shows; hidden true hides; absent inherits).",
 ///      "type": "object",
 ///      "properties": {
 ///        "showAdvanceReminder": {
@@ -11025,13 +11264,13 @@ impl ::std::default::Default for RootExtensions {
         }
     }
 }
-///Score-wide visibility defaults for labels generated at native performer instrument changes: the instrument name at the change and the advance reminder before it. A part measure's condensingLabels entry or reminder override with hidden false explicitly shows; hidden true hides; absent inherits.
+///Score-wide visibility defaults for labels generated at native performer instrument changes: the instrument name at the change and the advance reminder before it. The performer's own showChangeLabel and showAdvanceReminder override these defaults, and a part measure's condensingLabels entry or reminder override for one change overrides both (hidden false explicitly shows; hidden true hides; absent inherits).
 ///
 /// <details><summary>JSON schema</summary>
 ///
 /// ```json
 ///{
-///  "description": "Score-wide visibility defaults for labels generated at native performer instrument changes: the instrument name at the change and the advance reminder before it. A part measure's condensingLabels entry or reminder override with hidden false explicitly shows; hidden true hides; absent inherits.",
+///  "description": "Score-wide visibility defaults for labels generated at native performer instrument changes: the instrument name at the change and the advance reminder before it. The performer's own showChangeLabel and showAdvanceReminder override these defaults, and a part measure's condensingLabels entry or reminder override for one change overrides both (hidden false explicitly shows; hidden true hides; absent inherits).",
 ///  "type": "object",
 ///  "properties": {
 ///    "showAdvanceReminder": {
@@ -19640,6 +19879,9 @@ impl ::std::convert::TryFrom<::std::string::String> for VideoSyncFrameRate {
 ///    "pedal-type": {
 ///      "$ref": "#/$defs/pedal-type"
 ///    },
+///    "performer-extensions": {
+///      "$ref": "#/$defs/performer-extensions"
+///    },
 ///    "placement": {
 ///      "$ref": "#/$defs/placement"
 ///    },
@@ -20180,6 +20422,12 @@ pub struct VirituraExtensionsRoot {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub pedal_type: ::std::option::Option<PedalType>,
+    #[serde(
+        rename = "performer-extensions",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub performer_extensions: ::std::option::Option<PerformerExtensions>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub placement: ::std::option::Option<Placement>,
     #[serde(
@@ -20593,6 +20841,7 @@ impl ::std::default::Default for VirituraExtensionsRoot {
             pedal: Default::default(),
             pedal_line_style: Default::default(),
             pedal_type: Default::default(),
+            performer_extensions: Default::default(),
             placement: Default::default(),
             placement_metrics: Default::default(),
             positioned_staff_config_extensions: Default::default(),

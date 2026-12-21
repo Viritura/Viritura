@@ -72,8 +72,9 @@ and alignment where applicable.
 ### Instrument changes
 
 **Show label at change** and **Show advance reminder** control whether
-instrument-change labels and the reminder before a change are printed. Set the
-label and reminder text for an individual change in Write; see
+instrument-change labels and the reminder before a change are printed. Each
+player can override these in **Setup → Performers**, and each instrument can set
+its own label and reminder text; see
 [Notation & Editing](/docs/notation-and-editing#instrument-changes).
 
 ## Page setup

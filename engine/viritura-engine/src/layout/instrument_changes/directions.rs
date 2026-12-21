@@ -10,15 +10,17 @@ pub(in crate::layout) fn label_frame() -> StaffTextFramePresentation {
     }
 }
 
-/// The text of a generated label after its stored override: `hidden: true`
-/// hides it, `hidden: false` shows it despite the house style, and nonblank
-/// `text` replaces the generated text.
+/// The text of a generated label after its stored overrides. A per-change
+/// override in the measure wins: `hidden: true` hides it, `hidden: false`
+/// shows it, and nonblank `text` replaces the text. Otherwise the incoming
+/// instrument's Setup text replaces the generated text, and `shown` (the
+/// performer's setting, else the house style) decides visibility.
 fn visible_text(
     score: &Score,
     part: usize,
     measure: usize,
     slot: CondensingLabelSlot,
-    shown_by_style: bool,
+    shown: bool,
     generated: impl FnOnce() -> String,
 ) -> Option<String> {
     let stored = score
@@ -26,14 +28,22 @@ fn visible_text(
         .get(part)
         .and_then(|part| part.measures.get(measure))
         .and_then(|measure| measure.condensing_label(slot));
+    let setting_text = score.parts.get(part).and_then(|part| {
+        let ext = &part.instrument_extensions;
+        match slot {
+            CondensingLabelSlot::Reminder => ext.change_reminder_text.as_ref(),
+            _ => ext.change_label_text.as_ref(),
+        }
+    });
     if !stored
         .and_then(|label| label.hidden)
-        .map_or(shown_by_style, |hidden| !hidden)
+        .map_or(shown, |hidden| !hidden)
     {
         return None;
     }
     let text = stored
         .and_then(|label| label.text.clone())
+        .or_else(|| setting_text.cloned())
         .filter(|text| !text.trim().is_empty())
         .unwrap_or_else(generated);
     (!text.trim().is_empty()).then_some(text)
@@ -65,11 +75,17 @@ struct Styles {
     advance_reminder: bool,
 }
 
-fn styles(score: &Score) -> Styles {
+fn styles(score: &Score, performer: &Performer) -> Styles {
     let style = super::instrument_change_style(score);
     Styles {
-        change_label: style.and_then(|s| s.show_change_label).unwrap_or(true),
-        advance_reminder: style.and_then(|s| s.show_advance_reminder).unwrap_or(true),
+        change_label: performer
+            .show_change_label
+            .or_else(|| style.and_then(|s| s.show_change_label))
+            .unwrap_or(true),
+        advance_reminder: performer
+            .show_advance_reminder
+            .or_else(|| style.and_then(|s| s.show_advance_reminder))
+            .unwrap_or(true),
     }
 }
 
@@ -85,7 +101,7 @@ pub(in crate::layout) fn append_instructions(
     let Some(performer) = score.switching_performer(part_index) else {
         return;
     };
-    let styles = styles(score);
+    let styles = styles(score, performer);
     for (index, change) in performer.changes.iter().enumerate().skip(1) {
         let outgoing = performer.outgoing_part(index);
         if change.part == part_index && change.measure == measure_index {

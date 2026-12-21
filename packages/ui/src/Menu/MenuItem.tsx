@@ -52,7 +52,8 @@ export function MenuItem({ item, onClose }: MenuItemProps) {
       onMouseLeave={hasSubmenu ? scheduleClose : undefined}
     >
       <button
-        role="menuitem"
+        role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+        aria-checked={item.checked}
         onClick={hasSubmenu ? undefined : handleClick}
         disabled={item.disabled}
         className={styles.menuItem}
@@ -63,6 +64,11 @@ export function MenuItem({ item, onClose }: MenuItemProps) {
       >
         <span>{item.label}</span>
         {item.shortcut && <span className={styles.shortcut}>{item.shortcut}</span>}
+        {item.checked && (
+          <span className={styles.shortcut} aria-hidden="true">
+            &#x2713;
+          </span>
+        )}
         {hasSubmenu && <span className={styles.submenuArrow}>&#x25B8;</span>}
       </button>
       {hasSubmenu && submenuOpen && (

@@ -34,6 +34,15 @@ pub struct Performer {
     /// Instrument changes in musical order. Empty when the performer's parts
     /// may sound simultaneously.
     pub changes: Vec<PerformerChange>,
+    /// Shows or hides the label at each change; `None` follows the house style.
+    #[serde(skip_serializing_if = "Option::is_none", rename = "showChangeLabel")]
+    pub show_change_label: Option<bool>,
+    /// Shows or hides the advance reminder before each change; `None` follows the house style.
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        rename = "showAdvanceReminder"
+    )]
+    pub show_advance_reminder: Option<bool>,
 }
 
 fn not_after(a: (usize, (u32, u32)), b: (usize, (u32, u32))) -> bool {

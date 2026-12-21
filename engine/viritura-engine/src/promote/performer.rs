@@ -1,8 +1,9 @@
 //! Promote root MNX `performers`, resolving part and measure references.
 
 use crate::model::{Global, Part, Performer, PerformerChange};
+use crate::promote::vendor_ext::read_viritura_ext;
 use crate::promote::PromoteError;
-use crate::raw;
+use crate::{raw, raw_viritura};
 
 fn gcd(a: u64, b: u64) -> u64 {
     if b == 0 {
@@ -93,12 +94,20 @@ pub(crate) fn promote_performers(
                         .cmp(&(u64::from(b.fraction.0) * u64::from(a.fraction.1)))
                 })
             });
+            let ext = read_viritura_ext(performer.x.as_ref()).and_then(|json| {
+                serde_json::from_value::<raw_viritura::PerformerExtensions>(
+                    serde_json::Value::Object(json.clone()),
+                )
+                .ok()
+            });
             Ok(Performer {
                 id: performer.id.map(String::from),
                 name: performer.name.map(|name| name.0),
                 short_name: performer.short_name.map(|name| name.0),
                 parts: members,
                 changes,
+                show_change_label: ext.as_ref().and_then(|ext| ext.show_change_label),
+                show_advance_reminder: ext.as_ref().and_then(|ext| ext.show_advance_reminder),
             })
         })
         .collect()

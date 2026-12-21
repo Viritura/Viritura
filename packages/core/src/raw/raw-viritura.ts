@@ -646,6 +646,17 @@ export interface components {
              * @enum {string}
              */
             transpositionInName?: "auto" | "show" | "hide";
+            /** @description Literal text for the label at each native performer instrument change to this part, replacing the generated instrument name. A part measure's condensingLabels entry override for one change takes precedence. */
+            changeLabelText?: string;
+            /** @description Literal text for the advance reminder before each native performer instrument change to this part, replacing the generated 'To …' text. A part measure's condensingLabels reminder override for one change takes precedence. */
+            changeReminderText?: string;
+        };
+        /** @description Viritura vendor extensions on a native MNX performer (the `_x.viritura` dict on a root performers entry). */
+        "performer-extensions": {
+            /** @description Show (true) or hide (false) the label at each of this performer's instrument changes; absent follows the root instrumentChangeStyle.showChangeLabel. */
+            showChangeLabel?: boolean;
+            /** @description Show (true) or hide (false) the advance reminder before each of this performer's instrument changes; absent follows the root instrumentChangeStyle.showAdvanceReminder. */
+            showAdvanceReminder?: boolean;
         };
         /** @description Viritura extensions on a standard MNX system-layout object. */
         "system-layout-extensions": {
@@ -1216,7 +1227,7 @@ export interface components {
             timeSignatures?: components["schemas"]["time-signature-styles"];
             /** @description Score-wide chord-symbol engraving style. */
             chordSymbolStyle?: components["schemas"]["chord-symbol-style"];
-            /** @description Score-wide visibility defaults for labels generated at native performer instrument changes: the instrument name at the change and the advance reminder before it. A part measure's condensingLabels entry or reminder override with hidden false explicitly shows; hidden true hides; absent inherits. */
+            /** @description Score-wide visibility defaults for labels generated at native performer instrument changes: the instrument name at the change and the advance reminder before it. The performer's own showChangeLabel and showAdvanceReminder override these defaults, and a part measure's condensingLabels entry or reminder override for one change overrides both (hidden false explicitly shows; hidden true hides; absent inherits). */
             instrumentChangeStyle?: {
                 /** @default true */
                 showChangeLabel: boolean;
@@ -1312,6 +1323,7 @@ export type NoteheadExtensions = components["schemas"]["notehead-extensions"];
 export type NoteExtensions = components["schemas"]["note-extensions"];
 export type StagePosition = components["schemas"]["stage-position"];
 export type PartExtensions = components["schemas"]["part-extensions"];
+export type PerformerExtensions = components["schemas"]["performer-extensions"];
 export type SystemLayoutExtensions = components["schemas"]["system-layout-extensions"];
 export type LayoutGroupExtensions = components["schemas"]["layout-group-extensions"];
 export type LayoutStaffExtensions = components["schemas"]["layout-staff-extensions"];

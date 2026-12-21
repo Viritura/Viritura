@@ -50,7 +50,7 @@ import { useAppLocalState } from "../../app/useAppLocalState";
 import { isFolderProjectSupported } from "../../app/projectFolder";
 import type { ActivityView } from "../../components/activityRegistry";
 import { getTransposeSelectionInfo } from "../../components/TransposeDialog";
-import { resolveBarInstrumentTarget } from "../../instrumentChanges";
+import { useBarInstrumentChangeMenu } from "../../instrumentChanges";
 import { resolveStaffSwapTarget } from "../../commands/staffSwap";
 import { resolveHarpPedalTarget } from "../../harpPedals";
 import { usePublishJumpBarCatalog } from "../../app/useJumpBarDestinations";
@@ -507,16 +507,14 @@ function AppInner({
   usePublishJumpBarCatalog(jumpBarActions, store, canvasRef);
 
   // ─── MenuBar wiring (config + recents + callbacks + state) ──────
-  const { hasDocument, canTranspose, canChangeBarInstrument, canSwapStaffContents, canSetHarpPedals } =
-    useDocumentStore(
-      useShallow((s) => ({
-        hasDocument: s.score !== null,
-        canTranspose: getTransposeSelectionInfo(s.score, selection).noteCount > 0,
-        canChangeBarInstrument: resolveBarInstrumentTarget(s.score, selection) !== null,
-        canSwapStaffContents: resolveStaffSwapTarget(s.score, selection) !== null,
-        canSetHarpPedals: resolveHarpPedalTarget(s.workingScore ?? s.score, selection) !== null,
-      })),
-    );
+  const { hasDocument, canTranspose, canSwapStaffContents, canSetHarpPedals } = useDocumentStore(
+    useShallow((s) => ({
+      hasDocument: s.score !== null,
+      canTranspose: getTransposeSelectionInfo(s.score, selection).noteCount > 0,
+      canSwapStaffContents: resolveStaffSwapTarget(s.score, selection) !== null,
+      canSetHarpPedals: resolveHarpPedalTarget(s.workingScore ?? s.score, selection) !== null,
+    })),
+  );
   const { buildSelectionMenuItems } = useMenuBarWiring({
     isActiveView,
     supportsWritePanels: modeKind === "write",
@@ -526,7 +524,7 @@ function AppInner({
     canRedo,
     selection,
     canTranspose,
-    canChangeBarInstrument,
+    ...useBarInstrumentChangeMenu({ store, selection, updateScore }),
     canSetHarpPedals,
     canSwapStaffContents,
     canDistribute,

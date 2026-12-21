@@ -67,7 +67,8 @@ export interface JumpBarCallbacks {
 
   // Dialogs
   transpose: () => void;
-  changeBarInstrument?: () => void;
+  addBarInstrument?: () => void;
+  addBarTuning?: () => void;
   splitOrchestralStaves: () => void;
 
   // Radial menus
@@ -219,14 +220,25 @@ export function buildJumpBarActions(
       keywords: ["key", "interval", "semitone"],
       execute: cb.transpose,
     },
-    ...(cb.changeBarInstrument
+    ...(cb.addBarInstrument
       ? [
           {
-            id: "edit.changeBarInstrument",
-            label: "Change instrument or tuning",
+            id: "edit.addBarInstrument",
+            label: "Add instrument for this player",
             category: "Edit",
-            keywords: ["doubling", "switch", "bar", "measure", "transposition", "crook", "instrument key"],
-            execute: cb.changeBarInstrument,
+            keywords: ["doubling", "switch", "change instrument", "bar", "measure", "performer"],
+            execute: cb.addBarInstrument,
+          },
+        ]
+      : []),
+    ...(cb.addBarTuning
+      ? [
+          {
+            id: "edit.addBarTuning",
+            label: "Add tuning for this player",
+            category: "Edit",
+            keywords: ["transposition", "crook", "instrument key", "switch", "bar", "measure"],
+            execute: cb.addBarTuning,
           },
         ]
       : []),
