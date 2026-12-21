@@ -1,11 +1,17 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Button, TooltipPrimitives } from "@viritura/ui";
+import { ContextMenu, TooltipPrimitives } from "@viritura/ui";
 import type { Part, Score } from "@viritura/core";
-import { BarInstrumentChangeDialogHost, switchToInstrument } from "../../instrumentChanges";
+import { instrumentChangeMenuItem } from "../../components/menuBarItems";
+import {
+  BarInstrumentDialogHost,
+  instrumentChangeMenuState,
+  removeSelectedBarInstrumentChange,
+  switchSelectedBarInstrument,
+  switchToInstrument,
+} from "../../instrumentChanges";
 import { getCatalogInstrument } from "../../score/InstrumentCatalog";
 import { createDocumentStore } from "../../store/documentStore";
-
 function emptyPart(id: string, name: string, instrumentId: string, extra: Partial<Part> = {}): Part {
   return {
     id,
@@ -47,27 +53,16 @@ const FLUTE_PICCOLO: Score = {
   ],
 };
 
-/** A horn player crooked in F who changes to E-flat at bar 2, with custom labels. */
+/** A horn player crooked in F who changes to E-flat at bar 2; the E-flat crook's Setup labels apply. */
 const HORN_CROOK: Score = {
   ...SINGLE_PLAYER,
   parts: [
     emptyPart("hn-f", "Horn", "brass.french-horn", { transposition: { interval: { halfSteps: 7, staffDistance: 4 } } }),
-    {
-      ...emptyPart("hn-eb", "Horn", "brass.french-horn", {
-        transposition: { interval: { halfSteps: 9, staffDistance: 5 } },
-      }),
-      measures: [
-        { sequences: [{ content: [] }] },
-        {
-          sequences: [{ content: [] }],
-          condensingLabels: [
-            { slot: "entry", text: "Muta in E♭" },
-            { slot: "reminder", text: "Prepare E♭ crook" },
-          ],
-        },
-        { sequences: [{ content: [] }] },
-      ],
-    },
+    emptyPart("hn-eb", "Horn", "brass.french-horn", {
+      transposition: { interval: { halfSteps: 9, staffDistance: 5 } },
+      changeLabelText: "Muta in E♭",
+      changeReminderText: "Prepare E♭ crook",
+    }),
   ],
   performers: [
     {
@@ -80,7 +75,7 @@ const HORN_CROOK: Score = {
   ],
 };
 
-/** The score after "Add another instrument" picked `instrumentId` for bar 2. */
+/** The score after "New instrument" picked `instrumentId` for bar 2. */
 function afterAdding(score: Score, instrumentId: string): Score {
   return switchToInstrument(score, { partIndex: 0, measureIndex: 1 }, getCatalogInstrument(instrumentId)!).score;
 }
@@ -96,43 +91,59 @@ const SELECTION = {
 } as const;
 
 function savedSummary(score: Score): string {
-  return JSON.stringify(
-    {
-      parts: score.parts.map((part) => part.id),
-      performers: score.performers,
-      labels: score.parts.flatMap((part) =>
-        part.measures.flatMap((measure, index) =>
-          measure.condensingLabels ? [{ part: part.id, measure: index + 1, labels: measure.condensingLabels }] : [],
-        ),
-      ),
-    },
-    null,
-    2,
-  );
+  return JSON.stringify({ parts: score.parts.map((part) => part.id), performers: score.performers }, null, 2);
 }
 
-function BarChangeStory({ initialScore }: { initialScore: Score }) {
+type Dialog = "instrument" | "tuning" | null;
+
+/** Leaves room above the summary for the open submenu. */
+const SAVED_STYLE = { marginTop: 240 } as const;
+
+/**
+ * The "Switch instrument" submenu for bar 2 of the first player, shown open:
+ * the player's instruments (the one playing there checked), then "New
+ * instrument", "New tuning", and "Remove instrument change" when bar 2 has one.
+ */
+function BarChangeStory({ initialScore, initialDialog = null }: { initialScore: Score; initialDialog?: Dialog }) {
   const [store] = useState(() => {
     const document = createDocumentStore();
     document.setState({ score: structuredClone(initialScore), workingScore: structuredClone(initialScore) });
     return document;
   });
-  const [open, setOpen] = useState(true);
-  const [saved, setSaved] = useState("");
+  const [score, setScore] = useState(() => store.getState().score!);
+  const [dialog, setDialog] = useState<Dialog>(initialDialog);
+  const save = (next: Score) => {
+    store.setState({ score: next, workingScore: next });
+    setScore(next);
+  };
+  const apply = (result: { score: Score; error?: string } | null) => {
+    if (result && !result.error) save(result.score);
+  };
+  const submenu = instrumentChangeMenuItem(
+    {
+      onSwitchBarInstrument: (partIndex) => apply(switchSelectedBarInstrument(score, SELECTION, partIndex)),
+      onAddBarInstrument: () => setDialog("instrument"),
+      onAddBarTuning: () => setDialog("tuning"),
+      onRemoveBarInstrumentChange: () => apply(removeSelectedBarInstrumentChange(score, SELECTION)),
+    },
+    { instrumentChange: instrumentChangeMenuState(score, SELECTION) },
+  );
   return (
     <TooltipPrimitives.Provider>
-      <Button onClick={() => setOpen(true)}>Change instrument or tuning in bar 2</Button>
-      <BarInstrumentChangeDialogHost
-        open={open}
-        store={store}
-        selection={SELECTION}
-        onClose={() => setOpen(false)}
-        updateScore={(score) => {
-          store.setState({ score, workingScore: score });
-          setSaved(savedSummary(score));
-        }}
-      />
-      <pre aria-label="Saved performer">{saved}</pre>
+      <ContextMenu state={{ x: 16, y: 16, items: submenu.children ?? [] }} onClose={() => {}} />
+      {dialog && (
+        <BarInstrumentDialogHost
+          kind={dialog}
+          open
+          store={store}
+          selection={SELECTION}
+          onClose={() => setDialog(null)}
+          updateScore={save}
+        />
+      )}
+      <pre aria-label="Saved performer" style={SAVED_STYLE}>
+        {savedSummary(score)}
+      </pre>
     </TooltipPrimitives.Provider>
   );
 }
@@ -140,12 +151,17 @@ function BarChangeStory({ initialScore }: { initialScore: Score }) {
 const meta: Meta = { title: "App/Notation/Bar Instrument Changes", component: BarChangeStory };
 export default meta;
 
-/** Pick the piccolo from the player's instruments to switch at bar 2. */
+/** Pick the piccolo from the player's instruments to switch at bar 2; Flute is checked as playing there. */
 export const PickExistingInstrument: StoryObj = { render: () => <BarChangeStory initialScore={FLUTE_PICCOLO} /> };
 
+/** "New instrument" opens the full instrument picker; the choice joins the player and plays from bar 2. */
+export const AddInstrumentPicker: StoryObj = {
+  render: () => <BarChangeStory initialScore={FLUTE_PICCOLO} initialDialog="instrument" />,
+};
+
 /**
- * After "Add another instrument" chose alto flute: it joined the player's
- * instruments and plays from bar 2, so the list now offers three.
+ * After "New instrument" chose alto flute: it joined the player's instruments
+ * and plays from bar 2, so the submenu lists three and offers to remove the change.
  */
 export const AddInstrumentAndSwap: StoryObj = {
   render: () => <BarChangeStory initialScore={afterAdding(FLUTE_PICCOLO, "wind.flutes.flute.alto")} />,
@@ -159,13 +175,7 @@ export const SinglePlayerBecomesPerformer: StoryObj = {
   render: () => <BarChangeStory initialScore={afterAdding(SINGLE_PLAYER, "wind.flutes.flute.piccolo")} />,
 };
 
-/** The horn's E-flat crook is its own part; the change at bar 2 carries custom label and reminder text. */
-export const HornCrookAndLabels: StoryObj = { render: () => <BarChangeStory initialScore={HORN_CROOK} /> };
-
-export const HouseStyleHiddenLabels: StoryObj = {
-  render: () => (
-    <BarChangeStory
-      initialScore={{ ...HORN_CROOK, instrumentChangeStyle: { showChangeLabel: false, showAdvanceReminder: false } }}
-    />
-  ),
+/** "New tuning" adds another crook of the playing horn as its own part and switches to it. */
+export const AddHornCrook: StoryObj = {
+  render: () => <BarChangeStory initialScore={HORN_CROOK} initialDialog="tuning" />,
 };

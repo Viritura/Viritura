@@ -10,7 +10,11 @@ import {
   switchToPart,
   switchToTuning,
 } from "./barChanges";
-import { applyChangeLabels, readChangeLabels } from "./changeLabels";
+import {
+  instrumentChangeMenuState,
+  removeSelectedBarInstrumentChange,
+  switchSelectedBarInstrument,
+} from "./changeMenu";
 
 const note = (step: "C" | "D" | "E") => ({
   sequences: [
@@ -174,26 +178,73 @@ describe("bar instrument changes", () => {
     expect(removeBarInstrumentChange(score, BAR_2).error).toMatch(/no instrument change/);
   });
 
-  it("stores change label and reminder overrides on the incoming part", () => {
-    const switched = switchToPart(flutePiccolo(), BAR_2, 1).score;
-    const labelled = applyChangeLabels(switched, BAR_2, {
-      text: "To piccolo",
-      hidden: undefined,
-      reminderText: "",
-      reminderHidden: false,
+  it("lists the player's instruments for the submenu and switches with no dialog", () => {
+    const selection = {
+      kind: "measure",
+      startPartIndex: 0,
+      endPartIndex: 0,
+      startStaffIndex: 0,
+      endStaffIndex: 0,
+      startMeasure: 1,
+      endMeasure: 1,
+    } as const;
+    const score = flutePiccolo();
+    expect(instrumentChangeMenuState(score, selection)).toEqual({
+      choices: [
+        { partIndex: 0, label: "Flute", active: true },
+        { partIndex: 1, label: "Piccolo", active: false },
+      ],
+      canAddTuning: true,
+      canRemoveChange: false,
     });
-    expect(labelled.parts[1]?.measures[1]?.condensingLabels).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ slot: "entry", text: "To piccolo" }),
-        expect.objectContaining({ slot: "reminder", hidden: false }),
-      ]),
-    );
-    expect(labelled.parts[0]?.measures[1]?.condensingLabels).toBeUndefined();
-    expect(readChangeLabels(labelled, BAR_2)).toEqual({
-      text: "To piccolo",
-      hidden: undefined,
-      reminderText: "",
-      reminderHidden: false,
+    const switched = switchSelectedBarInstrument(score, selection, 1)!.score;
+    expect(instrumentChangeMenuState(switched, selection)).toMatchObject({
+      choices: [{ active: false }, { active: true }],
+      canRemoveChange: true,
     });
+    const removed = removeSelectedBarInstrumentChange(switched, selection)!.score;
+    expect(instrumentChangeMenuState(removed, selection)?.canRemoveChange).toBe(false);
+    expect(instrumentChangeMenuState(score, { kind: "none" })).toBeUndefined();
+  });
+});
+
+describe("upstream doubling routed by a staff change", () => {
+  function upstream(): Score {
+    const base = flutePiccolo();
+    const at = (measure: string) => ({ measure, position: { fraction: [0, 1] as [number, number] } });
+    return {
+      ...base,
+      parts: base.parts.map(({ _x: _identity, ...part }) => part),
+      layouts: [{ id: "full", content: [{ type: "staff", id: "fl2", sources: [{ part: "fl" }] }] }],
+      scores: [
+        {
+          name: "Score",
+          layout: "full",
+          pages: [
+            {
+              systems: [
+                { measure: "m1", staffChanges: [{ staff: "fl2", start: at("m3"), sources: [{ part: "picc" }] }] },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+  }
+
+  it("keeps the music, the staff, and the piccolo choice when switching back and forth", () => {
+    const target = { partIndex: 1, measureIndex: 2 };
+    const back = switchToPart(upstream(), target, 0);
+    expect(back.error).toBeUndefined();
+    expect(stepsOf(back.score, "fl")).toEqual(["C", "D", "E"]);
+    expect(back.score.scores![0]!.pages![0]!.systems[0]!.staffChanges).toBeUndefined();
+    expect(back.score.layouts![0]!.content[0]).toMatchObject({ sources: [{ part: "fl" }, { part: "picc" }] });
+    expect(performerChoices(back.score, target).map((choice) => choice.displayName)).toEqual(["Flute", "Piccolo"]);
+
+    const again = switchToInstrument(back.score, target, getCatalogInstrument("wind.flutes.flute.piccolo")!);
+    expect(again.error).toBeUndefined();
+    expect(again.score.parts.map((part) => part.id)).toEqual(["fl", "picc"]);
+    expect(stepsOf(again.score, "fl")).toEqual(["C", "D", "-"]);
+    expect(stepsOf(again.score, "picc")).toEqual(["-", "-", "E"]);
   });
 });

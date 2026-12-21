@@ -1,4 +1,4 @@
-import type { Score } from "@viritura/core";
+import { isSwitchingPerformer, performersOfPart, type Score } from "@viritura/core";
 import { FormField, FormInput, Select } from "@viritura/ui";
 import { legendStyle, sectionStyle } from "../components/inspector/types";
 import {
@@ -28,8 +28,13 @@ function visibilityOptions(target: GeneratedLabelTarget, score: Score) {
   ];
   if (!inheritsHouseStyle(score, target)) return options;
   const style = score.instrumentChangeStyle;
-  const shown = target.slot === "reminder" ? (style?.showAdvanceReminder ?? true) : (style?.showChangeLabel ?? true);
-  return [{ value: "inherit", label: `Use house style (${shown ? "shown" : "hidden"})` }, ...options];
+  const partId = score.parts[target.partIndex]?.id;
+  const setting = partId ? performersOfPart(score, partId).find(isSwitchingPerformer) : undefined;
+  const shown =
+    target.slot === "reminder"
+      ? (setting?.showAdvanceReminder ?? style?.showAdvanceReminder ?? true)
+      : (setting?.showChangeLabel ?? style?.showChangeLabel ?? true);
+  return [{ value: "inherit", label: `Use performer setting (${shown ? "shown" : "hidden"})` }, ...options];
 }
 
 function visibilityValue(inherits: boolean, hidden: boolean | undefined): string {
@@ -77,7 +82,11 @@ export function GeneratedLabelSection({ score, elementId, updateScore }: Props) 
           }}
         />
       </FormField>
-      <p style={legendStyle}>Leave the text empty to use the generated label.</p>
+      <p style={legendStyle}>
+        Leave the text empty to use the generated label.
+        {inheritsHouseStyle(score, target) &&
+          " This overrides only this change; set labels for every change in Setup → Performers."}
+      </p>
     </fieldset>
   );
 }

@@ -100,19 +100,60 @@ describe("buildSelectionContextMenuItems", () => {
     }
   });
 
-  it("offers bar instrument/transposition commands only for a resolved single-bar target", () => {
-    const onBarInstrumentChange = vi.fn();
-    const commands = { ...callbacks, onBarInstrumentChange };
+  it("lists the player's instruments in a Switch instrument submenu for a single-bar target", () => {
+    const onSwitchBarInstrument = vi.fn();
+    const onAddBarInstrument = vi.fn();
+    const onAddBarTuning = vi.fn();
+    const onRemoveBarInstrumentChange = vi.fn();
+    const commands = {
+      ...callbacks,
+      onSwitchBarInstrument,
+      onAddBarInstrument,
+      onAddBarTuning,
+      onRemoveBarInstrumentChange,
+    };
     const disabled = buildSelectionContextMenuItems(commands, state, { hasSelection: true });
-    expect(enabled(disabled, "Change instrument or tuning")).toBe(false);
-    expect(labels(disabled)).not.toContain("Change transposition");
+    expect(enabled(disabled, "Switch instrument")).toBe(false);
+    expect(labels(disabled)).not.toContain("Change instrument or tuning");
+
     const items = buildSelectionContextMenuItems(
       commands,
-      { ...state, canChangeBarInstrument: true },
+      {
+        ...state,
+        instrumentChange: {
+          choices: [
+            { partIndex: 0, label: "Flute", active: true },
+            { partIndex: 1, label: "Piccolo", active: false },
+            { partIndex: 2, label: "Contrabass Flute", active: false, blocked: "Different staves" },
+          ],
+          canAddTuning: true,
+          canRemoveChange: true,
+        },
+      },
       { hasSelection: true },
     );
-    items.find((item) => item.label === "Change instrument or tuning")?.action?.();
-    expect(onBarInstrumentChange).toHaveBeenCalledOnce();
+    const submenu = items.find((item) => item.label === "Switch instrument")?.children ?? [];
+    expect(submenu.map((item) => item.label)).toEqual([
+      "Flute",
+      "Piccolo",
+      "Contrabass Flute",
+      "separator",
+      "New instrument",
+      "New tuning",
+      "separator",
+      "Remove instrument change",
+    ]);
+    expect(submenu[0]).toMatchObject({ checked: true, disabled: true });
+    expect(submenu[1]).toMatchObject({ checked: false, disabled: false });
+    expect(submenu[2]).toMatchObject({ disabled: true });
+    submenu[1]?.action?.();
+    expect(onSwitchBarInstrument).toHaveBeenCalledExactlyOnceWith(1);
+    submenu.find((item) => item.label === "New instrument")?.action?.();
+    submenu.find((item) => item.label === "New tuning")?.action?.();
+    submenu.find((item) => item.label === "Remove instrument change")?.action?.();
+    expect(onAddBarInstrument).toHaveBeenCalledOnce();
+    expect(onAddBarTuning).toHaveBeenCalledOnce();
+    expect(onRemoveBarInstrumentChange).toHaveBeenCalledOnce();
   });
 
   it.each([false, true])("gates harp pedal entry on the current harp target: %s", (canSetHarpPedals) => {

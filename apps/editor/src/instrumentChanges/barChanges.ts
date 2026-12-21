@@ -6,6 +6,7 @@
  * performer's `instrumentChanges` say which part plays from each bar.
  */
 import {
+  isSwitchingPerformer,
   locateInstrumentChanges,
   resolvePartDisplayNames,
   switchingPerformerOfPart,
@@ -21,6 +22,8 @@ import { nextUniquePartId } from "../score/instrumentMutations";
 import { activePerformerPartIndex } from "../score/performerActivePart";
 import {
   addPerformerPart,
+  openingPart,
+  performersOnSharedStaves,
   removePerformerChangeAtBar,
   restMeasure,
   setPerformerPartAtBar,
@@ -55,7 +58,13 @@ export function resolveBarInstrumentTarget(score: Score | null, selection: Selec
 
 /** The part the selected player plays at the start of the target bar. */
 export function activeBarPartIndex(score: Score, target: BarInstrumentTarget): number {
-  return activePerformerPartIndex(score, target.partIndex, target.measureIndex);
+  const partId = score.parts[target.partIndex]?.id;
+  const performer = playerPerformer(score, partId);
+  if (!performer || isSwitchingPerformer(performer) || partId === undefined) {
+    return activePerformerPartIndex(score, target.partIndex, target.measureIndex);
+  }
+  const opening = openingPart(score, performer, partId);
+  return score.parts.findIndex((part) => part.id === opening);
 }
 
 function isUnpitched(part: Part): boolean {
@@ -81,11 +90,25 @@ function partChangeCompatibility(active: Part, candidate: Part): string | undefi
   return undefined;
 }
 
-/** The selected player's parts: its switching performer's parts, or just the selected part. */
+/**
+ * The performer whose parts the selected player can switch between: its
+ * switching performer, or a doubling whose parts share a staff but has no
+ * changes yet (for example after switching back to the opening part).
+ * Performers on separate staves without changes play their parts together.
+ */
+function playerPerformer(score: Score, partId: string | undefined) {
+  if (partId === undefined) return undefined;
+  return (
+    switchingPerformerOfPart(score, partId) ??
+    performersOnSharedStaves(score).find((performer) => performer.parts.includes(partId))
+  );
+}
+
+/** The selected player's parts: its performer's parts, or just the selected part. */
 export function performerChoices(score: Score, target: BarInstrumentTarget): PerformerChoice[] {
   const activeIndex = activeBarPartIndex(score, target);
   const active = score.parts[activeIndex]!;
-  const performer = switchingPerformerOfPart(score, score.parts[target.partIndex]?.id);
+  const performer = playerPerformer(score, score.parts[target.partIndex]?.id);
   const indices = performer
     ? performer.parts.flatMap((id) => {
         const index = score.parts.findIndex((part) => part.id === id);
@@ -152,16 +175,21 @@ function sameTransposition(a: Transposition | undefined, b: Transposition | unde
   );
 }
 
-/** The player's part for this instrument identity and tuning, if it already has one. */
+/**
+ * The player's part for this instrument identity and tuning, if it already
+ * has one. A part without a catalog identity (as imported) matches by name.
+ */
 function matchingPart(
   score: Score,
   target: BarInstrumentTarget,
-  instrumentId: string,
+  instrument: Pick<CatalogInstrument, "id" | "name">,
   transposition: Transposition | undefined,
 ): number | undefined {
   return performerChoices(score, target).find(({ partIndex }) => {
     const part = score.parts[partIndex]!;
-    return part._x?.viritura?.instrumentId === instrumentId && sameTransposition(part.transposition, transposition);
+    const instrumentId = part._x?.viritura?.instrumentId;
+    const same = instrumentId === undefined ? part.name === instrument.name : instrumentId === instrument.id;
+    return same && sameTransposition(part.transposition, transposition);
   })?.partIndex;
 }
 
@@ -188,7 +216,7 @@ export function switchToInstrument(
   const blocked = instrumentChangeCompatibility(active, instrument);
   if (blocked) return { score, error: blocked };
   const transposition = instrument.transposition && buildPartTransposition(instrument.transposition);
-  const existing = matchingPart(score, target, instrument.id, transposition);
+  const existing = matchingPart(score, target, instrument, transposition);
   if (existing !== undefined) return switchToPart(score, target, existing);
   const { part } = createCatalogPart(
     instrument,
@@ -215,7 +243,9 @@ export function switchToTuning(
     return { score, error: "The player already uses this tuning here." };
   }
   const instrumentId = active._x?.viritura?.instrumentId;
-  const existing = instrumentId ? matchingPart(score, target, instrumentId, transposition) : undefined;
+  const existing = instrumentId
+    ? matchingPart(score, target, { id: instrumentId, name: active.name }, transposition)
+    : undefined;
   if (existing !== undefined) return switchToPart(score, target, existing);
   const { id: _id, transposition: _previous, measures, ...setup } = active;
   const part: Part = {

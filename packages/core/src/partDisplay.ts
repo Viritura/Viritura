@@ -114,19 +114,24 @@ export function resolvePartDisplayNames(parts: readonly DisplayNamePart[]): Part
       instanceNumber = idx;
     }
 
-    const nameParts = [p.name];
-    if (keySuffix) nameParts.push(keySuffix);
-    if (instanceNumber !== undefined) nameParts.push(String(instanceNumber));
-    const displayName = nameParts.join(" ");
-
+    const displayName = buildDisplayName(p.name, keySuffix, instanceNumber);
     const shortBase = p.shortName ?? abbreviatePartName(p.name);
-    const shortParts = [shortBase];
-    if (keySuffix) shortParts.push(keySuffix);
-    if (instanceNumber !== undefined) shortParts.push(String(instanceNumber));
-    const displayShortName = shortParts.join(" ");
+    const displayShortName = buildDisplayName(shortBase, keySuffix, instanceNumber);
 
     return { displayName, displayShortName, keySuffix, instanceNumber };
   });
+}
+
+/**
+ * Join a base name, key suffix, and instance number, skipping the suffix when
+ * the base already states it as separate words ("Clarinet in B♭"). Mirrors
+ * `build_display_name` in `engine/viritura-engine/src/layout/page.rs`.
+ */
+function buildDisplayName(base: string, keySuffix: string, instanceNumber: number | undefined): string {
+  const parts = [base];
+  if (keySuffix && base !== keySuffix && !base.includes(` ${keySuffix}`)) parts.push(keySuffix);
+  if (instanceNumber !== undefined) parts.push(String(instanceNumber));
+  return parts.join(" ");
 }
 
 /**

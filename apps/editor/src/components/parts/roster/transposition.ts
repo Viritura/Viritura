@@ -1,19 +1,17 @@
 import type { Part } from "@viritura/core";
-import { buildPartTransposition, type CatalogInstrument } from "../../../score/InstrumentCatalog";
-
-export function hasCustomTuning(part: Part, instrument: CatalogInstrument | undefined): boolean {
-  const tuning = instrument?.transposition && buildPartTransposition(instrument.transposition);
-  const current = partEditBuffersFor(part);
-  return (
-    current.chromatic !== (tuning?.interval.halfSteps ?? 0) ||
-    current.staffDistance !== (tuning?.interval.staffDistance ?? 0) ||
-    current.keyFifthsFlipAt !== (tuning?.keyFifthsFlipAt ?? "") ||
-    current.prefersWritten !== (tuning?.prefersWrittenPitches ?? false)
-  );
-}
 
 export type PartUpdate = Partial<
-  Pick<Part, "name" | "shortName" | "staves" | "transposition" | "chordSymbolVisibility" | "transpositionInName">
+  Pick<
+    Part,
+    | "name"
+    | "shortName"
+    | "staves"
+    | "transposition"
+    | "chordSymbolVisibility"
+    | "transpositionInName"
+    | "changeLabelText"
+    | "changeReminderText"
+  >
 >;
 
 /** Default MNX `staffDistance` for a given halfSteps count. */
@@ -56,9 +54,9 @@ export const PREFERS_WRITTEN_PITCHES_DESCRIPTION =
   "scores. By convention, this is applied to piccolos, glockenspiels " +
   "and double basses. If not provided, this should be interpreted as false.";
 
-/** Initial values for the edit-buffer state in `RosterPartRow`. Pulled
- *  into a helper so the component itself doesn't accumulate `?.` chains
- *  toward the eslint complexity ceiling. */
+/** Initial values for the edit-buffer state in `TranspositionAndTuning`.
+ *  Pulled into a helper so the component itself doesn't accumulate `?.`
+ *  chains toward the eslint complexity ceiling. */
 export interface PartEditBuffers {
   name: string;
   shortName: string;

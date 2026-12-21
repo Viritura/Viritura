@@ -17,7 +17,9 @@ export interface MenuBarConfigDeps {
   canRedo: boolean;
   selection: SelectionState;
   canTranspose: boolean;
-  canChangeBarInstrument?: boolean;
+  instrumentChange?: MenuBarState["instrumentChange"];
+  handleSwitchBarInstrument?: (partIndex: number) => void;
+  handleRemoveBarInstrumentChange?: () => void;
   canSetHarpPedals?: boolean;
   canDistribute: boolean;
   canSwapStaffContents: boolean;
@@ -79,6 +81,22 @@ function useRecentMenuEntries(recentScores: readonly RecentScore[]): MenuBarConf
   );
 }
 
+/** Callbacks for the Edit and context menus' "Switch instrument" submenu. */
+function useInstrumentChangeCallbacks({
+  handleSwitchBarInstrument,
+  handleRemoveBarInstrumentChange,
+}: Pick<MenuBarConfigDeps, "handleSwitchBarInstrument" | "handleRemoveBarInstrumentChange">) {
+  return useMemo(
+    () => ({
+      onSwitchBarInstrument: handleSwitchBarInstrument,
+      onAddBarInstrument: () => openDialog("barInstrumentAdd"),
+      onAddBarTuning: () => openDialog("barTuningAdd"),
+      onRemoveBarInstrumentChange: handleRemoveBarInstrumentChange,
+    }),
+    [handleSwitchBarInstrument, handleRemoveBarInstrumentChange],
+  );
+}
+
 /**
  * Build the merged MenuBar callbacks/state/recents config. The caller is
  * responsible for registering them via `useRegisterMenuCallbacks`/`State`/
@@ -91,7 +109,7 @@ export function useMenuBarConfig(deps: MenuBarConfigDeps): MenuBarConfig {
     canRedo,
     selection,
     canTranspose,
-    canChangeBarInstrument,
+    instrumentChange,
     canSetHarpPedals,
     canDistribute,
     recentScores,
@@ -132,9 +150,11 @@ export function useMenuBarConfig(deps: MenuBarConfigDeps): MenuBarConfig {
     onOpenPageSetup,
   } = deps;
   const chordTrackEnabled = useViewStateStore((state) => state.chordTrackEnabled);
+  const instrumentChangeCallbacks = useInstrumentChangeCallbacks(deps);
 
   const menuCallbacks: MenuBarCallbacks = useMemo(
     () => ({
+      ...instrumentChangeCallbacks,
       onNewScore: () => openStartCenter("newProject"),
       onOpenFile: () => {
         void handleOpenFile();
@@ -186,7 +206,6 @@ export function useMenuBarConfig(deps: MenuBarConfigDeps): MenuBarConfig {
         state.setChordTrackEnabled(!state.chordTrackEnabled);
       },
       onTranspose: () => openDialog("transpose"),
-      onBarInstrumentChange: () => openDialog("barInstrumentChange"),
       onSetHarpPedals: () => openDialog("harpPedals"),
       onSplitOrchestralStaves: () => openDialog("orchestralStaffSplit"),
       onSetTimeSignature: handleSetTimeSignature,
@@ -249,6 +268,7 @@ export function useMenuBarConfig(deps: MenuBarConfigDeps): MenuBarConfig {
       handleExportSvg,
       onOpenPublish,
       onOpenPageSetup,
+      instrumentChangeCallbacks,
     ],
   );
 
@@ -260,7 +280,7 @@ export function useMenuBarConfig(deps: MenuBarConfigDeps): MenuBarConfig {
       hasSelection: selection.kind !== "none",
       canDeleteSelectedBars: selection.kind === "measure",
       canTranspose,
-      canChangeBarInstrument,
+      instrumentChange,
       canSetHarpPedals,
       canDistribute,
       canSwapStaffContents: deps.canSwapStaffContents,
@@ -273,7 +293,7 @@ export function useMenuBarConfig(deps: MenuBarConfigDeps): MenuBarConfig {
       canRedo,
       selection,
       canTranspose,
-      canChangeBarInstrument,
+      instrumentChange,
       canSetHarpPedals,
       canDistribute,
       deps.canSwapStaffContents,

@@ -22,7 +22,8 @@ export type DialogId =
   | "gistShare"
   | "projectGitHubSetup"
   | "transpose"
-  | "barInstrumentChange"
+  | "barInstrumentAdd"
+  | "barTuningAdd"
   | "harpPedals"
   | "orchestralStaffSplit"
   | "drumKit"
@@ -45,7 +46,8 @@ const allClosed: Record<DialogId, boolean> = {
   gistShare: false,
   projectGitHubSetup: false,
   transpose: false,
-  barInstrumentChange: false,
+  barInstrumentAdd: false,
+  barTuningAdd: false,
   harpPedals: false,
   orchestralStaffSplit: false,
   drumKit: false,

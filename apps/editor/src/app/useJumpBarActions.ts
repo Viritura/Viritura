@@ -23,7 +23,8 @@ import { radialMenuJumpBarCallbacks } from "./radialMenuJumpBarCallbacks";
 import { instructionFromTempo } from "../systemInstructions";
 
 const BAR_CHANGE_DIALOG_ACTIONS = {
-  changeBarInstrument: () => openDialog("barInstrumentChange"),
+  addBarInstrument: () => openDialog("barInstrumentAdd"),
+  addBarTuning: () => openDialog("barTuningAdd"),
 };
 
 function selectAll(store: DocumentStore, selectRange: (start: string, end: string) => void): void {

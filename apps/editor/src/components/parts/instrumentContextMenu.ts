@@ -53,7 +53,7 @@ export function buildInstrumentContextMenuItems({
 }: InstrumentContextMenuArgs): MenuItemDef[] {
   const items: MenuItemDef[] = [
     {
-      label: "Change instrument",
+      label: "Replace instrument",
       action: () => onChangeInstrument(partId),
     },
   ];

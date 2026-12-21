@@ -29,7 +29,7 @@ describe("InstrumentNameDisplayControl", () => {
 
     expect(screen.getByRole("combobox", { name: "First system" }).textContent).toContain("Full");
     expect(screen.getByRole("combobox", { name: "Later systems" }).textContent).toContain("Short");
-    expect(screen.getByText("Edit full and short label text in Setup → Instruments.")).toBeTruthy();
+    expect(screen.getByText("Edit full and short label text in Setup → Performers.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Use house style" })).toBeNull();
   });
 

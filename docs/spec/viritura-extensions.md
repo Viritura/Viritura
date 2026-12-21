@@ -15,7 +15,8 @@ Viritura extends the [MNX specification](https://mnx.formats.music/docs/) using 
 | -------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [score (root)](#score-root-extensions)             | `_x.viritura`                                   | metadata, textStyles, barNumbers, chordSymbolStyle, timeSignatures, instrumentChangeStyle, instrumentNameDisplayDefaults, soundProfile, mixer, videoSync, lyricWorkflow |
 | score definition                                   | `scores[]._x.viritura`                          | pageSetup, barNumbers, instrumentNameDisplay, layoutBreaks, textFrames                                                                                                  |
-| [source part](#source-part-extensions)             | `parts[]._x.viritura`                           | instrumentId, midiProgram, solo, family, spatial, chordSymbolVisibility, transpositionInName                                                                            |
+| [source part](#source-part-extensions)             | `parts[]._x.viritura`                           | instrumentId, midiProgram, solo, family, spatial, chordSymbolVisibility, transpositionInName, changeLabelText, changeReminderText                                       |
+| [performer](#performer-instrument-changes)         | `performers[]._x.viritura`                      | showChangeLabel, showAdvanceReminder                                                                                                                                    |
 | [measure-global](#global-measure-extensions)       | `global.measures[]._x.viritura`                 | rehearsalMark, markerText, chordSymbols                                                                                                                                 |
 | [time signature](#time-signature-extensions)       | `global.measures[].time._x.viritura`            | beatStructure, groupingDisplay, display                                                                                                                                 |
 | [part-measure](#part-measure-extensions)           | `parts[].measures[]._x.viritura`                | pedals, harpPedals, condensingOverride, condensingLabels, groupingDisplayOverrides, staffMeters                                                                         |
@@ -1028,7 +1029,7 @@ an instrument, each existing staff keeps its previous choice.
 The editor sets it from the staff menu in **Setup → Scores**: **Tablature** →
 **Automatic**, **Notation only**, **TAB only**, or **Notation and TAB**. The
 menu appears only for staves whose sources have a tuning. Tunings are edited
-with **Edit string tuning** in **Setup → Instruments** or **Edit String
+with **Edit string tuning** in **Setup → Performers** or **Edit String
 Tuning** in the **Setup → Scores** staff menu. **Remove String
 Tuning** in the same menus removes all tuning configurations for the
 instrument throughout the piece, including later tuning changes, in every
@@ -2709,17 +2710,41 @@ shows sounding pitch unless the active part sets
 octave-transposing instruments such as piccolo, glockenspiel, and double bass.
 Playback always uses sounding pitch.
 
-Two Viritura extensions remain, layered on the native form without
-duplicating it:
+Viritura extensions for the generated labels remain, layered on the native
+form without duplicating it:
 
 - Root `_x.viritura.instrumentChangeStyle` sets the score-wide
   `showChangeLabel` and `showAdvanceReminder` defaults (both true when
   omitted). **Engrave → House Style → Instrument Changes** edits them.
+- Performer `_x.viritura.showChangeLabel` and `showAdvanceReminder` override
+  the house style for every change that performer makes. **Setup →
+  Performers** edits them on the player's page.
+- Part `_x.viritura.changeLabelText` and `changeReminderText` replace the
+  generated label and reminder text at every change to that part. **Setup →
+  Performers** edits them on the instrument's page.
 - Part-measure [`condensingLabels`](#condensinglabels) overrides on the
   incoming part's change measure adjust one change: slot `entry` for the
   instrument label at the change, slot `reminder` for the advance reminder.
   `hidden: true` hides, `hidden: false` explicitly shows, and `text`
-  replaces the generated text. Absence inherits house style.
+  replaces the generated text. The Write inspector edits them for a selected
+  label.
+
+Visibility resolves per change: the per-change override, then the
+performer, then the house style. Text resolves the same way: the per-change
+override, then the incoming part's text, then the generated text.
+
+```json
+{
+  "performers": [
+    {
+      "parts": ["fl2", "picc"],
+      "instrumentChanges": [],
+      "_x": { "viritura": { "showAdvanceReminder": false } }
+    }
+  ],
+  "parts": [{ "id": "picc", "_x": { "viritura": { "changeLabelText": "Muta in Picc." } } }]
+}
+```
 
 MNX recommends encoding authored change text such as "muta in Picc." as
 ordinary part text; the generated labels are Viritura's engraving of the
@@ -2758,30 +2783,39 @@ performer's parts in first-use order.
 
 #### Editing
 
-Select a single bar in one part (or a note in that bar), then choose
-**Change instrument or tuning** from **Edit**, the score's context menu, or
-the Jump Bar. A compact list shows the instruments the player already plays
-(the parts of its performer, or only the part itself for a single-instrument
-player), with the one active at the selected bar marked. Picking one makes it
-active from the start of the bar until the next change. The list ends with
-**Add another instrument**, which opens the full instrument picker; the
-chosen instrument and tuning become a new part of the performer (creating the
-performer when the player had one instrument) and the swap happens
-immediately at that bar.
+Select a single bar in one part (or a note in that bar), then open the
+**Switch instrument** submenu in **Edit** or the score's context menu. It
+lists the instruments the player already plays (the parts of its performer,
+or only the part itself for a single-instrument player), with the one active
+at the selected bar checked. Picking one makes it active from the start of the
+bar until the next change, with no dialog. **New instrument** opens the full
+instrument picker; the chosen instrument becomes a new part of the performer
+(creating the performer when the player had one instrument) and the switch
+happens immediately at that bar. **New tuning** does the same for a new
+transposition of the selected instrument, such as a horn crook. The Jump Bar
+offers **Switch to new instrument** and **Switch to new tuning**.
+
+A performer with two or more parts but fewer than two `instrumentChanges`
+(MNX requires at least two) is still treated as a doubling, and listed in the
+submenu, when its parts share a layout staff; this covers a doubling added
+before its first change and a player switched back to its opening instrument.
+The opening part is the one holding music. Editing a performer's changes
+replaces authored `system.staffChanges` that only route between its parts with
+a shared staff, so the staff follows the edited changes.
 
 The music in the changed range moves to the newly active part; clefs and
-staff configurations stay with each part. **Remove change** returns the range
+staff configurations stay with each part. **Remove instrument change** returns the range
 and its music to the part that was active before it. Changes must keep the
 same number of staves and apply to pitched instruments; percussion setups use
 separate staves under a performer without instrument changes.
 
-The dialog offers **Use house style / Show / Hide** and custom text for the
-change label and the reminder, stored as `condensingLabels` overrides.
-Side-by-side **Concert pitch** and **Written pitch** previews engrave the
-sounding notes with the selected transposition.
+Label settings live in Setup rather than in the change flow: visibility on
+the player's page and text on each instrument's page, as described above. The
+**New tuning** dialog keeps side-by-side **Concert pitch** and **Written
+pitch** previews of the selected transposition.
 
-Setup lists performers as roster entries with the instruments they play;
-see [Condensing & Instrument Doubling](./condensing-and-doubling.md).
+Setup lists every player on one line with the instruments they hold; see
+[Condensing & Instrument Doubling](./condensing-and-doubling.md).
 
 #### Playback
 

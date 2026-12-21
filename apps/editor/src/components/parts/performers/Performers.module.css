@@ -1,0 +1,138 @@
+/* Performers tab: one type scale for the list and its drill-in pages.
+   Page title uses the heading style, section labels the eyebrow style,
+   values the body style and helper text the small muted style. */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.empty {
+  color: var(--text-muted);
+  font-size: var(--type-small-size);
+  padding: var(--space-4);
+}
+
+.row {
+  align-items: center;
+  border-bottom: 1px solid var(--border-hairline);
+  display: flex;
+  position: relative;
+}
+
+.dragging {
+  opacity: 0.4;
+}
+
+.rowButton {
+  flex: 1;
+  min-width: 0;
+}
+
+.rowText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rowName {
+  font-size: var(--type-body-size);
+  font-weight: var(--type-control-weight);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowDetail {
+  color: var(--text-muted);
+  font-size: var(--type-small-size);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowMenu {
+  flex-shrink: 0;
+  margin-right: var(--space-1);
+}
+
+.chevron {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.pageHeader {
+  align-items: center;
+  border-bottom: 1px solid var(--border-hairline);
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-2);
+}
+
+.pageTitle {
+  font-size: var(--type-heading-size);
+  font-weight: var(--type-heading-weight);
+  line-height: var(--type-heading-lh);
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-3);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.sectionLabel {
+  color: var(--text-muted);
+  font-size: var(--type-eyebrow-size);
+  font-weight: var(--type-heading-weight);
+  letter-spacing: var(--type-eyebrow-tracking);
+  margin: 0;
+  text-transform: var(--type-eyebrow-transform);
+}
+
+.nameFields {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+
+.helper {
+  color: var(--text-muted);
+  font-size: var(--type-small-size);
+  margin: 0;
+}
+
+.value {
+  font-size: var(--type-body-size);
+}
+
+.instrumentList {
+  border-top: 1px solid var(--border-hairline);
+}
+
+.editor {
+  border-left: 2px solid var(--border-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-left: var(--space-3);
+}
+
+.editorActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

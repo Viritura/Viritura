@@ -52,7 +52,13 @@ export interface MenuBarCallbacks {
   readonly onResetZoom?: () => void;
   readonly onToggleChordTrack?: () => void;
   readonly onTranspose?: () => void;
-  readonly onBarInstrumentChange?: () => void;
+  /** Switch the selected player to one of its instruments (by part index) from the selected bar. */
+  readonly onSwitchBarInstrument?: (partIndex: number) => void;
+  /** Pick a new instrument for the selected player and switch to it from the selected bar. */
+  readonly onAddBarInstrument?: () => void;
+  /** Add another tuning of the playing instrument (such as a horn crook) and switch to it. */
+  readonly onAddBarTuning?: () => void;
+  readonly onRemoveBarInstrumentChange?: () => void;
   readonly onSetHarpPedals?: () => void;
   readonly onExplodeSelection?: () => void | Promise<void>;
   readonly onReduceSelection?: () => void | Promise<void>;
@@ -84,7 +90,8 @@ export interface MenuBarState {
   readonly canDeleteSelectedBars?: boolean;
   readonly canSwapStaffContents?: boolean;
   readonly canTranspose?: boolean;
-  readonly canChangeBarInstrument?: boolean;
+  /** The selected player's instruments at the selected bar; absent when one bar of one part is not selected. */
+  readonly instrumentChange?: InstrumentChangeMenuState;
   readonly canSetHarpPedals?: boolean;
   readonly hasDocument?: boolean;
   readonly canDistribute?: boolean;
@@ -92,8 +99,23 @@ export interface MenuBarState {
   readonly chordTrackEnabled?: boolean;
 }
 
+/** One instrument the selected player plays, listed in the instrument-change submenu. */
+interface InstrumentChangeChoice {
+  readonly partIndex: number;
+  readonly label: string;
+  /** The instrument the player plays at the selected bar. */
+  readonly active: boolean;
+  /** Why the player cannot switch to it here, when it is not allowed. */
+  readonly blocked?: string;
+}
+
+export interface InstrumentChangeMenuState {
+  readonly choices: readonly InstrumentChangeChoice[];
+  readonly canAddTuning: boolean;
+  readonly canRemoveChange: boolean;
+}
+
 export interface MenuBarItemDef extends MenuItemDef {
-  readonly checked?: boolean;
   readonly children?: readonly MenuBarItemDef[];
 }
 
@@ -104,6 +126,40 @@ export interface TopLevelMenu {
 }
 
 const SEPARATOR: MenuItemDef = { label: "separator", separator: true };
+
+const INSTRUMENT_CHANGE_LABEL = "Switch instrument";
+
+/**
+ * The instrument-change submenu shared by the Edit menu and the score context
+ * menu: the selected player's instruments (the one playing here checked),
+ * then ways to add an instrument or tuning and to remove a change. Disabled
+ * when one bar of one part is not selected.
+ */
+export function instrumentChangeMenuItem(callbacks: MenuBarCallbacks, state: MenuBarState): MenuBarItemDef {
+  const menu = state.instrumentChange;
+  const switchTo = callbacks.onSwitchBarInstrument;
+  if (!switchTo) return { label: INSTRUMENT_CHANGE_LABEL };
+  if (!menu) return { label: INSTRUMENT_CHANGE_LABEL, disabled: true, children: [] };
+  return {
+    label: INSTRUMENT_CHANGE_LABEL,
+    children: [
+      ...menu.choices.map((choice) => ({
+        label: choice.label,
+        checked: choice.active,
+        disabled: choice.active || choice.blocked !== undefined,
+        action: () => switchTo(choice.partIndex),
+      })),
+      SEPARATOR,
+      { label: "New instrument", action: callbacks.onAddBarInstrument, disabled: !callbacks.onAddBarInstrument },
+      ...(menu.canAddTuning && callbacks.onAddBarTuning
+        ? [{ label: "New tuning", action: callbacks.onAddBarTuning }]
+        : []),
+      ...(menu.canRemoveChange && callbacks.onRemoveBarInstrumentChange
+        ? [SEPARATOR, { label: "Remove instrument change", action: callbacks.onRemoveBarInstrumentChange }]
+        : []),
+    ],
+  };
+}
 
 /** Recents shown in the File menu; capped to keep the submenu compact. */
 const MAX_RECENT_ENTRIES = 10;
@@ -180,11 +236,7 @@ function editItems(callbacks: MenuBarCallbacks, state: MenuBarState): MenuItemDe
     },
     SEPARATOR,
     { label: "Transpose Selection", action: callbacks.onTranspose, disabled: !state.canTranspose },
-    {
-      label: "Change instrument or tuning",
-      action: callbacks.onBarInstrumentChange,
-      disabled: !state.canChangeBarInstrument,
-    },
+    instrumentChangeMenuItem(callbacks, state),
     { label: "Set harp pedals", action: callbacks.onSetHarpPedals, disabled: !state.canSetHarpPedals },
     {
       label: "Split Combined Orchestral Parts",

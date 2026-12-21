@@ -183,30 +183,38 @@ describe("MenuBar", () => {
     ).not.toBeNull();
   });
 
-  it("dispatches bar-start instrument changes separately from transposing selected notes", async () => {
-    const onBarInstrumentChange = vi.fn();
+  it("switches the player's instrument from the Edit menu's Switch instrument submenu", async () => {
+    const onSwitchBarInstrument = vi.fn();
     const { user } = renderMenuBar(
-      { onBarInstrumentChange },
+      { onSwitchBarInstrument, onAddBarInstrument: vi.fn() },
       {
-        canChangeBarInstrument: true,
+        instrumentChange: {
+          choices: [
+            { partIndex: 0, label: "Flute", active: true },
+            { partIndex: 1, label: "Piccolo", active: false },
+          ],
+          canAddTuning: true,
+          canRemoveChange: false,
+        },
         canTranspose: false,
       },
     );
     await user.click(screen.getByText("Edit"));
-    expect(
-      screen.getByText("Change instrument or tuning").closest('[role="menuitem"]')?.getAttribute("data-disabled"),
-    ).toBeNull();
-    expect(screen.queryByText("Change transposition")).toBeNull();
-    await user.click(screen.getByText("Change instrument or tuning"));
-    expect(onBarInstrumentChange).toHaveBeenCalledOnce();
+    await user.click(screen.getByText("Switch instrument"));
+    expect(screen.getByRole("menuitemcheckbox", { name: /Flute/ }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByText("New instrument")).toBeTruthy();
+    expect(screen.queryByText("Remove instrument change")).toBeNull();
+    screen.getByRole("menuitemcheckbox", { name: /Piccolo/ }).focus();
+    await user.keyboard("{Enter}");
+    expect(onSwitchBarInstrument).toHaveBeenCalledExactlyOnceWith(1);
   });
 
   it("disables bar-start changes without a single-bar target", async () => {
-    const { user } = renderMenuBar({}, { canChangeBarInstrument: false });
+    const { user } = renderMenuBar({ onSwitchBarInstrument: vi.fn() }, {});
     await user.click(screen.getByText("Edit"));
-    for (const label of ["Change instrument or tuning"]) {
-      expect(screen.getByText(label).closest('[role="menuitem"]')?.getAttribute("data-disabled")).not.toBeNull();
-    }
+    expect(
+      screen.getByText("Switch instrument").closest('[role="menuitem"]')?.getAttribute("data-disabled"),
+    ).not.toBeNull();
   });
 
   it("dispatches orchestral staff split only when a document is open", async () => {
