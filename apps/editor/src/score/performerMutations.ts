@@ -24,6 +24,8 @@ import {
   type PartMeasure,
   type Performer,
   type Score,
+  type StaffChange,
+  type SystemDefinition,
 } from "@viritura/core";
 
 const STATE_KEYS = ["clefs", "staffConfigs", "stringConfigs"] as const;
@@ -211,6 +213,20 @@ function rangeEnd(score: Score, changes: readonly InstrumentChange[], index: num
   return score.global.measures.findIndex((measure) => measure.id === next.location.measure);
 }
 
+function hasMusic(part: Part | undefined): boolean {
+  return !!part?.measures.some((measure) => measure.sequences.some((sequence) => sequence.content.length > 0));
+}
+
+/**
+ * The part a performer without changes plays from the start: `memberPartId`
+ * unless it is silent and another of the performer's parts holds the music.
+ */
+export function openingPart(score: Score, performer: Performer, memberPartId: string): string {
+  const partOf = (id: string) => score.parts.find((part) => part.id === id);
+  if (hasMusic(partOf(memberPartId))) return memberPartId;
+  return performer.parts.find((id) => hasMusic(partOf(id))) ?? memberPartId;
+}
+
 /**
  * Make the performer of `memberPartId` play `targetPartId` from the start of
  * `measureIndex` until its next change, moving that range's content.
@@ -230,7 +246,7 @@ export function setPerformerPartAtBar(
   const changes: InstrumentChange[] =
     located.length > 0
       ? located.map((change) => performer.instrumentChanges![change.index]!)
-      : [{ part: memberPartId, location: measureLocation(score, 0) }];
+      : [{ part: openingPart(score, performer, memberPartId), location: measureLocation(score, 0) }];
   const activeIndex =
     located.length > 0 ? located.filter((change) => change.measureIndex <= measureIndex).length - 1 : 0;
   const active = changes[Math.max(0, activeIndex)]!;
@@ -273,7 +289,61 @@ function withChanges(score: Score, parts: Part[], performer: Performer, changes:
   const collapsed = collapseInstrumentChanges(changes);
   const { instrumentChanges: _previous, ...rest } = performer;
   const next: Performer = { ...rest, ...(collapsed.length >= 2 ? { instrumentChanges: collapsed } : {}) };
-  return { ...score, parts, performers: replacePerformer(score, performer, next) };
+  return sharePerformerStaves({ ...score, parts, performers: replacePerformer(score, performer, next) }, next);
+}
+
+function routesOnlyPerformer(change: StaffChange, performer: Performer): boolean {
+  return change.sources.length > 0 && change.sources.every((source) => performer.parts.includes(source.part));
+}
+
+/** Drop authored staff changes that only route between the performer's parts. */
+function withoutPerformerStaffChanges(score: Score, performer: Performer): Score {
+  if (!score.scores) return score;
+  const routed = (system: SystemDefinition) =>
+    system.staffChanges?.some((change) => routesOnlyPerformer(change, performer));
+  if (!score.scores.some((definition) => definition.pages?.some((page) => page.systems.some(routed)))) return score;
+  return {
+    ...score,
+    scores: score.scores.map((definition) => ({
+      ...definition,
+      ...(definition.pages
+        ? {
+            pages: definition.pages.map((page) => ({
+              ...page,
+              systems: page.systems.map((system) => {
+                if (!routed(system)) return system;
+                const { staffChanges, ...rest } = system;
+                const kept = staffChanges!.filter((change) => !routesOnlyPerformer(change, performer));
+                return kept.length > 0 ? { ...rest, staffChanges: kept } : rest;
+              }),
+            })),
+          }
+        : {}),
+    })),
+  };
+}
+
+/**
+ * Show the performer's parts on its lead staff in each layout, replacing
+ * authored staff changes between them, so the staff follows its
+ * `instrumentChanges` as they are edited. Parts already on their own staves
+ * stay there.
+ */
+function sharePerformerStaves(input: Score, performer: Performer): Score {
+  const score = withoutPerformerStaffChanges(input, performer);
+  if (!score.layouts) return score;
+  return {
+    ...score,
+    layouts: score.layouts.map((layout) => {
+      const lead = performer.parts.find((id) => referencesPart(layout.content, id));
+      if (!lead) return layout;
+      let content = layout.content;
+      for (const member of performer.parts) {
+        if (!referencesPart(content, member)) content = addSourceBesideHost(content, lead, member);
+      }
+      return content === layout.content ? layout : { ...layout, content };
+    }),
+  };
 }
 
 /**

@@ -207,3 +207,44 @@ describe("bar instrument changes", () => {
     expect(instrumentChangeMenuState(score, { kind: "none" })).toBeUndefined();
   });
 });
+
+describe("upstream doubling routed by a staff change", () => {
+  function upstream(): Score {
+    const base = flutePiccolo();
+    const at = (measure: string) => ({ measure, position: { fraction: [0, 1] as [number, number] } });
+    return {
+      ...base,
+      parts: base.parts.map(({ _x: _identity, ...part }) => part),
+      layouts: [{ id: "full", content: [{ type: "staff", id: "fl2", sources: [{ part: "fl" }] }] }],
+      scores: [
+        {
+          name: "Score",
+          layout: "full",
+          pages: [
+            {
+              systems: [
+                { measure: "m1", staffChanges: [{ staff: "fl2", start: at("m3"), sources: [{ part: "picc" }] }] },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+  }
+
+  it("keeps the music, the staff, and the piccolo choice when switching back and forth", () => {
+    const target = { partIndex: 1, measureIndex: 2 };
+    const back = switchToPart(upstream(), target, 0);
+    expect(back.error).toBeUndefined();
+    expect(stepsOf(back.score, "fl")).toEqual(["C", "D", "E"]);
+    expect(back.score.scores![0]!.pages![0]!.systems[0]!.staffChanges).toBeUndefined();
+    expect(back.score.layouts![0]!.content[0]).toMatchObject({ sources: [{ part: "fl" }, { part: "picc" }] });
+    expect(performerChoices(back.score, target).map((choice) => choice.displayName)).toEqual(["Flute", "Piccolo"]);
+
+    const again = switchToInstrument(back.score, target, getCatalogInstrument("wind.flutes.flute.piccolo")!);
+    expect(again.error).toBeUndefined();
+    expect(again.score.parts.map((part) => part.id)).toEqual(["fl", "picc"]);
+    expect(stepsOf(again.score, "fl")).toEqual(["C", "D", "-"]);
+    expect(stepsOf(again.score, "picc")).toEqual(["-", "-", "E"]);
+  });
+});
