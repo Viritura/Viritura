@@ -262,7 +262,7 @@ install/update behavior.
 Keep Radix Dialog, Popover, Dropdown Menu, Tooltip, and Select compatible with
 the same focus-scope implementation. Mixing old and new focus-scope versions
 can trap focus in competing scopes when a Select opens inside a Dialog.
-Validate these updates with the editor's StartCenter, BarInstrumentChangeDialog,
+Validate these updates with the editor's StartCenter, BarInstrumentDialogs,
 and ChordTrackSettings tests, not only the UI package tests.
 
 ### npm security overrides

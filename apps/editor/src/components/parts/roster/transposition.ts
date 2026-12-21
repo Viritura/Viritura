@@ -54,9 +54,9 @@ export const PREFERS_WRITTEN_PITCHES_DESCRIPTION =
   "scores. By convention, this is applied to piccolos, glockenspiels " +
   "and double basses. If not provided, this should be interpreted as false.";
 
-/** Initial values for the edit-buffer state in `RosterPartRow`. Pulled
- *  into a helper so the component itself doesn't accumulate `?.` chains
- *  toward the eslint complexity ceiling. */
+/** Initial values for the edit-buffer state in `TranspositionAndTuning`.
+ *  Pulled into a helper so the component itself doesn't accumulate `?.`
+ *  chains toward the eslint complexity ceiling. */
 export interface PartEditBuffers {
   name: string;
   shortName: string;
