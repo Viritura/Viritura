@@ -78,6 +78,11 @@ function severityOptions(issues: readonly ScoreIssue[]) {
   ];
 }
 
+interface SelectedFinding {
+  finding: ScoreIssue["finding"];
+  navigation?: string;
+}
+
 interface GroupProps {
   group: IssueGroup;
   groupBy: GroupBy;
@@ -85,7 +90,7 @@ interface GroupProps {
   onOpenChange: (open: boolean) => void;
   fixes: NonNullable<ScoreIssue["proposal"]>[];
   score: Score | null;
-  active?: { issue: ScoreIssue; navigation?: string };
+  active?: SelectedFinding;
   onSelect: (issue: ScoreIssue) => void;
   onPreviewFixes?: PreviewFixes;
 }
@@ -129,7 +134,7 @@ function IssueGroupSection({
     >
       <ul className={styles.rows}>
         {group.issues.map((issue, index) => {
-          const selected = active?.issue === issue;
+          const selected = active?.finding === issue.finding;
           return (
             <li key={index}>
               <ListRow
@@ -172,7 +177,7 @@ export function IssuesPanel({ state, score, scope, issues, onReveal, onPreviewFi
   const [groupBy, setGroupBy] = useState<GroupBy>("rule");
   const [selectionOnly, setSelectionOnly] = useState(false);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
-  const [selected, setSelected] = useState<{ issue: ScoreIssue; navigation?: string }>();
+  const [selected, setSelected] = useState<SelectedFinding>();
   const groups = useMemo(
     () => groupIssues(issues, { severity, measure, selectionOnly }, groupBy, score, scope),
     [issues, severity, measure, selectionOnly, groupBy, score, scope],
@@ -194,7 +199,6 @@ export function IssuesPanel({ state, score, scope, issues, onReveal, onPreviewFi
         Scorelint could not check this score: {state.message}
       </p>
     );
-  const active = selected && issues.includes(selected.issue) ? selected : undefined;
   const groupId = (group: IssueGroup) => `${groupBy}:${group.key}`;
   const anyOpen = groups.some((group) => !collapsed.has(groupId(group)));
   const worst = issues.toSorted(
@@ -275,8 +279,8 @@ export function IssuesPanel({ state, score, scope, issues, onReveal, onPreviewFi
               }}
               fixes={group.ruleId ? (fixesByRule.get(group.ruleId) ?? []) : []}
               score={score}
-              active={active}
-              onSelect={(issue) => setSelected({ issue, navigation: onReveal(issue) })}
+              active={selected}
+              onSelect={(issue) => setSelected({ finding: issue.finding, navigation: onReveal(issue) })}
               onPreviewFixes={onPreviewFixes}
             />
           );

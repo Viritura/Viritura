@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { TooltipPrimitives } from "@viritura/ui";
 import { IssuesPanel } from "./IssuesPanel";
+import type { AnalysisState } from "./analysisSession";
 import type { ScoreIssue } from "./anchors";
 
 it("shows unplaced findings and their evidence without hiding coverage limitations", () => {
@@ -54,7 +55,7 @@ it("shows unplaced findings and their evidence without hiding coverage limitatio
   expect(screen.getByText("No findings match these filters.")).toBeTruthy();
 });
 
-it("offers a preview for one fix and a combined preview for every fix of a rule", () => {
+it("keeps the selected finding open when proposals arrive and offers individual and combined previews", () => {
   const issues: ScoreIssue[] = [12, 14].map((measure) => {
     const finding = {
       ruleId: "rhythm/beam-boundary",
@@ -70,32 +71,43 @@ it("offers a preview for one fix and a combined preview for every fix of a rule"
   });
   const proposals = issues.map((issue) => issue.proposal!);
   const onPreviewFixes = vi.fn();
-  render(
+  const pending: AnalysisState = {
+    kind: "report",
+    revision: 1,
+    wire: {},
+    proposals: { kind: "pending" },
+    report: {
+      schemaVersion: 1,
+      sourceFormat: "mnx",
+      findings: issues.map((issue) => issue.finding),
+      coverage: [],
+      limitations: [],
+    },
+  };
+  const panel = (state: AnalysisState, visibleIssues: ScoreIssue[]) => (
     <IssuesPanel
       score={null}
       scope={null}
-      issues={issues}
+      issues={visibleIssues}
       onReveal={() => undefined}
       onPreviewFixes={onPreviewFixes}
-      state={{
-        kind: "report",
-        revision: 1,
-        wire: {},
-        proposals: { kind: "ready", set: { sha256: "digest", proposals } },
-        report: {
-          schemaVersion: 1,
-          sourceFormat: "mnx",
-          findings: issues.map((issue) => issue.finding),
-          coverage: [],
-          limitations: [],
-        },
-      }}
-    />,
+      state={state}
+    />
+  );
+  const { rerender } = render(
+    panel(
+      pending,
+      issues.map(({ finding, anchor }) => ({ finding, anchor })),
+    ),
     { wrapper: TooltipPrimitives.Provider },
   );
+  fireEvent.click(screen.getByRole("button", { name: /midpoint in 14/ }));
+  expect(screen.queryByRole("button", { name: "Preview fix" })).toBeNull();
+  rerender(panel({ ...pending, proposals: { kind: "ready", set: { sha256: "digest", proposals } } }, issues));
   fireEvent.click(screen.getByRole("button", { name: "Fix all 2 rhythm/beam-boundary" }));
   expect(onPreviewFixes).toHaveBeenLastCalledWith("Fix all 2 rhythm/beam-boundary", proposals);
-  fireEvent.click(screen.getByRole("button", { name: /midpoint in 14/ }));
-  fireEvent.click(screen.getByRole("button", { name: "Preview fix" }));
+  const details = within(screen.getByRole("region", { name: "Finding details" }));
+  expect(details.getByText("Beam crosses the midpoint in 14.")).toBeTruthy();
+  fireEvent.click(details.getByRole("button", { name: "Preview fix" }));
   expect(onPreviewFixes).toHaveBeenLastCalledWith("Preview fix: rhythm/beam-boundary", [proposals[1]]);
 });
