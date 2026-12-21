@@ -63,6 +63,7 @@ const reportState: ComponentProps<typeof IssuesPanel>["state"] = {
         reasons: ["P10: no instrument range is available", "P11: no instrument range is available"],
       },
       { ruleId: "example/external", status: "notChecked", reasons: ["External plug-ins are not available."] },
+      { ruleId: "instrument/transposed-key", status: "notChecked", reasons: ["No applicable material was available"] },
       { ruleId: "style/house", status: "disabled" },
     ],
     limitations: [{ message: "Instrument identity is unknown", partId: "P25" }],
@@ -74,7 +75,6 @@ const meta: Meta<typeof IssuesPanel> = {
   title: "App/Issues Panel",
   args: {
     score: null,
-    scope: null,
     issues,
     onReveal: () => "The score canvas is not shown in this preview.",
     onPreviewFixes: () => undefined,
@@ -117,3 +117,25 @@ export const PreparingFixes: Story = {
   },
 };
 export const Checking: Story = { args: { state: { kind: "pending" }, issues: [] } };
+
+const manyIssues = Array.from({ length: 3000 }, (_, index) =>
+  index % 3 === 0 ? unfixable(index + 1, `Part ${index % 40}`) : fixable(index + 1, `Part ${index % 40}`),
+);
+/** Thousands of findings: only the rows near the viewport are mounted. */
+export const ManyFindings: Story = {
+  args: {
+    issues: manyIssues,
+    state:
+      reportState.kind === "report"
+        ? {
+            ...reportState,
+            proposals: {
+              kind: "ready",
+              set: { sha256: "", proposals: manyIssues.flatMap((issue) => issue.proposal ?? []) },
+            },
+            report: { ...reportState.report, findings: manyIssues.map((issue) => issue.finding) },
+          }
+        : reportState,
+  },
+  decorators: DockedSide.decorators,
+};

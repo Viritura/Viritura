@@ -104,7 +104,6 @@ export function AppInnerView({
                           key={issues.documentGeneration}
                           state={issues.state}
                           score={issues.score}
-                          scope={issues.scope}
                           issues={issues.issues}
                           onReveal={issues.reveal}
                           onPreviewFixes={issues.fixes.preview}

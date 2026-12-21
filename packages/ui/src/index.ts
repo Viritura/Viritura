@@ -20,6 +20,7 @@ export { Radio, RadioGroup, type RadioProps, type RadioGroupProps } from "./Radi
 export { Separator, type SeparatorProps } from "./Separator/Separator";
 export { ActionTile, type ActionTileProps } from "./ActionTile/ActionTile";
 export { ListRow, type ListRowProps } from "./ListRow/ListRow";
+export { VirtualList, type VirtualListProps } from "./VirtualList/VirtualList";
 export { LongPressButton, type LongPressButtonProps, type LongPressOption } from "./LongPressButton/LongPressButton";
 
 // ── Layout Components ──

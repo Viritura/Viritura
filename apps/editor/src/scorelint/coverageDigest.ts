@@ -1,18 +1,25 @@
 import type { CoverageStatus, Report } from "./report";
 
-const COVERAGE_ORDER: readonly CoverageStatus[] = ["notChecked", "partial", "disabled", "checked"];
-export const COVERAGE_LABEL: Record<CoverageStatus, string> = {
+/** Report statuses, plus rules Scorelint skipped because the score has nothing for them to check. */
+export type CoverageGroup = CoverageStatus | "notApplicable";
+
+const COVERAGE_ORDER: readonly CoverageGroup[] = ["notChecked", "partial", "disabled", "checked", "notApplicable"];
+export const COVERAGE_LABEL: Record<CoverageGroup, string> = {
   checked: "Checked",
   partial: "Partially checked",
   notChecked: "Not checked",
   disabled: "Disabled",
+  notApplicable: "Not applicable",
 };
-const COVERAGE_SHORT: Record<CoverageStatus, string> = {
+const COVERAGE_SHORT: Record<CoverageGroup, string> = {
   checked: "checked",
   partial: "partial",
   notChecked: "not checked",
   disabled: "disabled",
+  notApplicable: "not applicable",
 };
+
+const NOT_APPLICABLE = /^no applicable material/i;
 
 interface CoverageRow {
   key: string;
@@ -21,14 +28,17 @@ interface CoverageRow {
 }
 
 export interface CoverageSection {
-  status: CoverageStatus;
+  status: CoverageGroup;
   rows: CoverageRow[];
 }
+
+/** Resolves a report part ID (for example "P25") to the name shown in the score. */
+export type PartLabel = (partId: string) => string;
 
 const PART_REASON = /^([^\s:]+): (.+)$/;
 
 /** Collapses per-part reasons ("P10: no range", "P11: no range") into "2 parts: no range". */
-export function summarizeReasons(reasons: readonly string[]): string[] {
+export function summarizeReasons(reasons: readonly string[], partLabel: PartLabel = (id) => id): string[] {
   const byMessage = new Map<string, string[]>();
   const plain: string[] = [];
   for (const reason of reasons) {
@@ -41,39 +51,48 @@ export function summarizeReasons(reasons: readonly string[]): string[] {
     byMessage.set(message, [...(byMessage.get(message) ?? []), part]);
   }
   const grouped = [...byMessage].map(([message, parts]) =>
-    parts.length === 1 ? `${parts[0]}: ${message}` : `${parts.length} parts: ${message}`,
+    parts.length === 1 ? `${partLabel(parts[0]!)}: ${message}` : `${parts.length} parts: ${message}`,
   );
   return [...new Set([...grouped, ...plain])];
 }
 
-function coverageCounts(report: Report): Record<CoverageStatus, number> {
-  const counts = { checked: 0, partial: 0, notChecked: 0, disabled: 0 };
-  for (const { status } of report.coverage) counts[status] += 1;
-  return counts;
+function coverageGroup({ status, reasons }: Report["coverage"][number]): CoverageGroup {
+  const applicable = !reasons?.length || !reasons.every((reason) => NOT_APPLICABLE.test(reason));
+  return status === "notChecked" && !applicable ? "notApplicable" : status;
 }
 
 /** One-line summary such as "2 checked · 9 partial · 2 not checked". Zero counts are omitted. */
 export function coverageLine(report: Report): string {
-  const counts = coverageCounts(report);
-  const parts = (["checked", "partial", "notChecked", "disabled"] as const)
-    .filter((status) => counts[status] > 0)
-    .map((status) => `${counts[status]} ${COVERAGE_SHORT[status]}`);
+  const counts = new Map<CoverageGroup, number>();
+  for (const item of report.coverage) {
+    const group = coverageGroup(item);
+    counts.set(group, (counts.get(group) ?? 0) + 1);
+  }
+  const parts = (["checked", "partial", "notChecked", "disabled", "notApplicable"] as const)
+    .filter((status) => counts.has(status))
+    .map((status) => `${counts.get(status)} ${COVERAGE_SHORT[status]}`);
   return parts.length ? parts.join(" · ") : "no rules reported";
 }
 
-/** Coverage rows grouped by status, least-checked first, with score-wide limitations as their own rows. */
-export function coverageSections(report: Report): CoverageSection[] {
+/** Coverage rows grouped by status, least-checked first and not-applicable rules last. */
+export function coverageSections(report: Report, partLabel?: PartLabel): CoverageSection[] {
   const sections = COVERAGE_ORDER.map((status) => ({
     status,
     rows: report.coverage
-      .filter((item) => item.status === status)
-      .map(({ ruleId, reasons }) => ({ key: ruleId, label: ruleId, notes: summarizeReasons(reasons ?? []) })),
+      .filter((item) => coverageGroup(item) === status)
+      .map(({ ruleId, reasons }) => ({
+        key: ruleId,
+        label: ruleId,
+        // The section heading already says why a not-applicable rule did not run.
+        notes: status === "notApplicable" ? [] : summarizeReasons(reasons ?? [], partLabel),
+      })),
   }));
   return sections.filter((section) => section.rows.length > 0);
 }
 
-export function limitationNotes(report: Report): string[] {
+export function limitationNotes(report: Report, partLabel?: PartLabel): string[] {
   return summarizeReasons(
     report.limitations.map(({ message, partId }) => (partId ? `${partId}: ${message}` : message)),
+    partLabel,
   );
 }

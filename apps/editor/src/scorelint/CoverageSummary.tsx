@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { ListRow } from "@viritura/ui";
 import { ChevronRight, ShieldExclamationPoint } from "lucide-react";
 import type { Report } from "./report";
-import { COVERAGE_LABEL, coverageLine, coverageSections, limitationNotes } from "./coverageDigest";
+import { COVERAGE_LABEL, coverageLine, coverageSections, limitationNotes, type PartLabel } from "./coverageDigest";
 import styles from "./IssuesPanel.module.css";
 
 /**
@@ -10,10 +10,10 @@ import styles from "./IssuesPanel.module.css";
  * It always carries a caution icon: this editor never runs external or native-only
  * checks, so even a fully "checked" line is not a clean, complete pass.
  */
-export function CoverageSummary({ report }: { report: Report }) {
+export function CoverageSummary({ report, partLabel }: { report: Report; partLabel?: PartLabel }) {
   const [open, setOpen] = useState(false);
   const listId = useId();
-  const limitations = limitationNotes(report);
+  const limitations = limitationNotes(report, partLabel);
   return (
     <div className={styles.coverage}>
       <ListRow
@@ -35,7 +35,7 @@ export function CoverageSummary({ report }: { report: Report }) {
         <div id={listId} className={styles.coverageList}>
           <p className={styles.muted}>External plug-ins and native-only checks are not checked in this editor.</p>
           {report.coverage.length === 0 && <p className={styles.muted}>Scorelint did not report any rule coverage.</p>}
-          {coverageSections(report).map(({ status, rows }) => (
+          {coverageSections(report, partLabel).map(({ status, rows }) => (
             <section key={status} className={styles.coverageSection} data-status={status}>
               <h4>
                 {COVERAGE_LABEL[status]} <span className={styles.count}>{rows.length}</span>

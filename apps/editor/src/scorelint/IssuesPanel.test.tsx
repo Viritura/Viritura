@@ -1,9 +1,11 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
 import { TooltipPrimitives } from "@viritura/ui";
 import { IssuesPanel } from "./IssuesPanel";
 import type { AnalysisState } from "./analysisSession";
 import type { ScoreIssue } from "./anchors";
+
+afterEach(cleanup);
 
 it("shows unplaced findings and their evidence without hiding coverage limitations", () => {
   const issue: ScoreIssue = {
@@ -21,7 +23,6 @@ it("shows unplaced findings and their evidence without hiding coverage limitatio
   render(
     <IssuesPanel
       score={null}
-      scope={null}
       issues={[issue]}
       onReveal={onReveal}
       state={{
@@ -51,8 +52,44 @@ it("shows unplaced findings and their evidence without hiding coverage limitatio
   expect(details.getByText("The meter is grouped in two.")).toBeTruthy();
   expect(details.getByText(/no reliable position/)).toBeTruthy();
   expect(onReveal).toHaveBeenCalledWith(issue);
-  fireEvent.change(screen.getByLabelText("Measure"), { target: { value: "13" } });
-  expect(screen.getByText("No findings match these filters.")).toBeTruthy();
+});
+
+it("starts with rule groups collapsed and filters them by severity", () => {
+  const finding = (ruleId: string, severity: "error" | "info", measure: number) => ({
+    anchor: null,
+    finding: {
+      ruleId,
+      severity,
+      message: `${ruleId} in ${measure}`,
+      location: { selector: "/", measure: String(measure) },
+    },
+  });
+  const issues: ScoreIssue[] = [finding("pitch/range", "error", 3), finding("rhythm/beam-boundary", "info", 5)];
+  render(
+    <IssuesPanel
+      score={null}
+      issues={issues}
+      onReveal={() => undefined}
+      state={{
+        kind: "report",
+        revision: 1,
+        wire: {},
+        proposals: { kind: "ready", set: { sha256: "digest", proposals: [] } },
+        report: { schemaVersion: 1, sourceFormat: "mnx", findings: [], coverage: [], limitations: [] },
+      }}
+    />,
+    { wrapper: TooltipPrimitives.Provider },
+  );
+  const errors = screen.getByRole("button", { name: /pitch\/range/ });
+  expect(errors.getAttribute("aria-expanded")).toBe("false");
+  expect(screen.queryByRole("button", { name: /pitch\/range in 3/ })).toBeNull();
+  fireEvent.click(errors);
+  expect(screen.getByRole("button", { name: /pitch\/range in 3/ })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("radio", { name: "Info (1)" }));
+  expect(screen.queryByRole("button", { name: /pitch\/range/ })).toBeNull();
+  // The only remaining group opens on its own.
+  expect(screen.getByRole("button", { name: /beam-boundary in 5/ })).toBeTruthy();
 });
 
 it("keeps the selected finding open when proposals arrive and offers individual and combined previews", () => {
@@ -87,7 +124,6 @@ it("keeps the selected finding open when proposals arrive and offers individual 
   const panel = (state: AnalysisState, visibleIssues: ScoreIssue[]) => (
     <IssuesPanel
       score={null}
-      scope={null}
       issues={visibleIssues}
       onReveal={() => undefined}
       onPreviewFixes={onPreviewFixes}

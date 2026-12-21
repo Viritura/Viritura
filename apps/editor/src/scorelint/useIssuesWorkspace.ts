@@ -1,7 +1,6 @@
 import { useMemo, useState, type RefObject } from "react";
 import type { ScoreCanvasHandle } from "../components/ScoreCanvas";
-import { useSelection, useSelectionActions } from "../store/selectionStore";
-import { resolveSelectionScope } from "../store/selectionUtils";
+import { useSelectionActions } from "../store/selectionStore";
 import { resolveIssueAnchor, type IssueMarker, type ScoreIssue } from "./anchors";
 import { proposalsByFinding } from "./proposals";
 import { useFixReview } from "./useFixReview";
@@ -13,12 +12,7 @@ export function useIssuesWorkspace(available: boolean, canvasRef: RefObject<Scor
   const { score, documentGeneration, state, isCurrent } = useScorelint(available);
   const fixes = useFixReview({ score, documentGeneration, wire: state.kind === "report" ? state.wire : undefined });
   const [open, setOpen] = useState(false);
-  const selection = useSelection();
   const { selectElement, selectMeasure } = useSelectionActions();
-  const scope = useMemo(
-    () => (score && open ? resolveSelectionScope(selection, score) : null),
-    [open, score, selection],
-  );
   const issues = useMemo(() => {
     if (state.kind !== "report" || !score) return EMPTY_ISSUES;
     const proposals =
@@ -50,5 +44,5 @@ export function useIssuesWorkspace(available: boolean, canvasRef: RefObject<Scor
     return undefined;
   }
 
-  return { score, documentGeneration, state, issues, markers, scope, open, setOpen, reveal, fixes };
+  return { score, documentGeneration, state, issues, markers, open, setOpen, reveal, fixes };
 }

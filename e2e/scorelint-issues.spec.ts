@@ -77,10 +77,9 @@ test("checks the live score offline and refreshes Issues after an unsaved edit",
 
   const panel = page.locator('[data-workspace-panel="scorelint-issues"]');
   await expect(panel.getByRole("status").first()).toHaveText("1 finding");
-  const coverage = panel.getByRole("button", { name: /^Coverage: .*[1-9]\d* not checked/ });
+  const coverage = panel.getByRole("button", { name: /^Coverage: / });
   await expect(coverage).toHaveAttribute("aria-expanded", "false");
   await coverage.click();
-  await expect(panel.getByRole("heading", { name: /^Not checked/ })).toBeVisible();
   await expect(panel).toContainText("External plug-ins and native-only checks are not checked in this editor.");
 
   await panel.getByRole("button", { name: /m\.3\b/ }).click();
@@ -91,12 +90,6 @@ test("checks the live score offline and refreshes Issues after an unsaved edit",
   await expect(details).toContainText("This rest hides the beat grouping");
   await expect(details).toContainText("conventional rest grouping");
   await expect(details.getByRole("status")).toHaveCount(0);
-  // The jump selects the finding's measure, so the selection filter keeps it.
-  const selectionFilter = panel.getByRole("button", { name: "In selection" });
-  await selectionFilter.click();
-  await expect(selectionFilter).toHaveAttribute("aria-pressed", "true");
-  await expect(panel.getByRole("button", { name: /m\.3\b/ })).toBeVisible();
-  await selectionFilter.click();
 
   const before = await latestRevision(page);
   // Clearing every bar leaves whole-measure rests with no beat-grouping issue.

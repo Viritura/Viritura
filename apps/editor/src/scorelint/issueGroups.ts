@@ -1,16 +1,10 @@
 import type { Score } from "@viritura/core";
-import type { MeasureRange } from "../store/selectionUtils";
 import type { ScoreIssue } from "./anchors";
+import type { PartLabel } from "./coverageDigest";
 import type { Severity } from "./report";
 
-export type GroupBy = "rule" | "part" | "severity";
+export type GroupBy = "rule" | "part";
 export type SeverityFilter = Severity | "all";
-
-export interface IssueFilters {
-  severity: SeverityFilter;
-  measure: string;
-  selectionOnly: boolean;
-}
 
 export interface IssueGroup {
   key: string;
@@ -24,7 +18,6 @@ export interface IssueGroup {
 
 export const SEVERITY_ORDER: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
 export const SEVERITY_LABEL: Record<Severity, string> = { error: "Error", warning: "Warning", info: "Info" };
-const SEVERITY_GROUP_TITLE: Record<Severity, string> = { error: "Errors", warning: "Warnings", info: "Info" };
 
 function scorePart(issue: ScoreIssue, score: Score | null) {
   const partIndex = issue.anchor?.partIndex;
@@ -44,6 +37,11 @@ function partName(issue: ScoreIssue, score: Score | null): string {
 
 function partShortName(issue: ScoreIssue, score: Score | null): string {
   return scorePart(issue, score)?.shortName || partName(issue, score);
+}
+
+/** Resolves report part IDs to score part names, keeping the ID when the score has no such part. */
+export function scorePartLabel(score: Score | null): PartLabel {
+  return (partId) => score?.parts.find((part) => part.id === partId)?.name || partId;
 }
 
 function measureLabel(issue: ScoreIssue): string | undefined {
@@ -73,46 +71,18 @@ export function compactLocation(issue: ScoreIssue, score: Score | null, groupBy:
     .join(" · ");
 }
 
-function inScope(issue: ScoreIssue, scope: MeasureRange | null): boolean {
-  if (!scope || !issue.anchor) return false;
-  const { partIndex, measureIndex } = issue.anchor;
-  return (
-    measureIndex >= scope.startMeasure &&
-    measureIndex <= scope.endMeasure &&
-    (partIndex === undefined || (partIndex >= scope.startPart && partIndex <= scope.endPart))
-  );
-}
-
 function measureOrder(issue: ScoreIssue): number {
   const { measure, measureIndex } = issue.finding.location;
   return issue.anchor?.measureIndex ?? measureIndex ?? (Number(measure) || Number.MAX_SAFE_INTEGER);
 }
 
-function groupKey(issue: ScoreIssue, score: Score | null, groupBy: GroupBy): string {
-  switch (groupBy) {
-    case "rule":
-      return issue.finding.ruleId;
-    case "part":
-      return partName(issue, score);
-    case "severity":
-      return issue.finding.severity;
-  }
-}
-
 export function groupIssues(
   issues: readonly ScoreIssue[],
-  { severity, measure, selectionOnly }: IssueFilters,
+  severity: SeverityFilter,
   groupBy: GroupBy,
   score: Score | null,
-  scope: MeasureRange | null,
 ): IssueGroup[] {
-  const wanted = measure.trim();
-  const filtered = issues.filter(
-    (issue) =>
-      (severity === "all" || issue.finding.severity === severity) &&
-      (!selectionOnly || inScope(issue, scope)) &&
-      (!wanted || measureLabel(issue) === wanted),
-  );
+  const filtered = issues.filter((issue) => severity === "all" || issue.finding.severity === severity);
   const sorted = filtered.toSorted(
     (left, right) =>
       SEVERITY_ORDER[left.finding.severity] - SEVERITY_ORDER[right.finding.severity] ||
@@ -120,19 +90,17 @@ export function groupIssues(
       measureOrder(left) - measureOrder(right) ||
       partName(left, score).localeCompare(partName(right, score)),
   );
-  const groups = [...Map.groupBy(sorted, (issue) => groupKey(issue, score, groupBy))].map(([key, items]) => {
+  const keyOf = (issue: ScoreIssue) => (groupBy === "rule" ? issue.finding.ruleId : partName(issue, score));
+  const groups = [...Map.groupBy(sorted, keyOf)].map(([key, items]) => ({
+    key,
+    title: key,
     // Items follow the severity-first sort, so the first is the worst.
-    const worst = items[0]?.finding.severity ?? "info";
-    return {
-      key,
-      title: groupBy === "severity" ? SEVERITY_GROUP_TITLE[worst] : key,
-      severity: worst,
-      ruleId: groupBy === "rule" ? key : undefined,
-      issues: items,
-    };
-  });
-  // Rule and severity groups already follow the severity-first sort; parts read best in score order.
-  if (groupBy !== "part") return groups;
+    severity: items[0]?.finding.severity ?? "info",
+    ruleId: groupBy === "rule" ? key : undefined,
+    issues: items,
+  }));
+  // Rule groups already follow the severity-first sort; parts read best in score order.
+  if (groupBy === "rule") return groups;
   const partOrder = (group: IssueGroup) => group.issues[0]?.anchor?.partIndex ?? Number.MAX_SAFE_INTEGER;
   return groups.toSorted((left, right) => partOrder(left) - partOrder(right) || left.key.localeCompare(right.key));
 }
