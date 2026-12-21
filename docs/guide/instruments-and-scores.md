@@ -37,9 +37,19 @@ and have different page setups.
 
 ## The Setup panel
 
-In Setup, **Instruments** lets you add and configure instruments. A player
+In Setup, **Performers** lets you add and configure instruments. A player
 who doubles on several instruments, such as flute and piccolo, appears as one
-entry with each instrument listed beneath it. **Scores**
+entry. Open the player to see their instruments, transpositions, and change
+labels. Widen the Setup panel to keep the player list visible beside the open
+page. In a narrow panel, use the Back button to return to the list.
+
+Use **Move up** or **Move down** in a player's or instrument's actions menu.
+Moving an instrument within a player changes only the list in Setup for the
+open document, not the score or the order of instrument changes. Click a staff
+in the score to open its player while the Performers tab is active. If several
+players share the staff, the panel leaves the current page open.
+
+**Scores**
 controls which staves appear in scores and parts, as well as their order and
 grouping. **Project** holds the project details.
 

@@ -140,6 +140,8 @@ export interface ScoreCanvasProps {
   selectedScoreIndex?: number;
   /** Part IDs selected in the panel — when 2+, renders only those parts */
   selectedPartIds?: string[];
+  /** Reports a plain click on a rendered staff, with all of its source instruments. */
+  onStaffSelect?: (partIds: readonly string[]) => void;
   /** Set of staff path keys that are expanded to show source staves on canvas */
   /** Path keys of condensed staves the user has expanded on the canvas. */
   expandedCondensingStaves?: Set<string>;

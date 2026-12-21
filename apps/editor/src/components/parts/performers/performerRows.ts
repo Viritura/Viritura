@@ -71,6 +71,14 @@ export function findPerformerRow(rows: readonly PerformerRow[], partId: string):
   return rows.find((row) => row.partIds.includes(partId));
 }
 
+/** A rendered staff is safe to navigate from only if all its sources belong to one player. */
+export function performerForStaff(rows: readonly PerformerRow[], partIds: readonly string[]): PerformerRow | undefined {
+  const first = partIds[0];
+  if (!first) return undefined;
+  const row = findPerformerRow(rows, first);
+  return row && partIds.every((id) => row.partIds.includes(id)) ? row : undefined;
+}
+
 /** One instrument change in a player's change list. */
 export interface PerformerChangeEntry {
   measureIndex: number;

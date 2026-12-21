@@ -11,6 +11,7 @@ import { FileText, Users, LayoutGrid } from "lucide-react";
 import { PartListPanel, type PartListPanelProps } from "../../PartListPanel";
 import { ProjectMode } from "../../parts/ProjectMode";
 import { PerformersMode } from "../../parts/performers";
+import { useDocumentStore } from "../../../store/DocumentContext";
 import styles from "./SetupPanel.module.css";
 
 type SetupTab = "project" | "performers" | "scores";
@@ -26,10 +27,12 @@ export interface SetupPanelProps extends PartListPanelProps {
   readonly onAddEnsemble?: (templateId: string) => void;
   /** Show a bar in the score beside the panel. */
   readonly onGoToMeasure?: (measureIndex: number) => void;
+  readonly staffNavigationRef?: React.Ref<(partIds: readonly string[]) => void>;
 }
 
-export function SetupPanel({ onAddEnsemble, onGoToMeasure, ...props }: SetupPanelProps) {
+export function SetupPanel({ onAddEnsemble, onGoToMeasure, staffNavigationRef, ...props }: SetupPanelProps) {
   const [activeTab, setActiveTab] = useState<SetupTab>("performers");
+  const generation = useDocumentStore((s) => s.documentGeneration);
   const handleTabChange = useCallback((id: string) => setActiveTab(id as SetupTab), []);
 
   return (
@@ -37,7 +40,13 @@ export function SetupPanel({ onAddEnsemble, onGoToMeasure, ...props }: SetupPane
       <Tabs tabs={TAB_DEFS} activeTab={activeTab} onTabChange={handleTabChange} variant="panel">
         {activeTab === "project" && <ProjectMode />}
         {activeTab === "performers" && (
-          <PerformersMode {...props} onAddEnsemble={onAddEnsemble} onGoToMeasure={onGoToMeasure} />
+          <PerformersMode
+            key={generation}
+            {...props}
+            onAddEnsemble={onAddEnsemble}
+            onGoToMeasure={onGoToMeasure}
+            staffNavigationRef={staffNavigationRef}
+          />
         )}
         {activeTab === "scores" && <PartListPanel {...props} />}
       </Tabs>

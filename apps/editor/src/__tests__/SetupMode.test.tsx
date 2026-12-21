@@ -1,6 +1,6 @@
 /** Setup-mode ensemble and performer roster coverage; opening score details now live in New Project. */
-import { useEffect, type ComponentProps, type ReactNode } from "react";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { createRef, useEffect, type ComponentProps, type ReactNode } from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Score } from "@viritura/core";
@@ -46,6 +46,7 @@ const ROSTER_SCORE: Score = {
     {
       id: "picc",
       name: "Piccolo",
+      changeLabelText: "To Piccolo",
       transposition: { interval: { halfSteps: -12, staffDistance: -7 } },
       measures: [{ sequences: [] }, { sequences: [] }, { sequences: [] }],
     },
@@ -113,6 +114,8 @@ describe("Setup mode: Performers tab", () => {
     openPerformer("Flute 2 / Piccolo");
     expect(screen.getByRole("heading", { name: "Flute 2 / Piccolo" })).toBeTruthy();
     expect(screen.getByText("Sounds an octave higher")).toBeTruthy();
+    expect(screen.getByText("Change label: To Piccolo")).toBeTruthy();
+    expect(screen.getByText("Change label: Automatic")).toBeTruthy();
     const name = screen.getByRole("textbox", { name: "Name" });
     expect(name.getAttribute("placeholder")).toBe("Flute 2 / Piccolo");
     fireEvent.change(name, { target: { value: "Flute 2" } });
@@ -128,7 +131,7 @@ describe("Setup mode: Performers tab", () => {
   it("drills from a performer into one instrument and back", () => {
     renderRoster();
     openPerformer("Flute 2 / Piccolo");
-    fireEvent.click(screen.getByRole("button", { name: "Piccolo: Sounds an octave higher" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Piccolo: Sounds an octave higher/ }));
     expect(screen.getByRole("heading", { name: "Piccolo" })).toBeTruthy();
     expect(screen.getByText("Transposition and tuning")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Flute 2 / Piccolo" })).toBeNull();
@@ -141,6 +144,7 @@ describe("Setup mode: Performers tab", () => {
     openPerformer("Percussion");
     expect(screen.getByText("Plays these instruments at the same time.")).toBeTruthy();
     expect(screen.queryByRole("combobox", { name: "Label at each change" })).toBeNull();
+    expect(screen.queryByText(/^Change label:/)).toBeNull();
   });
 
   it("opens a page for a single-instrument player too", () => {
@@ -157,6 +161,80 @@ describe("Setup mode: Performers tab", () => {
     await user.click(screen.getByRole("button", { name: "Actions for Flute 2 / Piccolo" }));
     await user.click(await screen.findByText("Add instrument for this player"));
     expect(await screen.findByText("Add instrument for Flute 2 / Piccolo")).toBeTruthy();
+  });
+
+  it("moves an entire player with the keyboard and disables moves past the first row", async () => {
+    const user = userEvent.setup();
+    const onReorderInstrument = vi.fn();
+    renderRoster({ onReorderInstrument });
+    const trigger = screen.getByRole("button", { name: "Actions for Flute 2 / Piccolo" });
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Move up" })).toHaveProperty("disabled", true);
+    await waitFor(() =>
+      expect(within(menu).getByRole("menuitem", { name: "Add instrument for this player" })).toBe(
+        document.activeElement,
+      ),
+    );
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(onReorderInstrument).toHaveBeenCalledWith("fl", "ob", true);
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
+
+  it("reorders a player's instrument rows without editing the score", async () => {
+    const user = userEvent.setup();
+    renderRoster();
+    const originalScore = latestScore;
+    openPerformer("Flute 2 / Piccolo");
+    const instruments = screen.getByRole("region", { name: "Instruments" });
+    const actions = () => within(instruments).getAllByRole("button", { name: /^Actions for/ });
+    const trigger = actions()[1]!;
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Move down" })).toHaveProperty("disabled", true);
+    await waitFor(() =>
+      expect(within(menu).getByRole("menuitem", { name: "Replace instrument" })).toBe(document.activeElement),
+    );
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(actions()[0]).toBe(trigger);
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    expect(latestScore).toBe(originalScore);
+    fireEvent.click(screen.getByRole("button", { name: "Back to performers" }));
+    openPerformer("Flute 2 / Piccolo");
+    expect(
+      within(screen.getByRole("region", { name: "Instruments" }))
+        .getAllByRole("button", { name: /^Actions for/ })[0]
+        ?.getAttribute("aria-label"),
+    ).toBe("Actions for Piccolo");
+  });
+
+  it("shows why the last player cannot be removed, even with multiple instruments", async () => {
+    renderRoster(
+      {},
+      { ...ROSTER_SCORE, parts: ROSTER_SCORE.parts.slice(0, 2), performers: ROSTER_SCORE.performers?.slice(0, 1) },
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Flute 2 / Piccolo" }));
+    expect(screen.getByRole("menuitem", { name: /Remove player.*needs at least one player/ })).toHaveProperty(
+      "disabled",
+      true,
+    );
+  });
+
+  it("follows successive staff selections, but ignores a staff shared by different players", () => {
+    const staffNavigationRef = createRef<(partIds: readonly string[]) => void>();
+    const onSelectedPartsChange = vi.fn();
+    renderRoster({ staffNavigationRef, onSelectedPartsChange });
+    act(() => staffNavigationRef.current?.(["fl", "picc"]));
+    expect(screen.getByRole("heading", { name: "Flute 2 / Piccolo" })).toBeTruthy();
+    act(() => staffNavigationRef.current?.(["fl", "ob"]));
+    expect(screen.getByRole("heading", { name: "Flute 2 / Piccolo" })).toBeTruthy();
+    act(() => staffNavigationRef.current?.(["ob"]));
+    expect(screen.getByRole("heading", { name: "Oboe" })).toBeTruthy();
+    expect(onSelectedPartsChange).toHaveBeenLastCalledWith([]);
+    fireEvent.click(screen.getByRole("button", { name: "Back to performers" }));
+    expect(screen.queryByRole("heading", { name: "Oboe" })).toBeNull();
   });
 
   it("lists a player's changes, shows each bar in the score and highlights the player's staves", () => {

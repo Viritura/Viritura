@@ -13,7 +13,14 @@ import {
 import type { ChordSymbol, PageSetup, SlurShape, Score } from "@viritura/core";
 import type { ContextMenuState, MenuItemDef } from "@viritura/ui";
 
-import { findNearbyElement, pointerToBarline, pointerToMeasure, pointerToMeasureStaff } from "./hitTesting";
+import {
+  findNearbyElement,
+  pointerToBarline,
+  pointerToMeasure,
+  pointerToMeasureStaff,
+  pointerToStaffBounds,
+} from "./hitTesting";
+import { getRenderedStaffSources } from "./renderedStaffSources";
 import {
   findMarkerHit,
   findStaffEyeHit,
@@ -110,6 +117,7 @@ export interface CanvasHandlerCtx {
   extendSelection: (id: string, measureAnchor?: MeasureSelectionPoint) => void;
   toggleSelection: (id: string, measureAnchor?: MeasureSelectionPoint) => void;
   clearSelection: () => void;
+  onStaffSelect?: (partIds: readonly string[]) => void;
   selectMeasure: (partIndex: number, staffIndex: number, measureIndex: number, localStaffIndex?: number) => void;
   extendMeasure: (partIndex: number, staffIndex: number, measureIndex: number, localStaffIndex?: number) => void;
   toggleNoteInput: () => void;
@@ -170,6 +178,7 @@ export function handleCanvasClickImpl(e: React.MouseEvent<HTMLCanvasElement>, ct
   // notehead/stem box would win, so only the spine cubic can tell whether the
   // user actually clicked the curve.
   const measureBounds = ctx.displayListRef.current?.measureBounds;
+  notifyStaffSelection(e, ctx, scoreX, scoreY);
   const measureAnchor = pointerToMeasure(scoreX, scoreY, measureBounds);
   // Text frames paint above all notation, so a click inside one selects it.
   const frameHit = topmostTextFrameAt(ctx.displayListRef.current, scoreX, scoreY);
@@ -219,6 +228,17 @@ export function handleCanvasClickImpl(e: React.MouseEvent<HTMLCanvasElement>, ct
     if (ctx.selectedSlurIdRef.current) ctx.setSelectedSlurId(null);
     selectMeasureOrClear(e, ctx, scoreX, scoreY);
   }
+}
+
+function notifyStaffSelection(e: React.MouseEvent<HTMLCanvasElement>, ctx: CanvasHandlerCtx, x: number, y: number) {
+  if (!ctx.onStaffSelect || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+  const display = ctx.displayListRef.current;
+  const bounds = display?.measureBounds;
+  const bound = pointerToStaffBounds(x, y, bounds);
+  if (!bound || !bounds) return;
+  const source = getRenderedStaffSources(display)?.[bounds.indexOf(bound)];
+  const sourceCount = new Set(bound.sourcePartIndices ?? [bound.partIndex]).size;
+  if (source && sourceCount > 0 && source.partIds.length === sourceCount) ctx.onStaffSelect(source.partIds);
 }
 
 function handleEngraveClick(

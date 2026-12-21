@@ -8,17 +8,25 @@ import styles from "./Performers.module.css";
 
 export interface PerformerListProps {
   rows: readonly PerformerRow[];
-  onOpen: (row: PerformerRow) => void;
-  onOpenMenu: (row: PerformerRow) => MouseEventHandler<HTMLButtonElement>;
+  activeKey?: string;
+  onOpen: (row: PerformerRow, trigger: HTMLButtonElement) => void;
+  onOpenMenu: (row: PerformerRow, index: number) => MouseEventHandler<HTMLButtonElement>;
   dragProps: (row: PerformerRow) => PlayerDragProps;
 }
 
 /** Flat list of players: one line each, with the instruments they hold as secondary text. */
-export function PerformerList({ rows, onOpen, onOpenMenu, dragProps }: PerformerListProps) {
+export function PerformerList({ rows, activeKey, onOpen, onOpenMenu, dragProps }: PerformerListProps) {
   return (
     <div role="list" aria-label="Performers">
-      {rows.map((row) => (
-        <PerformerListRow key={row.key} row={row} onOpen={onOpen} onOpenMenu={onOpenMenu(row)} drag={dragProps(row)} />
+      {rows.map((row, index) => (
+        <PerformerListRow
+          key={row.key}
+          row={row}
+          active={row.key === activeKey}
+          onOpen={onOpen}
+          onOpenMenu={onOpenMenu(row, index)}
+          drag={dragProps(row)}
+        />
       ))}
     </div>
   );
@@ -26,12 +34,14 @@ export function PerformerList({ rows, onOpen, onOpenMenu, dragProps }: Performer
 
 function PerformerListRow({
   row,
+  active,
   onOpen,
   onOpenMenu,
   drag,
 }: {
   row: PerformerRow;
-  onOpen: (row: PerformerRow) => void;
+  active: boolean;
+  onOpen: PerformerListProps["onOpen"];
   onOpenMenu: MouseEventHandler<HTMLButtonElement>;
   drag: PlayerDragProps;
 }) {
@@ -47,8 +57,9 @@ function PerformerListRow({
       <div className={styles.row}>
         <ListRow
           className={styles.rowButton}
-          onClick={() => onOpen(row)}
+          onClick={(event) => onOpen(row, event.currentTarget)}
           onContextMenu={onOpenMenu}
+          selected={active}
           aria-label={`${row.name}: ${row.instruments}`}
           trailing={<ChevronRight size={12} className={styles.chevron} aria-hidden="true" />}
         >

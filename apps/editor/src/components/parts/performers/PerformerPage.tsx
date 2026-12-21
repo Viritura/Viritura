@@ -22,10 +22,11 @@ export interface PerformerPageProps {
   score: Pick<Score, "parts" | "global">;
   houseStyle: InstrumentChangeStyle | undefined;
   instrumentName: (part: Part) => string;
+  instruments?: readonly Part[];
   onRename?: (updates: { name?: string; shortName?: string }) => void;
   onSetChangeLabels?: (updates: Partial<PerformerChangeLabels>) => void;
   onOpenInstrument: (partId: string) => void;
-  onOpenInstrumentMenu: (part: Part) => MouseEventHandler<HTMLButtonElement> | undefined;
+  onOpenInstrumentMenu: (part: Part, index: number) => MouseEventHandler<HTMLButtonElement> | undefined;
   onAddInstrument?: () => void;
   /** Show a bar in the score beside the panel. */
   onGoToMeasure?: (measureIndex: number) => void;
@@ -37,6 +38,7 @@ export function PerformerPage({
   score,
   houseStyle,
   instrumentName,
+  instruments = row.parts,
   onRename,
   onSetChangeLabels,
   onOpenInstrument,
@@ -78,13 +80,14 @@ export function PerformerPage({
       <section className={styles.section} aria-label="Instruments">
         <h3 className={styles.sectionLabel}>Instruments</h3>
         <div className={styles.instrumentList}>
-          {row.parts.map((part) => (
+          {instruments.map((part, index) => (
             <InstrumentRow
               key={part.id ?? part.name}
               part={part}
               name={instrumentName(part)}
+              showChangeLabel={row.switches}
               onOpen={onOpenInstrument}
-              onOpenMenu={onOpenInstrumentMenu(part)}
+              onOpenMenu={onOpenInstrumentMenu(part, index)}
             />
           ))}
         </div>
@@ -178,27 +181,31 @@ function ChangeText({ bar, name }: { bar: string; name: string }) {
 function InstrumentRow({
   part,
   name,
+  showChangeLabel,
   onOpen,
   onOpenMenu,
 }: {
   part: Part;
   name: string;
+  showChangeLabel: boolean;
   onOpen: (partId: string) => void;
   onOpenMenu: MouseEventHandler<HTMLButtonElement> | undefined;
 }) {
   const summary = transpositionSummary(part);
+  const changeLabel = showChangeLabel ? `Change label: ${part.changeLabelText?.trim() || "Automatic"}` : undefined;
   return (
     <div className={styles.row}>
       <ListRow
         className={styles.rowButton}
         onClick={() => part.id && onOpen(part.id)}
         onContextMenu={onOpenMenu}
-        aria-label={`${name}: ${summary}`}
+        aria-label={[`${name}: ${summary}`, changeLabel].filter(Boolean).join(". ")}
         trailing={<ChevronRight size={12} className={styles.chevron} aria-hidden="true" />}
       >
         <span className={styles.rowText}>
           <span className={styles.rowName}>{name}</span>
           <span className={styles.rowDetail}>{summary}</span>
+          {changeLabel && <span className={styles.changeLabel}>{changeLabel}</span>}
         </span>
       </ListRow>
       {onOpenMenu && (
