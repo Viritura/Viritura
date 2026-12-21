@@ -988,6 +988,8 @@ pub(super) fn layout_auto_flow_mnx_score(
     }
 
     if config.emit_layout_debug {
+        let player_measures =
+            single_source_part_index(flat_staves).map(|index| single_player_measures(score, index));
         let mut info = diagnostics::build_system_debug(diagnostics::SystemDebugInputs {
             config,
             pages: &dl.pages,
@@ -1002,8 +1004,7 @@ pub(super) fn layout_auto_flow_mnx_score(
             page_turn::build_pagination_debug(page_turn::PaginationDebugInputs {
                 config,
                 global: &score.global.measures,
-                part: single_source_part_index(flat_staves)
-                    .map(|index| score.parts[index].measures.as_slice()),
+                part: player_measures.as_deref(),
                 systems,
                 visible_indices,
                 natural_widths,

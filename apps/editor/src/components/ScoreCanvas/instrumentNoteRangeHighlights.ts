@@ -1,17 +1,8 @@
-import {
-  initialInstrumentState,
-  listInstrumentChanges,
-  pitchToMidi,
-  walkSequenceEvents,
-  type Part,
-  type PartMeasure,
-  type Score,
-} from "@viritura/core";
+import { pitchToMidi, walkSequenceEvents, type Part, type PartMeasure, type Score } from "@viritura/core";
 import type { DisplayList, RenderCommand } from "@viritura/renderer";
 import { colorDisplayListElements, type ColorTransition } from "../../score/hiddenItems";
 import { sequenceEventTiming } from "../../commands/noteCommandsDurations";
-import { classifyCatalogNoteRange, type CatalogInstrument } from "../../score/InstrumentCatalog";
-import { catalogAtOnset, catalogForState, type InstrumentCatalogChange } from "../../score/instrumentCatalogState";
+import { classifyCatalogNoteRange, getCatalogInstrument, type CatalogInstrument } from "../../score/InstrumentCatalog";
 
 export const OUT_OF_RANGE_NOTE_COLOR = "#C62828";
 export const EXTENDED_RANGE_NOTE_COLOR = "#967500";
@@ -114,27 +105,15 @@ export function highlightOutOfRangeNoteheads(displayList: DisplayList, score: Sc
 function collectPartColors(part: Part, partIndex: number): { colors: PartColors; size: number } {
   const colors: ReadonlyMap<string, string>[] = [];
   let size = 0;
-  const changes = listInstrumentChanges(part);
-  let changeIndex = 0;
-  let currentCatalog = catalogForState(part, initialInstrumentState(part));
+  const instrumentId = part._x?.viritura?.instrumentId;
+  const catalog = instrumentId ? getCatalogInstrument(instrumentId) : undefined;
   part.measures.forEach((measure, measureIndex) => {
-    const measureChanges: InstrumentCatalogChange[] = [];
-    while (changes[changeIndex]?.measureIndex === measureIndex) {
-      const change = changes[changeIndex]!;
-      measureChanges.push({
-        beat: (change.position[0] / change.position[1]) * 4,
-        catalog: catalogForState(part, change.state),
-      });
-      changeIndex++;
-    }
     colors[measureIndex] = NO_COLORS;
-    if (!currentCatalog && measureChanges.length === 0) return;
-
+    if (!catalog) return;
     const cached = measureColors.get(measure);
     if (
-      measureChanges.length === 0 &&
       cached &&
-      cached.catalog === currentCatalog &&
+      cached.catalog === catalog &&
       cached.partIndex === partIndex &&
       cached.measureIndex === measureIndex
     ) {
@@ -146,13 +125,9 @@ function collectPartColors(part: Part, partIndex: number): { colors: PartColors;
     measure.sequences.forEach((sequence, sequenceIndex) => {
       let eventIndex = 0;
       for (const { event, path } of walkSequenceEvents(sequence.content)) {
-        const timing =
-          path.length > 1 || measureChanges.length > 0 ? sequenceEventTiming(sequence.content, path, event) : undefined;
-        if (timing?.timing === "graceAnchor") continue;
+        if (path.length > 1 && sequenceEventTiming(sequence.content, path, event)?.timing === "graceAnchor") continue;
         const suffix = (event.id ?? `__auto_m${measureIndex}_v${sequenceIndex}_e${eventIndex}`).replaceAll("/", "_");
         eventIndex++;
-        const catalog = timing ? catalogAtOnset(currentCatalog, measureChanges, timing.onsetBeat) : currentCatalog;
-        if (!catalog) continue;
         for (const [noteIndex, note] of (event.notes ?? []).entries()) {
           const range = classifyCatalogNoteRange(catalog, pitchToMidi(note.pitch));
           const color = range === "extension" ? EXTENDED_RANGE_NOTE_COLOR : range ? OUT_OF_RANGE_NOTE_COLOR : undefined;
@@ -162,12 +137,8 @@ function collectPartColors(part: Part, partIndex: number): { colors: PartColors;
     });
     colors[measureIndex] = localColors;
     size += localColors.size;
-    // Stored scores use structural sharing. A replacement measure or changed
-    // incoming instrument must be classified again; mid-bar changes bypass reuse.
-    if (measureChanges.length === 0 && currentCatalog) {
-      measureColors.set(measure, { catalog: currentCatalog, partIndex, measureIndex, colors: localColors });
-    }
-    if (measureChanges.length > 0) currentCatalog = measureChanges.at(-1)!.catalog;
+    // Stored scores use structural sharing, so an unchanged measure keeps its colors.
+    measureColors.set(measure, { catalog, partIndex, measureIndex, colors: localColors });
   });
   return { colors, size };
 }

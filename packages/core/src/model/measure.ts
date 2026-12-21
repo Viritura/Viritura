@@ -21,7 +21,6 @@ import { getEventNoteheads, type Caesura, type NoteEvent, type Sequence } from "
 import type { KeySignature } from "./key";
 import type { GroupingDisplay, TimeSignature } from "./time";
 import type { StaffMeterChange } from "./staffMeter";
-import type { InstrumentChange } from "./instrumentChange";
 import type { Barline } from "./barline";
 import type { Narrow, WithVendor } from "./_derive";
 import type { TextContent } from "./text";
@@ -578,12 +577,6 @@ export interface PartMeasure {
    */
   staffMeters?: StaffMeterChange[];
   /**
-   * Provisional mid-part instrument and/or transposition changes
-   * (Viritura extension), effective from their position onward; see
-   * `./instrumentChange`.
-   */
-  instrumentChanges?: InstrumentChange[];
-  /**
    * Overrides for labels the engraver generates on shared staves this part
    * owns in this measure (Viritura extension). At most one entry per slot.
    */
@@ -593,9 +586,12 @@ export interface PartMeasure {
 /**
  * Which generated shared-staff label an override targets: `entry` is the
  * label where the staff's condensing state changes ("a 2", "1.", an
- * instrument name); `unison` is the mid-measure "a N" where players join.
+ * instrument name, or the instrument a performer switches to);
+ * `unison` is the mid-measure "a N" where players join; `reminder` is the
+ * advance "To Picc." before a performer's instrument change, stored on the
+ * incoming part's change measure.
  */
-export type CondensingLabelSlot = "entry" | "unison";
+export type CondensingLabelSlot = "entry" | "unison" | "reminder";
 
 /** Display override for one generated shared-staff label. */
 export interface CondensingLabelOverride {

@@ -1,23 +1,27 @@
 //! Required-instrument headers and their framed first-page geometry.
 
 use super::first_page_header::fit_text_size;
-use super::instrument_names::resolve_initial_part_display_names;
-use super::{augment_part_score_name, build_display_name, resolve_required_part_display_names};
+use super::{
+    augment_part_score_name, build_display_name, resolve_part_display_names,
+    resolve_required_part_display_names,
+};
 use crate::layout::config::LayoutConfig;
 use crate::layout::text_styles::{text_width, TextRole};
 use crate::model::{
     layout::{PageSetupRole, ScoreDefinition},
-    Part,
+    Score,
 };
 use crate::render::{DisplayList, RenderCommand, TextAlign, TextBaseline};
 
-/// Stored automatic score names may predate instrument changes. Recognize the
-/// initial name, but keep explicitly renamed scores verbatim.
+/// Stored automatic score names may name only a player's first instrument.
+/// Recognize it, but keep explicitly renamed scores verbatim. A part score
+/// showing exactly one performer's parts belongs to one player.
 pub(crate) fn resolve_part_score_name(
     score: &ScoreDefinition,
-    parts: &[Part],
+    model: &Score,
     shown: &[usize],
 ) -> Option<String> {
+    let parts = &model.parts;
     if shown.is_empty()
         || match score.page_setup_role {
             Some(PageSetupRole::Score) => true,
@@ -28,12 +32,21 @@ pub(crate) fn resolve_part_score_name(
         return None;
     }
     let name = score.name.as_deref();
-    let required = resolve_required_part_display_names(parts);
+    let required = resolve_required_part_display_names(model);
+    let player = shown.first().and_then(|&first| {
+        let performer = model.switching_performer(first)?;
+        let mut members = performer.parts.clone();
+        let mut shown_parts = shown.to_vec();
+        members.sort_unstable();
+        shown_parts.sort_unstable();
+        (members == shown_parts).then(|| performer.parts_in_first_use_order()[0])
+    });
+    let shown = player.as_ref().map_or(shown, std::slice::from_ref);
     let [index] = shown else {
         return name.map(str::to_string);
     };
     let part = &parts[*index];
-    let initial = resolve_initial_part_display_names(parts);
+    let initial = resolve_part_display_names(parts);
     let initial = &initial[*index];
     let number = if let Some(name) = name {
         let (base, authored_number) = name.rsplit_once(' ').map_or((name, None), |(base, last)| {

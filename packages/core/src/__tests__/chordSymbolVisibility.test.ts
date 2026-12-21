@@ -39,24 +39,4 @@ describe("automatic chord-symbol visibility", () => {
   ] as const)("respects explicit %s / %s", (instrumentId, visibility, visible) => {
     expect(partShowsChordSymbols({ ...part(instrumentId), chordSymbolVisibility: visibility })).toBe(visible);
   });
-
-  it("uses the initial instrument definition when the direct identity is absent", () => {
-    const source: Part = {
-      ...part(),
-      _x: {
-        viritura: {
-          initialInstrument: "guitar",
-          instruments: {
-            guitar: { instrumentId: "pluck.guitar.electric" },
-            flute: { instrumentId: "wind.flutes.flute" },
-          },
-        },
-      },
-    };
-    expect(partShowsChordSymbols(source)).toBe(true);
-    source._x!.viritura!.initialInstrument = "flute";
-    expect(partShowsChordSymbols(source)).toBe(false);
-    source._x!.viritura!.initialInstrument = "missing";
-    expect(partShowsChordSymbols(source)).toBe(false);
-  });
 });

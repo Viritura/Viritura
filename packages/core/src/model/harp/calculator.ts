@@ -288,9 +288,7 @@ export function calculateHarpPedalSolutions(score: Score, partIndex: number): Ha
   }
   const zeroRespelling = labels.find((label) => label.respellingCount === 0);
   let noRespelling = zeroRespelling ? searchSolution(zeroRespelling, "no-respelling") : undefined;
-  const canUseGreedy =
-    chains.every((chain) => chain.choices.some((choice) => choice.edits.length === 0)) &&
-    !part.measures.some((measure) => measure.instrumentChanges?.length);
+  const canUseGreedy = chains.every((chain) => chain.choices.some((choice) => choice.edits.length === 0));
   const greedy = canUseGreedy ? bestGreedyPlan(score, partIndex, baselineNotes) : undefined;
   if (greedy && noRespelling && compareTuningCost(greedy, noRespelling) <= 0) {
     noRespelling = solution("no-respelling", greedy, []);

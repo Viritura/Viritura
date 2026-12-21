@@ -8,7 +8,6 @@ export {
 } from "./resolvePartSounds";
 export { resolveScorePlaybackParts } from "./resolveScorePlaybackParts";
 export { resolvePlaybackPrograms } from "./playbackPrograms";
-export { resolvePreviewSound, previewSampler, type PlaybackPreviewPosition } from "./previewPosition";
 export {
   resolveSoundProfilePickerView,
   type SoundProfilePickerOption,

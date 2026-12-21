@@ -52,6 +52,7 @@ import {
   type PositionedRhythmSlot,
 } from "../../score/rhythmLock";
 import { prepareLaneSequence, resolveVoiceTarget, type LaneRef } from "../../voiceLanes";
+import { activePerformerPartIndex } from "../../score/performerActivePart";
 
 export interface AddNoteAtClickArgs {
   info: NoteInputClickInfo;
@@ -186,7 +187,6 @@ export function addNoteAtClick(args: AddNoteAtClickArgs): void {
   } else if (info.staff.index !== undefined && info.staff.index < score.parts.length) {
     partIndex = info.staff.index;
   }
-  const part = score.parts[partIndex];
 
   // Resolve the PART-LOCAL staff number (1-based) of the clicked staff.
   // `clickedStaffIndexGlobal` is a system-wide visual staff counter; rank it
@@ -284,6 +284,9 @@ export function addNoteAtClick(args: AddNoteAtClickArgs): void {
     }
   }
 
+  // A switching performer's shared staff edits the part it plays in this bar.
+  partIndex = activePerformerPartIndex(score, partIndex, measureIndex);
+  const part = score.parts[partIndex];
   const clickedSequences = part?.measures[measureIndex]?.sequences ?? [];
   const seqIndex = resolveVoiceTarget(clickedSequences, lane) ?? clickedSequences.length;
   /** `score` with the lane's sequence created (named and hinted) if the bar lacks it. */
@@ -424,17 +427,14 @@ export function addNoteAtClick(args: AddNoteAtClickArgs): void {
       const drumMidi = midiNumberForKitComponent(percussionPart, score.global.sounds, kitComponentId);
       if (drumMidi !== null) previewMidi = drumMidi;
     }
-    playbackActions.previewNote(previewMidi, partIndex, 80, 400, undefined, {
-      measureIndex,
-      fraction: beatPositionToFraction(beatPosition),
-    });
+    playbackActions.previewNote(previewMidi, partIndex, 80, 400);
   }
 
   // Check if this partIndex is on a condensing staff.
   // When the click landed on an expansion (ghost) staff, the user intends
   // to edit that single source — bypass the broadcast routing entirely.
   const layoutId = getActiveLayoutId(score, selectedScoreIndex);
-  const condensingStaff = clickedMbIsExpansion ? null : findCondensingStaff(score, layoutId, partIndex);
+  const condensingStaff = clickedMbIsExpansion ? null : findCondensingStaff(score, layoutId, partIndex, measureIndex);
 
   try {
     let insertedChordPitch = false;

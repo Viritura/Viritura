@@ -48,10 +48,6 @@ fn has_independent_ink(part: &PartMeasure) -> bool {
             .as_ref()
             .is_some_and(|items| !items.is_empty())
         || part.ottavas.as_ref().is_some_and(|items| !items.is_empty())
-        || part
-            .instrument_changes
-            .as_ref()
-            .is_some_and(|items| !items.is_empty())
 }
 
 pub(super) fn collapse_empty_system_rows(

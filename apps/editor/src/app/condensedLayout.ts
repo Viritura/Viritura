@@ -1,24 +1,39 @@
-import type { LayoutContent, LayoutStaff, LayoutGroup, LayoutSource, LayoutDefinition, Part } from "@viritura/core";
-import { resolveActiveInstrument } from "@viritura/core";
+import type {
+  LayoutContent,
+  LayoutStaff,
+  LayoutGroup,
+  LayoutSource,
+  LayoutDefinition,
+  Part,
+  Performer,
+} from "@viritura/core";
 
 // ─── Condensed layout auto-generation ──────────────
 
 /**
  * Build a condensed layout from a full-score layout.
- * Pairs initial instruments by catalog identity, falling back to part names.
- * Solo instruments and multi-staff instruments keep their own staves.
+
+ * Pairs instruments by catalog identity, falling back to part names.
+ * Solo instruments, multi-staff instruments, staves already shared by several
+ * parts (a performer's doubling), and parts of one performer keep their own
+ * staves.
  */
-export function buildCondensedLayoutContent(fullContent: LayoutContent[], parts: Part[]): LayoutContent[] {
+export function buildCondensedLayoutContent(
+  fullContent: LayoutContent[],
+  parts: Part[],
+  performers: readonly Performer[] = [],
+): LayoutContent[] {
   const partMap = new Map<string, Part>();
   for (const p of parts) {
     if (p.id) partMap.set(p.id, p);
   }
+  const context: CondensingContext = { partMap, performers };
   const result: LayoutContent[] = [];
 
   for (const node of fullContent) {
     if (node.type === "group") {
       // Process group: try to pair staves within the group
-      const condensedGroup = condenseGroupContent(node, partMap);
+      const condensedGroup = condenseGroupContent(node, context);
       result.push(condensedGroup);
     } else {
       // Single staff — keep as-is
@@ -36,21 +51,26 @@ function instrumentBaseName(name: string): string {
 
 function matchingInstruments(first: Part | undefined, second: Part | undefined): boolean {
   if (!first || !second) return false;
-  const a = resolveActiveInstrument(first, 0);
-  const b = resolveActiveInstrument(second, 0);
-  const aId = a.instrument?.instrumentId ?? first._x?.viritura?.instrumentId;
-  const bId = b.instrument?.instrumentId ?? second._x?.viritura?.instrumentId;
-  const sameIdentity =
-    aId && bId
-      ? aId === bId
-      : instrumentBaseName(a.instrument?.name ?? first.name) === instrumentBaseName(b.instrument?.name ?? second.name);
-  const aInterval = a.transposition?.interval ?? { halfSteps: 0, staffDistance: 0 };
-  const bInterval = b.transposition?.interval ?? { halfSteps: 0, staffDistance: 0 };
+  const aId = first._x?.viritura?.instrumentId;
+  const bId = second._x?.viritura?.instrumentId;
+  const sameIdentity = aId && bId ? aId === bId : instrumentBaseName(first.name) === instrumentBaseName(second.name);
+  const aInterval = first.transposition?.interval ?? { halfSteps: 0, staffDistance: 0 };
+  const bInterval = second.transposition?.interval ?? { halfSteps: 0, staffDistance: 0 };
   return (
     Boolean(sameIdentity) &&
     aInterval.halfSteps === bInterval.halfSteps &&
     aInterval.staffDistance === bInterval.staffDistance
   );
+}
+
+/** Parts by id, with the performers whose parts must not be paired. */
+interface CondensingContext {
+  partMap: Map<string, Part>;
+  performers: readonly Performer[];
+}
+
+function samePerformer(performers: readonly Performer[], first: string, second: string): boolean {
+  return performers.some((performer) => performer.parts.includes(first) && performer.parts.includes(second));
 }
 
 /** Instruments that should not be condensed (each section keeps its own staff). */
@@ -196,7 +216,8 @@ function combineStaves(lead: LayoutStaff, sources: LayoutSource[]): LayoutStaff 
 }
 
 /** Process a group node: pair same-instrument staves into multi-source staves. */
-function condenseGroupContent(group: LayoutGroup, partMap: Map<string, Part>): LayoutGroup {
+function condenseGroupContent(group: LayoutGroup, context: CondensingContext): LayoutGroup {
+  const { partMap, performers } = context;
   const newContent: LayoutContent[] = [];
   // Collect staves with their part info for pairing
   const staves: { node: LayoutStaff; partId: string; baseName: string }[] = [];
@@ -221,7 +242,7 @@ function condenseGroupContent(group: LayoutGroup, partMap: Map<string, Part>): L
         newContent.push(child);
       } else {
         // Nested bracket group — recurse
-        const condensedChild = condenseGroupContent(child, partMap);
+        const condensedChild = condenseGroupContent(child, context);
         subGroups.push({ node: condensedChild, index: newContent.length });
         newContent.push(condensedChild);
       }
@@ -233,7 +254,7 @@ function condenseGroupContent(group: LayoutGroup, partMap: Map<string, Part>): L
   for (let i = 0; i < staves.length; i++) {
     if (paired.has(i)) continue;
     const current = staves[i]!;
-    if (shouldSkipCondensing(current.baseName)) {
+    if (shouldSkipCondensing(current.baseName) || current.node.sources.length > 1) {
       newContent.push(current.node);
       continue;
     }
@@ -244,6 +265,8 @@ function condenseGroupContent(group: LayoutGroup, partMap: Map<string, Part>): L
       if (
         !paired.has(j) &&
         candidate.partId !== current.partId &&
+        candidate.node.sources.length === 1 &&
+        !samePerformer(performers, current.partId, candidate.partId) &&
         matchingInstruments(partMap.get(current.partId), partMap.get(candidate.partId))
       ) {
         pairIndex = j;

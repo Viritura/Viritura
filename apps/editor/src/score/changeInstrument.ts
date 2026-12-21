@@ -1,8 +1,13 @@
-import type { LayoutContent, Part, Score, SequenceContent } from "@viritura/core";
+import {
+  switchingPerformerOfPart,
+  type LayoutContent,
+  type Part,
+  type Score,
+  type SequenceContent,
+} from "@viritura/core";
 import { getCatalogInstrument } from "./InstrumentCatalog";
 import { createCatalogPart, effectiveKitFor, persistedPartNames } from "./catalogPart";
 import { buildStaffNodeForPart, synchronizePartScoreDefinitions } from "./instrumentMutations";
-import { synchronizeInitialInstrument } from "../instrumentChanges";
 import { kitSoundIdsOfOtherParts } from "./kitSoundIds";
 import { remapKitNoteRefs } from "./kitNoteRemapping";
 
@@ -38,13 +43,13 @@ export function analyzeInstrumentChange(score: Score, partId: string, instrument
   const oldStaves = part.staves ?? 1;
   const newStaves = instrument.staves ?? 1;
   if (
-    part.measures.some((measure) => measure.instrumentChanges?.some((change) => change.instrument !== undefined)) &&
+    switchingPerformerOfPart(score, partId) !== undefined &&
     (oldStaves !== newStaves || isPercussion(part) !== !!effectiveKitFor(instrument))
   ) {
     return {
       allowed: false,
       reason:
-        "This part contains timed instrument changes. Keep its staff count and pitched/percussion type, or add a separate part.",
+        "A player switches between this part and others on a shared staff. Keep its staff count and pitched/percussion type, or add a separate part.",
     };
   }
   let staffWarning: string | undefined;
@@ -240,7 +245,7 @@ export function changeInstrumentInScore(score: Score, partId: string, instrument
   if (oldPercussion && newPercussion) remapPercussionNotes(oldPart, nextPart);
 
   const next: Score = structuredClone(score);
-  next.parts[partIndex] = synchronizeInitialInstrument(oldPart, nextPart);
+  next.parts[partIndex] = nextPart;
   if (newStaves > oldStaves) {
     const replacement = buildStaffNodeForPart(instrument, partId, false);
     next.layouts = next.layouts?.map((layout) => ({
@@ -249,7 +254,7 @@ export function changeInstrumentInScore(score: Score, partId: string, instrument
     }));
   }
   next.global.sounds = { ...(next.global.sounds ?? {}), ...created.sounds };
-  next.scores = synchronizePartScoreDefinitions(next.parts, next.scores ?? []);
+  next.scores = synchronizePartScoreDefinitions(next.parts, next.scores ?? [], next);
   pruneUnusedKitSounds(next);
   return next;
 }

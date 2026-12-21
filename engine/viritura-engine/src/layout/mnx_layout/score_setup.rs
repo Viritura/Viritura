@@ -360,11 +360,8 @@ impl CachedScoreSetup {
                 .iter()
                 .flat_map(|staff| staff.sources.iter().map(|source| source.part_index))
                 .collect();
-            let part_score_name = resolve_part_score_name(
-                definition,
-                &score.parts,
-                &shown.into_iter().collect::<Vec<_>>(),
-            );
+            let part_score_name =
+                resolve_part_score_name(definition, score, &shown.into_iter().collect::<Vec<_>>());
             AutoScoreSetup {
                 staves,
                 groups,

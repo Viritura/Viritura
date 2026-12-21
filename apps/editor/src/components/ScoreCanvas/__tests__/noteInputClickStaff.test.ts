@@ -251,15 +251,10 @@ describe("addNoteAtClick — staff/voice resolution on lower staves", () => {
     expect(tuplet.content[2]!.notes![0]!.ties).toBeUndefined();
   });
 
-  it("clicks the active clarinet's written F-sharp and previews stored concert E without re-transposing", () => {
+  it("clicks the clarinet's written F-sharp and previews stored concert E without re-transposing", () => {
     const score = makeTwoPartScore();
     score.scores = [{ useWritten: true }];
-    score.parts[1]!.transposition = { interval: { halfSteps: -12, staffDistance: -7 } };
-    score.parts[1]!.measures[0]!.instrumentChanges = [
-      {
-        transposition: { interval: { halfSteps: 2, staffDistance: 1 } },
-      },
-    ];
+    score.parts[1]!.transposition = { interval: { halfSteps: 2, staffDistance: 1 } };
     const previewNote = vi.fn();
     const setLastPitch = vi.fn();
     // The top line of the treble staff is written F5.
@@ -270,10 +265,7 @@ describe("addNoteAtClick — staff/voice resolution on lower staves", () => {
       octave: 5,
     });
     expect(setLastPitch).toHaveBeenCalledWith({ step: "F", octave: 5, alter: 1 });
-    expect(previewNote).toHaveBeenCalledExactlyOnceWith(76, 1, 80, 400, undefined, {
-      measureIndex: 0,
-      fraction: [0, 1],
-    });
+    expect(previewNote).toHaveBeenCalledExactlyOnceWith(76, 1, 80, 400);
   });
   it.each<Duration>([{ base: "quarter" }, { base: "half", dots: 1 }])(
     "inserts a pitched note with the selected rest's rhythm: %j",

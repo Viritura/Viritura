@@ -53,11 +53,8 @@ function transpositionInNameConvention(instrumentId: string): string | null | un
 
 export type TranspositionInNamePart = Pick<Part, "transpositionInName" | "_x">;
 
-/** The initial instrument identity of a part, preferring its doubling definition. */
 function initialInstrumentId(part: TranspositionInNamePart): string | undefined {
-  const ext = part._x?.viritura;
-  const initial = ext?.initialInstrument ? ext.instruments?.[ext.initialInstrument] : undefined;
-  return initial?.instrumentId ?? ext?.instrumentId;
+  return part._x?.viritura?.instrumentId;
 }
 
 /**

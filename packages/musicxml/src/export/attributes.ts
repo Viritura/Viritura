@@ -1,6 +1,6 @@
 import type { PositionedClef, Score, TimeSignature } from "@viritura/core";
 import type { PartPlan } from "./types";
-import { displayTransposition, instrumentAt } from "./instruments";
+import { changesTransposition, displayTransposition, instrumentAt } from "./instruments";
 import { displayInterval, keyFifths, transposeElement } from "./pitch";
 import { compare, multiply, rational, ZERO, type Rational } from "./rhythm";
 import { node, type XmlContext, type XmlElement } from "./xml";
@@ -113,20 +113,16 @@ export function measureAttributes(
   const measure = plan.measures[mi]!;
   const rows: AttributeItem[] = [];
   const initial: XmlElement[] = [node(context, "divisions", String(divisions))];
-  const state = instrumentAt(plan, mi, ZERO);
-  const transposition = displayTransposition(state, useWritten);
+  const transposition = displayTransposition(instrumentAt(plan, mi, ZERO), useWritten);
+  const changes = plan.instrumentChanges.filter(
+    (change) => change.measureIndex === mi && changesTransposition(change.previous, change.part),
+  );
   const key = () =>
     node(context, "key", [
       node(context, "fifths", measure.key.atonal ? 0 : keyFifths(measure.key.fifths, transposition)),
       measure.key.atonal ? node(context, "mode", "none") : undefined,
     ]);
-  if (
-    mi === 0 ||
-    measure.global.key ||
-    plan.instrumentChanges.some(
-      (change) => change.measureIndex === mi && compare(rational(...change.position), ZERO) === 0,
-    )
-  )
+  if (mi === 0 || measure.global.key || changes.some((change) => compare(rational(...change.position), ZERO) === 0))
     initial.push(key());
   initial.push(...meterChanges(context, plan, mi));
   if (mi === 0 && plan.selection.staves.size > 1) initial.push(node(context, "staves", plan.selection.staves.size));
@@ -164,9 +160,9 @@ export function measureAttributes(
   rows.unshift({ position: ZERO, element: node(context, "attributes", initial) });
   // Enharmonic key flips can change the diatonic interval without changing its chromatic interval.
   if (mi === 0 || measure.global.key) transposeRows(ZERO);
-  for (const change of plan.instrumentChanges.filter((change) => change.measureIndex === mi)) {
+  for (const change of changes) {
     const position = rational(...change.position);
-    const changed = displayTransposition(change.state, useWritten);
+    const changed = displayTransposition(change.part, useWritten);
     if (compare(position, ZERO) !== 0)
       rows.push({
         position,
@@ -178,12 +174,12 @@ export function measureAttributes(
       });
     transposeRows(position);
   }
-  const repeat = score.parts[plan.selection.sourceIndex]!.measures[mi]!.measureRepeat;
+  const repeat = plan.sourcePart.measures[mi]!.measureRepeat;
   if (repeat)
     rows[0]!.element.appendChild(
       node(context, "measure-style", [node(context, "measure-repeat", repeat.number, { type: "start" })]),
     );
-  const endingRepeat = score.parts[plan.selection.sourceIndex]!.measures.findIndex(
+  const endingRepeat = plan.sourcePart.measures.findIndex(
     (raw, start) => raw.measureRepeat && start + raw.measureRepeat.number - 1 === mi,
   );
   if (endingRepeat >= 0)

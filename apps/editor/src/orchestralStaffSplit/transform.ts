@@ -51,6 +51,9 @@ export function splitOrchestralParts(score: Score): Score {
     if (!policy.acceptedNames.includes(part.name)) {
       throw new Error(`Part ${policy.id} has unexpected name "${part.name}".`);
     }
+    if (result.performers?.some((performer) => performer.parts.includes(policy.id))) {
+      throw new Error(`Cannot split orchestral part ${policy.id} because it belongs to a performer.`);
+    }
 
     const maps = new Map<number, ReferenceMaps>();
     for (let staff = 1; staff <= policy.players.length; staff += 1) {
@@ -108,7 +111,9 @@ export function refreshOrchestralCondensedScore(score: Score): Score {
     layout.content = ensureSplitPlayerStaffLabels(layout.content);
   }
   fullLayout.content = normalizeSplitPlayerBraceGroups(fullLayout.content);
-  condensedLayout.content = cloneContentWithFreshIds(buildCondensedLayoutContent(fullLayout.content, result.parts));
+  condensedLayout.content = cloneContentWithFreshIds(
+    buildCondensedLayoutContent(fullLayout.content, result.parts, result.performers),
+  );
   return result;
 }
 
@@ -309,7 +314,7 @@ function rebuildLayoutsAndScores(
   const condensedId = uniqueId("condensed-score", usedLayoutIds);
   retainedLayouts.push({
     id: condensedId,
-    content: cloneContentWithFreshIds(buildCondensedLayoutContent(fullLayout.content, result.parts)),
+    content: cloneContentWithFreshIds(buildCondensedLayoutContent(fullLayout.content, result.parts, result.performers)),
   });
   result.layouts = retainedLayouts;
 

@@ -224,13 +224,16 @@ export function validateStaffChanges(score: StaffChangeDocument): RawScoreValida
 
 export function validateLabelReferences(score: RawScore): RawScoreValidationError[] {
   const errors: RawScoreValidationError[] = [];
-  const partIds = new Set(score.parts.flatMap((part) => (part.id === undefined ? [] : [part.id])));
+  const targetIds = new Set([
+    ...score.parts.flatMap((part) => (part.id === undefined ? [] : [part.id])),
+    ...(score.performers ?? []).flatMap((performer) => (performer.id === undefined ? [] : [performer.id])),
+  ]);
 
   function check(reference: Staff["labelRef"], pointer: string): void {
-    if (reference?.target !== undefined && !partIds.has(reference.target)) {
+    if (reference?.target !== undefined && !targetIds.has(reference.target)) {
       errors.push({
         pointer: `${pointer}/target`,
-        message: `must reference a part ('${reference.target}' was not found)`,
+        message: `must reference a part or performer ('${reference.target}' was not found)`,
         keyword: "reference",
       });
     }

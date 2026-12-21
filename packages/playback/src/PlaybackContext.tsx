@@ -53,14 +53,7 @@ import {
   warmUpSectionSynths,
   type SectionEntry,
 } from "./playbackSamplerHelpers";
-import {
-  requireSf2Sound,
-  resolvePartSounds,
-  resolveScorePlaybackParts,
-  resolvePreviewSound,
-  previewSampler,
-  type PlaybackPreviewPosition,
-} from "./soundProfileRuntime";
+import { requireSf2Sound, resolvePartSounds, resolveScorePlaybackParts } from "./soundProfileRuntime";
 import type { VstTransport, VstPreparePlan } from "./vstTransport";
 import {
   collectSf2Assignments,
@@ -556,10 +549,10 @@ export function PlaybackProvider({
     allNotesOff: previewInstrumentAllNotesOff,
   } = useMelodicPreview({ sf2BufferRef, sf2FetchPromiseRef });
   const previewPartNoteOn = useCallback(
-    (midiNote: number, partIndex: number, velocity = 80, position?: PlaybackPreviewPosition): Promise<void> => {
+    (midiNote: number, partIndex: number, velocity = 80): Promise<void> => {
       const part = score?.parts[partIndex];
       if (!part || !score) return previewInstrumentNoteOn(midiNote, 0, velocity);
-      const resolved = resolvePreviewSound(score, partIndex, position, soundProfileRegistryRef.current);
+      const resolved = resolvePartSounds(score.parts, score.soundProfile, soundProfileRegistryRef.current)[partIndex];
       const program = resolved ? requireSf2Sound(part.name, resolved.sf2).primary.program : 0;
       return previewInstrumentNoteOn(midiNote, program, velocity);
     },
@@ -810,12 +803,6 @@ export function PlaybackProvider({
       if (vstTransport && score && nativeMode) {
         while (nativeStopRef.current) await nativeStopRef.current;
         const resolved = resolveScorePlaybackParts(score, soundProfileRegistryRef.current);
-        if (resolved.some((part) => part.instruments)) {
-          toast.info("Instrument changes use browser SoundFont playback", {
-            description:
-              "Native and VST transport cannot switch sound profiles within a part. Changed parts use their SoundFont fallback.",
-          });
-        }
         const plan: VstPreparePlan = {
           accompanimentSeed,
           vstParts: collectVstAssignments(resolved),
@@ -1221,27 +1208,15 @@ export function PlaybackProvider({
   // Note preview using active samplers — auto-initializes on first call
   const previewInitializingRef = useRef(false);
   const previewNote = useCallback(
-    async (
-      midiNote: number,
-      partIndex?: number,
-      velocity = 80,
-      durationMs = 400,
-      altKitProgram?: number,
-      position?: PlaybackPreviewPosition,
-    ) => {
+    async (midiNote: number, partIndex?: number, velocity = 80, durationMs = 400, altKitProgram?: number) => {
       const generation = stopGenerationRef.current;
       if (await tryNativePreview(midiNote, partIndex, velocity, durationMs)) return;
       if (generation !== stopGenerationRef.current) return;
 
       // If samplers exist, play immediately
-      let sampler = previewSampler(
-        score,
-        partIndex,
-        position,
-        samplersRef.current,
-        routingSamplersRef.current,
-        timelineRef.current,
-      );
+      let sampler =
+        (partIndex !== undefined ? samplersRef.current.get(partIndex) : undefined) ??
+        (samplersRef.current.values().next().value as ISampler | undefined);
 
       if (!sampler && !previewInitializingRef.current && score && timelineRef.current) {
         // Auto-initialize audio engine + samplers on first preview attempt
@@ -1270,14 +1245,9 @@ export function PlaybackProvider({
             engine.setClickTrack(clickTrackRef.current);
             if (generation !== stopGenerationRef.current) return;
             // Now try again
-            sampler = previewSampler(
-              score,
-              partIndex,
-              position,
-              samplersRef.current,
-              routingSamplersRef.current,
-              timelineRef.current,
-            );
+            sampler =
+              (partIndex !== undefined ? samplersRef.current.get(partIndex) : undefined) ??
+              (samplersRef.current.values().next().value as ISampler | undefined);
           }
         } catch (err) {
           console.warn("[Audio] Preview init failed:", err);

@@ -539,65 +539,20 @@ export interface components {
             groupingDisplayOverrides?: components["schemas"]["staff-grouping-display-override"][];
             /** @description Per-staff synchronous local meter changes/resets, effective from this measure onward until changed or reset. Each staff either follows the global meter (the default, no entry needed) or a declared staff-local meter that still shares the global barline grid (`sharedDuration` or `fitMeasure` synchronization). Non-aligning/independent polymeter is out of scope. */
             staffMeters?: components["schemas"]["staff-meter-change"][];
-            /** @description Provisional mid-part instrument and/or transposition changes, effective from their position onward until the next change. Positions within one measure must be unique. */
-            instrumentChanges?: components["schemas"]["instrument-change"][];
             /** @description Overrides for labels generated on shared staves this part owns in this measure. At most one entry per slot. */
             condensingLabels?: components["schemas"]["condensing-label-override"][];
         };
-        /** @description Display override for a generated shared-staff label: an entry label such as 'a 2', '1.' or an instrument name, or a mid-measure unison label. */
+        /** @description Display override for a generated shared-staff label: an entry label such as 'a 2', '1.' or an instrument name, a mid-measure unison label, or the advance reminder before a performer's instrument change. */
         "condensing-label-override": {
             /**
-             * @description entry: the label where the staff's condensing state changes; unison: the mid-measure 'a N' label where players join.
+             * @description entry: the label where the staff's condensing state changes, including the instrument a performer switches to; unison: the mid-measure 'a N' label where players join; reminder: the advance reminder before a performer's instrument change, stored on the incoming part's change measure.
              * @enum {string}
              */
-            slot: "entry" | "unison";
+            slot: "entry" | "unison" | "reminder";
             /** @description Literal label text replacing the generated text. */
             text?: string;
             /** @description true hides the generated label. */
             hidden?: boolean;
-        };
-        /** @description Transposition of an instrument or instrument change. Same shape and meaning as MNX `part-transposition`: the interval from written to sounding pitch. */
-        "instrument-transposition": {
-            interval: {
-                halfSteps: number;
-                staffDistance: number;
-            };
-            keyFifthsFlipAt?: number;
-            prefersWrittenPitches?: boolean;
-        };
-        /** @description One instrument a part can play (provisional model for mid-part instrument changes). Instrument = timbre and identity; transposition is how its notes are read and may be overridden by a transposition-only change. */
-        "instrument-definition": {
-            /** @description MusicXML standard sound ID (e.g. 'piccolo', 'horn'). */
-            instrumentId: string;
-            /** @description Full display name while this instrument is active (e.g. 'Piccolo'). Falls back to the part name. */
-            name?: string;
-            /** @description Abbreviated display name while this instrument is active (e.g. 'Picc.'). Falls back to the part short name. */
-            shortName?: string;
-            /** @description Default transposition while this instrument is active. Absent means concert pitch. For the initial instrument, it must match the MNX part transposition. */
-            transposition?: components["schemas"]["instrument-transposition"];
-            /** @description General-MIDI program fallback when the standard sound ID cannot be resolved. */
-            midiProgram?: number;
-            /** @description This instrument is a soloist rather than an ensemble section; independent of mixer solo. */
-            solo?: boolean;
-        };
-        /** @description Display control for the printed change instruction (e.g. 'To Picc.', 'in E♭'). */
-        "instrument-change-instruction": {
-            /** @description Literal instruction text overriding the automatically derived text. */
-            text?: string;
-            /** @description Override house-style visibility: true hides, false shows, absent inherits. */
-            hidden?: boolean;
-        };
-        /** @description A change of the active instrument, the active transposition, or both, from `position` onward. An instrument change without `transposition` resets to the new instrument's default transposition; a transposition-only change lasts until the next change. At least one of `instrument` or `transposition` is required. */
-        "instrument-change": {
-            /** @description Position within this measure. Absent means the start of the measure. */
-            position?: components["schemas"]["rhythmic-position"];
-            /** @description Key into the part's `_x.viritura.instruments`. */
-            instrument?: string;
-            /** @description Transposition from this point. Use a zero interval to return to concert pitch. */
-            transposition?: components["schemas"]["instrument-transposition"];
-            instruction?: components["schemas"]["instrument-change-instruction"];
-            /** @description Independent advance reminder immediately after the last preceding sounding notehead. Absent or empty inherits house-style visibility with derived text; hidden true hides, hidden false shows. Omitted when no sounding anchor or no gap before the change. */
-            reminder?: components["schemas"]["instrument-change-instruction"];
         };
         /** @description Links measure-local tuplet fragments into one logical tuplet spanning barlines. The same id and ratio must be used by contiguous fragments. */
         "tuplet-span": {
@@ -671,17 +626,11 @@ export interface components {
         };
         /** @description Viritura vendor extensions on an MNX part object (the `_x.viritura` dict on a part). Carries instrument identity so the editor and audio engine can resolve a part to a stable instrument without fuzzy name matching, plus its spatial-audio stage placement. */
         "part-extensions": {
-            /** @description MusicXML standard sound ID identifying the part's instrument (e.g. 'wind.flutes.flute', 'wind.reed.clarinet.bflat'). With `instruments`, this is the initial instrument's ID. */
+            /** @description MusicXML standard sound ID identifying the part's instrument (e.g. 'wind.flutes.flute', 'wind.reed.clarinet.bflat'). */
             instrumentId?: string;
-            /** @description Provisional: instruments this part can switch between, keyed by a document-local key referenced by `initialInstrument` and part-measure `instrumentChanges`. */
-            instruments?: {
-                [key: string]: components["schemas"]["instrument-definition"];
-            };
-            /** @description Key into `instruments` for the instrument active at the start of the part. Required when `instruments` is present. */
-            initialInstrument?: string;
             /** @description General-MIDI program (0..127). Used directly by the audio engine. */
             midiProgram?: number;
-            /** @description The part's instrument is a soloist rather than an ensemble section; independent of mixer solo. With instruments, use the active instrument definition instead. */
+            /** @description The part's instrument is a soloist rather than an ensemble section; independent of mixer solo. */
             solo?: boolean;
             /** @description Instrument family for spatial placement / catalog routing. */
             family?: string;
@@ -1267,7 +1216,7 @@ export interface components {
             timeSignatures?: components["schemas"]["time-signature-styles"];
             /** @description Score-wide chord-symbol engraving style. */
             chordSymbolStyle?: components["schemas"]["chord-symbol-style"];
-            /** @description Score-wide change-label visibility defaults. Per-instance hidden false explicitly shows; hidden true hides; absent inherits. */
+            /** @description Score-wide visibility defaults for labels generated at native performer instrument changes: the instrument name at the change and the advance reminder before it. A part measure's condensingLabels entry or reminder override with hidden false explicitly shows; hidden true hides; absent inherits. */
             instrumentChangeStyle?: {
                 /** @default true */
                 showChangeLabel: boolean;
@@ -1352,10 +1301,6 @@ export type HarpPedalTuning = components["schemas"]["harp-pedal-tuning"];
 export type HarpPedalSetting = components["schemas"]["harp-pedal-setting"];
 export type PartMeasureExtensions = components["schemas"]["part-measure-extensions"];
 export type CondensingLabelOverride = components["schemas"]["condensing-label-override"];
-export type InstrumentTransposition = components["schemas"]["instrument-transposition"];
-export type InstrumentDefinition = components["schemas"]["instrument-definition"];
-export type InstrumentChangeInstruction = components["schemas"]["instrument-change-instruction"];
-export type InstrumentChange = components["schemas"]["instrument-change"];
 export type TupletSpan = components["schemas"]["tuplet-span"];
 export type TupletExtensions = components["schemas"]["tuplet-extensions"];
 export type PositionedStaffConfigExtensions = components["schemas"]["positioned-staff-config-extensions"];

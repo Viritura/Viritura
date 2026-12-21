@@ -449,18 +449,31 @@ fn cached_authored_setup_matches_fresh_after_note_edit() {
         value["scores"][0]["layout"].take();
         value["scores"][0]["pages"] =
             json!([{"layout":"L","systems":[{"measure":"m1"},{"measure":"m2"}]}]);
+        // The oboist doubles on piccolo in m2, so per-part identity
+        // fingerprints exist for p1 and p3 but not for the clarinet.
+        let rest = json!({"sequences":[{"content":[{"duration":{"base":"whole"},"rest":{}}]}]});
+        let note = value["parts"][0]["measures"][0].clone();
+        value["parts"][0]["measures"][1] = rest.clone();
+        value["parts"].as_array_mut().unwrap().push(json!({
+            "id":"p3","name":"Piccolo","shortName":"Picc.","measures":[rest, note]
+        }));
+        value["performers"] = json!([{"id":"ob","parts":["p1","p3"],"instrumentChanges":[
+            {"location":{"measure":"m1","position":{"fraction":[0,1]}},"part":"p1"},
+            {"location":{"measure":"m2","position":{"fraction":[0,1]}},"part":"p3"}
+        ]}]);
         let mut score = parse_mnx(&value.to_string()).unwrap();
         let mut cache = setup_cache_with_scoped_reuse();
         assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
         let setup = Arc::clone(cache.score_setup.as_ref().unwrap());
         let timeline = setup.authored_part_timeline(0).unwrap();
         assert!(setup.authored_part_timeline(1).is_none());
+        assert!(setup.authored_part_timeline(2).is_some());
 
-        let previous = score.parts[0].measures[1].clone();
-        value["parts"][0]["measures"][1]["sequences"][0]["content"][0]["notes"][0]["pitch"]
+        let previous = score.parts[0].measures[0].clone();
+        value["parts"][0]["measures"][0]["sequences"][0]["content"][0]["notes"][0]["pitch"]
             ["octave"] = json!(5);
         score = parse_mnx(&value.to_string()).unwrap();
-        let changes = set_classified_measure_edit(&mut cache, &score, 0, 1, &previous);
+        let changes = set_classified_measure_edit(&mut cache, &score, 0, 0, &previous);
         assert!(!changes.staff_topology);
         assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
         assert!(Arc::ptr_eq(&setup, cache.score_setup.as_ref().unwrap()));
@@ -1950,7 +1963,6 @@ fn test_split_part_measure_default_clef_for_unassigned_staff() {
         condensing_override: None,
         grouping_display_overrides: None,
         staff_meters: None,
-        instrument_changes: None,
         condensing_labels: None,
     };
 

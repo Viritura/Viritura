@@ -20,6 +20,7 @@
 mod extensions;
 mod labels;
 mod lyrics;
+mod performers;
 pub(crate) mod staff_changes;
 pub(crate) use extensions::{
     validate_staff_text_frame, validate_swing, validate_system_text, validate_tempo_extensions,
@@ -491,6 +492,7 @@ pub fn validate_raw_score(value: &Value) -> RawScoreValidationResult {
     errors.extend(semantic_beat_structure_errors(value));
     errors.extend(semantic_staff_meter_errors(value));
     errors.extend(labels::errors(value));
+    errors.extend(performers::errors(value));
     errors.extend(lyrics::errors(value));
     errors.extend(extensions::extension_errors(value));
     if errors.is_empty() {
@@ -512,6 +514,7 @@ pub fn is_raw_score(value: &Value) -> bool {
         && semantic_beat_structure_errors(value).is_empty()
         && semantic_staff_meter_errors(value).is_empty()
         && labels::errors(value).is_empty()
+        && performers::errors(value).is_empty()
         && lyrics::errors(value).is_empty()
         && extensions::extension_errors(value).is_empty()
 }

@@ -81,7 +81,7 @@ function pitchElement(context: NoteContext, timed: TimedEvent, note: Note | KitN
     );
   }
   if ("kitComponent" in note) {
-    const component = context.plan.selection.part.kit?.[note.kitComponent];
+    const component = instrumentAt(context.plan, context.measureIndex, timed.position).kit?.[note.kitComponent];
     if (!component) throw new Error(`Unknown percussion component "${note.kitComponent}".`);
     return node(context.xml, "unpitched", [
       node(context.xml, "display-step", "CDEFGAB"[(((34 + component.staffPosition) % 7) + 7) % 7]!),
@@ -241,8 +241,7 @@ function noteProperties(context: NoteContext, timed: TimedEvent, note: Note | Ki
       "musicxml-cross-staff-extract",
     );
   const head =
-    note?.notehead ??
-    (note && "kitComponent" in note ? context.plan.selection.part.kit?.[note.kitComponent]?.notehead : undefined);
+    note?.notehead ?? (note && "kitComponent" in note ? state.kit?.[note.kitComponent]?.notehead : undefined);
   return { state, ties, scale, staff, head };
 }
 

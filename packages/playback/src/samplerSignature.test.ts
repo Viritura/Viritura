@@ -88,10 +88,7 @@ describe("samplerGraphKey", () => {
     expect(samplerGraphServes(installed, added)).toBe(false);
 
     const retimbred = structuredClone(base);
-    retimbred.parts[0]!.measures[1]!.instrumentChanges = [{ instrument: "piccolo" }];
-    retimbred.parts[0]!._x!.viritura!.instruments = {
-      piccolo: { instrumentId: "wind.flutes.flute.piccolo", midiProgram: 72 },
-    };
+    retimbred.parts[0]!._x = { viritura: { instrumentId: "wind.flutes.flute.piccolo", midiProgram: 72 } };
     expect(samplerGraphServes(installed, key(retimbred))).toBe(false);
   });
 

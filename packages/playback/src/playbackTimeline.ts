@@ -27,10 +27,9 @@ export function createScorePlaybackTimeline(
   accompanimentSeed?: string,
 ): { midiTimeline: ScoreMidiTimeline; timeline: EngineMidiTimeline } {
   const parts = resolveScorePlaybackParts(score, registry);
-  const { partPrograms, instrumentPrograms } = resolvePlaybackPrograms(parts);
+  const partPrograms = resolvePlaybackPrograms(parts);
   const midiTimeline = generateTimeline(score, {
     partPrograms,
-    instrumentPrograms,
     includeGlobalChords: true,
     onDiagnostic,
     cache,

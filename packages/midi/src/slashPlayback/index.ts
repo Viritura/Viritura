@@ -15,13 +15,11 @@ import {
   type SupportedChordSymbol,
 } from "@viritura/core";
 import { resolveActiveTime, resolvePartStaffMeterTable } from "../staffMeterTiming";
-import { playbackInstruments, playbackInstrumentKeyAt, type InstrumentPrograms } from "../instrumentPlayback";
 import { stringVoicing } from "./stringVoicing";
 
 export interface SlashPlaybackOptions {
   accompanimentSeed?: string;
   partPrograms?: number[];
-  instrumentPrograms?: InstrumentPrograms;
 }
 
 type Fraction = readonly [number, number];
@@ -93,22 +91,15 @@ function harmonyAt(run: Generation, beat: number): Harmony | undefined {
   );
 }
 
-function instrumentAt(run: Generation, beat: number): { id: string; program: number } {
-  const key = playbackInstrumentKeyAt(run.part, run.measureIndex, beat);
-  const instrument = playbackInstruments(run.part).find((instrument) => instrument.key === key)?.part;
+function partInstrument(run: Generation): { id: string; program: number } {
   return {
-    id: instrument?._x?.viritura?.instrumentId ?? run.part._x?.viritura?.instrumentId ?? "",
-    program:
-      run.options.instrumentPrograms?.get(run.partIndex)?.get(key) ??
-      (key === "initial" ? run.options.partPrograms?.[run.partIndex] : undefined) ??
-      instrument?._x?.viritura?.midiProgram ??
-      run.part._x?.viritura?.midiProgram ??
-      -1,
+    id: run.part._x?.viritura?.instrumentId ?? "",
+    program: run.options.partPrograms?.[run.partIndex] ?? run.part._x?.viritura?.midiProgram ?? -1,
   };
 }
 
-function roleAt(run: Generation, beat: number): "bass" | "guitar" | "piano" {
-  const { id, program } = instrumentAt(run, beat);
+function partRole(run: Generation): "bass" | "guitar" | "piano" {
+  const { id, program } = partInstrument(run);
   if (
     id === "strings.contrabass" ||
     id.startsWith("strings.contrabass.") ||
@@ -134,7 +125,7 @@ function tuningAt(run: Generation, beat: number): number[] {
     }
   }
   if (tuning?.length === 0) throw new Error("Slash playback requires at least one configured string.");
-  return tuning ?? (roleAt(run, beat) === "bass" ? [43, 38, 33, 28] : [64, 59, 55, 50, 45, 40]);
+  return tuning ?? (partRole(run) === "bass" ? [43, 38, 33, 28] : [64, 59, 55, 50, 45, 40]);
 }
 
 function bassPitch(chord: SupportedChordSymbol, tuning: readonly number[], seed: number, previous?: number): number {
@@ -156,7 +147,7 @@ function notesAt(run: Generation, beat: number, free: boolean): number[] {
   if (!point) return [];
   const chord = resolveChordSymbol(point.symbol);
   if (chord.status !== "supported") return [];
-  const role = roleAt(run, beat);
+  const role = partRole(run);
   const seed = hash(`${run.seed}:${run.part.id ?? run.partIndex}:${run.measureIndex}:${beat}`);
   if (role === "bass") {
     const tuning = tuningAt(run, beat);
@@ -257,7 +248,7 @@ function realizeEvent(run: Generation, event: NoteEvent, start: Fraction, length
     for (let tick = Math.floor((globalStart / value(run.pulseScale)) * 2) + 1; ; tick++) {
       const pulse = multiply(run.pulseScale, [tick, 2]);
       if (value(pulse) >= globalEnd - 1e-9) break;
-      const role = roleAt(run, value(pulse));
+      const role = partRole(run);
       if (role === "guitar" ? !strumAttacks(run, tick) : tick % 2 !== 0) continue;
       const origin = run.originFraction ?? [0, 1];
       boundaries.push(multiply(add(pulse, [-origin[0], origin[1]]), [run.scale[1], run.scale[0]]));
@@ -288,7 +279,7 @@ function realizeEvent(run: Generation, event: NoteEvent, start: Fraction, length
     const id = index === 0 ? sourceId : `${sourceId}:comp:${index}`;
     result.push(
       timedContent(
-        generatedEvent(event, pitches, id, free && roleAt(run, beat) === "piano", index === boundaries.length - 2),
+        generatedEvent(event, pitches, id, free && partRole(run) === "piano", index === boundaries.length - 2),
         duration,
       ),
     );
@@ -330,11 +321,7 @@ const realizedScores = new WeakMap<Score, { key: string; score: Score }>();
 /** Playback-only notes; the authored score, slash pitches and notation remain untouched. */
 export function realizeSlashPlayback(score: Score, options: SlashPlaybackOptions = {}): Score {
   const seed = options.accompanimentSeed?.split(/[\\/]/).at(-1) || "Untitled";
-  const key = JSON.stringify([
-    seed,
-    options.partPrograms,
-    [...(options.instrumentPrograms ?? [])].map(([part, programs]) => [part, [...programs]]),
-  ]);
+  const key = JSON.stringify([seed, options.partPrograms]);
   const cached = realizedScores.get(score);
   if (cached?.key === key) return cached.score;
   const harmony = score.global.measures

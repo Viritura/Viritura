@@ -304,8 +304,7 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
     let repeat_navigation = has_repeat_navigation(globals);
     let mut repeat_accidental_states = Vec::new();
     for i in 0..count {
-        let (transposition, key_fifths_flip_at) =
-            ActiveInstrument::at(part, i, (0, 1)).display_transposition(use_written);
+        let (transposition, key_fifths_flip_at) = part.display_transposition(use_written);
         let global = globals.get(i).cloned().unwrap_or(GlobalMeasure {
             caesura: None,
             id: None,
@@ -341,16 +340,9 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
             condensing_override: None,
             grouping_display_overrides: None,
             staff_meters: None,
-            instrument_changes: None,
             condensing_labels: None,
         });
-        super::instrument_changes::append_instructions(
-            &mut part_measure,
-            part,
-            i,
-            part_index,
-            score,
-        );
+        super::instrument_changes::append_instructions(&mut part_measure, score, i, part_index);
         super::tablature::carry_string_configs(&mut part_measure, &mut active_string_config);
         drop_rest_beam_members(&mut part_measure);
         if let Some(settings) = part_measure.harp_pedals.as_deref_mut() {
@@ -731,11 +723,11 @@ pub(crate) fn starts_new_mmr_group(resolved: &[ResolvedMeasure], i: usize) -> bo
             .as_ref()
             .is_some_and(|chords| !chords.is_empty())
         || resolved[i].key_signature_changed()
-        || resolved[i]
-            .part
-            .instrument_changes
-            .as_ref()
-            .is_some_and(|changes| !changes.is_empty())
+        || cur.part.expressions.as_ref().is_some_and(|expressions| {
+            expressions
+                .iter()
+                .any(|expression| expression.instrument_change)
+        })
         || g.tempos.as_ref().is_some_and(|t| !t.is_empty())
         || g.system_text().is_some_and(|texts| !texts.is_empty())
         || g.rehearsal_mark().is_some()

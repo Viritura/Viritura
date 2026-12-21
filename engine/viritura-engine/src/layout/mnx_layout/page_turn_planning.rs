@@ -8,6 +8,9 @@ use crate::render::*;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+/// The part a single-player layout engraves: every source references one
+/// part, or one doubling player's parts on a performer staff. Returns the
+/// first source part.
 pub(super) fn single_source_part_index(flat_staves: &[FlatStaff]) -> Option<usize> {
     let mut part_index = None;
     for staff in flat_staves {
@@ -15,11 +18,40 @@ pub(super) fn single_source_part_index(flat_staves: &[FlatStaff]) -> Option<usiz
             match part_index {
                 None => part_index = Some(source.part_index),
                 Some(current) if current == source.part_index => {}
+                Some(current)
+                    if staff.performer_parts.contains(&current)
+                        && staff.performer_parts.contains(&source.part_index) => {}
                 Some(_) => return None,
             }
         }
     }
     part_index
+}
+
+/// The measures a single-player layout plays: the part's own measures, or,
+/// for a doubling player, each bar of the part active at its start.
+pub(super) fn single_player_measures<'a>(
+    score: &'a Score,
+    part_index: usize,
+) -> std::borrow::Cow<'a, [PartMeasure]> {
+    let part = &score.parts[part_index];
+    let Some(performer) = score.switching_performer(part_index) else {
+        return std::borrow::Cow::Borrowed(&part.measures);
+    };
+    std::borrow::Cow::Owned(
+        (0..part.measures.len())
+            .map(|measure| {
+                let active = performer
+                    .active_part_at(measure, (0, 1))
+                    .unwrap_or(part_index);
+                score.parts[active]
+                    .measures
+                    .get(measure)
+                    .unwrap_or(&part.measures[measure])
+                    .clone()
+            })
+            .collect(),
+    )
 }
 
 /// Recast an auto-paginated part from the retained whole-part natural-width
@@ -46,7 +78,7 @@ pub(super) fn globally_plan_part_systems(
         return None;
     }
     let part_index = single_source_part_index(flat_staves)?;
-    let part = score.parts.get(part_index)?;
+    let measures = single_player_measures(score, part_index);
     let first_width = content_width_first.filter(|width| *width > 0.0)?;
     let subsequent_width = content_width_subseq.filter(|width| *width > 0.0)?;
     if natural_widths.len() < 2 || baseline_systems.len() < 2 {
@@ -71,7 +103,7 @@ pub(super) fn globally_plan_part_systems(
     }
     let windows = page_turn::analyze_turn_windows_for_visible_blocks(
         &score.global.measures,
-        &part.measures,
+        &measures,
         visible_indices,
         &page_turns,
     );
@@ -148,14 +180,15 @@ fn describe_auto_flow_pagination(
     let Some(part_index) = single_source_part_index(flat_staves) else {
         return empty();
     };
-    let Some(part) = score.parts.get(part_index) else {
+    if part_index >= score.parts.len() {
         return empty();
-    };
+    }
+    let measures = single_player_measures(score, part_index);
     let system_ranges =
         system_measure_ranges(systems, visible_indices, score.global.measures.len());
     page_turn::describe_selected_pagination(
         &score.global.measures,
-        &part.measures,
+        &measures,
         visible_indices,
         &system_ranges,
         page_starts,
@@ -202,10 +235,12 @@ fn repaginate_measured_part(
         .get(preserved_pages)
         .copied()
         .unwrap_or(0);
-    let part = score.parts.get(single_source_part_index(flat_staves)?)?;
+    let part_index = single_source_part_index(flat_staves)?;
+    score.parts.get(part_index)?;
+    let measures = single_player_measures(score, part_index);
     let windows = page_turn::analyze_turn_windows_for_visible_blocks(
         &score.global.measures,
-        &part.measures,
+        &measures,
         visible_indices,
         &config.page_turns,
     );
@@ -597,6 +632,7 @@ mod tests {
             chord_symbol_source: None,
             chord_symbol_transposition: None,
             tablature: None,
+            performer_parts: Vec::new(),
         }];
         let mut config = LayoutConfig {
             sp: 1.0,

@@ -1,9 +1,8 @@
 use crate::layout::page::{
-    initial_instrument_instruction, resolve_part_display_names_at,
-    resolve_required_part_display_names,
+    instrument_change_name, resolve_part_display_names, resolve_required_part_display_names,
 };
 use crate::layout::resolve::resolve_measures;
-use crate::layout::{layout_score, layout_with_mnx_scores, LayoutConfig};
+use crate::layout::{layout_with_mnx_scores, LayoutConfig};
 use crate::model::Score;
 use crate::parse::parse_mnx;
 use crate::render::{DisplayList, RenderCommand};
@@ -13,10 +12,19 @@ fn interval(half_steps: i32, staff_distance: i32) -> Value {
     json!({"interval":{"halfSteps":half_steps,"staffDistance":staff_distance}})
 }
 
-fn document() -> Value {
-    let measure = json!({"sequences":[{"content":[
+fn note_measure() -> Value {
+    json!({"sequences":[{"content":[
         {"duration":{"base":"whole"},"notes":[{"pitch":{"step":"C","octave":4}}]}
-    ]}]});
+    ]}]})
+}
+
+fn rest_measure() -> Value {
+    json!({"sequences":[{"content":[{"duration":{"base":"whole"},"rest":{}}]}]})
+}
+
+/// A clarinet and a violin on separate staves, with authored systems at bars
+/// 1 and 3.
+fn document() -> Value {
     json!({
         "mnx":{"version":1},
         "global":{"measures":[
@@ -24,15 +32,10 @@ fn document() -> Value {
         ]},
         "parts":[
             {"id":"p1","name":"Clarinet","shortName":"Cl.","transposition":interval(2,1),
-             "_x":{"viritura":{"initialInstrument":"cl","instruments":{
-                "cl":{"instrumentId":"wind.reed.clarinet","name":"Clarinet","shortName":"Cl.","transposition":interval(2,1)},
-                "alias":{"instrumentId":"wind.reed.clarinet","name":"Clarinet","shortName":"Cl.","transposition":interval(2,1)},
-                "fl":{"instrumentId":"wind.flutes.flute","name":"Flute","shortName":"Fl."},
-                "unused":{"instrumentId":"brass.french-horn","name":"Horn","transposition":interval(7,4)}
-             }}},
-             "measures":[measure.clone(),measure.clone(),measure.clone(),measure.clone()]},
+             "_x":{"viritura":{"instrumentId":"wind.reed.clarinet"}},
+             "measures":[note_measure(),note_measure(),note_measure(),note_measure()]},
             {"id":"p2","name":"Violin","shortName":"Vln.",
-             "measures":[measure.clone(),measure.clone(),measure.clone(),measure]}
+             "measures":[note_measure(),note_measure(),note_measure(),note_measure()]}
         ],
         "layouts":[{"id":"score","content":[
             {"type":"staff","sources":[{"part":"p1"}],"labelRef":{"ref":"auto"}},
@@ -40,6 +43,99 @@ fn document() -> Value {
         ]}],
         "scores":[{"name":"Score","layout":"score","pages":[{"systems":[{"measure":"m1"},{"measure":"m3"}]}]}]
     })
+}
+
+fn part(
+    id: &str,
+    name: &str,
+    short: Option<&str>,
+    instrument: Option<&str>,
+    transposition: Value,
+) -> Value {
+    let mut part = json!({"id":id,"name":name});
+    if let Some(short) = short {
+        part["shortName"] = json!(short);
+    }
+    if let Some(instrument) = instrument {
+        part["_x"] = json!({"viritura":{"instrumentId":instrument}});
+    }
+    if !transposition.is_null() {
+        part["transposition"] = transposition;
+    }
+    part
+}
+
+fn flute(id: &str) -> Value {
+    part(
+        id,
+        "Flute",
+        Some("Fl."),
+        Some("wind.flutes.flute"),
+        Value::Null,
+    )
+}
+
+fn clarinet_in_a(id: &str) -> Value {
+    part(
+        id,
+        "Clarinet",
+        Some("Cl."),
+        Some("wind.reed.clarinet"),
+        interval(3, 2),
+    )
+}
+
+/// Make `members` one switching performer who plays `members[plan[bar]]` in
+/// each bar, shown on layout staff `staff`. Members replace parts with the
+/// same id or are appended.
+fn double(value: &mut Value, performer: &str, staff: usize, members: Vec<Value>, plan: &[usize]) {
+    let mut changes = Vec::new();
+    for (bar, &active) in plan.iter().enumerate() {
+        if bar == 0 || plan[bar - 1] != active {
+            changes.push(json!({
+                "location":{"measure":format!("m{}", bar + 1),"position":{"fraction":[0,1]}},
+                "part":members[active]["id"].clone()
+            }));
+        }
+    }
+    let ids: Vec<Value> = members.iter().map(|member| member["id"].clone()).collect();
+    for (index, mut member) in members.into_iter().enumerate() {
+        member["measures"] = plan
+            .iter()
+            .map(|&active| {
+                if active == index {
+                    note_measure()
+                } else {
+                    rest_measure()
+                }
+            })
+            .collect();
+        let parts = value["parts"].as_array_mut().unwrap();
+        match parts.iter().position(|part| part["id"] == member["id"]) {
+            Some(existing) => parts[existing] = member,
+            None => parts.push(member),
+        }
+    }
+    value["layouts"][0]["content"][staff]["sources"] =
+        ids.iter().map(|id| json!({"part":id})).collect();
+    if value["performers"].is_null() {
+        value["performers"] = json!([]);
+    }
+    value["performers"].as_array_mut().unwrap().push(json!({
+        "id":performer,"parts":ids,"instrumentChanges":changes
+    }));
+}
+
+fn clarinet(value: &Value) -> Value {
+    let mut part = value["parts"][0].clone();
+    part.as_object_mut().unwrap().remove("measures");
+    part
+}
+
+fn hide_change_labels(value: &mut Value) {
+    value["_x"] = json!({"viritura":{"instrumentChangeStyle":{
+        "showChangeLabel":false,"showAdvanceReminder":false
+    }}});
 }
 
 fn parse(value: &Value) -> Score {
@@ -57,20 +153,40 @@ fn texts(display: &DisplayList) -> Vec<&str> {
         .collect()
 }
 
-fn change(value: &mut Value, index: usize, declaration: Value) {
-    value["parts"][0]["measures"][index]["_x"] =
-        json!({"viritura":{"instrumentChanges":[declaration]}});
+fn part_index(score: &Score, id: &str) -> usize {
+    score
+        .parts
+        .iter()
+        .position(|part| part.id.as_deref() == Some(id))
+        .unwrap()
 }
 
+/// Two clarinet players who each change from B-flat to A clarinet in bar 2;
+/// the score shows the first player only.
 fn part_header_document(authored: bool) -> Value {
     let mut value = document();
-    change(&mut value, 1, json!({"transposition":interval(3,2)}));
-    let mut second = value["parts"][0].clone();
+    let first = clarinet(&value);
+    let mut second = first.clone();
     second["id"] = json!("p2");
-    value["parts"][1] = second;
-    value["layouts"][0]["content"] = json!([{
-        "type":"staff","sources":[{"part":"p1"}],"labelRef":{"ref":"auto"}
-    }]);
+    double(
+        &mut value,
+        "player1",
+        0,
+        vec![first, clarinet_in_a("p1a")],
+        &[0, 1, 1, 1],
+    );
+    value["layouts"][0]["content"][1]["sources"] = json!([{"part":"p2"}]);
+    double(
+        &mut value,
+        "player2",
+        1,
+        vec![second, clarinet_in_a("p2a")],
+        &[0, 1, 1, 1],
+    );
+    value["layouts"][0]["content"]
+        .as_array_mut()
+        .unwrap()
+        .truncate(1);
     value["scores"][0]["name"] = json!("Clarinet in B\u{266d} 1");
     if !authored {
         value["scores"][0].as_object_mut().unwrap().remove("pages");
@@ -84,11 +200,12 @@ fn instrument_names_part_header_resolves_required_tunings_and_keeps_custom_title
     use crate::model::layout::PageSetupRole;
 
     let score = parse(&part_header_document(false));
-    let resolve = |name: Option<&str>, parts: &[crate::model::Part], shown: &[usize], role| {
+    let player = [part_index(&score, "p1"), part_index(&score, "p1a")];
+    let resolve = |score: &Score, name: Option<&str>, shown: &[usize], role| {
         let mut definition = score.scores[0].clone();
         definition.name = name.map(str::to_string);
         definition.page_setup_role = role;
-        resolve_part_score_name(&definition, parts, shown)
+        resolve_part_score_name(&definition, score, shown)
     };
     for name in [
         None,
@@ -97,34 +214,28 @@ fn instrument_names_part_header_resolves_required_tunings_and_keeps_custom_title
         Some("Clarinet in B\u{266d} 1"),
     ] {
         assert_eq!(
-            resolve(name, &score.parts, &[0], None).as_deref(),
+            resolve(&score, name, &player, None).as_deref(),
             Some("Clarinet in B\u{266d} 1\nClarinet in A 1"),
         );
     }
     assert_eq!(
-        resolve(Some("Reeds player"), &score.parts, &[0], None).as_deref(),
+        resolve(&score, Some("Reeds player"), &player, None).as_deref(),
         Some("Reeds player"),
     );
-    assert_eq!(resolve(Some("Score"), &score.parts, &[0, 1], None), None);
-    assert_eq!(resolve(Some("Score"), &score.parts, &[], None), None);
+    assert_eq!(resolve(&score, Some("Score"), &[0, 1, 2, 3], None), None);
+    assert_eq!(resolve(&score, Some("Score"), &[], None), None);
     assert_eq!(
-        resolve(
-            Some("Score"),
-            &score.parts,
-            &[0],
-            Some(PageSetupRole::Score)
-        ),
+        resolve(&score, Some("Score"), &player, Some(PageSetupRole::Score)),
         None
     );
     assert_eq!(
         resolve(
+            &score,
             Some("Combined part"),
-            &score.parts,
             &[0, 1],
             Some(PageSetupRole::Part)
-        )
-        .as_deref(),
-        Some("Combined part")
+        ),
+        Some("Combined part".to_string())
     );
     let mut static_value = document();
     static_value["parts"][0]["name"] = json!("Clarinet 1");
@@ -134,7 +245,7 @@ fn instrument_names_part_header_resolves_required_tunings_and_keeps_custom_title
         .remove("_x");
     let static_score = parse(&static_value);
     assert_eq!(
-        resolve(Some("Clarinet 1"), &static_score.parts, &[0], None).as_deref(),
+        resolve(&static_score, Some("Clarinet 1"), &[0], None).as_deref(),
         Some("Clarinet in B\u{266d} 1"),
     );
 }
@@ -220,6 +331,22 @@ fn instrument_names_group_policy_uses_one_configured_name_per_system() {
     assert_eq!(labels, ["Piano", "Pno."]);
 }
 
+/// The text drawn at the part-header frame's left edge.
+fn header<'a>(display: &'a DisplayList, config: &LayoutConfig) -> Vec<(f64, &'a str)> {
+    display
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawText { x, y, text, .. }
+                if (*x - (config.page_margin_left + 0.6) * config.sp).abs() < 0.01 =>
+            {
+                Some((*y, text.as_str()))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
 #[test]
 fn instrument_names_part_header_is_multiline_on_authored_inline_and_title_pages() {
     use crate::layout::page::FirstPageHeader;
@@ -263,18 +390,7 @@ fn instrument_names_part_header_is_multiline_on_authored_inline_and_title_pages(
             TitlePagePolicy::Never
         };
         let display = layout_with_mnx_scores(&score, &config, 0);
-        let header: Vec<_> = display
-            .commands
-            .iter()
-            .filter_map(|command| match command {
-                RenderCommand::DrawText { x, y, text, .. }
-                    if (*x - (config.page_margin_left + 0.6) * config.sp).abs() < 0.01 =>
-                {
-                    Some((*y, text.as_str()))
-                }
-                _ => None,
-            })
-            .collect();
+        let header = header(&display, &config);
         assert_eq!(
             header.len(),
             2,
@@ -313,46 +429,36 @@ fn instrument_names_piccolo_flute_part_header_omits_redundant_concert_tuning() {
         (false, false, true),
     ] {
         let mut value = document();
-        let initial = if flute_first { "fl" } else { "picc" };
-        value["parts"][0]["name"] = json!(if flute_first { "Flute" } else { "Piccolo" });
-        value["parts"][0]["shortName"] = json!(if flute_first { "Fl." } else { "Picc." });
-        value["parts"][0]["transposition"] = if flute_first {
-            interval(0, 0)
-        } else {
-            interval(-12, -7)
-        };
-        value["parts"][0]["_x"]["viritura"] = json!({
-            "initialInstrument":initial,
-            "instruments":{
-                "picc":{"instrumentId":"wind.flutes.flute.piccolo","name":"Piccolo",
-                    "shortName":"Picc.","transposition":interval(-12,-7)},
-                "fl":{"instrumentId":"wind.flutes.flute","name":"Flute","shortName":"Fl."}
-            }
-        });
-        if explicit_zero {
-            value["parts"][0]["_x"]["viritura"]["instruments"]["fl"]["transposition"] =
-                interval(0, 0);
-        }
-        change(
-            &mut value,
-            1,
-            json!({"instrument":if flute_first { "picc" } else { "fl" }}),
+        let piccolo = part(
+            "picc",
+            "Piccolo",
+            Some("Picc."),
+            Some("wind.flutes.flute.piccolo"),
+            interval(-12, -7),
         );
-        value["layouts"][0]["content"] = json!([{
-            "type":"staff","sources":[{"part":"p1"}],"labelRef":{"ref":"auto"}
-        }]);
-        value["scores"][0]["name"] = value["parts"][0]["name"].clone();
+        let mut flute = flute("fl");
+        if explicit_zero {
+            flute["transposition"] = interval(0, 0);
+        }
+        let (members, expected) = if flute_first {
+            (vec![flute, piccolo], ["Flute", "Piccolo"])
+        } else {
+            (vec![piccolo, flute], ["Piccolo", "Flute"])
+        };
+        value["parts"] = json!([]);
+        value["layouts"][0]["content"]
+            .as_array_mut()
+            .unwrap()
+            .truncate(1);
+        double(&mut value, "player", 0, members, &[0, 1, 1, 1]);
+        value["scores"][0]["name"] = json!(expected[0]);
+        value["scores"][0]["_x"] = json!({"viritura":{"pageSetupRole":"part"}});
         if !authored {
             value["scores"][0].as_object_mut().unwrap().remove("pages");
         }
         let score = parse(&value);
-        let expected = if flute_first {
-            ["Flute", "Piccolo"]
-        } else {
-            ["Piccolo", "Flute"]
-        };
         assert_eq!(
-            resolve_required_part_display_names(&score.parts)[0].display_name,
+            resolve_required_part_display_names(&score)[0].display_name,
             expected.join("\n")
         );
         let config = LayoutConfig {
@@ -360,17 +466,9 @@ fn instrument_names_piccolo_flute_part_header_omits_redundant_concert_tuning() {
             ..LayoutConfig::default()
         };
         let display = layout_with_mnx_scores(&score, &config, 0);
-        let header: Vec<_> = display
-            .commands
-            .iter()
-            .filter_map(|command| match command {
-                RenderCommand::DrawText { x, text, .. }
-                    if (*x - (config.page_margin_left + 0.6) * config.sp).abs() < 0.01 =>
-                {
-                    Some(text.as_str())
-                }
-                _ => None,
-            })
+        let header: Vec<_> = header(&display, &config)
+            .into_iter()
+            .map(|(_, text)| text)
             .collect();
         assert_eq!(header, expected);
     }
@@ -379,13 +477,16 @@ fn instrument_names_piccolo_flute_part_header_omits_redundant_concert_tuning() {
 #[test]
 fn instrument_names_authored_concert_tuning_is_preserved() {
     let mut value = document();
-    value["parts"][0]["_x"]["viritura"]["instruments"]["fl"]["name"] = json!("Flute in C");
-    value["parts"][0]["_x"]["viritura"]["instruments"]["fl"]["shortName"] = json!("Fl. in C");
-    change(&mut value, 1, json!({"instrument":"fl"}));
+    let mut flute = flute("fl");
+    flute["name"] = json!("Flute in C");
+    flute["shortName"] = json!("Fl. in C");
+    let first = clarinet(&value);
+    double(&mut value, "player", 0, vec![first, flute], &[0, 1, 1, 1]);
     let score = parse(&value);
-    let names = resolve_part_display_names_at(&score.parts, 1);
-    assert_eq!(names[0].display_name, "Flute in C");
-    assert_eq!(names[0].display_short_name, "Fl. in C");
+    let names = resolve_part_display_names(&score.parts);
+    let flute = part_index(&score, "fl");
+    assert_eq!(names[flute].display_name, "Flute in C");
+    assert_eq!(names[flute].display_short_name, "Fl. in C");
 }
 
 #[test]
@@ -393,7 +494,7 @@ fn instrument_names_custom_part_header_and_layout_label_are_preserved() {
     for authored in [false, true] {
         let mut value = part_header_document(authored);
         value["scores"][0]["name"] = json!("Reeds player");
-        value["scores"][0]["_x"] = json!({"viritura":{"instrumentNameDisplay":{
+        value["scores"][0]["_x"] = json!({"viritura":{"pageSetupRole":"part","instrumentNameDisplay":{
             "firstSystem":"full","subsequentSystems":"full"
         }}});
         value["layouts"][0]["content"][0]
@@ -401,7 +502,8 @@ fn instrument_names_custom_part_header_and_layout_label_are_preserved() {
             .unwrap()
             .remove("labelRef");
         value["layouts"][0]["content"][0]["label"] = json!("Custom staff");
-        let second_staff = value["layouts"][0]["content"][0].clone();
+        let second_staff = json!({"type":"staff","label":"Custom staff",
+            "sources":[{"part":"p2"},{"part":"p2a"}]});
         value["layouts"][0]["content"]
             .as_array_mut()
             .unwrap()
@@ -419,35 +521,23 @@ fn instrument_names_custom_part_header_and_layout_label_are_preserved() {
 }
 
 #[test]
-fn instrument_names_staff_labels_use_first_bar_state_while_frontmatter_lists_all_states() {
+fn instrument_names_staff_labels_use_system_start_part_while_frontmatter_lists_all_parts() {
     let mut value = document();
-    change(
+    let first = clarinet(&value);
+    double(
         &mut value,
-        1,
-        json!({"instrument":"fl","instruction":{"hidden":true}}),
+        "player",
+        0,
+        vec![first, flute("fl")],
+        &[0, 1, 0, 0],
     );
-    change(
-        &mut value,
-        2,
-        json!({"instrument":"alias","instruction":{"hidden":true}}),
-    );
+    hide_change_labels(&mut value);
     let score = parse(&value);
-    let required = resolve_required_part_display_names(&score.parts);
+    let required = resolve_required_part_display_names(&score);
     assert_eq!(required[0].display_name, "Clarinet in B\u{266d}\nFlute");
-    for (index, full, short) in [
-        (0, "Clarinet in B\u{266d}", "Cl. in B\u{266d}"),
-        (1, "Flute", "Fl."),
-        (3, "Clarinet in B\u{266d}", "Cl. in B\u{266d}"),
-    ] {
-        let names = resolve_part_display_names_at(&score.parts, index);
-        assert_eq!(names[0].display_name, full);
-        assert_eq!(names[0].display_short_name, short);
-    }
-    let resolved = resolve_measures(&score, 0);
-    let expressions = resolved[0].part.expressions.as_ref().unwrap();
-    assert_eq!(expressions.len(), 1);
-    assert_eq!(expressions[0].text.plain_text(), "Cl. in B\u{266d}");
-    assert_eq!(expressions[0].position.fraction, (0, 1));
+    assert!(resolve_measures(&score, 0)
+        .iter()
+        .all(|measure| measure.part.expressions.is_none()));
     let display = layout_with_mnx_scores(
         &score,
         &LayoutConfig {
@@ -462,30 +552,36 @@ fn instrument_names_staff_labels_use_first_bar_state_while_frontmatter_lists_all
     }
     assert!(!ink.contains(&"Flute"));
     assert!(!ink.contains(&"Fl."));
-    assert!(!ink.contains(&"Horn"));
-    for display in [
-        layout_score(&score, 0, &LayoutConfig::default()),
-        crate::layout::full_score::layout_full_score(&score, &LayoutConfig::default()),
-    ] {
-        assert!(texts(&display).contains(&"Cl. in B\u{266d}"));
-    }
+    // The legacy full-score path names each part's staff.
+    let display = crate::layout::full_score::layout_full_score(&score, &LayoutConfig::default());
+    assert!(
+        texts(&display).iter().any(|text| text.starts_with("Cl")),
+        "{:?}",
+        texts(&display)
+    );
 }
 
 #[test]
-fn instrument_names_render_only_system_start_state_on_authored_pages_and_auto_breaks() {
+fn instrument_names_render_only_system_start_part_on_authored_pages_and_auto_breaks() {
     for authored in [true, false] {
         for policy in ["full", "short"] {
             let mut value = document();
-            change(
-                &mut value,
-                1,
-                json!({"instrument":"fl","instruction":{"hidden":true}}),
+            let horn = part(
+                "hn",
+                "Horn",
+                Some("Hn."),
+                Some("brass.french-horn"),
+                interval(7, 4),
             );
-            change(
+            let first = clarinet(&value);
+            double(
                 &mut value,
-                3,
-                json!({"transposition":interval(7,4),"instruction":{"hidden":true}}),
+                "player",
+                0,
+                vec![first, flute("fl"), horn],
+                &[0, 1, 1, 2],
             );
+            hide_change_labels(&mut value);
             value["scores"][0]["_x"] = json!({"viritura":{
                 "instrumentNameDisplay":{"firstSystem":policy,"subsequentSystems":policy},
                 "layoutBreaks":[{"measure":"m3","kind":"system"}]
@@ -533,103 +629,62 @@ fn instrument_names_render_only_system_start_state_on_authored_pages_and_auto_br
 }
 
 #[test]
-fn instrument_names_initial_label_requires_a_real_change_and_respects_first_bar_declaration() {
-    let mut value = document();
-    assert_eq!(
-        initial_instrument_instruction(&parse(&value).parts[0]),
-        None
-    );
-    change(&mut value, 1, json!({"instrument":"alias","reminder":{}}));
-    assert_eq!(
-        initial_instrument_instruction(&parse(&value).parts[0]),
-        None
-    );
-    change(&mut value, 2, json!({"instrument":"fl"}));
-    assert_eq!(
-        initial_instrument_instruction(&parse(&value).parts[0]),
-        Some("Cl. in B\u{266d}".into())
-    );
-    change(&mut value, 0, json!({"instrument":"cl"}));
-    assert_eq!(
-        initial_instrument_instruction(&parse(&value).parts[0]),
-        None
-    );
-    change(&mut value, 0, json!({"instrument":"fl"}));
-    let score = parse(&value);
-    assert_eq!(
-        resolve_part_display_names_at(&score.parts, 0)[0].display_name,
-        "Flute"
-    );
-    assert_eq!(
-        resolve_measures(&score, 0)[0]
-            .part
-            .expressions
-            .as_ref()
-            .unwrap()
-            .len(),
-        1
-    );
-}
-
-#[test]
 fn instrument_names_octave_tunings_are_musically_distinct() {
-    for (name, initial, changes, expected, initial_short) in [
+    for (name, first, second, expected, reminder) in [
         (
             "Horn",
             interval(2, 1),
-            vec![interval(14, 8), interval(2, 1)],
+            interval(14, 8),
             "Horn in B\u{266d} alto\nHorn in B\u{266d} basso",
-            "Hn. in B\u{266d} alto",
+            "Hn. in B\u{266d} basso",
         ),
         (
             "Clarinet",
             interval(-3, -2),
-            vec![interval(9, 5), interval(-3, -2)],
+            interval(9, 5),
             "Clarinet in E\u{266d} piccolo\nClarinet in E\u{266d} alto",
-            "Cl. in E\u{266d} piccolo",
+            "Cl. in E\u{266d} alto",
         ),
         (
             "Flute",
             interval(0, 0),
-            vec![interval(-12, -7), interval(0, 0)],
+            interval(-12, -7),
             "Flute in C (sounds C4 for written C4)\nFlute in C (sounds C5 for written C4)",
-            "Fl. in C (sounds C4 for written C4)",
+            "Fl. in C (sounds C5 for written C4)",
         ),
     ] {
         let mut value = document();
-        value["parts"][0].as_object_mut().unwrap().remove("_x");
-        value["parts"][0]
-            .as_object_mut()
-            .unwrap()
-            .remove("shortName");
-        value["parts"][0]["name"] = json!(name);
-        value["parts"][0]["transposition"] = initial;
-        for (index, transposition) in changes.into_iter().enumerate() {
-            change(
-                &mut value,
-                index + 1,
-                json!({"transposition":transposition}),
-            );
-        }
+        double(
+            &mut value,
+            "player",
+            0,
+            vec![
+                part("a", name, None, None, first),
+                part("b", name, None, None, second),
+            ],
+            &[0, 1, 0, 0],
+        );
         let score = parse(&value);
+        let a = part_index(&score, "a");
         assert_eq!(
-            resolve_required_part_display_names(&score.parts)[0].display_name,
+            resolve_required_part_display_names(&score)[a].display_name,
             expected
         );
-        assert_eq!(
-            initial_instrument_instruction(&score.parts[0]).as_deref(),
-            Some(initial_short)
-        );
+        let b = &score.parts[part_index(&score, "b")];
+        assert_eq!(instrument_change_name(b, true, true), reminder);
     }
 }
 
 #[test]
 fn instrument_names_keep_authored_layout_labels_under_every_policy() {
     let mut value = document();
-    change(
+    let first = clarinet(&value);
+    double(
         &mut value,
-        1,
-        json!({"instrument":"fl","instruction":{"hidden":true}}),
+        "player",
+        0,
+        vec![first, flute("fl")],
+        &[0, 1, 1, 1],
     );
     value["layouts"][0]["content"][0]["label"] = json!("Reeds player");
     let config = LayoutConfig {
@@ -646,8 +701,7 @@ fn instrument_names_keep_authored_layout_labels_under_every_policy() {
             ink.iter().filter(|text| **text == "Reeds player").count(),
             2
         );
-        assert!(ink.contains(&if policy == "full" { "Flute" } else { "Fl." }));
-        assert!(ink.contains(&"Cl. in B\u{266d}"));
+        assert!(ink.contains(&"Flute"), "the change label names the flute");
     }
 }
 
@@ -656,69 +710,104 @@ fn instrument_names_native_static_labels_are_unchanged() {
     let mut value = document();
     value["parts"][0].as_object_mut().unwrap().remove("_x");
     let score = parse(&value);
-    let names = resolve_part_display_names_at(&score.parts, 0);
+    let names = resolve_part_display_names(&score.parts);
     assert_eq!(names[0].display_name, "Clarinet in B\u{266d}");
     assert_eq!(names[0].display_short_name, "Cl. in B\u{266d}");
     assert!(resolve_measures(&score, 0)[0].part.expressions.is_none());
-    assert_eq!(initial_instrument_instruction(&score.parts[0]), None);
 }
 
 #[test]
 fn instrument_names_number_plain_and_doubling_catalog_instruments_together() {
     let mut value = document();
-    change(&mut value, 1, json!({"instrument":"fl"}));
-    let mut plain = value["parts"][0].clone();
+    let mut plain = clarinet(&value);
     plain["id"] = json!("p2");
-    plain["_x"] = json!({"viritura":{"instrumentId":"wind.reed.clarinet"}});
-    plain["measures"][1].as_object_mut().unwrap().remove("_x");
+    plain["measures"] = json!([
+        note_measure(),
+        note_measure(),
+        note_measure(),
+        note_measure()
+    ]);
     value["parts"][1] = plain;
+    let first = clarinet(&value);
+    double(
+        &mut value,
+        "player",
+        0,
+        vec![first, flute("fl")],
+        &[0, 1, 1, 1],
+    );
     let score = parse(&value);
-    let names = resolve_part_display_names_at(&score.parts, 0);
+    let names = resolve_part_display_names(&score.parts);
     assert_eq!(names[0].number, Some(1));
     assert_eq!(names[1].number, Some(2));
-    let names = resolve_part_display_names_at(&score.parts, 1);
+    let names = resolve_required_part_display_names(&score);
     assert_eq!(names[0].number, None);
     assert_eq!(names[1].number, None);
 }
 
 #[test]
-fn instrument_names_new_identity_gets_its_own_abbreviation_and_player_number() {
+fn instrument_names_doubling_players_are_numbered_once_per_player() {
     let mut value = document();
-    value["parts"][0]["_x"]["viritura"]["instruments"]["fl"]
-        .as_object_mut()
-        .unwrap()
-        .remove("shortName");
-    change(&mut value, 1, json!({"instrument":"fl"}));
-    let mut other = value["parts"][0].clone();
-    other["id"] = json!("p2");
-    value["parts"][1] = other;
+    let mut second = clarinet(&value);
+    second["id"] = json!("p2");
+    let mut flute_one = flute("fl1");
+    flute_one.as_object_mut().unwrap().remove("shortName");
+    let mut flute_two = flute_one.clone();
+    flute_two["id"] = json!("fl2");
+    let first = clarinet(&value);
+    double(
+        &mut value,
+        "player1",
+        0,
+        vec![first, flute_one],
+        &[0, 1, 1, 1],
+    );
+    double(
+        &mut value,
+        "player2",
+        1,
+        vec![second, flute_two],
+        &[0, 1, 1, 1],
+    );
     let score = parse(&value);
-    let names = resolve_part_display_names_at(&score.parts, 1);
-    assert_eq!(names[0].display_name, "Flute 1");
-    assert_eq!(names[0].display_short_name, "Fl. 1");
-    assert_eq!(names[1].display_short_name, "Fl. 2");
+    let names = resolve_part_display_names(&score.parts);
+    let (one, two) = (part_index(&score, "fl1"), part_index(&score, "fl2"));
+    assert_eq!(names[one].display_name, "Flute 1");
+    assert_eq!(names[one].display_short_name, "Fl. 1");
+    assert_eq!(names[two].display_short_name, "Fl. 2");
+    let required = resolve_required_part_display_names(&score);
+    for (index, number) in [(0, 1), (one, 1), (part_index(&score, "p2"), 2), (two, 2)] {
+        assert_eq!(required[index].number, Some(number), "part {index}");
+    }
 }
 
 #[test]
 fn instrument_names_rewrite_authored_tuning_and_register_in_both_names() {
     let mut value = document();
-    value["parts"][0]["_x"]["viritura"]["instruments"]["cl"]["name"] =
-        json!("Horn in B\u{266d} alto");
-    value["parts"][0]["_x"]["viritura"]["instruments"]["cl"]["shortName"] =
-        json!("Hn. in B\u{266d} alto");
-    change(&mut value, 1, json!({"transposition":interval(14,8)}));
+    let alto = part(
+        "alto",
+        "Horn in B\u{266d} alto",
+        Some("Hn. in B\u{266d} alto"),
+        Some("brass.french-horn"),
+        interval(2, 1),
+    );
+    let mut basso = alto.clone();
+    basso["id"] = json!("basso");
+    basso["transposition"] = interval(14, 8);
+    double(&mut value, "player", 0, vec![alto, basso], &[0, 1, 1, 1]);
     let score = parse(&value);
-    let names = resolve_required_part_display_names(&score.parts);
+    let names = resolve_required_part_display_names(&score);
+    let alto = part_index(&score, "alto");
     assert_eq!(
-        names[0].display_name,
+        names[alto].display_name,
         "Horn in B\u{266d} alto\nHorn in B\u{266d} basso"
     );
     assert_eq!(
-        names[0].display_short_name,
+        names[alto].display_short_name,
         "Hn. in B\u{266d} alto\nHn. in B\u{266d} basso"
     );
     assert_eq!(
-        resolve_part_display_names_at(&score.parts, 1)[0].display_short_name,
+        instrument_change_name(&score.parts[part_index(&score, "basso")], true, true),
         "Hn. in B\u{266d} basso"
     );
 }
@@ -726,14 +815,19 @@ fn instrument_names_rewrite_authored_tuning_and_register_in_both_names() {
 #[test]
 fn instrument_names_split_sources_keep_each_players_labels() {
     let mut value = document();
-    change(
+    let first = clarinet(&value);
+    double(
         &mut value,
-        1,
-        json!({"instrument":"fl","instruction":{"hidden":true}}),
+        "player",
+        0,
+        vec![first, flute("fl")],
+        &[0, 0, 1, 1],
     );
+    hide_change_labels(&mut value);
     value["layouts"][0]["content"] = json!([{
         "type":"staff","sources":[
             {"part":"p1","labelRef":{"ref":"shortName"}},
+            {"part":"fl","labelRef":{"ref":"shortName"}},
             {"part":"p2","labelRef":{"ref":"shortName"}}
         ]
     }]);

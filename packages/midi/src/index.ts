@@ -18,8 +18,6 @@ export { expandMeasureRepeats, expandScoreMeasureRepeats } from "./measureRepeat
 export type { TimelineOptions } from "./timeline";
 export { createTimelineCache, type TimelineCache } from "./timelineCache";
 export { compilePlaybackTiming, type PlaybackTiming } from "./playbackTiming";
-export { playbackInstruments, instrumentSamplerKey } from "./instrumentPlayback";
-export type { PlaybackInstrument, InstrumentPrograms } from "./instrumentPlayback";
 export { getChordPlaybackPart } from "./chordPlayback";
 export type { ChordPlaybackPart } from "./chordPlayback";
 

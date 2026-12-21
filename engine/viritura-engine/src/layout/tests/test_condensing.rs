@@ -139,6 +139,7 @@ fn doubling_oboes_condense_split_for_english_horn_and_rejoin() {
     let measure = json!({"sequences":[{"content":[{
         "duration":{"base":"whole"},"notes":[{"pitch":{"step":"C","octave":5}}]
     }]}]});
+    let rest = json!({"sequences":[{"content":[{"duration":{"base":"whole"},"rest":{}}]}]});
     let mut document = json!({
         "mnx":{"version":1},
         "global":{"measures":[
@@ -148,27 +149,25 @@ fn doubling_oboes_condense_split_for_english_horn_and_rejoin() {
         "parts":[
             {"id":"ob1","name":"Oboe","_x":{"viritura":{"instrumentId":"wind.reed.oboe"}},
              "measures":[measure.clone(),measure.clone(),measure.clone(),measure.clone()]},
-            {"id":"ob2","name":"Oboe","_x":{"viritura":{
-                "initialInstrument":"ob",
-                "instruments":{
-                    "ob":{"instrumentId":"wind.reed.oboe","name":"Oboe","shortName":"Ob.","midiProgram":68,
-                        "transposition":{"interval":{"halfSteps":0,"staffDistance":0}}},
-                    "eh":{"instrumentId":"wind.reed.english-horn","name":"English Horn","shortName":"E.H.",
-                        "transposition":{"interval":{"halfSteps":7,"staffDistance":4}}}
-                }
-            }},"measures":[measure.clone(),measure.clone(),measure.clone(),measure]}
+            {"id":"ob2","name":"Oboe","_x":{"viritura":{"instrumentId":"wind.reed.oboe"}},
+             "measures":[measure.clone(),rest.clone(),rest.clone(),measure.clone()]},
+            {"id":"eh2","name":"English Horn","shortName":"E.H.",
+             "transposition":{"interval":{"halfSteps":7,"staffDistance":4}},
+             "_x":{"viritura":{"instrumentId":"wind.reed.english-horn"}},
+             "measures":[rest.clone(),measure.clone(),measure.clone(),rest]}
         ],
+        "performers":[{"id":"player2","parts":["ob2","eh2"],"instrumentChanges":[
+            {"location":{"measure":"m1","position":{"fraction":[0,1]}},"part":"ob2"},
+            {"location":{"measure":"m2","position":{"fraction":[0,1]}},"part":"eh2"},
+            {"location":{"measure":"m4","position":{"fraction":[0,1]}},"part":"ob2"}
+        ]}],
         "layouts":[{"id":"condensed","content":[{
             "type":"group","symbol":"bracket","content":[
-                {"type":"staff","sources":[{"part":"ob1"},{"part":"ob2"}],"labelRef":{"ref":"auto"}}
+                {"type":"staff","sources":[{"part":"ob1"},{"part":"ob2"},{"part":"eh2"}],"labelRef":{"ref":"auto"}}
             ]
         }]}],
         "scores":[{"name":"Condensed","layout":"condensed"}]
     });
-    document["parts"][1]["measures"][1]["_x"] =
-        json!({"viritura":{"instrumentChanges":[{"instrument":"eh"}]}});
-    document["parts"][1]["measures"][3]["_x"] =
-        json!({"viritura":{"instrumentChanges":[{"instrument":"ob"}]}});
     for authored in [false, true] {
         document["scores"][0]["pages"] = if authored {
             json!([{"systems":[{"measure":"m1"},{"measure":"m2"},{"measure":"m4"}]}])
@@ -196,18 +195,22 @@ fn doubling_oboes_condense_split_for_english_horn_and_rejoin() {
                         "measure {index}, authored={authored}, written={written}"
                     );
                     if expected == 1 {
-                        assert_eq!(bounds[0].source_part_indices, vec![0, 1]);
+                        assert_eq!(bounds[0].source_part_indices, vec![0, 1, 2]);
                     } else {
-                        assert!(bounds
-                            .iter()
-                            .all(|bounds| bounds.source_part_indices.is_empty()));
+                        // Oboe 1 takes its own staff; the doubling player keeps
+                        // both of its parts on the other.
+                        assert!(bounds[0].source_part_indices.is_empty());
+                        assert_eq!(bounds[1].source_part_indices, vec![1, 2]);
                         assert_ne!(bounds[0].part_index, bounds[1].part_index);
                     }
                 }
             }
             let mut edited = score.clone();
-            edited.parts[1].measures[1].instrument_changes = None;
-            edited.parts[1].measures[3].instrument_changes = None;
+            edited.performers[0].changes[1].part = 1;
+            edited.parts[2].measures[1] = edited.parts[2].measures[0].clone();
+            edited.parts[2].measures[2] = edited.parts[2].measures[0].clone();
+            edited.parts[1].measures[1] = edited.parts[1].measures[0].clone();
+            edited.parts[1].measures[2] = edited.parts[1].measures[0].clone();
             let fresh = layout_with_mnx_scores(&edited, &default_config(), 0);
             let cached =
                 layout_with_mnx_scores_cached(&edited, &default_config(), 0, Some(&mut cache));
@@ -215,7 +218,7 @@ fn doubling_oboes_condense_split_for_english_horn_and_rejoin() {
             assert!(cached
                 .measure_bounds
                 .iter()
-                .all(|bounds| bounds.source_part_indices == vec![0, 1]));
+                .all(|bounds| bounds.source_part_indices == vec![0, 1, 2]));
             assert_eq!(cached.to_binary(), fresh.to_binary());
         }
     }
@@ -242,7 +245,7 @@ fn doubling_oboes_condense_split_for_english_horn_and_rejoin() {
         assert!(display
             .measure_bounds
             .iter()
-            .any(|bounds| bounds.index == index && bounds.source_part_indices == vec![0, 1]));
+            .any(|bounds| bounds.index == index && bounds.source_part_indices == vec![0, 1, 2]));
     }
 }
 

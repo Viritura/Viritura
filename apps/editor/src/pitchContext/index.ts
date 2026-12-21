@@ -1,16 +1,19 @@
-import { resolveActiveInstrument, type Score, type Transposition } from "@viritura/core";
+import type { Score, Transposition } from "@viritura/core";
 
-/** The written-display interval at a musical position, not the part's initial interval. */
+/**
+ * The written-display interval of a part. A part's transposition is fixed;
+ * a player changing instrument or crook switches to another part.
+ */
 export function resolveDisplayTransposition(
   score: Score,
   partIndex: number,
-  measureIndex = 0,
-  position: readonly [number, number] = [0, 1],
+  _measureIndex = 0,
+  _position: readonly [number, number] = [0, 1],
   scoreIndex = 0,
 ): Transposition | undefined {
   const part = score.parts[partIndex];
   if (!part) return undefined;
-  const { transposition } = resolveActiveInstrument(part, measureIndex, position);
+  const { transposition } = part;
   return score.scores?.[scoreIndex]?.useWritten || transposition?.prefersWrittenPitches ? transposition : undefined;
 }
 

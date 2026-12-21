@@ -1,7 +1,7 @@
 //! Instrument labels resolved once per instrument-change epoch.
 //!
-//! Resolving the active part names at a measure scans every part's
-//! instrument history, so resolving it at each system start grows with the
+//! Resolving the active part names at a measure scans every performer's
+//! instrument changes, so resolving it at each system start grows with the
 //! score. Labels can change only at the measures listed by
 //! [`super::label_change_indices`]: each instrument-change measure and the measure
 //! after it. Between two listed measures no part changes instrument, so the

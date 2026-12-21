@@ -243,8 +243,6 @@ fn restatement_inputs_match(fresh: &PartMeasure, old: &PartMeasure, restated_cle
         grouping_display_overrides: _,
         // Compared: repeat restatements read the effective meter.
         staff_meters,
-        // Compared: later bars project instrument and transposition state.
-        instrument_changes,
         // Local: generated labels are placed per measure, not restated.
         condensing_labels: _,
     } = fresh;
@@ -268,7 +266,6 @@ fn restatement_inputs_match(fresh: &PartMeasure, old: &PartMeasure, restated_cle
         condensing_override: old_condensing_override,
         grouping_display_overrides: _,
         staff_meters: old_staff_meters,
-        instrument_changes: old_instrument_changes,
         condensing_labels: _,
     } = old;
     let old_clefs = match (old_clefs.as_deref(), restated_clef) {
@@ -282,7 +279,6 @@ fn restatement_inputs_match(fresh: &PartMeasure, old: &PartMeasure, restated_cle
     clefs.as_deref() == old_clefs
         && staff_meters == old_staff_meters
         && measure_repeat == old_measure_repeat
-        && instrument_changes == old_instrument_changes
         && harp_pedals == old_harp_pedals
         && condensing_override == old_condensing_override
 }

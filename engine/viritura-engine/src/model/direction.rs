@@ -511,6 +511,10 @@ pub struct TextExpression {
     /// rests without changing the boundary policy for authored expressions.
     #[serde(skip)]
     pub instrument_reminder: bool,
+    /// Derived performer change label: its measure starts a new collapsed
+    /// rest so the change stays visible.
+    #[serde(skip)]
+    pub instrument_change: bool,
     /// Manual [dx, dy] offset in spatia (sp), applied after automatic placement.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub manual_offset: Option<[f64; 2]>,

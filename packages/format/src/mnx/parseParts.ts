@@ -16,9 +16,8 @@ import type {
   MeasureRepeatCounter,
   StaffMeter,
   StaffMeterChange,
-  InstrumentChange,
-  InstrumentDefinition,
   HarpPedalSetting,
+  Performer,
   Transposition,
 } from "@viritura/core";
 import type { Part } from "@viritura/core";
@@ -39,15 +38,13 @@ import type {
   StaffConfig as RawStaffConfig,
   IdPair as RawIdPair,
   PartTransposition as RawPartTransposition,
+  Performer as RawPerformer,
 } from "@viritura/core/raw";
 import type {
   PartExtensions as RawPartExt,
   PartMeasureExtensions as RawPartMeasureExt,
   KitComponentExtensions as RawKitComponentExt,
   StaffMeterChange as RawStaffMeterChange,
-  InstrumentChange as RawInstrumentChange,
-  InstrumentDefinition as RawInstrumentDefinition,
-  InstrumentTransposition as RawInstrumentTransposition,
 } from "@viritura/core/raw-viritura";
 
 import { parseDynamicGroup, parseOttava, parsePositionedText, parsePedal, parseRhythmicPosition } from "./parseGlobal";
@@ -66,7 +63,7 @@ export function parseParts(arr: RawPart[] | undefined, useLegacyKeyFlipDefault =
 function parsePart(raw: RawPart, useLegacyKeyFlipDefault: boolean): Part {
   const part: Part = {
     name: raw.name ?? "",
-    measures: parsePartMeasures(raw.measures, useLegacyKeyFlipDefault),
+    measures: parsePartMeasures(raw.measures),
   };
   if (raw.id) part.id = raw.id;
   if (raw.shortName !== undefined) part.shortName = raw.shortName;
@@ -93,15 +90,6 @@ function parsePart(raw: RawPart, useLegacyKeyFlipDefault: boolean): Part {
     if (sp && typeof sp.x === "number" && typeof sp.y === "number") {
       ext.spatial = { x: sp.x, y: sp.y };
     }
-    if (viritura.instruments) {
-      ext.instruments = Object.fromEntries(
-        Object.entries(viritura.instruments).map(([key, instrument]) => [
-          key,
-          parseInstrumentDefinition(instrument, useLegacyKeyFlipDefault),
-        ]),
-      );
-    }
-    if (viritura.initialInstrument !== undefined) ext.initialInstrument = viritura.initialInstrument;
     if (Object.keys(ext).length > 0) {
       part._x = { viritura: ext };
     }
@@ -109,10 +97,7 @@ function parsePart(raw: RawPart, useLegacyKeyFlipDefault: boolean): Part {
   return part;
 }
 
-function parseTransposition(
-  t: RawPartTransposition | RawInstrumentTransposition,
-  useLegacyKeyFlipDefault: boolean,
-): Transposition {
+function parseTransposition(t: RawPartTransposition, useLegacyKeyFlipDefault: boolean): Transposition {
   const transposition: Transposition = {
     interval: {
       halfSteps: t.interval.halfSteps,
@@ -128,37 +113,25 @@ function parseTransposition(
   return transposition;
 }
 
-function parseInstrumentDefinition(
-  raw: RawInstrumentDefinition,
-  useLegacyKeyFlipDefault: boolean,
-): InstrumentDefinition {
-  const instrument: InstrumentDefinition = { instrumentId: raw.instrumentId };
-  if (raw.name !== undefined) instrument.name = raw.name;
-  if (raw.shortName !== undefined) instrument.shortName = raw.shortName;
-  if (raw.transposition) {
-    instrument.transposition = parseTransposition(raw.transposition, useLegacyKeyFlipDefault);
-  }
-  if (raw.midiProgram !== undefined) instrument.midiProgram = raw.midiProgram;
-  if (raw.solo !== undefined) instrument.solo = raw.solo;
-  return instrument;
-}
-
-function parseInstrumentChange(raw: RawInstrumentChange, useLegacyKeyFlipDefault: boolean): InstrumentChange {
-  const change: InstrumentChange = {};
-  if (raw.position) change.position = parseRhythmicPosition(raw.position);
-  if (raw.instrument !== undefined) change.instrument = raw.instrument;
-  if (raw.transposition) change.transposition = parseTransposition(raw.transposition, useLegacyKeyFlipDefault);
-  if (raw.instruction) {
-    change.instruction = {};
-    if (raw.instruction.text !== undefined) change.instruction.text = raw.instruction.text;
-    if (raw.instruction.hidden !== undefined) change.instruction.hidden = raw.instruction.hidden;
-  }
-  if (raw.reminder) {
-    change.reminder = {};
-    if (raw.reminder.text !== undefined) change.reminder.text = raw.reminder.text;
-    if (raw.reminder.hidden !== undefined) change.reminder.hidden = raw.reminder.hidden;
-  }
-  return change;
+/** Native MNX performers; the semantic rules live in the validator. */
+export function parsePerformers(arr: RawPerformer[] | undefined): Performer[] | undefined {
+  if (!arr || arr.length === 0) return undefined;
+  return arr.map((raw) => {
+    const performer: Performer = { parts: [...raw.parts] };
+    if (raw.id !== undefined) performer.id = raw.id;
+    if (raw.name !== undefined) performer.name = raw.name;
+    if (raw.shortName !== undefined) performer.shortName = raw.shortName;
+    if (raw.instrumentChanges) {
+      performer.instrumentChanges = raw.instrumentChanges.map((change) => ({
+        part: change.part,
+        location: {
+          measure: change.location.measure,
+          position: parseRhythmicPosition(change.location.position ?? { fraction: [0, 1] }),
+        },
+      }));
+    }
+    return performer;
+  });
 }
 
 function parseKit(raw: RawKit): Record<string, KitComponent> {
@@ -183,12 +156,12 @@ function parseKitComponent(raw: RawKitComponent): KitComponent {
   return c;
 }
 
-function parsePartMeasures(arr: RawPartMeasure[] | undefined, useLegacyKeyFlipDefault: boolean): PartMeasure[] {
+function parsePartMeasures(arr: RawPartMeasure[] | undefined): PartMeasure[] {
   if (!arr) return [];
-  return arr.map((measure) => parsePartMeasure(measure, useLegacyKeyFlipDefault));
+  return arr.map(parsePartMeasure);
 }
 
-function parsePartMeasure(raw: RawPartMeasure, useLegacyKeyFlipDefault: boolean): PartMeasure {
+function parsePartMeasure(raw: RawPartMeasure): PartMeasure {
   const pm: PartMeasure = {
     sequences: parseSequences(raw.sequences),
   };
@@ -226,11 +199,11 @@ function parsePartMeasure(raw: RawPartMeasure, useLegacyKeyFlipDefault: boolean)
 
   // _x.viritura vendor extensions (none of these are in the MNX schema)
   const viritura = raw._x?.["viritura"] as RawPartMeasureExt | undefined;
-  if (viritura) parsePartMeasureVendorExt(pm, viritura, useLegacyKeyFlipDefault);
+  if (viritura) parsePartMeasureVendorExt(pm, viritura);
   return pm;
 }
 
-function parsePartMeasureVendorExt(pm: PartMeasure, viritura: RawPartMeasureExt, useLegacyKeyFlipDefault: boolean) {
+function parsePartMeasureVendorExt(pm: PartMeasure, viritura: RawPartMeasureExt) {
   if (viritura.pedals) {
     pm.pedals = viritura.pedals.map(parsePedal);
   }
@@ -257,11 +230,6 @@ function parsePartMeasureVendorExt(pm: PartMeasure, viritura: RawPartMeasureExt,
   }
   if (viritura.staffMeters && viritura.staffMeters.length > 0) {
     pm.staffMeters = viritura.staffMeters.map(parseStaffMeterChange);
-  }
-  if (viritura.instrumentChanges && viritura.instrumentChanges.length > 0) {
-    pm.instrumentChanges = viritura.instrumentChanges.map((change) =>
-      parseInstrumentChange(change, useLegacyKeyFlipDefault),
-    );
   }
   if (viritura.condensingLabels && viritura.condensingLabels.length > 0) {
     pm.condensingLabels = copyCondensingLabelOverrides(viritura.condensingLabels);

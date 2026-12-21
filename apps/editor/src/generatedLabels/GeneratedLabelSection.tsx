@@ -2,6 +2,7 @@ import type { Score } from "@viritura/core";
 import { FormField, FormInput, Select } from "@viritura/ui";
 import { legendStyle, sectionStyle } from "../components/inspector/types";
 import {
+  inheritsHouseStyle,
   parseGeneratedLabelId,
   readGeneratedLabelOverride,
   setGeneratedLabelOverride,
@@ -15,26 +16,24 @@ interface Props {
   updateScore: (score: Score) => void;
 }
 
-const TITLES: Record<GeneratedLabelTarget["kind"], string> = {
-  condensing: "Shared Staff Label",
-  "instrument-change": "Instrument Change Label",
-  "instrument-reminder": "Instrument Change Reminder",
-};
+function title(score: Score, target: GeneratedLabelTarget): string {
+  if (target.slot === "reminder") return "Instrument Change Reminder";
+  return inheritsHouseStyle(score, target) ? "Instrument Change Label" : "Shared Staff Label";
+}
 
 function visibilityOptions(target: GeneratedLabelTarget, score: Score) {
   const options = [
     { value: "show", label: "Show" },
     { value: "hide", label: "Hide" },
   ];
-  if (target.kind === "condensing") return options;
+  if (!inheritsHouseStyle(score, target)) return options;
   const style = score.instrumentChangeStyle;
-  const shown =
-    target.kind === "instrument-change" ? (style?.showChangeLabel ?? true) : (style?.showAdvanceReminder ?? true);
+  const shown = target.slot === "reminder" ? (style?.showAdvanceReminder ?? true) : (style?.showChangeLabel ?? true);
   return [{ value: "inherit", label: `Use house style (${shown ? "shown" : "hidden"})` }, ...options];
 }
 
-function visibilityValue(target: GeneratedLabelTarget, hidden: boolean | undefined): string {
-  if (hidden === undefined) return target.kind === "condensing" ? "show" : "inherit";
+function visibilityValue(inherits: boolean, hidden: boolean | undefined): string {
+  if (hidden === undefined) return inherits ? "inherit" : "show";
   return hidden ? "hide" : "show";
 }
 
@@ -50,10 +49,10 @@ export function GeneratedLabelSection({ score, elementId, updateScore }: Props) 
   const text = current.text ?? "";
   return (
     <fieldset style={sectionStyle} data-testid="generated-label-section">
-      <legend style={legendStyle}>{TITLES[target.kind]}</legend>
+      <legend style={legendStyle}>{title(score, target)}</legend>
       <FormField label="Visibility">
         <Select
-          value={visibilityValue(target, current.hidden)}
+          value={visibilityValue(inheritsHouseStyle(score, target), current.hidden)}
           options={visibilityOptions(target, score)}
           onValueChange={(value) => apply({ ...current, hidden: value === "inherit" ? undefined : value === "hide" })}
         />

@@ -21,8 +21,8 @@ pub(crate) use copyright::{
 pub(crate) use first_page_header::FirstPageHeader;
 pub(crate) use ink::vertical_ink_extent;
 pub(crate) use instrument_names::{
-    initial_instrument_instruction, instrument_change_name, resolve_part_display_names,
-    resolve_part_display_names_at, resolve_required_part_display_names, PartDisplayInfo,
+    instrument_change_name, resolve_part_display_names, resolve_required_part_display_names,
+    same_instrument, PartDisplayInfo,
 };
 pub use part_score_name::render_part_score_name;
 pub(crate) use part_score_name::resolve_part_score_name;
@@ -104,7 +104,7 @@ pub(crate) fn augment_part_score_name(name: &str, parts: &[Part], shown: &[usize
     let mut key: Option<&'static str> = None;
     for &idx in shown {
         let Some(part) = parts.get(idx) else { continue };
-        match name_key(part, crate::model::ActiveInstrument::at(part, 0, (0, 1))) {
+        match name_key(part) {
             None => return name.to_string(),
             Some(k) => match key {
                 None => key = Some(k),
