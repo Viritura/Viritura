@@ -111,6 +111,13 @@ export function layoutPanels(
 
   const left = layoutSide("left");
   const right = layoutSide("right");
+  if (!bottomCount && rails.bottom) {
+    barStyles.bottom = {
+      ...barStyles.bottom,
+      left: left ? left + GAP : 0,
+      right: right ? right + GAP : 0,
+    };
+  }
   columns.forEach((id, index) => {
     frames.set(id, {
       position: "absolute",
