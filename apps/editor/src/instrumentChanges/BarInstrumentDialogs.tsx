@@ -31,9 +31,9 @@ interface HostProps {
   updateScore: (score: Score) => void;
 }
 
-const TITLES: Record<Kind, string> = { instrument: "Add instrument", tuning: "Add tuning" };
+const TITLES: Record<Kind, string> = { instrument: "New instrument", tuning: "New tuning" };
 
-/** The dialogs behind the instrument-change submenu's "Add instrument" and "Add tuning". */
+/** The dialogs behind the instrument-change submenu's "New instrument" and "New tuning". */
 export function BarInstrumentDialogs(props: Pick<HostProps, "store" | "selection" | "updateScore">) {
   const instrumentOpen = useDialogStore((state) => state.open.barInstrumentAdd);
   const tuningOpen = useDialogStore((state) => state.open.barTuningAdd);

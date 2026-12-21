@@ -49,7 +49,7 @@ export function InstrumentPage({
         <SettingsRow label="Instrument" description={catalogName}>
           {partId && (
             <Button size="sm" onClick={() => onChangeInstrument(partId)}>
-              Change
+              Replace
             </Button>
           )}
         </SettingsRow>

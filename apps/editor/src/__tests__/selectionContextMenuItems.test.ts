@@ -100,7 +100,7 @@ describe("buildSelectionContextMenuItems", () => {
     }
   });
 
-  it("lists the player's instruments in a Change instrument submenu for a single-bar target", () => {
+  it("lists the player's instruments in a Switch instrument submenu for a single-bar target", () => {
     const onSwitchBarInstrument = vi.fn();
     const onAddBarInstrument = vi.fn();
     const onAddBarTuning = vi.fn();
@@ -113,7 +113,7 @@ describe("buildSelectionContextMenuItems", () => {
       onRemoveBarInstrumentChange,
     };
     const disabled = buildSelectionContextMenuItems(commands, state, { hasSelection: true });
-    expect(enabled(disabled, "Change instrument")).toBe(false);
+    expect(enabled(disabled, "Switch instrument")).toBe(false);
     expect(labels(disabled)).not.toContain("Change instrument or tuning");
 
     const items = buildSelectionContextMenuItems(
@@ -132,14 +132,14 @@ describe("buildSelectionContextMenuItems", () => {
       },
       { hasSelection: true },
     );
-    const submenu = items.find((item) => item.label === "Change instrument")?.children ?? [];
+    const submenu = items.find((item) => item.label === "Switch instrument")?.children ?? [];
     expect(submenu.map((item) => item.label)).toEqual([
       "Flute",
       "Piccolo",
       "Contrabass Flute",
       "separator",
-      "Add instrument",
-      "Add tuning",
+      "New instrument",
+      "New tuning",
       "separator",
       "Remove instrument change",
     ]);
@@ -148,8 +148,8 @@ describe("buildSelectionContextMenuItems", () => {
     expect(submenu[2]).toMatchObject({ disabled: true });
     submenu[1]?.action?.();
     expect(onSwitchBarInstrument).toHaveBeenCalledExactlyOnceWith(1);
-    submenu.find((item) => item.label === "Add instrument")?.action?.();
-    submenu.find((item) => item.label === "Add tuning")?.action?.();
+    submenu.find((item) => item.label === "New instrument")?.action?.();
+    submenu.find((item) => item.label === "New tuning")?.action?.();
     submenu.find((item) => item.label === "Remove instrument change")?.action?.();
     expect(onAddBarInstrument).toHaveBeenCalledOnce();
     expect(onAddBarTuning).toHaveBeenCalledOnce();

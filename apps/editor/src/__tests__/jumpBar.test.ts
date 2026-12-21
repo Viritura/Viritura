@@ -149,8 +149,8 @@ describe("buildJumpBarActions", () => {
     const addBarInstrument = vi.fn();
     const addBarTuning = vi.fn();
     const built = buildJumpBarActions({ ...baseCallbacks, addBarInstrument, addBarTuning });
-    const instrument = built.find((action) => action.label === "Add instrument for this player");
-    const tuning = built.find((action) => action.label === "Add tuning for this player");
+    const instrument = built.find((action) => action.label === "Switch to new instrument");
+    const tuning = built.find((action) => action.label === "Switch to new tuning");
     expect(built.some((action) => action.label === "Change instrument or tuning")).toBe(false);
     expect(instrument?.keywords).toContain("doubling");
     expect(tuning?.keywords).toContain("transposition");

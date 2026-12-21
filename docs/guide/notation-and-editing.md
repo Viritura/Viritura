@@ -399,18 +399,19 @@ strings to strum. **Remove string tuning** in the same menu clears it.
 ### Instrument changes
 
 To switch a player to another instrument partway through, select a single bar
-in that instrument and open **Edit → Change instrument** (also in the
+in that instrument and open **Edit → Switch instrument** (also in the
 right-click menu). The submenu lists the instruments that player already plays,
 with a check next to the one playing at that bar; pick another to switch there.
-To switch to a new instrument, choose **Add instrument** at the end of the
+To switch to a new instrument, choose **New instrument** at the end of the
 submenu and pick it from the full instrument list. It is added to the player
-and the switch happens right away. **Add tuning** switches to the same
+and the switch happens right away. **New tuning** switches to the same
 instrument in another key, such as a horn changing crook. The change lasts
 until the next instrument change. Sounding pitches are preserved, so written
 notes respell for the new transposition.
 
 Labels are set up once per player rather than at each change. In
-**Setup → Performers**, open the player to choose whether the label at each
+**Setup → Performers**, open the player to see where each change happens
+(click one to show that bar in the score), to choose whether the label at each
 change and the advance reminder appear, and open an instrument to set the text
 used whenever the player switches to it. Automatic labels do not add the key
 when switching instruments, but show it when changing the same instrument's

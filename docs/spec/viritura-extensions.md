@@ -2784,16 +2784,24 @@ performer's parts in first-use order.
 #### Editing
 
 Select a single bar in one part (or a note in that bar), then open the
-**Change instrument** submenu in **Edit** or the score's context menu. It
+**Switch instrument** submenu in **Edit** or the score's context menu. It
 lists the instruments the player already plays (the parts of its performer,
 or only the part itself for a single-instrument player), with the one active
 at the selected bar checked. Picking one makes it active from the start of the
-bar until the next change, with no dialog. **Add instrument** opens the full
+bar until the next change, with no dialog. **New instrument** opens the full
 instrument picker; the chosen instrument becomes a new part of the performer
 (creating the performer when the player had one instrument) and the switch
-happens immediately at that bar. **Add tuning** does the same for a new
+happens immediately at that bar. **New tuning** does the same for a new
 transposition of the selected instrument, such as a horn crook. The Jump Bar
-offers **Add instrument for this player** and **Add tuning for this player**.
+offers **Switch to new instrument** and **Switch to new tuning**.
+
+A performer with two or more parts but fewer than two `instrumentChanges`
+(MNX requires at least two) is still treated as a doubling, and listed in the
+submenu, when its parts share a layout staff; this covers a doubling added
+before its first change and a player switched back to its opening instrument.
+The opening part is the one holding music. Editing a performer's changes
+replaces authored `system.staffChanges` that only route between its parts with
+a shared staff, so the staff follows the edited changes.
 
 The music in the changed range moves to the newly active part; clefs and
 staff configurations stay with each part. **Remove instrument change** returns the range
@@ -2803,7 +2811,7 @@ separate staves under a performer without instrument changes.
 
 Label settings live in Setup rather than in the change flow: visibility on
 the player's page and text on each instrument's page, as described above. The
-**Add tuning** dialog keeps side-by-side **Concert pitch** and **Written
+**New tuning** dialog keeps side-by-side **Concert pitch** and **Written
 pitch** previews of the selected transposition.
 
 Setup lists every player on one line with the instruments they hold; see

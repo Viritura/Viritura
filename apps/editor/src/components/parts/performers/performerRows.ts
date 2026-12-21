@@ -1,5 +1,13 @@
-import { isSwitchingPerformer, resolvePartDisplayNames, type Part, type Performer, type Score } from "@viritura/core";
+import {
+  isSwitchingPerformer,
+  locateInstrumentChanges,
+  resolvePartDisplayNames,
+  type Part,
+  type Performer,
+  type Score,
+} from "@viritura/core";
 import { buildPerformerRoster, performerDisplayName, performerShortDisplayName } from "../../../score/performerRoster";
+import { performersOnSharedStaves } from "../../../score/performerMutations";
 
 /** One player in the Performers list: a native performer, or a part that no performer lists. */
 export interface PerformerRow {
@@ -13,14 +21,20 @@ export interface PerformerRow {
   shortName: string;
   /** The instruments the player holds, comma-separated. */
   instruments: string;
-  /** The player switches between its instruments rather than playing them together. */
+  /**
+   * The player switches between its instruments rather than playing them
+   * together: it has instrument changes, or its parts share a staff (a
+   * doubling added before its first change). A performer whose parts keep
+   * their own staves and has no changes plays them simultaneously.
+   */
   switches: boolean;
 }
 
 /** Every player in score order, one row each, including single-instrument players. */
-export function buildPerformerRows(score: Pick<Score, "parts" | "performers">): PerformerRow[] {
+export function buildPerformerRows(score: Pick<Score, "parts" | "performers" | "layouts">): PerformerRow[] {
   const resolved = resolvePartDisplayNames(score.parts);
   const names = new Map(score.parts.map((part, index) => [part, resolved[index]!] as const));
+  const doublers = new Set(performersOnSharedStaves(score));
   return buildPerformerRoster(score).map((entry) => {
     const parts = entry.kind === "performer" ? entry.parts : [entry.part];
     const partIds = parts.flatMap((part) => (part.id ? [part.id] : []));
@@ -47,7 +61,7 @@ export function buildPerformerRows(score: Pick<Score, "parts" | "performers">): 
       name: performerDisplayName(entry.performer, score.parts),
       shortName: performerShortDisplayName(entry.performer, score.parts),
       instruments,
-      switches: isSwitchingPerformer(entry.performer),
+      switches: isSwitchingPerformer(entry.performer) || doublers.has(entry.performer),
     };
   });
 }
@@ -55,6 +69,37 @@ export function buildPerformerRows(score: Pick<Score, "parts" | "performers">): 
 /** The row of the player that holds `partId`. */
 export function findPerformerRow(rows: readonly PerformerRow[], partId: string): PerformerRow | undefined {
   return rows.find((row) => row.partIds.includes(partId));
+}
+
+/** One instrument change in a player's change list. */
+export interface PerformerChangeEntry {
+  measureIndex: number;
+  /** The bar number shown in the score. */
+  barNumber: number;
+  /** The change falls partway through the bar rather than at its start. */
+  midBar: boolean;
+  part: Part;
+}
+
+/** A performer's instrument changes in musical order, with the instrument each switches to. */
+export function performerChangeList(
+  score: Pick<Score, "global" | "parts">,
+  performer: Performer | undefined,
+): PerformerChangeEntry[] {
+  if (!performer) return [];
+  return locateInstrumentChanges(score, performer).flatMap((change) => {
+    const part = score.parts.find((candidate) => candidate.id === change.part);
+    if (!part) return [];
+    const measure = score.global.measures[change.measureIndex];
+    return [
+      {
+        measureIndex: change.measureIndex,
+        barNumber: measure?.number ?? change.measureIndex + 1,
+        midBar: change.position[0] !== 0,
+        part,
+      },
+    ];
+  });
 }
 
 /** Which Performers page is open; at most one is visible at a time. */

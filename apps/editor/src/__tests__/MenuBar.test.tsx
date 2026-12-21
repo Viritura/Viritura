@@ -183,7 +183,7 @@ describe("MenuBar", () => {
     ).not.toBeNull();
   });
 
-  it("switches the player's instrument from the Edit menu's Change instrument submenu", async () => {
+  it("switches the player's instrument from the Edit menu's Switch instrument submenu", async () => {
     const onSwitchBarInstrument = vi.fn();
     const { user } = renderMenuBar(
       { onSwitchBarInstrument, onAddBarInstrument: vi.fn() },
@@ -200,9 +200,9 @@ describe("MenuBar", () => {
       },
     );
     await user.click(screen.getByText("Edit"));
-    await user.click(screen.getByText("Change instrument"));
+    await user.click(screen.getByText("Switch instrument"));
     expect(screen.getByRole("menuitemcheckbox", { name: /Flute/ }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByText("Add instrument")).toBeTruthy();
+    expect(screen.getByText("New instrument")).toBeTruthy();
     expect(screen.queryByText("Remove instrument change")).toBeNull();
     screen.getByRole("menuitemcheckbox", { name: /Piccolo/ }).focus();
     await user.keyboard("{Enter}");
@@ -213,7 +213,7 @@ describe("MenuBar", () => {
     const { user } = renderMenuBar({ onSwitchBarInstrument: vi.fn() }, {});
     await user.click(screen.getByText("Edit"));
     expect(
-      screen.getByText("Change instrument").closest('[role="menuitem"]')?.getAttribute("data-disabled"),
+      screen.getByText("Switch instrument").closest('[role="menuitem"]')?.getAttribute("data-disabled"),
     ).not.toBeNull();
   });
 

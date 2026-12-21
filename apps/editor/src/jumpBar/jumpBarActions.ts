@@ -224,9 +224,9 @@ export function buildJumpBarActions(
       ? [
           {
             id: "edit.addBarInstrument",
-            label: "Add instrument for this player",
+            label: "Switch to new instrument",
             category: "Edit",
-            keywords: ["doubling", "switch", "change instrument", "bar", "measure", "performer"],
+            keywords: ["doubling", "add instrument", "change instrument", "bar", "measure", "performer"],
             execute: cb.addBarInstrument,
           },
         ]
@@ -235,9 +235,9 @@ export function buildJumpBarActions(
       ? [
           {
             id: "edit.addBarTuning",
-            label: "Add tuning for this player",
+            label: "Switch to new tuning",
             category: "Edit",
-            keywords: ["transposition", "crook", "instrument key", "switch", "bar", "measure"],
+            keywords: ["transposition", "crook", "instrument key", "add tuning", "bar", "measure"],
             execute: cb.addBarTuning,
           },
         ]

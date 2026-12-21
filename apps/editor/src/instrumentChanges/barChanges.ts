@@ -8,7 +8,6 @@
 import {
   isSwitchingPerformer,
   locateInstrumentChanges,
-  performersOfPart,
   resolvePartDisplayNames,
   switchingPerformerOfPart,
   type Part,
@@ -24,6 +23,7 @@ import { activePerformerPartIndex } from "../score/performerActivePart";
 import {
   addPerformerPart,
   openingPart,
+  performersOnSharedStaves,
   removePerformerChangeAtBar,
   restMeasure,
   setPerformerPartAtBar,
@@ -92,13 +92,15 @@ function partChangeCompatibility(active: Part, candidate: Part): string | undefi
 
 /**
  * The performer whose parts the selected player can switch between: its
- * switching performer, or a performer grouping it with other parts that has
- * no changes yet (for example after switching back to the opening part).
+ * switching performer, or a doubling whose parts share a staff but has no
+ * changes yet (for example after switching back to the opening part).
+ * Performers on separate staves without changes play their parts together.
  */
 function playerPerformer(score: Score, partId: string | undefined) {
+  if (partId === undefined) return undefined;
   return (
     switchingPerformerOfPart(score, partId) ??
-    performersOfPart(score, partId).find((performer) => performer.parts.length > 1)
+    performersOnSharedStaves(score).find((performer) => performer.parts.includes(partId))
   );
 }
 

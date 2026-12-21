@@ -106,6 +106,7 @@ export function buildSetupMode(args: BuildSetupModeArgs): WorkspaceMode {
           onResetLayout={args.handleResetLayout}
           onReorderScores={args.handleReorderScores}
           onExpandCondensingStave={args.handleExpandCondensingStave}
+          onGoToMeasure={(measureIndex) => args.canvasRef.current?.scrollToMeasure(measureIndex)}
         />
       </Panel>,
     );

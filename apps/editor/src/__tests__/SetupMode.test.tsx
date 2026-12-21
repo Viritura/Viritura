@@ -1,5 +1,5 @@
 /** Setup-mode ensemble and performer roster coverage; opening score details now live in New Project. */
-import { useEffect, type ReactNode } from "react";
+import { useEffect, type ComponentProps, type ReactNode } from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -68,22 +68,22 @@ const ROSTER_SCORE: Score = {
 
 let latestScore: Score | null = null;
 
-function SeedScore({ children }: { readonly children: ReactNode }) {
+function SeedScore({ children, seed }: { readonly children: ReactNode; readonly seed: Score }) {
   const { loadScore } = useDocumentActions();
   const score = useDocumentStore((s) => s.score);
-  useEffect(() => loadScore(ROSTER_SCORE), [loadScore]);
+  useEffect(() => loadScore(seed), [loadScore, seed]);
   useEffect(() => {
     latestScore = score;
   }, [score]);
   return score ? children : null;
 }
 
-function renderRoster() {
+function renderRoster(props: Partial<ComponentProps<typeof PerformersMode>> = {}, seed: Score = ROSTER_SCORE) {
   render(
     <TooltipPrimitives.Provider delayDuration={0}>
       <DocumentProvider>
-        <SeedScore>
-          <PerformersMode onAddInstrument={vi.fn()} onRemoveInstrument={vi.fn()} />
+        <SeedScore seed={seed}>
+          <PerformersMode onAddInstrument={vi.fn()} onRemoveInstrument={vi.fn()} {...props} />
         </SeedScore>
       </DocumentProvider>
     </TooltipPrimitives.Provider>,
@@ -148,7 +148,7 @@ describe("Setup mode: Performers tab", () => {
     openPerformer("Oboe");
     expect(screen.getByRole("heading", { name: "Oboe" })).toBeTruthy();
     expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Add instrument" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add instrument for this player" })).toBeTruthy();
   });
 
   it("offers another instrument for the player from its menu", async () => {
@@ -157,5 +157,45 @@ describe("Setup mode: Performers tab", () => {
     await user.click(screen.getByRole("button", { name: "Actions for Flute 2 / Piccolo" }));
     await user.click(await screen.findByText("Add instrument for this player"));
     expect(await screen.findByText("Add instrument for Flute 2 / Piccolo")).toBeTruthy();
+  });
+
+  it("lists a player's changes, shows each bar in the score and highlights the player's staves", () => {
+    const onGoToMeasure = vi.fn();
+    const onSelectedPartsChange = vi.fn();
+    renderRoster({ onGoToMeasure, onSelectedPartsChange });
+    openPerformer("Flute 2 / Piccolo");
+    expect(onSelectedPartsChange).toHaveBeenLastCalledWith(["fl", "picc"]);
+    const changes = within(screen.getByRole("list", { name: "Changes" })).getAllByRole("listitem");
+    expect(changes.map((item) => item.textContent)).toEqual(["Flute 2Bar 1", "PiccoloBar 2", "Flute 2Bar 3"]);
+    fireEvent.click(screen.getByRole("button", { name: "Bar 2: Piccolo. Show in score" }));
+    expect(onGoToMeasure).toHaveBeenCalledWith(1);
+    fireEvent.click(screen.getByRole("button", { name: "Back to performers" }));
+    expect(onSelectedPartsChange).toHaveBeenLastCalledWith([]);
+  });
+
+  it("treats a doubling that shares a staff as switching before its first change", () => {
+    const { instrumentChanges: _changes, ...doubling } = ROSTER_SCORE.performers![0]!;
+    renderRoster(
+      {},
+      {
+        ...ROSTER_SCORE,
+        performers: [doubling, ROSTER_SCORE.performers![1]!],
+        layouts: [
+          {
+            id: "full",
+            content: [
+              { type: "staff", sources: [{ part: "fl" }, { part: "picc" }] },
+              { type: "staff", sources: [{ part: "ob" }] },
+              { type: "staff", sources: [{ part: "sn" }] },
+              { type: "staff", sources: [{ part: "bd" }] },
+            ],
+          },
+        ],
+      },
+    );
+    openPerformer("Flute 2 / Piccolo");
+    expect(screen.queryByText("Plays these instruments at the same time.")).toBeNull();
+    expect(screen.getByText(/No changes yet/)).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Label at each change" })).toBeTruthy();
   });
 });

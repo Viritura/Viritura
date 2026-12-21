@@ -29,14 +29,14 @@ async function openMore(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("Performers instrument page", () => {
-  it("shows the instrument type with a Change button instead of a duplicate header", () => {
+  it("shows the instrument type with a Replace button instead of a duplicate header", () => {
     const onChangeInstrument = vi.fn();
     render(
       <TooltipPrimitives.Provider>
         <InstrumentPage part={PICCOLO} switches={false} kitRows={null} onChangeInstrument={onChangeInstrument} />
       </TooltipPrimitives.Provider>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    fireEvent.click(screen.getByRole("button", { name: "Replace" }));
     expect(onChangeInstrument).toHaveBeenCalledWith("picc");
   });
 

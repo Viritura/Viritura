@@ -81,7 +81,7 @@ function useRecentMenuEntries(recentScores: readonly RecentScore[]): MenuBarConf
   );
 }
 
-/** Callbacks for the Edit and context menus' "Change instrument" submenu. */
+/** Callbacks for the Edit and context menus' "Switch instrument" submenu. */
 function useInstrumentChangeCallbacks({
   handleSwitchBarInstrument,
   handleRemoveBarInstrumentChange,

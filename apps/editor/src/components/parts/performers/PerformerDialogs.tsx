@@ -20,13 +20,13 @@ export function ChangeInstrumentWorkflow({ workflow }: { workflow: ReturnType<ty
       />
       <ConfirmationDialog
         open={pending !== null}
-        title={pending?.analysis.allowed ? "Review instrument change" : "Add as a new instrument?"}
+        title={pending?.analysis.allowed ? "Review replacement" : "Add as a new instrument?"}
         message={
           pending?.analysis.warning ??
           pending?.analysis.reason ??
           "This instrument cannot safely replace the existing part."
         }
-        confirmLabel={pending?.analysis.allowed ? "Change Instrument" : "Add Instead"}
+        confirmLabel={pending?.analysis.allowed ? "Replace Instrument" : "Add Instead"}
         onConfirm={workflow.confirm}
         onCancel={workflow.cancelConfirmation}
       />

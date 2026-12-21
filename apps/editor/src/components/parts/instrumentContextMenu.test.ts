@@ -16,7 +16,7 @@ describe("buildInstrumentContextMenuItems", () => {
     });
 
     expect(items.map((item) => item.label ?? "separator")).toEqual([
-      "Change instrument",
+      "Replace instrument",
       "Edit percussion map",
       "separator",
       "Remove instrument",
@@ -42,7 +42,7 @@ describe("buildInstrumentContextMenuItems", () => {
       onRemoveStringTuning,
     });
 
-    expect(items.map((item) => item.label)).toEqual(["Change instrument", "Edit string tuning"]);
+    expect(items.map((item) => item.label)).toEqual(["Replace instrument", "Edit string tuning"]);
     items[1]?.action?.();
     expect(onEditStringTuning).toHaveBeenCalledWith("gtr");
     expect(onRemoveStringTuning).not.toHaveBeenCalled();
@@ -62,7 +62,7 @@ describe("buildInstrumentContextMenuItems", () => {
     });
 
     expect(items.map((item) => item.label)).toEqual([
-      "Change instrument",
+      "Replace instrument",
       "Edit string tuning",
       "Remove string tuning",
     ]);
@@ -89,7 +89,7 @@ describe("buildInstrumentContextMenuItems", () => {
       onChangeInstrument: vi.fn(),
     });
 
-    expect(items.map((item) => item.label)).toEqual(["Change instrument"]);
+    expect(items.map((item) => item.label)).toEqual(["Replace instrument"]);
   });
 });
 

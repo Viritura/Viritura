@@ -24,9 +24,11 @@ const TAB_DEFS: TabDef[] = [
 export interface SetupPanelProps extends PartListPanelProps {
   /** Add every instrument of an ensemble template in one edit. */
   readonly onAddEnsemble?: (templateId: string) => void;
+  /** Show a bar in the score beside the panel. */
+  readonly onGoToMeasure?: (measureIndex: number) => void;
 }
 
-export function SetupPanel({ onAddEnsemble, ...props }: SetupPanelProps) {
+export function SetupPanel({ onAddEnsemble, onGoToMeasure, ...props }: SetupPanelProps) {
   const [activeTab, setActiveTab] = useState<SetupTab>("performers");
   const handleTabChange = useCallback((id: string) => setActiveTab(id as SetupTab), []);
 
@@ -34,7 +36,9 @@ export function SetupPanel({ onAddEnsemble, ...props }: SetupPanelProps) {
     <div className={styles.root}>
       <Tabs tabs={TAB_DEFS} activeTab={activeTab} onTabChange={handleTabChange} variant="panel">
         {activeTab === "project" && <ProjectMode />}
-        {activeTab === "performers" && <PerformersMode {...props} onAddEnsemble={onAddEnsemble} />}
+        {activeTab === "performers" && (
+          <PerformersMode {...props} onAddEnsemble={onAddEnsemble} onGoToMeasure={onGoToMeasure} />
+        )}
         {activeTab === "scores" && <PartListPanel {...props} />}
       </Tabs>
     </div>

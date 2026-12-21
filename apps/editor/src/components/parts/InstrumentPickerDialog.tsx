@@ -44,7 +44,7 @@ export type InstrumentPickerDialogProps =
   AddInstrumentDialogProps | ChangeInstrumentDialogProps | DoublingInstrumentDialogProps;
 
 function dialogTitle(props: InstrumentPickerDialogProps): string {
-  if (props.mode === "change") return "Change instrument";
+  if (props.mode === "change") return "Replace instrument";
   if (props.mode === "double") return `Add instrument for ${props.playerName}`;
   return "Add instrument";
 }

@@ -130,7 +130,7 @@ function sharesStaff(content: readonly LayoutContent[], performer: Performer): b
  * The performers shown on shared staves: switching performers, and any
  * performer whose parts already share a staff in one of the score's layouts.
  */
-export function performersOnSharedStaves(score: Score): Performer[] {
+export function performersOnSharedStaves(score: Pick<Score, "performers" | "layouts">): Performer[] {
   return (score.performers ?? []).filter(
     (performer) =>
       isSwitchingPerformer(performer) || (score.layouts ?? []).some((layout) => sharesStaff(layout.content, performer)),

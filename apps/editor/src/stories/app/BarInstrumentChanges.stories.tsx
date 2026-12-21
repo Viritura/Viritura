@@ -75,7 +75,7 @@ const HORN_CROOK: Score = {
   ],
 };
 
-/** The score after "Add instrument" picked `instrumentId` for bar 2. */
+/** The score after "New instrument" picked `instrumentId` for bar 2. */
 function afterAdding(score: Score, instrumentId: string): Score {
   return switchToInstrument(score, { partIndex: 0, measureIndex: 1 }, getCatalogInstrument(instrumentId)!).score;
 }
@@ -100,9 +100,9 @@ type Dialog = "instrument" | "tuning" | null;
 const SAVED_STYLE = { marginTop: 240 } as const;
 
 /**
- * The "Change instrument" submenu for bar 2 of the first player, shown open:
- * the player's instruments (the one playing there checked), then "Add
- * instrument", "Add tuning", and "Remove instrument change" when bar 2 has one.
+ * The "Switch instrument" submenu for bar 2 of the first player, shown open:
+ * the player's instruments (the one playing there checked), then "New
+ * instrument", "New tuning", and "Remove instrument change" when bar 2 has one.
  */
 function BarChangeStory({ initialScore, initialDialog = null }: { initialScore: Score; initialDialog?: Dialog }) {
   const [store] = useState(() => {
@@ -154,13 +154,13 @@ export default meta;
 /** Pick the piccolo from the player's instruments to switch at bar 2; Flute is checked as playing there. */
 export const PickExistingInstrument: StoryObj = { render: () => <BarChangeStory initialScore={FLUTE_PICCOLO} /> };
 
-/** "Add instrument" opens the full instrument picker; the choice joins the player and plays from bar 2. */
+/** "New instrument" opens the full instrument picker; the choice joins the player and plays from bar 2. */
 export const AddInstrumentPicker: StoryObj = {
   render: () => <BarChangeStory initialScore={FLUTE_PICCOLO} initialDialog="instrument" />,
 };
 
 /**
- * After "Add instrument" chose alto flute: it joined the player's instruments
+ * After "New instrument" chose alto flute: it joined the player's instruments
  * and plays from bar 2, so the submenu lists three and offers to remove the change.
  */
 export const AddInstrumentAndSwap: StoryObj = {
@@ -175,7 +175,7 @@ export const SinglePlayerBecomesPerformer: StoryObj = {
   render: () => <BarChangeStory initialScore={afterAdding(SINGLE_PLAYER, "wind.flutes.flute.piccolo")} />,
 };
 
-/** "Add tuning" adds another crook of the playing horn as its own part and switches to it. */
+/** "New tuning" adds another crook of the playing horn as its own part and switches to it. */
 export const AddHornCrook: StoryObj = {
   render: () => <BarChangeStory initialScore={HORN_CROOK} initialDialog="tuning" />,
 };

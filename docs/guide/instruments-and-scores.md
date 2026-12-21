@@ -48,8 +48,10 @@ orientation.
 
 ## Add an instrument
 
-In **Instruments**, click **Add instrument** and pick from the catalog. Viritura
-adds it to the document and creates its instrumental part automatically.
+In **Setup → Performers**, click **Add player** and pick from the catalog. Viritura
+adds it to the document and creates its instrumental part automatically. To
+give an existing player another instrument (a doubling, such as Flute 2 also
+playing Piccolo), open the player and choose **Add instrument for this player**.
 
 If the document contains multiple full or section scores, choose which of those
 multi-instrument scores should include the new instrument. This checklist
@@ -64,11 +66,15 @@ quartet, concert band, …) from the Performers tab. Templates are not
 restricted to score creation — adding one to an already‑populated score is a
 single undoable edit.
 
-## Change an instrument
+## Replace an instrument
 
 In **Setup → Performers**, open the player, then open the instrument and
-choose **Change** next to **Instrument**. The instrument's right-click menu on
-the player's page offers **Change instrument** too. Compatible changes keep the existing
+choose **Replace** next to **Instrument**. The instrument's right-click menu on
+the player's page offers **Replace instrument** too. This changes the
+instrument for the whole piece; to have the player pick up another instrument
+partway through, see
+[Instrument changes](/docs/notation-and-editing#instrument-changes). Compatible
+replacements keep the existing
 music — for example, Flute to Oboe. Percussion-to-percussion changes rebind
 existing hits to the nearest position in the replacement map after confirmation.
 

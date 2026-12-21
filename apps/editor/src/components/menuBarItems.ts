@@ -127,7 +127,7 @@ export interface TopLevelMenu {
 
 const SEPARATOR: MenuItemDef = { label: "separator", separator: true };
 
-const INSTRUMENT_CHANGE_LABEL = "Change instrument";
+const INSTRUMENT_CHANGE_LABEL = "Switch instrument";
 
 /**
  * The instrument-change submenu shared by the Edit menu and the score context
@@ -150,9 +150,9 @@ export function instrumentChangeMenuItem(callbacks: MenuBarCallbacks, state: Men
         action: () => switchTo(choice.partIndex),
       })),
       SEPARATOR,
-      { label: "Add instrument", action: callbacks.onAddBarInstrument, disabled: !callbacks.onAddBarInstrument },
+      { label: "New instrument", action: callbacks.onAddBarInstrument, disabled: !callbacks.onAddBarInstrument },
       ...(menu.canAddTuning && callbacks.onAddBarTuning
-        ? [{ label: "Add tuning", action: callbacks.onAddBarTuning }]
+        ? [{ label: "New tuning", action: callbacks.onAddBarTuning }]
         : []),
       ...(menu.canRemoveChange && callbacks.onRemoveBarInstrumentChange
         ? [SEPARATOR, { label: "Remove instrument change", action: callbacks.onRemoveBarInstrumentChange }]

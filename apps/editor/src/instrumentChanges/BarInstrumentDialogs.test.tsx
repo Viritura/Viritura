@@ -76,7 +76,7 @@ describe("instrument-change add dialogs", () => {
   it("adds another instrument from the catalog and switches to it", async () => {
     const user = userEvent.setup();
     const { saved, onClose } = setup(doubling, "instrument");
-    expect(screen.getByRole("dialog", { name: "Add instrument" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "New instrument" })).toBeTruthy();
     expect(screen.queryByText("Change labels")).toBeNull();
     await user.type(screen.getByPlaceholderText("Search instruments…"), "Alto Flute");
     await user.click(screen.getByRole("button", { name: /^Alto Flute Compatible/ }));
@@ -104,7 +104,7 @@ describe("instrument-change add dialogs", () => {
 
   it("offers the playing instrument's tuning and refuses an unchanged one", () => {
     const { updateScore } = setup(base, "tuning");
-    expect(screen.getByRole("dialog", { name: "Add tuning" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "New tuning" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Switch to this tuning" }));
     expect(screen.getByRole("alert").textContent).toMatch(/already uses this tuning/);
     expect(updateScore).not.toHaveBeenCalled();

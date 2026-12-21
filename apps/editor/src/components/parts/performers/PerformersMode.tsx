@@ -11,7 +11,7 @@
  * the host supplies `onAddEnsemble` (Setup mode), the empty state offers the
  * ensemble templates.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ContextMenu, PanelScrollArea, type ContextMenuState } from "@viritura/ui";
 import type { Part, Score } from "@viritura/core";
 import { useDocumentStore } from "../../../store/DocumentContext";
@@ -42,6 +42,8 @@ const EMPTY_PARTS: readonly Part[] = [];
 export interface PerformersModeProps extends PartListPanelProps {
   /** Add every instrument of an ensemble template in one edit. */
   readonly onAddEnsemble?: (templateId: string) => void;
+  /** Show a bar in the score beside the panel. */
+  readonly onGoToMeasure?: (measureIndex: number) => void;
 }
 
 export function PerformersMode({
@@ -50,6 +52,8 @@ export function PerformersMode({
   onRemoveInstrument,
   onReorderInstrument,
   onPartUpdate,
+  onSelectedPartsChange,
+  onGoToMeasure,
 }: PerformersModeProps) {
   const score = useDocumentStore((s) => s.score);
   const updateScore = useDocumentStore((s) => s.updateScore);
@@ -67,6 +71,14 @@ export function PerformersMode({
   const displayMap = useMemo(() => buildPartDisplayMap(score?.parts ?? []), [score]);
   const parts = score?.parts ?? EMPTY_PARTS;
   const { playerDragProps } = useRosterDrag(parts, !!onReorderInstrument && parts.length > 1, onReorderInstrument);
+  const view = score ? resolvePerformersPage(page, rows, score.parts) : ({ kind: "list" } as const);
+  // Highlight the open player's staves on the canvas so the page and the engraving stay linked.
+  const highlighted = view.kind === "list" ? "" : view.row.partIds.join("\n");
+  useEffect(() => {
+    if (!onSelectedPartsChange) return;
+    onSelectedPartsChange(highlighted ? highlighted.split("\n") : []);
+    return () => onSelectedPartsChange([]);
+  }, [highlighted, onSelectedPartsChange]);
 
   if (!score) return <div className={styles.empty}>No score loaded.</div>;
 
@@ -82,7 +94,6 @@ export function PerformersMode({
     onRemoveInstrument,
   };
   const instrumentName = (part: Part) => (part.id ? displayMap.get(part.id)?.displayName : undefined) ?? part.name;
-  const view = resolvePerformersPage(page, rows, score.parts);
 
   return (
     <div className={styles.root}>
@@ -119,6 +130,7 @@ export function PerformersMode({
             onOpenInstrument={(partId) => setPage({ kind: "instrument", partId })}
             onOpenInstrumentMenu={(part) => instrumentMenuFor(part, menuArgs)}
             onAddInstrument={() => setDoublingHostId(view.row.key)}
+            onGoToMeasure={onGoToMeasure}
           />
         )}
         {view.kind === "instrument" && (
