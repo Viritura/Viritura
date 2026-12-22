@@ -148,13 +148,7 @@ describe("Performers instrument page pitch picker", () => {
     const user = userEvent.setup();
     render(
       <TooltipPrimitives.Provider>
-        <InstrumentDetails
-          part={part}
-          switches={false}
-          kitRows={null}
-          onUpdate={onUpdate}
-          onChangeInstrument={vi.fn()}
-        />
+        <InstrumentDetails part={part} kitRows={null} onUpdate={onUpdate} onChangeInstrument={vi.fn()} />
       </TooltipPrimitives.Provider>,
     );
     await user.click(screen.getByRole("button", { name: "Edit" }));

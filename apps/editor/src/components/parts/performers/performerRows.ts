@@ -1,11 +1,4 @@
-import {
-  isSwitchingPerformer,
-  locateInstrumentChanges,
-  resolvePartDisplayNames,
-  type Part,
-  type Performer,
-  type Score,
-} from "@viritura/core";
+import { isSwitchingPerformer, resolvePartDisplayNames, type Part, type Performer, type Score } from "@viritura/core";
 import { buildPerformerRoster, performerDisplayName, performerShortDisplayName } from "../../../score/performerRoster";
 import { performersOnSharedStaves } from "../../../score/performerMutations";
 
@@ -73,35 +66,4 @@ export function performerForStaff(rows: readonly PerformerRow[], partIds: readon
   if (!first) return undefined;
   const row = findPerformerRow(rows, first);
   return row && partIds.every((id) => row.partIds.includes(id)) ? row : undefined;
-}
-
-/** One instrument change in a player's change list. */
-export interface PerformerChangeEntry {
-  measureIndex: number;
-  /** The bar number shown in the score. */
-  barNumber: number;
-  /** The change falls partway through the bar rather than at its start. */
-  midBar: boolean;
-  part: Part;
-}
-
-/** A performer's instrument changes in musical order, with the instrument each switches to. */
-export function performerChangeList(
-  score: Pick<Score, "global" | "parts">,
-  performer: Performer | undefined,
-): PerformerChangeEntry[] {
-  if (!performer) return [];
-  return locateInstrumentChanges(score, performer).flatMap((change) => {
-    const part = score.parts.find((candidate) => candidate.id === change.part);
-    if (!part) return [];
-    const measure = score.global.measures[change.measureIndex];
-    return [
-      {
-        measureIndex: change.measureIndex,
-        barNumber: measure?.number ?? change.measureIndex + 1,
-        midBar: change.position[0] !== 0,
-        part,
-      },
-    ];
-  });
 }

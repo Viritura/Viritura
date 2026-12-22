@@ -44,6 +44,10 @@ settings below the entry. Click an instrument to expand its own settings within 
 player, or click either row again to collapse it. For a player with one
 instrument, edit the name in the instrument's settings.
 
+For a player who switches instruments, the settings below their name control
+the change labels and advance reminders. Use `{instrument}` in either text
+field to insert the incoming instrument's name, for example `Switch to {instrument}`.
+
 To reorder players, drag them or right-click a player and choose **Move up**
 or **Move down**. **Remove player** is in the same menu and at the bottom of
 an expanded player. To reorder a player's instruments, right-click an

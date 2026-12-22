@@ -124,6 +124,25 @@ describe("Setup mode: Performers tab", () => {
     fireEvent.change(name, { target: { value: "Flute 2" } });
     fireEvent.blur(name);
     expect(latestScore?.performers?.[0]?.name).toBe("Flute 2");
+    const changeSettings = within(details).getByRole("region", { name: "Instrument changes" });
+    const instruments = within(details).getByRole("region", { name: "Instruments" });
+    expect(changeSettings.compareDocumentPosition(instruments) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const label = within(changeSettings).getByRole("textbox", { name: "Change label text" });
+    expect(label).toHaveProperty("value", "{instrument}");
+    fireEvent.change(label, { target: { value: "Muta in {instrument}" } });
+    fireEvent.blur(label);
+    const reminder = within(changeSettings).getByRole("textbox", { name: "Reminder text" });
+    expect(reminder).toHaveProperty("value", "To {instrument}");
+    fireEvent.change(reminder, { target: { value: "Prepare {instrument}" } });
+    fireEvent.blur(reminder);
+    expect(latestScore?.performers?.[0]).toMatchObject({
+      changeLabelTemplate: "Muta in {instrument}",
+      changeReminderTemplate: "Prepare {instrument}",
+    });
+    fireEvent.change(reminder, { target: { value: " " } });
+    fireEvent.blur(reminder);
+    expect(latestScore?.performers?.[0]?.changeReminderTemplate).toBeUndefined();
+    expect(reminder).toHaveProperty("value", "To {instrument}");
     await user.click(screen.getByRole("combobox", { name: "Label at each change" }));
     await user.click(screen.getByRole("option", { name: "Hide", exact: true }));
     expect(latestScore?.performers?.[0]?.showChangeLabel).toBe(false);
@@ -147,7 +166,7 @@ describe("Setup mode: Performers tab", () => {
     expect(within(settings).getByRole("textbox", { name: "Instrument name" })).toHaveProperty("value", "Piccolo");
     expect(within(settings).getByRole("textbox", { name: "Instrument short name" })).toBeTruthy();
     expect(within(settings).getByText("Sounds an octave higher")).toBeTruthy();
-    expect(within(settings).getByRole("textbox", { name: "Change label text" })).toHaveProperty("value", "To Piccolo");
+    expect(within(settings).queryByRole("textbox", { name: "Change label text" })).toBeNull();
     expect(screen.getByRole("button", { name: "Oboe" })).toBeTruthy();
     expect(within(instruments).getByRole("button", { name: "Flute 2" })).toBeTruthy();
     expect(document.activeElement).toBe(piccolo);
@@ -259,16 +278,12 @@ describe("Setup mode: Performers tab", () => {
     expect(screen.queryByRole("region", { name: "Oboe" })).toBeNull();
   });
 
-  it("lists a player's changes, shows each bar in the score and highlights the player's staves", () => {
-    const onGoToMeasure = vi.fn();
+  it("highlights the player's staves without listing change locations", () => {
     const onSelectedPartsChange = vi.fn();
-    renderRoster({ onGoToMeasure, onSelectedPartsChange });
+    renderRoster({ onSelectedPartsChange });
     openPerformer("Flute 2 / Piccolo");
     expect(onSelectedPartsChange).toHaveBeenLastCalledWith(["fl", "picc"]);
-    const changes = within(screen.getByRole("list", { name: "Changes" })).getAllByRole("listitem");
-    expect(changes.map((item) => item.textContent)).toEqual(["Flute 2Bar 1", "PiccoloBar 2", "Flute 2Bar 3"]);
-    fireEvent.click(screen.getByRole("button", { name: "Bar 2: Piccolo. Show in score" }));
-    expect(onGoToMeasure).toHaveBeenCalledWith(1);
+    expect(screen.queryByRole("list", { name: "Changes" })).toBeNull();
     openPerformer("Flute 2 / Piccolo");
     expect(onSelectedPartsChange).toHaveBeenLastCalledWith([]);
   });
@@ -295,7 +310,7 @@ describe("Setup mode: Performers tab", () => {
     );
     openPerformer("Flute 2 / Piccolo");
     expect(screen.queryByText("Plays these instruments at the same time.")).toBeNull();
-    expect(screen.getByText(/No changes yet/)).toBeTruthy();
+    expect(screen.queryByText(/No changes yet/)).toBeNull();
     expect(screen.getByRole("combobox", { name: "Label at each change" })).toBeTruthy();
   });
 });

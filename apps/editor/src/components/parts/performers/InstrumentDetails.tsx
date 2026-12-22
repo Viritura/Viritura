@@ -12,8 +12,6 @@ import styles from "./Performers.module.css";
 
 export interface InstrumentDetailsProps {
   part: Part;
-  /** The player switches to and from this instrument, so its change labels apply. */
-  switches: boolean;
   kitRows: readonly KitComponentEdit[] | null;
   onUpdate?: (partId: string, updates: PartUpdate) => void;
   onChangeInstrument: (partId: string) => void;
@@ -28,7 +26,6 @@ function isPolicy(value: string): value is "auto" | "show" | "hide" {
 
 export function InstrumentDetails({
   part,
-  switches,
   kitRows,
   onUpdate,
   onChangeInstrument,
@@ -76,28 +73,6 @@ export function InstrumentDetails({
           onRemoveStringTuning={onRemoveStringTuning}
         />
       </section>
-      {switches && (
-        <section className={styles.section} aria-label="Changes to this instrument">
-          <h3 className={styles.sectionLabel}>Changes to this instrument</h3>
-          <div className={styles.nameFields}>
-            <BufferedTextField
-              label="Change label text"
-              value={part.changeLabelText ?? ""}
-              placeholder="Automatic"
-              disabled={!editable}
-              onCommit={(text) => update({ changeLabelText: text.trim() || undefined })}
-            />
-            <BufferedTextField
-              label="Reminder text"
-              value={part.changeReminderText ?? ""}
-              placeholder="Automatic"
-              disabled={!editable}
-              onCommit={(text) => update({ changeReminderText: text.trim() || undefined })}
-            />
-          </div>
-          <p className={styles.helper}>Used at every change to this instrument.</p>
-        </section>
-      )}
       <div className={styles.section}>
         <FormField
           label="Chord symbols"

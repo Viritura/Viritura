@@ -10438,6 +10438,14 @@ impl ::std::convert::TryFrom<::std::string::String> for PedalType {
 ///  "description": "Viritura vendor extensions on a native MNX performer (the `_x.viritura` dict on a root performers entry).",
 ///  "type": "object",
 ///  "properties": {
+///    "changeLabelTemplate": {
+///      "description": "Text at each of this performer's instrument changes. {instrument} inserts the incoming instrument's full name.",
+///      "type": "string"
+///    },
+///    "changeReminderTemplate": {
+///      "description": "Advance reminder before each of this performer's instrument changes. {instrument} inserts the incoming instrument's abbreviated name.",
+///      "type": "string"
+///    },
 ///    "showAdvanceReminder": {
 ///      "description": "Show (true) or hide (false) the advance reminder before each of this performer's instrument changes; absent follows the root instrumentChangeStyle.showAdvanceReminder.",
 ///      "type": "boolean"
@@ -10454,6 +10462,20 @@ impl ::std::convert::TryFrom<::std::string::String> for PedalType {
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct PerformerExtensions {
+    ///Text at each of this performer's instrument changes. {instrument} inserts the incoming instrument's full name.
+    #[serde(
+        rename = "changeLabelTemplate",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub change_label_template: ::std::option::Option<::std::string::String>,
+    ///Advance reminder before each of this performer's instrument changes. {instrument} inserts the incoming instrument's abbreviated name.
+    #[serde(
+        rename = "changeReminderTemplate",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub change_reminder_template: ::std::option::Option<::std::string::String>,
     ///Show (true) or hide (false) the advance reminder before each of this performer's instrument changes; absent follows the root instrumentChangeStyle.showAdvanceReminder.
     #[serde(
         rename = "showAdvanceReminder",
@@ -10477,6 +10499,8 @@ impl ::std::convert::From<&PerformerExtensions> for PerformerExtensions {
 impl ::std::default::Default for PerformerExtensions {
     fn default() -> Self {
         Self {
+            change_label_template: Default::default(),
+            change_reminder_template: Default::default(),
             show_advance_reminder: Default::default(),
             show_change_label: Default::default(),
         }

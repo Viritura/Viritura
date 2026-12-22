@@ -141,10 +141,12 @@ export function renamePerformer(
   return { ...score, performers };
 }
 
-/** Which instrument-change labels the performer shows at every change; `undefined` follows house style. */
-export type PerformerChangeLabels = Pick<Performer, "showChangeLabel" | "showAdvanceReminder">;
+export type PerformerChangeLabels = Pick<
+  Performer,
+  "showChangeLabel" | "showAdvanceReminder" | "changeLabelTemplate" | "changeReminderTemplate"
+>;
 
-/** Set a performer's change-label visibility; an `undefined` value removes the setting. */
+/** Update change-label settings; an `undefined` value removes the setting. */
 export function setPerformerChangeLabels(
   score: Score,
   performerIndex: number,
@@ -158,6 +160,12 @@ export function setPerformerChangeLabels(
     const value = updates[key];
     if (value === undefined) delete next[key];
     else next[key] = value;
+  }
+  for (const key of ["changeLabelTemplate", "changeReminderTemplate"] as const) {
+    if (!(key in updates)) continue;
+    const value = updates[key]?.trim();
+    if (value) next[key] = value;
+    else delete next[key];
   }
   const performers = [...score.performers!];
   performers[performerIndex] = next;

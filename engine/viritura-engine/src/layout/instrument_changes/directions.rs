@@ -12,16 +12,16 @@ pub(in crate::layout) fn label_frame() -> StaffTextFramePresentation {
 
 /// The text of a generated label after its stored overrides. A per-change
 /// override in the measure wins: `hidden: true` hides it, `hidden: false`
-/// shows it, and nonblank `text` replaces the text. Otherwise the incoming
-/// instrument's Setup text replaces the generated text, and `shown` (the
-/// performer's setting, else the house style) decides visibility.
+/// shows it, and nonblank `text` replaces the text. Otherwise a performer
+/// template wins over legacy instrument text and the generated default.
 fn visible_text(
     score: &Score,
     part: usize,
     measure: usize,
     slot: CondensingLabelSlot,
     shown: bool,
-    generated: impl FnOnce() -> String,
+    template: Option<&str>,
+    instrument_name: impl Fn() -> String,
 ) -> Option<String> {
     let stored = score
         .parts
@@ -42,10 +42,26 @@ fn visible_text(
         return None;
     }
     let text = stored
-        .and_then(|label| label.text.clone())
-        .or_else(|| setting_text.cloned())
+        .and_then(|label| label.text.as_ref())
         .filter(|text| !text.trim().is_empty())
-        .unwrap_or_else(generated);
+        .cloned()
+        .or_else(|| {
+            template
+                .filter(|template| !template.trim().is_empty())
+                .map(|template| template.replace("{instrument}", &instrument_name()))
+        });
+    let text = if let Some(text) = text {
+        text
+    } else {
+        let name = || match slot {
+            CondensingLabelSlot::Reminder => format!("To {}", instrument_name()),
+            _ => instrument_name(),
+        };
+        setting_text
+            .filter(|text| !text.trim().is_empty())
+            .cloned()
+            .unwrap_or_else(name)
+    };
     (!text.trim().is_empty()).then_some(text)
 }
 
@@ -111,6 +127,7 @@ pub(in crate::layout) fn append_instructions(
                 change.measure,
                 CondensingLabelSlot::Entry,
                 styles.change_label,
+                performer.change_label_template.as_deref(),
                 || change_name(score, outgoing, change.part, false),
             ) {
                 push(
@@ -142,7 +159,8 @@ pub(in crate::layout) fn append_instructions(
             change.measure,
             CondensingLabelSlot::Reminder,
             styles.advance_reminder,
-            || format!("To {}", change_name(score, outgoing, change.part, true)),
+            performer.change_reminder_template.as_deref(),
+            || change_name(score, outgoing, change.part, true),
         ) {
             push(
                 measure,

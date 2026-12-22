@@ -1,5 +1,5 @@
 import { useId, useState, type MouseEventHandler, type ReactNode } from "react";
-import { ChevronRight, LocateFixed } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import type { InstrumentChangeStyle, Part, Score } from "@viritura/core";
 import { Button, FormField, ListRow, Select } from "@viritura/ui";
 import {
@@ -13,12 +13,12 @@ import {
   changeLabelVisibilityValue,
   parseChangeLabelVisibility,
 } from "./changeLabelVisibility";
-import { performerChangeList, type PerformerChangeEntry, type PerformerRow } from "./performerRows";
+import type { PerformerRow } from "./performerRows";
 import styles from "./Performers.module.css";
 
 export interface PerformerDetailsProps {
   row: PerformerRow;
-  score: Pick<Score, "parts" | "global">;
+  score: Pick<Score, "parts">;
   houseStyle: InstrumentChangeStyle | undefined;
   instrumentName: (part: Part) => string;
   instruments?: readonly Part[];
@@ -27,8 +27,6 @@ export interface PerformerDetailsProps {
   renderInstrumentDetails: (part: Part) => ReactNode;
   onOpenInstrumentMenu: (part: Part, index: number) => MouseEventHandler<HTMLButtonElement> | undefined;
   onAddInstrument?: () => void;
-  /** Show a bar in the score beside the panel. */
-  onGoToMeasure?: (measureIndex: number) => void;
   /** Player-level actions shown below the settings. */
   footer?: ReactNode;
 }
@@ -44,13 +42,11 @@ export function PerformerDetails({
   renderInstrumentDetails,
   onOpenInstrumentMenu,
   onAddInstrument,
-  onGoToMeasure,
   footer,
 }: PerformerDetailsProps) {
   const { performer } = row;
   const [expandedInstrument, setExpandedInstrument] = useState<string>();
   const hasMultipleInstruments = instruments.length > 1;
-  const changes = performerChangeList(score, performer);
   return (
     <div className={styles.page}>
       {performer && hasMultipleInstruments && (
@@ -71,6 +67,52 @@ export function PerformerDetails({
               onCommit={(shortName) => onRename?.({ shortName })}
             />
           </div>
+          {row.switches && (
+            <section className={styles.section} aria-label="Instrument changes">
+              <h3 className={styles.sectionLabel}>Instrument changes</h3>
+              <div className={styles.nameFields}>
+                <FormField label="Label at each change">
+                  <Select
+                    value={changeLabelVisibilityValue(performer.showChangeLabel)}
+                    options={changeLabelVisibilityOptions(houseStyle?.showChangeLabel ?? true)}
+                    disabled={!onSetChangeLabels}
+                    onValueChange={(value) =>
+                      onSetChangeLabels?.({ showChangeLabel: parseChangeLabelVisibility(value) })
+                    }
+                  />
+                </FormField>
+                <FormField label="Advance reminder">
+                  <Select
+                    value={changeLabelVisibilityValue(performer.showAdvanceReminder)}
+                    options={changeLabelVisibilityOptions(houseStyle?.showAdvanceReminder ?? true)}
+                    disabled={!onSetChangeLabels}
+                    onValueChange={(value) =>
+                      onSetChangeLabels?.({ showAdvanceReminder: parseChangeLabelVisibility(value) })
+                    }
+                  />
+                </FormField>
+              </div>
+              <div className={styles.nameFields}>
+                <BufferedTextField
+                  label="Change label text"
+                  value={performer.changeLabelTemplate ?? ""}
+                  fallbackValue="{instrument}"
+                  disabled={!onSetChangeLabels}
+                  onCommit={(changeLabelTemplate) => onSetChangeLabels?.({ changeLabelTemplate })}
+                />
+                <BufferedTextField
+                  label="Reminder text"
+                  value={performer.changeReminderTemplate ?? ""}
+                  fallbackValue="To {instrument}"
+                  disabled={!onSetChangeLabels}
+                  onCommit={(changeReminderTemplate) => onSetChangeLabels?.({ changeReminderTemplate })}
+                />
+              </div>
+              <p className={styles.helper}>
+                Use <code>{"{instrument}"}</code> to insert the incoming instrument name.
+              </p>
+            </section>
+          )}
         </section>
       )}
       <section className={styles.section} aria-label="Instruments">
@@ -102,82 +144,8 @@ export function PerformerDetails({
           <p className={styles.helper}>Plays these instruments at the same time.</p>
         )}
       </section>
-      {performer && row.switches && (
-        <section className={styles.section} aria-label="Instrument changes">
-          <h3 className={styles.sectionLabel}>Instrument changes</h3>
-          <ChangeList changes={changes} instrumentName={instrumentName} onGoToMeasure={onGoToMeasure} />
-          <FormField label="Label at each change">
-            <Select
-              value={changeLabelVisibilityValue(performer.showChangeLabel)}
-              options={changeLabelVisibilityOptions(houseStyle?.showChangeLabel ?? true)}
-              disabled={!onSetChangeLabels}
-              onValueChange={(value) => onSetChangeLabels?.({ showChangeLabel: parseChangeLabelVisibility(value) })}
-            />
-          </FormField>
-          <FormField label="Advance reminder" message="Appears after the last note before each change.">
-            <Select
-              value={changeLabelVisibilityValue(performer.showAdvanceReminder)}
-              options={changeLabelVisibilityOptions(houseStyle?.showAdvanceReminder ?? true)}
-              disabled={!onSetChangeLabels}
-              onValueChange={(value) => onSetChangeLabels?.({ showAdvanceReminder: parseChangeLabelVisibility(value) })}
-            />
-          </FormField>
-          <p className={styles.helper}>Set the label text in the settings for each instrument.</p>
-        </section>
-      )}
       {footer}
     </div>
-  );
-}
-
-function ChangeList({
-  changes,
-  instrumentName,
-  onGoToMeasure,
-}: {
-  changes: readonly PerformerChangeEntry[];
-  instrumentName: (part: Part) => string;
-  onGoToMeasure?: (measureIndex: number) => void;
-}) {
-  if (changes.length === 0) {
-    return (
-      <p className={styles.helper}>
-        No changes yet. In the score, right-click the bar where the player switches and choose Switch instrument.
-      </p>
-    );
-  }
-  return (
-    <div className={styles.instrumentList} role="list" aria-label="Changes">
-      {changes.map((change) => {
-        const name = instrumentName(change.part);
-        const bar = `Bar ${change.barNumber}${change.midBar ? " (mid-bar)" : ""}`;
-        return (
-          <div key={`${change.measureIndex}-${change.part.id ?? name}`} role="listitem" className={styles.row}>
-            {onGoToMeasure ? (
-              <ListRow
-                className={styles.rowButton}
-                onClick={() => onGoToMeasure(change.measureIndex)}
-                aria-label={`${bar}: ${name}. Show in score`}
-                trailing={<LocateFixed size={12} className={styles.chevron} aria-hidden="true" />}
-              >
-                <ChangeText bar={bar} name={name} />
-              </ListRow>
-            ) : (
-              <ChangeText bar={bar} name={name} />
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function ChangeText({ bar, name }: { bar: string; name: string }) {
-  return (
-    <span className={styles.rowText}>
-      <span className={`${styles.rowName} ${styles.changeName}`}>{name}</span>
-      <span className={styles.rowDetail}>{bar}</span>
-    </span>
   );
 }
 

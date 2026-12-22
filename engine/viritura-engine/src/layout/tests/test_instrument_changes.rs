@@ -397,10 +397,17 @@ fn performer_and_instrument_label_settings_apply_to_every_change() {
     assert_eq!(tagged_text(&display, ENTRY), Some("Take Fl."));
     assert_eq!(tagged_text(&display, REMINDER), Some("Muta in Fl."));
 
+    value["performers"][0]["_x"] = json!({"viritura":{
+        "changeLabelTemplate": "Switch to {instrument}", "changeReminderTemplate": "Prepare {instrument}"
+    }});
+    let display = layout_with_mnx_scores(&parse(&value), &LayoutConfig::default(), 0);
+    assert_eq!(tagged_text(&display, ENTRY), Some("Switch to Flute"));
+    assert_eq!(tagged_text(&display, REMINDER), Some("Prepare Fl."));
+
     // The performer's setting outranks the house style; one change's override outranks both.
     value["_x"] = json!({"viritura":{"instrumentChangeStyle":{"showChangeLabel": false}}});
     value["performers"][0]["_x"] = json!({"viritura":{
-        "showChangeLabel": true, "showAdvanceReminder": false
+        "showChangeLabel": true, "showAdvanceReminder": false, "changeReminderTemplate": "Prepare {instrument}"
     }});
     let display = layout_with_mnx_scores(&parse(&value), &LayoutConfig::default(), 0);
     assert_eq!(tagged_text(&display, ENTRY), Some("Take Fl."));

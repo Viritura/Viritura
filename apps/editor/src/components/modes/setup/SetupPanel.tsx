@@ -25,12 +25,10 @@ const TAB_DEFS: TabDef[] = [
 export interface SetupPanelProps extends PartListPanelProps {
   /** Add every instrument of an ensemble template in one edit. */
   readonly onAddEnsemble?: (templateId: string) => void;
-  /** Show a bar in the score beside the panel. */
-  readonly onGoToMeasure?: (measureIndex: number) => void;
   readonly staffNavigationRef?: React.Ref<(partIds: readonly string[]) => void>;
 }
 
-export function SetupPanel({ onAddEnsemble, onGoToMeasure, staffNavigationRef, ...props }: SetupPanelProps) {
+export function SetupPanel({ onAddEnsemble, staffNavigationRef, ...props }: SetupPanelProps) {
   const [activeTab, setActiveTab] = useState<SetupTab>("performers");
   const generation = useDocumentStore((s) => s.documentGeneration);
   const handleTabChange = useCallback((id: string) => setActiveTab(id as SetupTab), []);
@@ -44,7 +42,6 @@ export function SetupPanel({ onAddEnsemble, onGoToMeasure, staffNavigationRef, .
             key={generation}
             {...props}
             onAddEnsemble={onAddEnsemble}
-            onGoToMeasure={onGoToMeasure}
             staffNavigationRef={staffNavigationRef}
           />
         )}

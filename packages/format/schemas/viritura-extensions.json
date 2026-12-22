@@ -1318,6 +1318,14 @@
         "showAdvanceReminder": {
           "type": "boolean",
           "description": "Show (true) or hide (false) the advance reminder before each of this performer's instrument changes; absent follows the root instrumentChangeStyle.showAdvanceReminder."
+        },
+        "changeLabelTemplate": {
+          "type": "string",
+          "description": "Text at each of this performer's instrument changes. {instrument} inserts the incoming instrument's full name."
+        },
+        "changeReminderTemplate": {
+          "type": "string",
+          "description": "Advance reminder before each of this performer's instrument changes. {instrument} inserts the incoming instrument's abbreviated name."
         }
       },
       "additionalProperties": false

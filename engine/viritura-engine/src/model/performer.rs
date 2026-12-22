@@ -43,6 +43,16 @@ pub struct Performer {
         rename = "showAdvanceReminder"
     )]
     pub show_advance_reminder: Option<bool>,
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        rename = "changeLabelTemplate"
+    )]
+    pub change_label_template: Option<String>,
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        rename = "changeReminderTemplate"
+    )]
+    pub change_reminder_template: Option<String>,
 }
 
 fn not_after(a: (usize, (u32, u32)), b: (usize, (u32, u32))) -> bool {

@@ -108,6 +108,10 @@ pub(crate) fn promote_performers(
                 changes,
                 show_change_label: ext.as_ref().and_then(|ext| ext.show_change_label),
                 show_advance_reminder: ext.as_ref().and_then(|ext| ext.show_advance_reminder),
+                change_label_template: ext
+                    .as_ref()
+                    .and_then(|ext| ext.change_label_template.clone()),
+                change_reminder_template: ext.and_then(|ext| ext.change_reminder_template),
             })
         })
         .collect()

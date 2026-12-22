@@ -657,6 +657,10 @@ export interface components {
             showChangeLabel?: boolean;
             /** @description Show (true) or hide (false) the advance reminder before each of this performer's instrument changes; absent follows the root instrumentChangeStyle.showAdvanceReminder. */
             showAdvanceReminder?: boolean;
+            /** @description Text at each of this performer's instrument changes. {instrument} inserts the incoming instrument's full name. */
+            changeLabelTemplate?: string;
+            /** @description Advance reminder before each of this performer's instrument changes. {instrument} inserts the incoming instrument's abbreviated name. */
+            changeReminderTemplate?: string;
         };
         /** @description Viritura extensions on a standard MNX system-layout object. */
         "system-layout-extensions": {

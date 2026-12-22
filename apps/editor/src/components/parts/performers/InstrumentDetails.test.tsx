@@ -16,16 +16,10 @@ const PICCOLO: Part = {
   _x: { viritura: { instrumentId: "wind.flutes.flute.piccolo" } },
 };
 
-function page(part: Part, onUpdate?: (partId: string, updates: PartUpdate) => void, switches = false) {
+function page(part: Part, onUpdate?: (partId: string, updates: PartUpdate) => void) {
   return (
     <TooltipPrimitives.Provider>
-      <InstrumentDetails
-        part={part}
-        switches={switches}
-        kitRows={null}
-        onUpdate={onUpdate}
-        onChangeInstrument={vi.fn()}
-      />
+      <InstrumentDetails part={part} kitRows={null} onUpdate={onUpdate} onChangeInstrument={vi.fn()} />
     </TooltipPrimitives.Provider>
   );
 }
@@ -35,7 +29,7 @@ describe("Performers instrument settings", () => {
     const onChangeInstrument = vi.fn();
     render(
       <TooltipPrimitives.Provider>
-        <InstrumentDetails part={PICCOLO} switches={false} kitRows={null} onChangeInstrument={onChangeInstrument} />
+        <InstrumentDetails part={PICCOLO} kitRows={null} onChangeInstrument={onChangeInstrument} />
       </TooltipPrimitives.Provider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Replace" }));
@@ -67,21 +61,5 @@ describe("Performers instrument settings", () => {
     expect(screen.getByRole("combobox", { name: "Chord symbols" })).toBeTruthy();
     expect(screen.queryByRole("combobox", { name: "Key in name" })).toBeNull();
     expect(screen.getByText("Percussion map")).toBeTruthy();
-  });
-
-  it("stores change label text for every change to this instrument when the player switches", () => {
-    const onUpdate = vi.fn();
-    const { rerender } = render(page(PICCOLO, onUpdate));
-    expect(screen.queryByRole("textbox", { name: "Change label text" })).toBeNull();
-    rerender(page(PICCOLO, onUpdate, true));
-    const label = screen.getByRole("textbox", { name: "Change label text" });
-    fireEvent.change(label, { target: { value: "Muta in Picc." } });
-    fireEvent.blur(label);
-    expect(onUpdate).toHaveBeenCalledWith("picc", { changeLabelText: "Muta in Picc." });
-    rerender(page({ ...PICCOLO, changeReminderText: "To Picc." }, onUpdate, true));
-    const reminder = screen.getByRole("textbox", { name: "Reminder text" });
-    fireEvent.change(reminder, { target: { value: " " } });
-    fireEvent.blur(reminder);
-    expect(onUpdate).toHaveBeenLastCalledWith("picc", { changeReminderText: undefined });
   });
 });

@@ -16,7 +16,7 @@ Viritura extends the [MNX specification](https://mnx.formats.music/docs/) using 
 | [score (root)](#score-root-extensions)             | `_x.viritura`                                   | metadata, textStyles, barNumbers, chordSymbolStyle, timeSignatures, instrumentChangeStyle, instrumentNameDisplayDefaults, soundProfile, mixer, videoSync, lyricWorkflow |
 | score definition                                   | `scores[]._x.viritura`                          | pageSetup, barNumbers, instrumentNameDisplay, layoutBreaks, textFrames                                                                                                  |
 | [source part](#source-part-extensions)             | `parts[]._x.viritura`                           | instrumentId, midiProgram, solo, family, spatial, chordSymbolVisibility, transpositionInName, changeLabelText, changeReminderText                                       |
-| [performer](#performer-instrument-changes)         | `performers[]._x.viritura`                      | showChangeLabel, showAdvanceReminder                                                                                                                                    |
+| [performer](#performer-instrument-changes)         | `performers[]._x.viritura`                      | showChangeLabel, showAdvanceReminder, changeLabelTemplate, changeReminderTemplate                                                                                       |
 | [measure-global](#global-measure-extensions)       | `global.measures[]._x.viritura`                 | rehearsalMark, markerText, chordSymbols                                                                                                                                 |
 | [time signature](#time-signature-extensions)       | `global.measures[].time._x.viritura`            | beatStructure, groupingDisplay, display                                                                                                                                 |
 | [part-measure](#part-measure-extensions)           | `parts[].measures[]._x.viritura`                | pedals, harpPedals, condensingOverride, condensingLabels, groupingDisplayOverrides, staffMeters                                                                         |
@@ -2718,10 +2718,12 @@ form without duplicating it:
   omitted). **Engrave → House Style → Instrument Changes** edits them.
 - Performer `_x.viritura.showChangeLabel` and `showAdvanceReminder` override
   the house style for every change that performer makes. **Setup →
-  Performers** edits them on the player's page.
-- Part `_x.viritura.changeLabelText` and `changeReminderText` replace the
-  generated label and reminder text at every change to that part. **Setup →
-  Performers** edits them on the instrument's page.
+  Performers** edits them with the performer's name settings.
+- Performer `_x.viritura.changeLabelTemplate` and `changeReminderTemplate`
+  set the text for every change. `{instrument}` inserts the destination name
+  (full in the change label, abbreviated in the reminder). Absent or blank
+  templates fall back to legacy part `_x.viritura.changeLabelText` and
+  `changeReminderText`, then to the generated text.
 - Part-measure [`condensingLabels`](#condensinglabels) overrides on the
   incoming part's change measure adjust one change: slot `entry` for the
   instrument label at the change, slot `reminder` for the advance reminder.
@@ -2730,8 +2732,9 @@ form without duplicating it:
   label.
 
 Visibility resolves per change: the per-change override, then the
-performer, then the house style. Text resolves the same way: the per-change
-override, then the incoming part's text, then the generated text.
+performer, then the house style. Text resolves in this order: the per-change
+override, the performer template, the incoming part's legacy text, then the
+generated text.
 
 ```json
 {
@@ -2739,10 +2742,9 @@ override, then the incoming part's text, then the generated text.
     {
       "parts": ["fl2", "picc"],
       "instrumentChanges": [],
-      "_x": { "viritura": { "showAdvanceReminder": false } }
+      "_x": { "viritura": { "showAdvanceReminder": false, "changeLabelTemplate": "Muta in {instrument}" } }
     }
-  ],
-  "parts": [{ "id": "picc", "_x": { "viritura": { "changeLabelText": "Muta in Picc." } } }]
+  ]
 }
 ```
 

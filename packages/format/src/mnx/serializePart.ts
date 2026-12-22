@@ -95,6 +95,8 @@ export function serializePerformer(performer: Performer): Obj {
   const ext: Obj = {};
   if (performer.showChangeLabel !== undefined) ext["showChangeLabel"] = performer.showChangeLabel;
   if (performer.showAdvanceReminder !== undefined) ext["showAdvanceReminder"] = performer.showAdvanceReminder;
+  if (performer.changeLabelTemplate !== undefined) ext["changeLabelTemplate"] = performer.changeLabelTemplate;
+  if (performer.changeReminderTemplate !== undefined) ext["changeReminderTemplate"] = performer.changeReminderTemplate;
   if (Object.keys(ext).length > 0) out["_x"] = { viritura: ext };
   return out;
 }

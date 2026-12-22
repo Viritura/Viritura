@@ -30,8 +30,6 @@ const EMPTY_PARTS: readonly Part[] = [];
 export interface PerformersModeProps extends PartListPanelProps {
   /** Add every instrument of an ensemble template in one edit. */
   readonly onAddEnsemble?: (templateId: string) => void;
-  /** Show a bar in the score beside the panel. */
-  readonly onGoToMeasure?: (measureIndex: number) => void;
   readonly staffNavigationRef?: Ref<(partIds: readonly string[]) => void>;
 }
 
@@ -42,7 +40,6 @@ export function PerformersMode({
   onReorderInstrument,
   onPartUpdate,
   onSelectedPartsChange,
-  onGoToMeasure,
   staffNavigationRef,
 }: PerformersModeProps) {
   const score = useDocumentStore((s) => s.score);
@@ -129,7 +126,6 @@ export function PerformersMode({
         renderInstrumentDetails={(part) => (
           <InstrumentDetails
             part={part}
-            switches={row.switches}
             kitRows={kitRowsFor(score, part)}
             onUpdate={onPartUpdate}
             onChangeInstrument={changeInstrument.setPartId}
@@ -148,7 +144,6 @@ export function PerformersMode({
           )
         }
         onAddInstrument={() => setDoublingHostId(row.key)}
-        onGoToMeasure={onGoToMeasure}
         footer={<PlayerActions row={row} rows={rows} onRemove={removePlayer} />}
       />
     );
