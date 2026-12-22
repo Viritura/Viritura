@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- Node.js loading from the npm package without browser font APIs, and
+  `toSvgExcerpt` for cropped, staff-space SVGs with selectable notation.
+
 ### Breaking
 
 - Native input tracks MNX schema revision 46. Document `mnx.version` remains

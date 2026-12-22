@@ -59,12 +59,50 @@ cp -r node_modules/@viritura/score-engine/dist/{wasm,fonts,score-engine.worker.j
 See [Serving the files](https://viritura.com/developers#serving-the-files) for
 the Content Security Policy and font requirements.
 
+## Inline SVG in Node.js
+
+Import the npm package as an external dependency in a Node build (including
+Astro build-time code). The engine reads the bundled WASM and font files
+directly. No static asset staging, DOM, or Canvas font registration is needed.
+
+```js
+import { readFile } from "node:fs/promises";
+import { loadEngine } from "@viritura/score-engine";
+
+const engine = await loadEngine();
+const mnx = await readFile(new URL("./excerpt.mnx", import.meta.url), "utf8");
+const music = await engine.toSvgExcerpt(mnx);
+const clef = await engine.toSvgExcerpt(mnx, { include: ["clef"] });
+```
+
+`toSvgExcerpt` accepts MNX text or an object containing one part with one
+staff. It engraves the supplied excerpt as a single unpaged system, not a
+range extracted from a larger score. By default it keeps musical ink
+(including notes, rests, ledger lines, beams, slurs, ties, articulations and
+tuplets). Select any combination of `music`, `staffLines`, `clef`,
+`keySignature`, `timeSignature`, and `barlines` with `include`. This filters
+the engraved output; it doesn't reflow the music. A selection with no ink
+rejects. Clef-only output uses the clefs printed in the supplied MNX; use a
+one-measure excerpt with the desired opening clef for a standalone clef.
+Use `toSvg` instead when you need page decorations or engraving knockouts.
+
+The result is `{ svg, viewBox }`. The background is transparent, and all
+ink inherits `currentColor`. The view box uses conservative ink bounds plus
+`padding` (default `0.25` staff spaces per edge). Each SVG unit is one staff
+space. In SVG coordinates, the top line of a standard five-line staff is
+at `y = 0`, and the bottom is at `y = 4`, even if those lines aren't drawn.
+For a CSS staff space of `s` pixels, set the SVG's width to `viewBox.width * s`
+and its height to `viewBox.height * s`. Place the first staff line
+`-viewBox.y * s` pixels below the SVG's top edge.
+
 ## Contract
 
-- **Loading.** `loadEngine({ assetBaseUrl?, textFont? })` loads WASM and fonts
-  once. Failures reject with `EngineLoadError` (`wasm` / `font`) carrying the
-  real cause, and a later call retries. Bravura is always loaded: layout uses
-  its metrics, so other music fonts are unsupported. The text face is
+- **Loading.** `loadEngine({ assetBaseUrl?, canvasFonts?, textFont? })` loads
+  WASM once. Canvas fonts are registered by default in browser documents;
+  pass `canvasFonts: false` to skip registration there. SVG export reads
+  font bytes independently when needed. Failures from loading the engine
+  reject with `EngineLoadError` (`wasm` / `font`) and a later call retries.
+  Layout always uses Bravura metrics, so other music fonts are unsupported. The text face is
   registered under the private family `Viritura Serif`, so the host page's
   generic `serif` is untouched; `textFont: false` skips it and text falls back
   to the page's `serif`.

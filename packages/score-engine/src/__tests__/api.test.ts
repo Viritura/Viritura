@@ -39,8 +39,6 @@ describe("@viritura/score-engine public API", () => {
 
   describe("isEngineReady", () => {
     it("returns false before loadEngine() has been called in this process", () => {
-      // In the node test env WASM is never loaded, so this should always
-      // be false. (loadEngine() requires a browser environment.)
       expect(isEngineReady()).toBe(false);
     });
   });

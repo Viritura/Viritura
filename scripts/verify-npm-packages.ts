@@ -6,7 +6,7 @@
  *  2. Check each tarball: complete manifest, `dist/` entry points present,
  *     nothing from `src/`.
  *  3. Install the tarballs into a fresh npm project (`consumer-fixture/`) and
- *     verify the installed WASM renders the integrated native MNX features.
+ *     verify native MNX features and the public Node SVG API.
  *  4. Type-check the consumer with registry React and Vite, then build it.
  *  5. With `--render`, serve the build and load it in headless Chromium: the
  *     engine, its layout worker, the viewer and the React viewer must all
@@ -344,6 +344,9 @@ async function main(): Promise<void> {
     console.log("✓ consumer type-checks against the published declarations");
     stageEngineAssets(app);
     await verifyNativeMnxAssets(app);
+    if (!fromNpm.has("score-engine")) {
+      console.log(run(process.execPath, ["node-svg.mjs"], app).trim());
+    }
     run(process.execPath, [viteBin(app), "build", "--logLevel", "warn"], app);
     console.log("✓ consumer builds with Vite");
     if (args.has("--render")) await renderCheck(app);

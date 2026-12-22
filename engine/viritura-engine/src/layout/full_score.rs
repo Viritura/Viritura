@@ -84,7 +84,7 @@ pub(super) fn layout_full_score_with_config_cached(
         return DisplayList::new(0.0, 0.0);
     }
     if part_count == 1 {
-        return layout_score_with_config_cached(score, 0, config, cache);
+        return layout_score_with_config_cached(score, 0, config, cache, false);
     }
 
     let sp = config.sp;
