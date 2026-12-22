@@ -1,6 +1,6 @@
 import { useId, type MouseEventHandler, type ReactNode } from "react";
-import { ChevronRight, Ellipsis } from "lucide-react";
-import { Button, ListRow } from "@viritura/ui";
+import { ChevronRight } from "lucide-react";
+import { ListRow } from "@viritura/ui";
 import { dropIndicatorStyle } from "../styles";
 import type { PlayerDragProps } from "../useRosterDrag";
 import type { PerformerRow } from "./performerRows";
@@ -90,16 +90,6 @@ function PerformerListRow({
             {!row.namedAfterInstruments && <span className={styles.rowDetail}>{row.instruments}</span>}
           </span>
         </ListRow>
-        <Button
-          size="sm"
-          shape="icon"
-          variant="ghost"
-          className={styles.rowMenu}
-          onClick={onOpenMenu}
-          ariaLabel={`Actions for ${row.name}`}
-        >
-          <Ellipsis size={14} aria-hidden="true" />
-        </Button>
       </div>
       {expanded && (
         <div id={detailsId} role="region" aria-label={row.name} className={styles.details}>

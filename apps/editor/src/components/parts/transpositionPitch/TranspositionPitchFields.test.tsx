@@ -162,6 +162,6 @@ describe("Performers instrument page pitch picker", () => {
       },
     });
     expect(part._x?.viritura?.instrumentId).toBe("wind.reed.clarinet.eflat");
-    expect(screen.getByLabelText("Name").getAttribute("value")).toBe("My E-flat clarinet");
+    expect(screen.getByLabelText("Instrument name").getAttribute("value")).toBe("My E-flat clarinet");
   });
 });

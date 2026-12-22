@@ -41,6 +41,7 @@ import { useInstrumentViewOrder } from "./instrumentViewOrder";
 import { useAddPlayerWorkflow } from "./useAddPlayerWorkflow";
 import { PerformerList } from "./PerformerList";
 import { PerformerPage } from "./PerformerPage";
+import { PlayerActions } from "./PlayerActions";
 import { InstrumentPage } from "./InstrumentPage";
 import { PageHeader } from "./PageHeader";
 import { AddPlayerWorkflow, ChangeInstrumentWorkflow } from "./PerformerDialogs";
@@ -72,7 +73,8 @@ export function PerformersMode({
   const [openedFromStaff, setOpenedFromStaff] = useState(false);
   const rosterRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
-  const pendingFocus = useRef<"player" | "reveal" | "instrument" | null>(null);
+  const pendingFocus = useRef<"player" | "reveal" | "instrument" | "removed" | null>(null);
+  const removedIndex = useRef(0);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   /** The part whose player is getting another instrument, while the picker is open. */
   const [doublingHostId, setDoublingHostId] = useState<string | null>(null);
@@ -107,6 +109,11 @@ export function PerformersMode({
       backRef.current?.focus();
       return;
     }
+    if (target === "removed") {
+      const toggles = rosterRef.current?.querySelectorAll<HTMLElement>("[aria-expanded]") ?? [];
+      toggles[Math.min(removedIndex.current, toggles.length - 1)]?.focus();
+      return;
+    }
     const expanded = rosterRef.current?.querySelector<HTMLElement>('[data-expanded="true"]');
     if (target === "player") expanded?.querySelector<HTMLElement>("[aria-expanded]")?.focus();
     // Following a staff click keeps focus in the score; just bring the player into view.
@@ -136,6 +143,12 @@ export function PerformersMode({
   };
   const instrumentName = (part: Part) => (part.id ? displayMap.get(part.id)?.displayName : undefined) ?? part.name;
   const playerIds = rows.map((row) => row.partIds[0]);
+  const removePlayer = (row: PerformerRow, index: number) => {
+    removedIndex.current = index;
+    pendingFocus.current = "removed";
+    setPage({ kind: "list" });
+    performerActions.removePlayer(row.partIds);
+  };
   const renderPlayerDetails = (row: PerformerRow) => {
     const instruments = instrumentOrder.orderedParts(row.parts);
     const instrumentIds = instruments.map((part) => part.id);
@@ -164,6 +177,7 @@ export function PerformersMode({
         }
         onAddInstrument={() => setDoublingHostId(row.key)}
         onGoToMeasure={onGoToMeasure}
+        footer={<PlayerActions row={row} rows={rows} onReorder={onReorderInstrument} onRemove={removePlayer} />}
       />
     );
   };

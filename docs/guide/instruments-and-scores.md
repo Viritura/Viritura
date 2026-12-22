@@ -43,7 +43,10 @@ entry. Click a player to expand their instruments, transpositions, and change
 labels below the entry, and click it again to collapse it. Open an instrument
 for its full settings, then use the Back button to return to the list.
 
-Use **Move up** or **Move down** in a player's or instrument's actions menu.
+To reorder players, drag them, or expand a player and use **Move up** or
+**Move down**. **Remove player** is also at the bottom of an expanded player,
+and right-clicking a player offers the same actions. To reorder a player's
+instruments, use **Move up** or **Move down** in an instrument's actions menu.
 Moving an instrument within a player changes only the list in Setup for the
 open document, not the score or the order of instrument changes. Click a staff
 in the score to expand its player while the Performers tab is active. If several

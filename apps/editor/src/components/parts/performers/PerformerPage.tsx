@@ -1,4 +1,4 @@
-import type { MouseEventHandler } from "react";
+import type { MouseEventHandler, ReactNode } from "react";
 import { ChevronRight, Ellipsis, LocateFixed } from "lucide-react";
 import type { InstrumentChangeStyle, Part, Score } from "@viritura/core";
 import { Button, FormField, ListRow, Select } from "@viritura/ui";
@@ -30,6 +30,8 @@ export interface PerformerPageProps {
   onAddInstrument?: () => void;
   /** Show a bar in the score beside the panel. */
   onGoToMeasure?: (measureIndex: number) => void;
+  /** Player-level actions shown at the bottom of the page. */
+  footer?: ReactNode;
 }
 
 /** A player's page: names, the instruments they hold and how their instrument changes are labelled. */
@@ -45,6 +47,7 @@ export function PerformerPage({
   onOpenInstrumentMenu,
   onAddInstrument,
   onGoToMeasure,
+  footer,
 }: PerformerPageProps) {
   const { performer } = row;
   const changes = performerChangeList(score, performer);
@@ -116,6 +119,7 @@ export function PerformerPage({
           <p className={styles.helper}>Set the label text for each instrument on its page.</p>
         </section>
       )}
+      {footer}
     </div>
   );
 }

@@ -165,31 +165,36 @@ describe("Setup mode: Performers tab", () => {
     expect(screen.getByRole("button", { name: "Add instrument for this player" })).toBeTruthy();
   });
 
-  it("offers another instrument for the player from its menu", async () => {
+  it("offers another instrument for the player from its right-click menu", async () => {
     const user = userEvent.setup();
     renderRoster();
-    await user.click(screen.getByRole("button", { name: "Actions for Flute 2 / Piccolo" }));
+    expect(screen.queryByRole("button", { name: "Actions for Flute 2 / Piccolo" })).toBeNull();
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Flute 2 / Piccolo" }));
     await user.click(await screen.findByText("Add instrument for this player"));
     expect(await screen.findByText("Add instrument for Flute 2 / Piccolo")).toBeTruthy();
   });
 
-  it("moves an entire player with the keyboard and disables moves past the first row", async () => {
+  it("moves an entire player from its expanded actions and disables moves past the first row", async () => {
     const user = userEvent.setup();
     const onReorderInstrument = vi.fn();
     renderRoster({ onReorderInstrument });
-    const trigger = screen.getByRole("button", { name: "Actions for Flute 2 / Piccolo" });
-    trigger.focus();
+    openPerformer("Flute 2 / Piccolo");
+    const actions = screen.getByRole("group", { name: "Actions for Flute 2 / Piccolo" });
+    expect(within(actions).getByRole("button", { name: "Move up" })).toHaveProperty("disabled", true);
+    within(actions).getByRole("button", { name: "Move down" }).focus();
     await user.keyboard("{Enter}");
-    const menu = await screen.findByRole("menu");
-    expect(within(menu).getByRole("menuitem", { name: "Move up" })).toHaveProperty("disabled", true);
-    await waitFor(() =>
-      expect(within(menu).getByRole("menuitem", { name: "Add instrument for this player" })).toBe(
-        document.activeElement,
-      ),
-    );
-    await user.keyboard("{ArrowDown}{Enter}");
     expect(onReorderInstrument).toHaveBeenCalledWith("fl", "ob", true);
-    await waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
+
+  it("removes a player from its expanded actions and focuses the next player", async () => {
+    const user = userEvent.setup();
+    renderRoster();
+    openPerformer("Oboe");
+    await user.click(
+      within(screen.getByRole("group", { name: "Actions for Oboe" })).getByRole("button", { name: "Remove player" }),
+    );
+    expect(latestScore?.parts.map((part) => part.id)).not.toContain("ob");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Percussion: Snare Drum, Bass Drum" }));
   });
 
   it("reorders a player's instrument rows without editing the score", async () => {
@@ -225,10 +230,13 @@ describe("Setup mode: Performers tab", () => {
       {},
       { ...ROSTER_SCORE, parts: ROSTER_SCORE.parts.slice(0, 2), performers: ROSTER_SCORE.performers?.slice(0, 1) },
     );
-    await userEvent.click(screen.getByRole("button", { name: "Actions for Flute 2 / Piccolo" }));
-    expect(screen.getByRole("menuitem", { name: /Remove player.*needs at least one player/ })).toHaveProperty(
-      "disabled",
-      true,
+    openPerformer("Flute 2 / Piccolo");
+    const remove = within(screen.getByRole("group", { name: "Actions for Flute 2 / Piccolo" })).getByRole("button", {
+      name: "Remove player",
+    });
+    expect(remove).toHaveProperty("disabled", true);
+    expect(document.getElementById(remove.getAttribute("aria-describedby")!)?.textContent).toBe(
+      "A score needs at least one player.",
     );
   });
 
