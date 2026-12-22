@@ -27,6 +27,9 @@ pub struct DisplayList {
     /// a model path (e.g. "p0/m3/s0/ev1") for hit-testing and selection.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub element_ids: Vec<Option<String>>,
+    /// Excerpt-only category tags; ordinary layout leaves staff lines untagged.
+    #[serde(skip)]
+    pub(crate) tag_staff_lines: bool,
     /// Bounding boxes for logical elements (notes, rests, clefs, etc.).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub element_bboxes: Vec<ElementBBox>,
@@ -117,6 +120,7 @@ impl DisplayList {
             parts: Vec::new(),
             pages: Vec::new(),
             element_ids: Vec::new(),
+            tag_staff_lines: false,
             element_bboxes: Vec::new(),
             element_shapes: Vec::new(),
             selection_groups: Vec::new(),

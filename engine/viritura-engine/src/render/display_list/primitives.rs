@@ -3,17 +3,19 @@ use super::*;
 impl DisplayList {
     /// Draw a staff line spanning from x1 to x2 at the given y position.
     pub fn staff_line(&mut self, x1: f64, x2: f64, y: f64, width: f64) {
-        self.push_tagged(
-            RenderCommand::DrawLine {
-                x1,
-                y1: y,
-                x2,
-                y2: y,
-                width,
-                color: "#000000".into(),
-            },
-            STAFF_LINE_ID.into(),
-        );
+        let line = RenderCommand::DrawLine {
+            x1,
+            y1: y,
+            x2,
+            y2: y,
+            width,
+            color: "#000000".into(),
+        };
+        if self.tag_staff_lines {
+            self.push_tagged(line, STAFF_LINE_ID.into());
+        } else {
+            self.push(line);
+        }
     }
 
     /// Draw a stem and register its command-backed collision shape.

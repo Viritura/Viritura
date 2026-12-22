@@ -1,5 +1,5 @@
 use super::{render_cmd, text_fonts, PageLayout, RenderCommand, SvgExportConfig};
-use crate::layout::{layout_score, LayoutConfig};
+use crate::layout::{layout_svg_excerpt, LayoutConfig};
 use crate::model::Score;
 use crate::render::display_list::STAFF_LINE_ID;
 use crate::render::{classify_element_kind, BoundingBox, DisplayList, ElementKind, TextBaseline};
@@ -58,9 +58,8 @@ pub fn display_score_as_svg_excerpt(
     if !padding.is_finite() || padding < 0.0 {
         return Err("SVG excerpt padding must be finite and non-negative".into());
     }
-    let layout = layout_score(
+    let layout = layout_svg_excerpt(
         score,
-        0,
         &LayoutConfig {
             sp: SP,
             page_width: None,
