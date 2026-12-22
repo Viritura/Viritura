@@ -12,7 +12,7 @@ export interface IssueGroup {
   severity: Severity;
   /** Set only when grouping by rule, so the header can offer Fix all. */
   ruleId?: string;
-  /** The message every finding in the group shares, shown once on the header instead of on each row. */
+  /** The group's most common message, shown once under the header; rows with it omit their text. */
   sharedMessage?: string;
   issues: ScoreIssue[];
 }
@@ -86,9 +86,13 @@ function measureOrder(issue: ScoreIssue): number {
   return issue.anchor?.measureIndex ?? measureIndex ?? (Number(measure) || Number.MAX_SAFE_INTEGER);
 }
 
+/** The group's most common message when it repeats; rows with it omit their own text. */
 function sharedMessage(items: readonly ScoreIssue[]): string | undefined {
-  const first = items[0]?.finding.message;
-  return items.every((item) => item.finding.message === first) ? first : undefined;
+  const counts = new Map<string, number>();
+  for (const { finding } of items) counts.set(finding.message, (counts.get(finding.message) ?? 0) + 1);
+  let best: [string, number] | undefined;
+  for (const entry of counts) if (!best || entry[1] > best[1]) best = entry;
+  return best && (best[1] > 1 || items.length === 1) ? best[0] : undefined;
 }
 
 export function groupIssues(

@@ -56,12 +56,14 @@ it("leads rows with the measure and whichever of part or rule the group does not
   expect(rowLocation(issues[0], score, "part")).toEqual({ measure: "m.146", context: "rhythm/beam-boundary" });
 });
 
-it("lifts a message every finding in a group shares onto the group", () => {
+it("lifts a group's most common message onto the group", () => {
   const [churn, beams] = groupIssues(issues, all, "rule", score);
   expect(beams?.sharedMessage).toBe("rhythm/beam-boundary");
   expect(churn?.sharedMessage).toBe("spelling/accidental-churn");
   const mixed = [issues[0]!, { ...issues[2]!, finding: { ...issues[2]!.finding, message: "Different" } }];
   expect(groupIssues(mixed, all, "rule", score)[0]?.sharedMessage).toBeUndefined();
+  // A repeated message is still lifted when a few findings word it differently.
+  expect(groupIssues([...mixed, issues[0]!], all, "rule", score)[0]?.sharedMessage).toBe(issues[0]!.finding.message);
 });
 
 it("summarizes per-part coverage reasons and names a single part as the score does", () => {

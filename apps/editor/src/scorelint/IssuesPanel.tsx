@@ -227,7 +227,7 @@ export function IssuesPanel({
             kind: "issue",
             id: `${id}:${index}`,
             issue,
-            sharedMessage: group.sharedMessage !== undefined,
+            sharedMessage: issue.finding.message === group.sharedMessage,
           })),
         ];
       }),
