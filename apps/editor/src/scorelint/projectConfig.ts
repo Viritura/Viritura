@@ -52,6 +52,16 @@ export function configuredRuleIds({ document, rules }: ProjectConfig): string[] 
   return [...Object.keys(rules), ...partRuleIds, ...plugins];
 }
 
+export function scorelintConfigJson({ document, source }: ProjectConfig): string {
+  const { extends: parents, ...local } = document;
+  // WASM 0.1.0 does not accept `extends`. An explicit default uses the same
+  // built-in defaults as omitting it, but other parents must not be dropped.
+  if (Array.isArray(parents) && parents.length === 1 && parents[0] === "scorelint:default" && local.preset == null) {
+    return JSON.stringify(local);
+  }
+  return source ?? "{}";
+}
+
 async function openConfig(folder: FileSystemDirectoryHandle): Promise<FileSystemFileHandle | null> {
   try {
     return await folder.getFileHandle(FILE_NAME);

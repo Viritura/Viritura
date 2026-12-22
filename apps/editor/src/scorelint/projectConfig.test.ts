@@ -1,5 +1,12 @@
 import { expect, it, vi } from "vitest";
-import { configuredRuleIds, projectRuleLevel, readProjectConfig, saveRuleLevel } from "./projectConfig";
+import {
+  configuredRuleIds,
+  parseProjectConfig,
+  projectRuleLevel,
+  readProjectConfig,
+  saveRuleLevel,
+  scorelintConfigJson,
+} from "./projectConfig";
 
 function fakeFolder(initial: string | null) {
   let contents = initial;
@@ -61,4 +68,17 @@ it("refuses to overwrite a config changed on disk and surfaces malformed config 
   await expect(saveRuleLevel(folder, config, "rhythm/tie-pitch", "off")).rejects.toThrow("changed on disk");
   await expect(readProjectConfig(folder)).rejects.toThrow("rules object");
   expect(write).not.toHaveBeenCalled();
+});
+
+it("uses the installed WASM defaults for an explicit default parent without changing the saved file", () => {
+  const rules = { "rhythm/beam-boundary": "error", "rhythm/strong-boundary": "error" };
+  const source = JSON.stringify({ extends: ["scorelint:default"], rules });
+  const config = parseProjectConfig(source);
+  expect(JSON.parse(scorelintConfigJson(config))).toEqual({ rules });
+  expect(config.source).toBe(source);
+
+  for (const overrides of [{ extends: ["./shared.json"] }, { preset: "none" }]) {
+    const unsupported = JSON.stringify({ extends: ["scorelint:default"], rules, ...overrides });
+    expect(scorelintConfigJson(parseProjectConfig(unsupported))).toBe(unsupported);
+  }
 });

@@ -3,6 +3,7 @@ import { usePanelState } from "@viritura/ui";
 import type { ScoreCanvasHandle } from "../components/ScoreCanvas";
 import { useSelectionActions } from "../store/selectionStore";
 import { resolveIssueAnchor, type IssueMarker, type ScoreIssue } from "./anchors";
+import { scorelintConfigJson } from "./projectConfig";
 import { proposalsByFinding } from "./proposals";
 import { SEVERITIES } from "./issueGroups";
 import type { Severity } from "./report";
@@ -15,7 +16,7 @@ const EMPTY_ISSUES: readonly ScoreIssue[] = [];
 
 export function useIssuesWorkspace(available: boolean, canvasRef: RefObject<ScoreCanvasHandle | null>) {
   const config = useProjectConfig();
-  const configJson = config.state.kind === "ready" ? (config.state.config.source ?? "{}") : undefined;
+  const configJson = config.state.kind === "ready" ? scorelintConfigJson(config.state.config) : undefined;
   const { score, documentGeneration, state: analysis, isCurrent } = useScorelint(available, configJson);
   const state = config.state.kind === "error" ? config.state : analysis;
   const fixes = useFixReview({
