@@ -1,11 +1,10 @@
 import { expect, it, vi } from "vitest";
 import {
   configuredRuleIds,
-  parseProjectConfig,
   projectRuleLevel,
   readProjectConfig,
   saveRuleLevel,
-  scorelintConfigJson,
+  runWithDefaultPresetFallback,
 } from "./projectConfig";
 
 function fakeFolder(initial: string | null) {
@@ -70,15 +69,31 @@ it("refuses to overwrite a config changed on disk and surfaces malformed config 
   expect(write).not.toHaveBeenCalled();
 });
 
-it("uses the installed WASM defaults for an explicit default parent without changing the saved file", () => {
+it("retries an explicit default parent only if the binding rejects the extends field", () => {
   const rules = { "rhythm/beam-boundary": "error", "rhythm/strong-boundary": "error" };
   const source = JSON.stringify({ extends: ["scorelint:default"], rules });
-  const config = parseProjectConfig(source);
-  expect(JSON.parse(scorelintConfigJson(config))).toEqual({ rules });
-  expect(config.source).toBe(source);
+  const unsupportedField = new Error(
+    "invalid configuration: unknown field `extends`, expected one of `rules`, `parts`",
+  );
+  const modern = vi.fn((json: string) => json);
+  expect(runWithDefaultPresetFallback(source, modern)).toBe(source);
+  expect(modern).toHaveBeenCalledExactlyOnceWith(source);
+
+  const legacy = vi.fn((json: string) => {
+    if ("extends" in JSON.parse(json)) throw unsupportedField;
+    return json;
+  });
+  expect(JSON.parse(runWithDefaultPresetFallback(source, legacy))).toEqual({ rules });
+  expect(legacy.mock.calls).toEqual([[source], [JSON.stringify({ rules })]]);
 
   for (const overrides of [{ extends: ["./shared.json"] }, { preset: "none" }]) {
     const unsupported = JSON.stringify({ extends: ["scorelint:default"], rules, ...overrides });
-    expect(scorelintConfigJson(parseProjectConfig(unsupported))).toBe(unsupported);
+    expect(() => runWithDefaultPresetFallback(unsupported, legacy)).toThrow(unsupportedField);
   }
+
+  expect(() =>
+    runWithDefaultPresetFallback(source, () => {
+      throw new Error("invalid configuration: unknown rule");
+    }),
+  ).toThrow("unknown rule");
 });
