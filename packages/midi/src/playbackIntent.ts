@@ -22,7 +22,7 @@ const SHORT_TECHNIQUES: ReadonlySet<PlaybackTechnique> = new Set([
   "colLegno",
 ]);
 
-export function isShortTechnique(technique: PlaybackTechnique): boolean {
+function isShortTechnique(technique: PlaybackTechnique): boolean {
   return SHORT_TECHNIQUES.has(technique);
 }
 

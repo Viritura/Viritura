@@ -15,7 +15,7 @@ interface PlaybackOverridesArgs {
   updateScore: (score: Score) => void;
 }
 
-export interface PlaybackOverridesState {
+interface PlaybackOverridesState {
   /** Shared values across the selected sounding events; null when none are selected. */
   summary: PlaybackOverrideSummary | null;
   apply: (patch: PlaybackOverridePatch) => void;

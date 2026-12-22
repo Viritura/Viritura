@@ -2,7 +2,6 @@ export {
   setPlaybackOverride,
   summarizePlaybackOverrides,
   type OverrideSummaryValue,
-  type PlaybackOverrideField,
   type PlaybackOverridePatch,
   type PlaybackOverrideSummary,
 } from "./playbackOverrideCommands";
@@ -13,4 +12,4 @@ export {
   MIXED,
   TECHNIQUE_OPTIONS,
 } from "./playbackOverrideOptions";
-export { usePlaybackOverrides, type PlaybackOverridesState } from "./usePlaybackOverrides";
+export { usePlaybackOverrides } from "./usePlaybackOverrides";

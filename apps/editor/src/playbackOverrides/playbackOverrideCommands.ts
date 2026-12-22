@@ -3,7 +3,7 @@ import type { SelectionState } from "../store/selectionStore";
 import { applySelectionWriteback, planSelectionWriteback } from "../score/condensedWriteback";
 import { getEventAtLocation, type EventLocation } from "../score/ElementPath";
 
-export type PlaybackOverrideField = keyof EventPlayback;
+type PlaybackOverrideField = keyof EventPlayback;
 
 /** Field changes to apply; `undefined` returns the field to the notation default. */
 export type PlaybackOverridePatch = { [K in PlaybackOverrideField]?: EventPlayback[K] | undefined };
