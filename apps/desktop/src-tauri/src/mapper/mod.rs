@@ -9,6 +9,9 @@
 mod protocol;
 mod runtime;
 
+#[cfg(test)]
+mod cinematic_studio_strings_tests;
+
 pub use protocol::{
     Articulations, MidiMessage, NotationNote, PlaybackEvent, PlayingState, ScheduledMidi,
 };

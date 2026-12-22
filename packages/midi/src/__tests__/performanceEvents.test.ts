@@ -147,6 +147,25 @@ describe("generatePerformanceEvents", () => {
     expect(noteOns(events)[0]!.note.articulations.staccato).toBe(true);
   });
 
+  it("marks notes slurred into the next note as legato, excluding the slur end", () => {
+    const score = buildScore([
+      {
+        notes: [
+          { id: "a", eventId: "e1" },
+          { id: "b", eventId: "e2" },
+          { id: "c", eventId: "e3" },
+          { id: "d", eventId: "e4" },
+        ],
+      },
+    ]);
+    const content = score.parts[0]!.measures[0]!.sequences[0]!.content as NoteEvent[];
+    content[0]!.slurs = [{ target: "e3" }];
+
+    const legato = noteOns(generatePerformanceEvents(score, 0)).map((event) => event.note.articulations.legato);
+
+    expect(legato).toEqual([true, true, false, false]);
+  });
+
   it("emits pizz/arco technique changes and stamps subsequent notes with pizzicato state", () => {
     const events = generatePerformanceEvents(
       buildScore([

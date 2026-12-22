@@ -37,6 +37,7 @@ import {
 import { compileRhythmProgram, realizeRhythmEvent, type RhythmTimings } from "./rhythmRealization";
 import { withSoundingNotes } from "./unpitchedNoteheads";
 import { realizeSlashPlayback } from "./slashPlayback";
+import { collectPartLegatoOut } from "./legato";
 
 export interface Articulations {
   staccato: boolean;
@@ -101,6 +102,7 @@ interface TraversalContext extends TimingContext {
   readonly dynamicsEnvelope: ReturnType<typeof buildDynamicsEnvelope>;
   readonly measureInitialState: PlayingState;
   readonly techniqueMarks: readonly TechniqueMark[];
+  readonly legatoOut: ReadonlySet<string>;
   order: number;
 }
 
@@ -156,7 +158,7 @@ function noteDynamics(ctx: TraversalContext, startTime: number): number {
   return clamp01(sampleDynamics(ctx.dynamicsEnvelope, startTime).cc11 / 127);
 }
 
-function emptyArticulations(event: NoteEvent): Articulations {
+function noteArticulations(event: NoteEvent, legatoOut: ReadonlySet<string>): Articulations {
   const markings = event.markings;
   return {
     ...DEFAULT_ARTICULATIONS,
@@ -165,8 +167,9 @@ function emptyArticulations(event: NoteEvent): Articulations {
     tenuto: markings?.tenuto !== undefined,
     accent: markings?.accent !== undefined,
     marcato: markings?.strongAccent !== undefined,
-    // TODO(phase5): slur-span legato/portato need full event-id span tracking.
-    legato: false,
+    // Slurred into the next note of its voice; a slur's final note is not legato.
+    legato: event.id !== undefined && legatoOut.has(event.id),
+    // TODO(phase5): portato (slur + staccato/tenuto) needs combined-mark resolution.
     portato: false,
   };
 }
@@ -309,7 +312,7 @@ function processNoteEvent(
   const resumeBeat = fermataResumeBeat(ctx.holds, writtenBeat, writtenBeat + beats * ctx.staffMeterRatio);
   if (resumeBeat !== undefined)
     segmentSeconds = Math.max(segmentSeconds, ctx.model.timeAtBeat(ctx.measureStartBeat + resumeBeat) - startTime);
-  const articulations = emptyArticulations(event);
+  const articulations = noteArticulations(event, ctx.legatoOut);
   const playingState = noteState(stateForEvent(ctx, realized.start), event);
 
   for (const [noteIndex, note] of (event.notes ?? []).entries()) {
@@ -547,6 +550,7 @@ function generateFullPerformanceEvents(
     staffMeterTable,
     playedSpans,
   );
+  const legatoOut = collectPartLegatoOut(part);
   const pendingTieTargets: TiePlaybackTargets = new Map();
   const pendingTies = new Map<string, PerformanceNote>();
   const events: TimedEvent[] = [{ event: { kind: "reset", time: 0 }, order: 0 }];
@@ -612,6 +616,7 @@ function generateFullPerformanceEvents(
         dynamicsEnvelope,
         measureInitialState: persistentState,
         techniqueMarks: marks,
+        legatoOut,
         order,
       };
       processSequence(ctx, sequence);

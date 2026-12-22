@@ -216,6 +216,34 @@ auditions on a shared slot. This also applies to the derived SF2 lane with an
 empty schedule: preview ownership comes from the required `partIndex`, not
 from scheduled notes.
 
+### Bundled articulation maps
+
+The Lua scripts in `apps/editor/public/articulations/` are discovered
+automatically. `cinematic_studio_strings.lua` drives Cinematic Studio Strings
+1.7 in Kontakt. Configure it as follows:
+
+1. Assign `Kontakt 8` as the slot plugin and select the bundled
+   `cinematic_studio_strings` map.
+2. Open the editor and load one section patch (for example `CSS 1st Violins.nki`)
+   on MIDI channel 1 or Omni. Leave CSS Config at its defaults: Keyswitch CC 58,
+   dynamics CC 1, and Portamento Velocity 20. Save the slot state.
+3. Use one slot per section patch.
+
+The map selects everything through the documented Keyswitch CC values rather
+than keyswitch notes, so transposition and seek chase do not disturb it. Seek
+chase keeps only the last value of each controller. Articulation, legato, and
+con sordino all share CC 58, so the map re-sends all three before each new
+phrase, always ending with the articulation. Slurred notes use Low Latency
+legato. Those transitions start 150 ms early at a medium-speed velocity. Short
+notes start 60 ms early. Other long notes release slightly early so each new
+phrase gets a fresh attack. Simultaneous notes turn legato off.
+
+Notation does not yet supply a trill interval, so trills use a whole tone.
+Bartók snap, col legno, portamento, measured tremolo, and re-bowed repeated notes
+also have no notation signal. CSS's default keyswitch notes and the first-note
+attack delay of long articulations are not documented. The map's tuning
+constants are at the top of the script.
+
 ## Windows release downloads
 
 Publishing a [GitHub Release](https://github.com/Viritura/Viritura/releases)
