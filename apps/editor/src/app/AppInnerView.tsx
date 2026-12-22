@@ -132,6 +132,7 @@ export function AppInnerView({
                           focus={issues.focus}
                           onReveal={issues.reveal}
                           onPreviewFixes={issues.fixes.preview}
+                          config={issues.config}
                         />
                       </Panel>,
                     ]

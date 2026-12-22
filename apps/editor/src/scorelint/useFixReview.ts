@@ -11,17 +11,19 @@ export interface FixReview {
   details: string[];
   analyzed: Score;
   documentGeneration: number;
+  configJson: string | undefined;
   commit: FixCommit;
 }
 
 interface AnalyzedSnapshot {
   score: Score | null;
   documentGeneration: number;
+  configJson?: string;
   wire: unknown;
 }
 
 export const STALE_FIX_MESSAGE =
-  "The score changed after these fixes were proposed, so they were not applied. Scorelint is checking the current score again; preview the fix from the updated findings.";
+  "The score or its Scorelint settings changed after these fixes were proposed. Preview the fix again from the updated findings.";
 
 function describe(proposals: readonly FixProposal[]): string[] {
   const counts = Map.groupBy(proposals, (proposal) => proposal.description);
@@ -56,20 +58,30 @@ export function useFixReview(snapshot: AnalyzedSnapshot) {
         proposals.length === 1
           ? proposals[0]!.message
           : `${proposals.length} proposed fixes for ${proposals[0]!.ruleId}. Accepting applies them as one edit.`;
-      setReview({ title, summary, details: describe(proposals), analyzed: score, documentGeneration, commit });
+      setReview({
+        title,
+        summary,
+        details: describe(proposals),
+        analyzed: score,
+        documentGeneration,
+        configJson: snapshot.configJson,
+        commit,
+      });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Scorelint's fix could not be prepared.");
     }
   }
 
   function accept(): void {
-    if (!review || isStale(review)) return;
+    if (!review || review.configJson !== snapshot.configJson || isStale(review)) return;
     store.getState().commitPatches(review.commit.patches, review.commit.affectedMeasures);
     setReview(undefined);
   }
 
   const stale =
     review !== undefined &&
-    (review.analyzed !== snapshot.score || review.documentGeneration !== snapshot.documentGeneration);
+    (review.analyzed !== snapshot.score ||
+      review.documentGeneration !== snapshot.documentGeneration ||
+      review.configJson !== snapshot.configJson);
   return { review, stale, preview, accept, reject: () => setReview(undefined) };
 }

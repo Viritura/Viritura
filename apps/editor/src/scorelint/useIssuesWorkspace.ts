@@ -9,13 +9,22 @@ import type { Severity } from "./report";
 import { issuesToggleStep, type HiddenByToggle } from "./issuesPanelToggle";
 import { highlightsSeverity, storeScoreHighlight, storedScoreHighlight, type ScoreHighlight } from "./scoreHighlight";
 import { useFixReview } from "./useFixReview";
+import { useProjectConfig } from "./useProjectConfig";
 import { useScorelint } from "./useScorelint";
 
 const EMPTY_ISSUES: readonly ScoreIssue[] = [];
 const EMPTY_MARKERS: readonly IssueMarker[] = [];
 export function useIssuesWorkspace(available: boolean, canvasRef: RefObject<ScoreCanvasHandle | null>) {
-  const { score, documentGeneration, state, isCurrent } = useScorelint(available);
-  const fixes = useFixReview({ score, documentGeneration, wire: state.kind === "report" ? state.wire : undefined });
+  const config = useProjectConfig();
+  const configJson = config.state.kind === "ready" ? (config.state.config.source ?? "{}") : undefined;
+  const { score, documentGeneration, state: analysis, isCurrent } = useScorelint(available, configJson);
+  const state = config.state.kind === "error" ? config.state : analysis;
+  const fixes = useFixReview({
+    score,
+    documentGeneration,
+    configJson,
+    wire: state.kind === "report" ? state.wire : undefined,
+  });
   const [open, setOpenState] = useState(false);
   const [severities, setSeverities] = useState<ReadonlySet<Severity>>(() => new Set(SEVERITIES));
   const [highlight, setHighlightState] = useState<ScoreHighlight>(storedScoreHighlight);
@@ -105,5 +114,6 @@ export function useIssuesWorkspace(available: boolean, canvasRef: RefObject<Scor
     panel: { width: panel.width, setWidth: panel.setWidth },
     reveal,
     fixes,
+    config,
   };
 }

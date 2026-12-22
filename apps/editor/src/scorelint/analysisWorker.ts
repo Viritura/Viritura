@@ -1,5 +1,6 @@
 import * as scorelint from "@viritura/scorelint-wasm";
 import wasmUrl from "@viritura/scorelint-wasm/scorelint_wasm_bg.wasm?url";
+import { runWithDefaultPresetFallback } from "./projectConfig";
 import type { AnalysisRequest, AnalysisResponse } from "./protocol";
 import { parseProposalSet } from "./proposals";
 import { parseReport } from "./report";
@@ -15,10 +16,12 @@ async function sha256(source: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-async function run({ revision, kind, source }: AnalysisRequest): Promise<AnalysisResponse> {
-  if (kind === "analyze") return { revision, kind: "report", report: parseReport(analyze(source, "mnx", "{}")) };
-  if (!proposeFixes) return { revision, kind: "proposals", proposals: null };
-  const proposals = parseProposalSet(proposeFixes(source, "mnx", "{}"));
+async function run({ revision, kind, source, configJson }: AnalysisRequest): Promise<AnalysisResponse> {
+  const check = kind === "analyze" ? analyze : proposeFixes;
+  if (!check) return { revision, kind: "proposals", proposals: null };
+  const result = runWithDefaultPresetFallback(configJson, (json) => check(source, "mnx", json));
+  if (kind === "analyze") return { revision, kind: "report", report: parseReport(result) };
+  const proposals = parseProposalSet(result);
   if (proposals.sha256 !== (await sha256(source))) {
     throw new Error("Scorelint proposed fixes for a different snapshot.");
   }

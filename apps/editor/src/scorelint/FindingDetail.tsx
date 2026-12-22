@@ -4,7 +4,9 @@ import type { Score } from "@viritura/core";
 import type { ScoreIssue } from "./anchors";
 import type { FixProposal } from "./proposals";
 import { SEVERITY_LABEL, locationLabel } from "./issueGroups";
+import { RuleLevelSelect } from "./RulesPanel";
 import { SeverityIcon } from "./SeverityIcon";
+import type { ProjectConfigControls } from "./useProjectConfig";
 import styles from "./IssuesPanel.module.css";
 
 export type PreviewFixes = (title: string, proposals: readonly FixProposal[]) => void;
@@ -28,11 +30,13 @@ export function FindingDetail({
   score,
   navigation,
   onPreviewFixes,
+  config,
 }: {
   issue: ScoreIssue;
   score: Score | null;
   navigation?: string;
   onPreviewFixes?: PreviewFixes;
+  config?: ProjectConfigControls;
 }) {
   const { finding, proposal } = issue;
   return (
@@ -63,6 +67,20 @@ export function FindingDetail({
             onClick={() => onPreviewFixes(`Preview fix: ${finding.ruleId}`, [proposal])}
           >
             Preview fix
+          </Button>
+        </div>
+      )}
+      {config?.hasFolder && config.state.kind === "ready" && (
+        <div className={styles.ruleActions}>
+          <RuleLevelSelect ruleId={finding.ruleId} config={config} />
+          <Button
+            size="xs"
+            disabled={config.saving}
+            ariaLabel="Disable rule"
+            tooltip="Set the project rule level to Off. Part settings may override it."
+            onClick={() => void config.changeLevel(finding.ruleId, "off")}
+          >
+            Disable rule
           </Button>
         </div>
       )}

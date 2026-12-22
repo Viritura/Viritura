@@ -32,17 +32,17 @@ const proposals: FixProposal[] = [0, 1].map((measure) => ({
   ],
 }));
 
-function useHarness() {
+function useHarness(configJson: string) {
   const store = useDocumentStoreApi();
   const score = useDocumentStore((state) => state.workingScore ?? state.score);
   const documentGeneration = useDocumentStore((state) => state.documentGeneration);
-  const fixes = useFixReview({ score, documentGeneration, wire: score ? serializeMnx(score) : undefined });
+  const fixes = useFixReview({ score, documentGeneration, configJson, wire: score ? serializeMnx(score) : undefined });
   return { store, fixes };
 }
 
 function setup() {
   const wrapper = ({ children }: { children: ReactNode }) => <DocumentProvider>{children}</DocumentProvider>;
-  const hook = renderHook(useHarness, { wrapper });
+  const hook = renderHook(useHarness, { wrapper, initialProps: "{}" });
   act(() => hook.result.current.store.getState().loadScore(parseMnx(source), "beams.mnx"));
   return hook;
 }
@@ -59,6 +59,16 @@ it("accepts every fix of a rule as one measure-scoped commit", () => {
   expect(state.workingScore).not.toBe(before);
   expect(state.lastCommittedPatches.map((item) => item.kind)).toEqual(["setPartMeasureField", "setPartMeasureField"]);
   expect(state.workingScore!.parts[0]!.measures.map((measure) => measure.beams!.length)).toEqual([3, 3]);
+});
+
+it("refuses to apply a preview made under an old rule config", () => {
+  const { result, rerender } = setup();
+  act(() => result.current.fixes.preview("Preview fix", proposals.slice(0, 1)));
+  const score = result.current.store.getState().workingScore;
+  rerender('{"rules":{"rhythm/beam-boundary":"off"}}');
+  expect(result.current.fixes.stale).toBe(true);
+  act(() => result.current.fixes.accept());
+  expect(result.current.store.getState().workingScore).toBe(score);
 });
 
 it("marks the review stale and refuses to apply after the score changes", () => {
