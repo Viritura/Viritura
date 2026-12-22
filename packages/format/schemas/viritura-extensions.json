@@ -1319,9 +1319,14 @@
           "type": "boolean",
           "description": "Show (true) or hide (false) the advance reminder before each of this performer's instrument changes; absent follows the root instrumentChangeStyle.showAdvanceReminder."
         },
+        "changeLabelName": {
+          "type": "string",
+          "enum": ["long", "short"],
+          "description": "Use the incoming instrument's long or short name for entry labels, overriding saved performer templates and part text. A per-change entry text override takes precedence."
+        },
         "changeLabelTemplate": {
           "type": "string",
-          "description": "Text at each of this performer's instrument changes. {instrument} inserts the incoming instrument's full name."
+          "description": "Legacy entry label template used when changeLabelName is absent. {instrument} inserts the incoming instrument's full name."
         },
         "changeReminderTemplate": {
           "type": "string",

@@ -10438,8 +10438,16 @@ impl ::std::convert::TryFrom<::std::string::String> for PedalType {
 ///  "description": "Viritura vendor extensions on a native MNX performer (the `_x.viritura` dict on a root performers entry).",
 ///  "type": "object",
 ///  "properties": {
+///    "changeLabelName": {
+///      "description": "Use the incoming instrument's long or short name for entry labels, overriding saved performer templates and part text. A per-change entry text override takes precedence.",
+///      "type": "string",
+///      "enum": [
+///        "long",
+///        "short"
+///      ]
+///    },
 ///    "changeLabelTemplate": {
-///      "description": "Text at each of this performer's instrument changes. {instrument} inserts the incoming instrument's full name.",
+///      "description": "Legacy entry label template used when changeLabelName is absent. {instrument} inserts the incoming instrument's full name.",
 ///      "type": "string"
 ///    },
 ///    "changeReminderTemplate": {
@@ -10462,7 +10470,14 @@ impl ::std::convert::TryFrom<::std::string::String> for PedalType {
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct PerformerExtensions {
-    ///Text at each of this performer's instrument changes. {instrument} inserts the incoming instrument's full name.
+    ///Use the incoming instrument's long or short name for entry labels, overriding saved performer templates and part text. A per-change entry text override takes precedence.
+    #[serde(
+        rename = "changeLabelName",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub change_label_name: ::std::option::Option<PerformerExtensionsChangeLabelName>,
+    ///Legacy entry label template used when changeLabelName is absent. {instrument} inserts the incoming instrument's full name.
     #[serde(
         rename = "changeLabelTemplate",
         default,
@@ -10499,11 +10514,96 @@ impl ::std::convert::From<&PerformerExtensions> for PerformerExtensions {
 impl ::std::default::Default for PerformerExtensions {
     fn default() -> Self {
         Self {
+            change_label_name: Default::default(),
             change_label_template: Default::default(),
             change_reminder_template: Default::default(),
             show_advance_reminder: Default::default(),
             show_change_label: Default::default(),
         }
+    }
+}
+///Use the incoming instrument's long or short name for entry labels, overriding saved performer templates and part text. A per-change entry text override takes precedence.
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "description": "Use the incoming instrument's long or short name for entry labels, overriding saved performer templates and part text. A per-change entry text override takes precedence.",
+///  "type": "string",
+///  "enum": [
+///    "long",
+///    "short"
+///  ]
+///}
+/// ```
+/// </details>
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum PerformerExtensionsChangeLabelName {
+    #[serde(rename = "long")]
+    Long,
+    #[serde(rename = "short")]
+    Short,
+}
+impl ::std::convert::From<&Self> for PerformerExtensionsChangeLabelName {
+    fn from(value: &PerformerExtensionsChangeLabelName) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display for PerformerExtensionsChangeLabelName {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Long => f.write_str("long"),
+            Self::Short => f.write_str("short"),
+        }
+    }
+}
+impl ::std::str::FromStr for PerformerExtensionsChangeLabelName {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "long" => Ok(Self::Long),
+            "short" => Ok(Self::Short),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for PerformerExtensionsChangeLabelName {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for PerformerExtensionsChangeLabelName {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for PerformerExtensionsChangeLabelName {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
     }
 }
 ///Per-document placement overrides keyed by dependent kind. Each entry is a partial `placement-metrics` override merged over the engine's built-in defaults at layout time. Stored at `_x.viritura.placement` on the score root.

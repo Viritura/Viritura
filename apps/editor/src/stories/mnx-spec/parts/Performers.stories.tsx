@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { Performer } from "@viritura/core";
 import instrumentDoubling from "../../../../../../mnx/upstream/examples/instrument-doubling.mnx?raw";
 import multiPercussion from "../../../../../../mnx/upstream/examples/multi-percussion.mnx?raw";
 import { ScorePreview } from "../../storyFixtures/ScorePreview";
@@ -64,6 +65,7 @@ interface PerformerScoreOptions {
   useWritten?: boolean;
   /** Bars (0-based) the active part plays a short phrase that leaves room for a reminder. */
   shortBars?: readonly number[];
+  changeLabelName?: Performer["changeLabelName"];
   extraParts?: unknown[];
   layout?: unknown;
 }
@@ -114,6 +116,7 @@ function performerScore(options: PerformerScoreOptions): string {
           part: options.changes[bar],
           location: { measure: measureIds[bar], position: { fraction: [0, 1] } },
         })),
+        ...(options.changeLabelName ? { _x: { viritura: { changeLabelName: options.changeLabelName } } } : {}),
       },
     ],
     ...(options.layout ? { layouts: [options.layout] } : {}),
@@ -164,6 +167,11 @@ export const HiddenChangeLabel: StoryObj = {
 export const AutomaticLabelsAndReminders: StoryObj = {
   name: "Automatic change labels and advance reminders",
   render: () => <ScorePreview mnxJson={oboeEnglishHorn({ shortBars: [0, 2] })} />,
+};
+
+export const ShortEntryLabels: StoryObj = {
+  name: "Change warnings and short entry labels",
+  render: () => <ScorePreview mnxJson={oboeEnglishHorn({ shortBars: [0, 2], changeLabelName: "short" })} />,
 };
 
 export const CustomAdvanceReminder: StoryObj = {

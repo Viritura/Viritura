@@ -148,6 +148,7 @@ describe("native performers", () => {
     const settings = {
       showChangeLabel: false,
       showAdvanceReminder: true,
+      changeLabelName: "short",
       changeLabelTemplate: "Muta in {instrument}",
       changeReminderTemplate: "To {instrument}",
     };

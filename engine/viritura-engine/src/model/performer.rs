@@ -8,6 +8,8 @@
 
 use serde::Serialize;
 
+pub use crate::raw_viritura::PerformerExtensionsChangeLabelName as ChangeLabelName;
+
 /// The point at which a performer starts playing one of its parts, resolved
 /// to model indices.
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq, Hash)]
@@ -43,6 +45,8 @@ pub struct Performer {
         rename = "showAdvanceReminder"
     )]
     pub show_advance_reminder: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none", rename = "changeLabelName")]
+    pub change_label_name: Option<ChangeLabelName>,
     #[serde(
         skip_serializing_if = "Option::is_none",
         rename = "changeLabelTemplate"

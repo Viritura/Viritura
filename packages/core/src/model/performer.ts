@@ -41,7 +41,9 @@ export interface Performer {
   showChangeLabel?: boolean;
   /** Shows or hides the advance reminder before each change (`_x.viritura`); absent follows the house style. */
   showAdvanceReminder?: boolean;
-  /** Text at each switch; `{instrument}` inserts the incoming instrument name. */
+  /** Name used at each switch, superseding saved entry templates and instrument text. */
+  changeLabelName?: "long" | "short";
+  /** Legacy text at each switch; `{instrument}` inserts the incoming instrument name. */
   changeLabelTemplate?: string;
   /** Text before each switch; `{instrument}` inserts the abbreviated incoming instrument name. */
   changeReminderTemplate?: string;

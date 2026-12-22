@@ -143,7 +143,7 @@ export function renamePerformer(
 
 export type PerformerChangeLabels = Pick<
   Performer,
-  "showChangeLabel" | "showAdvanceReminder" | "changeLabelTemplate" | "changeReminderTemplate"
+  "showChangeLabel" | "showAdvanceReminder" | "changeLabelName" | "changeReminderTemplate"
 >;
 
 /** Update change-label settings; an `undefined` value removes the setting. */
@@ -161,11 +161,14 @@ export function setPerformerChangeLabels(
     if (value === undefined) delete next[key];
     else next[key] = value;
   }
-  for (const key of ["changeLabelTemplate", "changeReminderTemplate"] as const) {
-    if (!(key in updates)) continue;
-    const value = updates[key]?.trim();
-    if (value) next[key] = value;
-    else delete next[key];
+  if ("changeLabelName" in updates) {
+    if (updates.changeLabelName === undefined) delete next.changeLabelName;
+    else next.changeLabelName = updates.changeLabelName;
+  }
+  if ("changeReminderTemplate" in updates) {
+    const text = updates.changeReminderTemplate?.trim();
+    if (text) next.changeReminderTemplate = text;
+    else delete next.changeReminderTemplate;
   }
   const performers = [...score.performers!];
   performers[performerIndex] = next;

@@ -127,28 +127,39 @@ describe("Setup mode: Performers tab", () => {
     const changeSettings = within(details).getByRole("region", { name: "Instrument changes" });
     const instruments = within(details).getByRole("region", { name: "Instruments" });
     expect(changeSettings.compareDocumentPosition(instruments) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const label = within(changeSettings).getByRole("textbox", { name: "Change label text" });
-    expect(label).toHaveProperty("value", "{instrument}");
-    fireEvent.change(label, { target: { value: "Muta in {instrument}" } });
-    fireEvent.blur(label);
-    const reminder = within(changeSettings).getByRole("textbox", { name: "Reminder text" });
-    expect(reminder).toHaveProperty("value", "To {instrument}");
-    fireEvent.change(reminder, { target: { value: "Prepare {instrument}" } });
-    fireEvent.blur(reminder);
-    expect(latestScore?.performers?.[0]).toMatchObject({
-      changeLabelTemplate: "Muta in {instrument}",
-      changeReminderTemplate: "Prepare {instrument}",
-    });
-    fireEvent.change(reminder, { target: { value: " " } });
-    fireEvent.blur(reminder);
+    const warning = within(changeSettings).getByRole("textbox", { name: "Warning text" });
+    const entry = within(changeSettings).getByRole("combobox", { name: "Entry label", exact: true });
+    expect(warning.compareDocumentPosition(entry) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(warning).toHaveProperty("value", "To {instrument}");
+    fireEvent.change(warning, { target: { value: "Prepare {instrument}" } });
+    fireEvent.blur(warning);
+    expect(latestScore?.performers?.[0]?.changeReminderTemplate).toBe("Prepare {instrument}");
+    fireEvent.change(warning, { target: { value: " " } });
+    fireEvent.blur(warning);
     expect(latestScore?.performers?.[0]?.changeReminderTemplate).toBeUndefined();
-    expect(reminder).toHaveProperty("value", "To {instrument}");
-    await user.click(screen.getByRole("combobox", { name: "Label at each change" }));
+    expect(warning).toHaveProperty("value", "To {instrument}");
+    await user.click(entry);
     await user.click(screen.getByRole("option", { name: "Hide", exact: true }));
     expect(latestScore?.performers?.[0]?.showChangeLabel).toBe(false);
     fireEvent.click(trigger);
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("region", { name: "Flute 2" })).toBeNull();
+  });
+
+  it("uses the chosen entry label name instead of saved text without changing the warning", async () => {
+    const user = userEvent.setup();
+    renderRoster();
+    openPerformer("Flute 2 / Piccolo");
+    const name = screen.getByRole("combobox", { name: "Entry label name" });
+    expect(name.textContent).toBe("Saved text");
+    for (const choice of ["Short name", "Long name"]) {
+      await user.click(name);
+      await user.click(screen.getByRole("option", { name: choice }));
+      expect(name.textContent).toBe(choice);
+      expect(latestScore?.performers?.[0]?.changeLabelName).toBe(choice === "Short name" ? "short" : "long");
+    }
+    expect(latestScore?.parts[1]?.changeLabelText).toBe("To Piccolo");
+    expect(latestScore?.performers?.[0]?.changeReminderTemplate).toBeUndefined();
   });
 
   it("expands and collapses the instrument inside the performer without hiding the roster", async () => {
@@ -166,7 +177,7 @@ describe("Setup mode: Performers tab", () => {
     expect(within(settings).getByRole("textbox", { name: "Instrument name" })).toHaveProperty("value", "Piccolo");
     expect(within(settings).getByRole("textbox", { name: "Instrument short name" })).toBeTruthy();
     expect(within(settings).getByText("Sounds an octave higher")).toBeTruthy();
-    expect(within(settings).queryByRole("textbox", { name: "Change label text" })).toBeNull();
+    expect(within(settings).queryByRole("combobox", { name: "Entry label name" })).toBeNull();
     expect(screen.getByRole("button", { name: "Oboe" })).toBeTruthy();
     expect(within(instruments).getByRole("button", { name: "Flute 2" })).toBeTruthy();
     expect(document.activeElement).toBe(piccolo);
@@ -179,7 +190,7 @@ describe("Setup mode: Performers tab", () => {
     renderRoster();
     openPerformer("Percussion");
     expect(screen.getByText("Plays these instruments at the same time.")).toBeTruthy();
-    expect(screen.queryByRole("combobox", { name: "Label at each change" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Change warning" })).toBeNull();
     expect(screen.queryByText(/^Change label:/)).toBeNull();
   });
 
@@ -311,6 +322,6 @@ describe("Setup mode: Performers tab", () => {
     openPerformer("Flute 2 / Piccolo");
     expect(screen.queryByText("Plays these instruments at the same time.")).toBeNull();
     expect(screen.queryByText(/No changes yet/)).toBeNull();
-    expect(screen.getByRole("combobox", { name: "Label at each change" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Entry label", exact: true })).toBeTruthy();
   });
 });

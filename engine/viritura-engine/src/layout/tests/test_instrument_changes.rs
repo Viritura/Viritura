@@ -425,6 +425,37 @@ fn performer_and_instrument_label_settings_apply_to_every_change() {
 }
 
 #[test]
+fn entry_label_name_overrides_saved_text_but_not_the_warning_or_one_change_override() {
+    let mut value = document();
+    value["parts"][1]["_x"]["viritura"]["changeLabelText"] = json!("Take Fl.");
+    value["performers"][0]["_x"] = json!({"viritura":{
+        "changeLabelTemplate": "Switch to {instrument}", "changeReminderTemplate": "Prepare {instrument}"
+    }});
+    let config = LayoutConfig::default();
+    let mut cache = crate::layout::cache::LayoutCache::new();
+    for (name, expected) in [("short", "Fl."), ("long", "Flute")] {
+        value["performers"][0]["_x"]["viritura"]["changeLabelName"] = json!(name);
+        let display = crate::layout::layout_with_mnx_scores_cached(
+            &parse(&value),
+            &config,
+            0,
+            Some(&mut cache),
+        );
+        assert_eq!(tagged_text(&display, ENTRY), Some(expected));
+        assert_eq!(tagged_text(&display, REMINDER), Some("Prepare Fl."));
+    }
+
+    set_override(
+        &mut value,
+        1,
+        1,
+        json!([{"slot":"entry","text":"Fl. solo"}]),
+    );
+    let display = layout_with_mnx_scores(&parse(&value), &config, 0);
+    assert_eq!(tagged_text(&display, ENTRY), Some("Fl. solo"));
+}
+
+#[test]
 fn instrument_change_label_settings_invalidate_cached_directions() {
     let config = LayoutConfig::default();
     let mut value = document();

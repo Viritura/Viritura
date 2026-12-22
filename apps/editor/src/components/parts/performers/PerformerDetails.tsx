@@ -16,6 +16,11 @@ import {
 import type { PerformerRow } from "./performerRows";
 import styles from "./Performers.module.css";
 
+const ENTRY_LABEL_NAME_OPTIONS = [
+  { value: "long", label: "Long name" },
+  { value: "short", label: "Short name" },
+];
+
 export interface PerformerDetailsProps {
   row: PerformerRow;
   score: Pick<Score, "parts">;
@@ -47,6 +52,8 @@ export function PerformerDetails({
   const { performer } = row;
   const [expandedInstrument, setExpandedInstrument] = useState<string>();
   const hasMultipleInstruments = instruments.length > 1;
+  const hasSavedEntryText =
+    performer?.changeLabelTemplate?.trim() || instruments.some((part) => part.changeLabelText?.trim());
   return (
     <div className={styles.page}>
       {performer && hasMultipleInstruments && (
@@ -71,45 +78,52 @@ export function PerformerDetails({
             <section className={styles.section} aria-label="Instrument changes">
               <h3 className={styles.sectionLabel}>Instrument changes</h3>
               <div className={styles.nameFields}>
-                <FormField label="Label at each change">
-                  <Select
-                    value={changeLabelVisibilityValue(performer.showChangeLabel)}
-                    options={changeLabelVisibilityOptions(houseStyle?.showChangeLabel ?? true)}
+                <div className={styles.section}>
+                  <FormField label="Change warning">
+                    <Select
+                      value={changeLabelVisibilityValue(performer.showAdvanceReminder)}
+                      options={changeLabelVisibilityOptions(houseStyle?.showAdvanceReminder ?? true)}
+                      disabled={!onSetChangeLabels}
+                      onValueChange={(value) =>
+                        onSetChangeLabels?.({ showAdvanceReminder: parseChangeLabelVisibility(value) })
+                      }
+                    />
+                  </FormField>
+                  <BufferedTextField
+                    label="Warning text"
+                    value={performer.changeReminderTemplate ?? ""}
+                    fallbackValue="To {instrument}"
                     disabled={!onSetChangeLabels}
-                    onValueChange={(value) =>
-                      onSetChangeLabels?.({ showChangeLabel: parseChangeLabelVisibility(value) })
-                    }
+                    onCommit={(changeReminderTemplate) => onSetChangeLabels?.({ changeReminderTemplate })}
                   />
-                </FormField>
-                <FormField label="Advance reminder">
-                  <Select
-                    value={changeLabelVisibilityValue(performer.showAdvanceReminder)}
-                    options={changeLabelVisibilityOptions(houseStyle?.showAdvanceReminder ?? true)}
-                    disabled={!onSetChangeLabels}
-                    onValueChange={(value) =>
-                      onSetChangeLabels?.({ showAdvanceReminder: parseChangeLabelVisibility(value) })
-                    }
-                  />
-                </FormField>
-              </div>
-              <div className={styles.nameFields}>
-                <BufferedTextField
-                  label="Change label text"
-                  value={performer.changeLabelTemplate ?? ""}
-                  fallbackValue="{instrument}"
-                  disabled={!onSetChangeLabels}
-                  onCommit={(changeLabelTemplate) => onSetChangeLabels?.({ changeLabelTemplate })}
-                />
-                <BufferedTextField
-                  label="Reminder text"
-                  value={performer.changeReminderTemplate ?? ""}
-                  fallbackValue="To {instrument}"
-                  disabled={!onSetChangeLabels}
-                  onCommit={(changeReminderTemplate) => onSetChangeLabels?.({ changeReminderTemplate })}
-                />
+                </div>
+                <div className={styles.section}>
+                  <FormField label="Entry label">
+                    <Select
+                      value={changeLabelVisibilityValue(performer.showChangeLabel)}
+                      options={changeLabelVisibilityOptions(houseStyle?.showChangeLabel ?? true)}
+                      disabled={!onSetChangeLabels}
+                      onValueChange={(value) =>
+                        onSetChangeLabels?.({ showChangeLabel: parseChangeLabelVisibility(value) })
+                      }
+                    />
+                  </FormField>
+                  <FormField label="Entry label name">
+                    <Select
+                      value={performer.changeLabelName ?? (hasSavedEntryText ? "" : "long")}
+                      placeholder="Saved text"
+                      options={ENTRY_LABEL_NAME_OPTIONS}
+                      disabled={!onSetChangeLabels}
+                      onValueChange={(value) => {
+                        if (value === "long" || value === "short") onSetChangeLabels?.({ changeLabelName: value });
+                      }}
+                    />
+                  </FormField>
+                </div>
               </div>
               <p className={styles.helper}>
-                Use <code>{"{instrument}"}</code> to insert the incoming instrument name.
+                The warning appears before the switch; the entry label marks where the new instrument takes over. Use{" "}
+                <code>{"{instrument}"}</code> in the warning text to insert its name.
               </p>
             </section>
           )}
