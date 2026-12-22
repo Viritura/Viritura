@@ -1,7 +1,7 @@
-import type { ComponentProps } from "react";
+import { useState, type ComponentProps, type CSSProperties } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Panel, TooltipPrimitives } from "@viritura/ui";
-import { IssuesPanel, type ScoreIssue } from "../../scorelint";
+import { IssuesCount, IssuesPanel, type ScoreIssue } from "../../scorelint";
 
 const finding = (measure: number, partId: string): ScoreIssue["finding"] => ({
   ruleId: "rhythm/strong-boundary",
@@ -70,46 +70,53 @@ const reportState: ComponentProps<typeof IssuesPanel>["state"] = {
   },
 };
 
-const meta: Meta<typeof IssuesPanel> = {
-  component: IssuesPanel,
+type PreviewProps = Omit<ComponentProps<typeof IssuesPanel>, "severities" | "onSeveritiesChange"> & {
+  docked: "bottom" | "right";
+};
+
+const SEVERITIES = new Set(["error", "warning", "info"] as const);
+const FRAME: Record<PreviewProps["docked"], CSSProperties> = {
+  bottom: { width: "min(100%, 900px)", height: 340 },
+  right: { width: 380, height: 640, position: "relative" },
+};
+
+/** Docks the panel as the editor does, with the severity filter and header count wired together. */
+function IssuesPreview({ docked, ...props }: PreviewProps) {
+  const [severities, setSeverities] = useState<ReadonlySet<ScoreIssue["finding"]["severity"]>>(SEVERITIES);
+  return (
+    <TooltipPrimitives.Provider>
+      <div style={FRAME[docked]}>
+        <Panel
+          side={docked}
+          width={docked === "bottom" ? 900 : 380}
+          title="Issues"
+          actions={props.state.kind === "report" && <IssuesCount issues={props.issues} severities={severities} />}
+        >
+          <IssuesPanel {...props} severities={severities} onSeveritiesChange={setSeverities} />
+        </Panel>
+      </div>
+    </TooltipPrimitives.Provider>
+  );
+}
+
+const meta: Meta<typeof IssuesPreview> = {
+  component: IssuesPreview,
   title: "App/Issues Panel",
   args: {
+    docked: "bottom",
     score: null,
     issues,
     onReveal: () => "The score canvas is not shown in this preview.",
     onPreviewFixes: () => undefined,
     state: reportState,
   },
-  decorators: [
-    (Story) => (
-      <TooltipPrimitives.Provider>
-        <div style={{ width: "min(100%, 900px)", height: 340 }}>
-          <Panel side="bottom" width={900} title="Issues">
-            <Story />
-          </Panel>
-        </div>
-      </TooltipPrimitives.Provider>
-    ),
-  ],
 };
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Findings: Story = {};
-export const DockedSide: Story = {
-  decorators: [
-    (Story) => (
-      <TooltipPrimitives.Provider>
-        <div style={{ width: 380, height: 640, position: "relative" }}>
-          <Panel side="right" width={380} title="Issues">
-            <Story />
-          </Panel>
-        </div>
-      </TooltipPrimitives.Provider>
-    ),
-  ],
-};
+export const DockedSide: Story = { args: { docked: "right" } };
 export const PreparingFixes: Story = {
   args: {
     issues: issues.map(({ proposal: _proposal, ...issue }) => issue),
@@ -124,6 +131,7 @@ const manyIssues = Array.from({ length: 3000 }, (_, index) =>
 /** Thousands of findings: only the rows near the viewport are mounted. */
 export const ManyFindings: Story = {
   args: {
+    docked: "right",
     issues: manyIssues,
     state:
       reportState.kind === "report"
@@ -137,5 +145,4 @@ export const ManyFindings: Story = {
           }
         : reportState,
   },
-  decorators: DockedSide.decorators,
 };

@@ -32,6 +32,9 @@ interface IssuesPanelProps {
   state: AnalysisState;
   score: Score | null;
   issues: readonly ScoreIssue[];
+  /** Severities shown. Owned by the workspace so the header count and filter agree across re-checks. */
+  severities: ReadonlySet<Severity>;
+  onSeveritiesChange: (severities: ReadonlySet<Severity>) => void;
   onReveal: (issue: ScoreIssue) => string | undefined;
   onPreviewFixes?: PreviewFixes;
 }
@@ -46,14 +49,45 @@ const SEVERITY_TITLE = { error: "Errors", warning: "Warnings", info: "Info" } as
 function ProposalStatus({ proposals }: { proposals: ProposalState }) {
   switch (proposals.kind) {
     case "pending":
-      return <span role="status">Preparing proposed fixes</span>;
-    case "unavailable":
-      return <span>This Scorelint version does not propose fixes.</span>;
+      return (
+        <p className={styles.proposals} role="status">
+          Preparing proposed fixes
+        </p>
+      );
     case "error":
-      return <span role="alert">Scorelint could not propose fixes: {proposals.message}</span>;
+      return (
+        <p className={styles.proposals} role="alert">
+          Scorelint could not propose fixes: {proposals.message}
+        </p>
+      );
+    case "unavailable":
     case "ready":
       return null;
   }
+}
+
+/** Finding count for the panel header: the worst shown severity and "N findings" or "N of M". */
+export function IssuesCount({
+  issues,
+  severities,
+}: {
+  issues: readonly ScoreIssue[];
+  severities: ReadonlySet<Severity>;
+}) {
+  const shown = issues.filter((issue) => severities.has(issue.finding.severity));
+  const worst = shown.reduce<Severity | undefined>(
+    (current, { finding }) =>
+      current === undefined || SEVERITY_ORDER[finding.severity] < SEVERITY_ORDER[current] ? finding.severity : current,
+    undefined,
+  );
+  return (
+    <span className={styles.headerCount} role="status">
+      {worst && <SeverityIcon severity={worst} size={12} />}
+      {shown.length === issues.length
+        ? `${issues.length} ${issues.length === 1 ? "finding" : "findings"}`
+        : `${shown.length} of ${issues.length}`}
+    </span>
+  );
 }
 
 export function IssuesToolbar({
@@ -156,8 +190,15 @@ function GroupHeader({
   );
 }
 
-export function IssuesPanel({ state, score, issues, onReveal, onPreviewFixes }: IssuesPanelProps) {
-  const [severities, setSeverities] = useState<ReadonlySet<Severity>>(() => new Set(SEVERITIES));
+export function IssuesPanel({
+  state,
+  score,
+  issues,
+  severities,
+  onSeveritiesChange,
+  onReveal,
+  onPreviewFixes,
+}: IssuesPanelProps) {
   const [groupBy, setGroupBy] = useState<GroupBy>("rule");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [selected, setSelected] = useState<SelectedFinding>();
@@ -217,9 +258,6 @@ export function IssuesPanel({ state, score, issues, onReveal, onPreviewFixes }: 
       </p>
     );
   const anyOpen = groups.some(isOpen);
-  const worst = issues.toSorted(
-    (left, right) => SEVERITY_ORDER[left.finding.severity] - SEVERITY_ORDER[right.finding.severity],
-  )[0]?.finding.severity;
 
   const toggleGroup = (id: string, open: boolean) => {
     const next = new Set(expanded);
@@ -278,7 +316,7 @@ export function IssuesPanel({ state, score, issues, onReveal, onPreviewFixes }: 
             value={[...severities]}
             summary={severitySummary(severities, issues)}
             groups={severityGroups(issues)}
-            onValueChange={(value) => setSeverities(new Set(value as Severity[]))}
+            onValueChange={(value) => onSeveritiesChange(new Set(value as Severity[]))}
           />
         </div>
         <ButtonGroup ariaLabel="Group by" value={groupBy} onChange={setGroupBy} options={GROUP_OPTIONS} />
@@ -292,20 +330,7 @@ export function IssuesPanel({ state, score, issues, onReveal, onPreviewFixes }: 
           {anyOpen ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />}
         </IconButton>
       </div>
-      <div className={styles.summary}>
-        <span className={styles.total}>
-          {worst && <SeverityIcon severity={worst} size={12} />}
-          <span role="status">
-            {shown === issues.length
-              ? `${issues.length} ${issues.length === 1 ? "finding" : "findings"}`
-              : `${shown} of ${issues.length} findings`}
-          </span>
-        </span>
-        <span className={styles.proposals}>
-          <ProposalStatus proposals={state.proposals} />
-        </span>
-      </div>
-      <CoverageSummary report={state.report} partLabel={partLabel} />
+      <ProposalStatus proposals={state.proposals} />
       {issues.length === 0 ? (
         <p className={styles.message}>No findings from the checks that ran. Check coverage for what was not checked.</p>
       ) : shown === 0 ? (
@@ -320,6 +345,7 @@ export function IssuesPanel({ state, score, issues, onReveal, onPreviewFixes }: 
           renderItem={renderRow}
         />
       )}
+      <CoverageSummary report={state.report} partLabel={partLabel} />
     </div>
   );
 }

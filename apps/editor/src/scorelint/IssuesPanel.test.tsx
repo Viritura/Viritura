@@ -1,11 +1,25 @@
+import { useState, type ComponentProps } from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { TooltipPrimitives } from "@viritura/ui";
-import { IssuesPanel } from "./IssuesPanel";
+import { IssuesCount, IssuesPanel } from "./IssuesPanel";
+import { SEVERITIES } from "./issueGroups";
+import type { Severity } from "./report";
 import type { AnalysisState } from "./analysisSession";
 import type { ScoreIssue } from "./anchors";
 
 afterEach(cleanup);
+
+/** Owns the severity filter as the workspace does, with the header count beside the panel. */
+function Panel(props: Omit<ComponentProps<typeof IssuesPanel>, "severities" | "onSeveritiesChange">) {
+  const [severities, setSeverities] = useState<ReadonlySet<Severity>>(() => new Set(SEVERITIES));
+  return (
+    <>
+      <IssuesCount issues={props.issues} severities={severities} />
+      <IssuesPanel {...props} severities={severities} onSeveritiesChange={setSeverities} />
+    </>
+  );
+}
 
 it("shows unplaced findings and their evidence without hiding coverage limitations", () => {
   const issue: ScoreIssue = {
@@ -21,7 +35,7 @@ it("shows unplaced findings and their evidence without hiding coverage limitatio
   };
   const onReveal = vi.fn(() => "This finding has no reliable position in the score.");
   render(
-    <IssuesPanel
+    <Panel
       score={null}
       issues={[issue]}
       onReveal={onReveal}
@@ -72,7 +86,7 @@ it("starts with rule groups collapsed and filters them by any set of severities"
     finding("rhythm/beam-boundary", "info", 5),
   ];
   render(
-    <IssuesPanel
+    <Panel
       score={null}
       issues={issues}
       onReveal={() => undefined}
@@ -99,7 +113,7 @@ it("starts with rule groups collapsed and filters them by any set of severities"
   expect((screen.getByLabelText("Warnings (0)") as HTMLInputElement).disabled).toBe(true);
   fireEvent.click(screen.getByLabelText("Errors (2)"));
   expect(severity.textContent).toBe("Info");
-  expect(screen.getByText("1 of 3 findings")).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toBe("1 of 3");
   expect(screen.queryByRole("button", { name: /pitch\/range/ })).toBeNull();
   // The only remaining group opens on its own.
   expect(screen.getByRole("button", { name: /m\.5\b/ })).toBeTruthy();
@@ -135,7 +149,7 @@ it("keeps the selected finding open when proposals arrive and offers individual 
     },
   };
   const panel = (state: AnalysisState, visibleIssues: ScoreIssue[]) => (
-    <IssuesPanel
+    <Panel
       score={null}
       issues={visibleIssues}
       onReveal={() => undefined}

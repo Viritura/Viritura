@@ -1,8 +1,12 @@
-import { useMemo, useState, type RefObject } from "react";
+import { useMemo, useRef, useState, type RefObject } from "react";
+import { usePanelState } from "@viritura/ui";
 import type { ScoreCanvasHandle } from "../components/ScoreCanvas";
 import { useSelectionActions } from "../store/selectionStore";
 import { resolveIssueAnchor, type IssueMarker, type ScoreIssue } from "./anchors";
 import { proposalsByFinding } from "./proposals";
+import { SEVERITIES } from "./issueGroups";
+import type { Severity } from "./report";
+import { issuesToggleStep, type HiddenByToggle } from "./issuesPanelToggle";
 import { useFixReview } from "./useFixReview";
 import { useScorelint } from "./useScorelint";
 
@@ -11,8 +15,24 @@ const EMPTY_ISSUES: readonly ScoreIssue[] = [];
 export function useIssuesWorkspace(available: boolean, canvasRef: RefObject<ScoreCanvasHandle | null>) {
   const { score, documentGeneration, state, isCurrent } = useScorelint(available);
   const fixes = useFixReview({ score, documentGeneration, wire: state.kind === "report" ? state.wire : undefined });
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
+  const [severities, setSeverities] = useState<ReadonlySet<Severity>>(() => new Set(SEVERITIES));
+  const panel = usePanelState({ storageKey: "viritura.issues.w", defaultWidth: 400, min: 280, max: 640 });
+  const hiddenByToggle = useRef<HiddenByToggle | null>(null);
   const { selectElement, selectMeasure } = useSelectionActions();
+
+  function setOpen(next: boolean) {
+    hiddenByToggle.current = null;
+    setOpenState(next);
+  }
+
+  /** Folds the Issues panel into the activity's Ctrl+\ panel toggle. */
+  function togglePanels(mode: { leftPanelCollapsed: boolean; onTogglePanels: () => void }) {
+    const step = issuesToggleStep(open, hiddenByToggle.current, mode.leftPanelCollapsed);
+    hiddenByToggle.current = step.hidden;
+    if (step.open !== open) setOpenState(step.open);
+    if (step.toggleMode) mode.onTogglePanels();
+  }
   const issues = useMemo(() => {
     if (state.kind !== "report" || !score) return EMPTY_ISSUES;
     const proposals =
@@ -44,5 +64,19 @@ export function useIssuesWorkspace(available: boolean, canvasRef: RefObject<Scor
     return undefined;
   }
 
-  return { score, documentGeneration, state, issues, markers, open, setOpen, reveal, fixes };
+  return {
+    score,
+    documentGeneration,
+    state,
+    issues,
+    markers,
+    open,
+    setOpen,
+    togglePanels,
+    severities,
+    setSeverities,
+    panel: { width: panel.width, setWidth: panel.setWidth },
+    reveal,
+    fixes,
+  };
 }

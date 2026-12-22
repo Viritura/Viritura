@@ -1,7 +1,7 @@
 import type { ComponentProps, CSSProperties, RefObject } from "react";
 import { Panel } from "@viritura/ui";
 import { ToolbarPortal } from "../components/AppShell";
-import { FixReviewDialog, IssuesPanel, IssuesToolbar, useIssuesWorkspace } from "../scorelint";
+import { FixReviewDialog, IssuesCount, IssuesPanel, IssuesToolbar, useIssuesWorkspace } from "../scorelint";
 import type { WorkspaceMode } from "./workspaceMode";
 import { AppBanners } from "./AppBanners";
 import { AppWorkspace } from "./AppWorkspace";
@@ -88,23 +88,34 @@ export function AppInnerView({
           issuesAvailable
             ? {
                 ...mode,
+                onTogglePanels: () => issues.togglePanels(mode),
                 canvasProps: { ...mode.canvasProps, scorelintMarkers: issues.markers },
                 panels: issues.open
                   ? [
                       ...mode.panels,
                       <Panel
                         key="scorelint-issues"
+                        dockLabel="Issues panel"
                         side="right"
-                        width={400}
+                        width={issues.panel.width}
+                        onResize={issues.panel.setWidth}
+                        min={280}
+                        max={640}
                         defaultBottomHeight={360}
                         title="Issues"
-                        onClose={() => issues.setOpen(false)}
+                        actions={
+                          issues.state.kind === "report" && (
+                            <IssuesCount issues={issues.issues} severities={issues.severities} />
+                          )
+                        }
                       >
                         <IssuesPanel
                           key={issues.documentGeneration}
                           state={issues.state}
                           score={issues.score}
                           issues={issues.issues}
+                          severities={issues.severities}
+                          onSeveritiesChange={issues.setSeverities}
                           onReveal={issues.reveal}
                           onPreviewFixes={issues.fixes.preview}
                         />
