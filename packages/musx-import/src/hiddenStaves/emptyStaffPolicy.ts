@@ -1,5 +1,6 @@
 import type { DenigmaDiagnostic } from "../types";
 import { isUnmarkedMeasure, measureHasNotes, spannedMeasures } from "./emptyMeasures";
+import { findStaffPlayers, type StaffPlayers } from "./staffPlayers";
 import { layoutStaves, restoreSystemLayout } from "./systemLayouts";
 
 type Json = Record<string, unknown>;
@@ -23,13 +24,11 @@ function content(layout: Json | undefined): unknown[] {
   return Array.isArray(layout?.["content"]) ? layout["content"] : [];
 }
 
-function staffCounts(layoutContent: unknown[]): Map<string, number> {
+function staffCounts(layoutContent: unknown[], players: StaffPlayers): Map<string, number> {
   const counts = new Map<string, number>();
   for (const staff of layoutStaves(layoutContent)) {
-    for (const source of records(staff["sources"])) {
-      const part = String(source["part"]);
-      counts.set(part, (counts.get(part) ?? 0) + 1);
-    }
+    const shown = new Set(records(staff["sources"]).map((source) => players.playerOf(String(source["part"]))));
+    for (const player of shown) counts.set(player, (counts.get(player) ?? 0) + 1);
   }
   return counts;
 }
@@ -72,6 +71,7 @@ interface DocumentIndex {
   measureIndex: Map<string, number>;
   measureCount: number;
   references: Map<string, number>;
+  performers: unknown;
   /** Per part, measures a marking from an earlier measure reaches into. */
   spanned: Map<string, Set<number>>;
 }
@@ -80,7 +80,8 @@ interface ScoreView {
   name: string;
   full: Json;
   systems: ScoreSystem[];
-  /** Staff count per part on each system, as Finale laid it out. */
+  players: StaffPlayers;
+  /** Staff count per player on each system, as Finale laid it out. */
   shown: Map<string, number>[];
 }
 
@@ -93,26 +94,28 @@ function partMeasures(index: DocumentIndex, partId: string, system: ScoreSystem)
   return Array.from({ length: system.end - system.start }, (_, offset) => measures[system.start + offset]);
 }
 
-function emptyOn(index: DocumentIndex, partId: string, system: ScoreSystem): boolean {
+function partEmptyOn(index: DocumentIndex, partId: string, system: ScoreSystem): boolean {
   const spanned = index.spanned.get(partId);
   return partMeasures(index, partId, system).every(
     (measure, offset) => isUnmarkedMeasure(measure, system.start + offset) && !spanned?.has(system.start + offset),
   );
 }
 
-/** Parts omitted only from whole systems where they are empty, plus whether any omission disqualified a part. */
+/** Players omitted only from whole systems where they are empty, plus whether any omission disqualified one. */
 function hiddenEmptyParts(index: DocumentIndex, view: ScoreView) {
   const candidates = new Set<string>();
   const disqualified = new Set<string>();
+  const emptyOn = (player: string, system: ScoreSystem) =>
+    view.players.partsOf(player).every((partId) => index.parts.has(partId) && partEmptyOn(index, partId, system));
   view.systems.forEach((system, systemIndex) => {
-    for (const [partId, count] of staffCounts(content(view.full))) {
-      const visible = view.shown[systemIndex]!.get(partId) ?? 0;
+    for (const [player, count] of staffCounts(content(view.full), view.players)) {
+      const visible = view.shown[systemIndex]!.get(player) ?? 0;
       if (visible === count) continue;
-      if (visible > 0 || !index.parts.has(partId) || !emptyOn(index, partId, system)) disqualified.add(partId);
-      else candidates.add(partId);
+      if (visible > 0 || !emptyOn(player, system)) disqualified.add(player);
+      else candidates.add(player);
     }
   });
-  for (const partId of disqualified) candidates.delete(partId);
+  for (const player of disqualified) candidates.delete(player);
   return { candidates, hasDisqualified: disqualified.size > 0 };
 }
 
@@ -124,7 +127,7 @@ function restoreLayouts(index: DocumentIndex, view: ScoreView, candidates: Reado
     if (!layout || layout === view.full || restored.has(system.layoutId)) continue;
     const uses = view.systems.filter((entry) => entry.layoutId === system.layoutId).length;
     if (index.references.get(system.layoutId) !== uses) continue;
-    const restoredContent = restoreSystemLayout(content(view.full), content(layout), candidates);
+    const restoredContent = restoreSystemLayout(content(view.full), content(layout), candidates, view.players);
     if (!restoredContent) continue;
     layout["content"] = restoredContent;
     restored.add(system.layoutId);
@@ -132,24 +135,24 @@ function restoreLayouts(index: DocumentIndex, view: ScoreView, candidates: Reado
   return restored;
 }
 
-/** Decisions that reproduce Finale's display of policy parts it showed while empty. */
+/** Decisions that reproduce Finale's display of policy players it showed while empty. */
 function keepDecisions(
   index: DocumentIndex,
   view: ScoreView,
-  policyParts: ReadonlySet<string>,
+  policyPlayers: ReadonlySet<string>,
   restored: ReadonlySet<string>,
 ): Json {
   const keepVisible: Array<{ measure: string; parts: string[] }> = [];
   let firstSystem: "show" | undefined;
   const hidesOnFirst =
-    restored.has(view.systems[0]!.layoutId) && [...policyParts].some((partId) => !view.shown[0]!.has(partId));
+    restored.has(view.systems[0]!.layoutId) && [...policyPlayers].some((player) => !view.shown[0]!.has(player));
   view.systems.forEach((system, systemIndex) => {
-    const kept = index.partOrder.filter(
-      (partId) =>
-        policyParts.has(partId) &&
-        view.shown[systemIndex]!.has(partId) &&
-        !partMeasures(index, partId, system).some(measureHasNotes),
-    );
+    const silent = (player: string) =>
+      view.players.partsOf(player).every((partId) => !partMeasures(index, partId, system).some(measureHasNotes));
+    const kept = index.partOrder.filter((partId) => {
+      const player = view.players.playerOf(partId);
+      return policyPlayers.has(player) && view.shown[systemIndex]!.has(player) && silent(player);
+    });
     if (kept.length === 0) return;
     if (systemIndex === 0 && !hidesOnFirst) firstSystem = "show";
     else keepVisible.push({ measure: system.measure, parts: kept });
@@ -175,11 +178,13 @@ function scoreView(index: DocumentIndex, score: Json): ScoreView | undefined {
   const full = typeof score["layout"] === "string" ? index.layouts.get(score["layout"]) : undefined;
   const systems = scoreSystems(score, index.measureIndex, index.measureCount);
   if (!full || !systems || systems.length === 0) return undefined;
+  const players = findStaffPlayers(index.performers, content(full));
   return {
     name: typeof score["name"] === "string" ? score["name"] : "score",
     full,
     systems,
-    shown: systems.map((system) => staffCounts(content(index.layouts.get(system.layoutId) ?? full))),
+    players,
+    shown: systems.map((system) => staffCounts(content(index.layouts.get(system.layoutId) ?? full), players)),
   };
 }
 
@@ -197,17 +202,17 @@ function mapScore(index: DocumentIndex, score: Json): DenigmaDiagnostic[] {
   if (candidates.size === 0) return diagnostics;
 
   const restored = restoreLayouts(index, view, candidates);
-  const policyParts = new Set(
-    [...candidates].filter((partId) =>
+  const policyPlayers = new Set(
+    [...candidates].filter((player) =>
       view.systems.some(
-        (system, systemIndex) => restored.has(system.layoutId) && !view.shown[systemIndex]!.has(partId),
+        (system, systemIndex) => restored.has(system.layoutId) && !view.shown[systemIndex]!.has(player),
       ),
     ),
   );
-  if (policyParts.size === 0) return diagnostics;
+  if (policyPlayers.size === 0) return diagnostics;
 
-  const ordered = index.partOrder.filter((partId) => policyParts.has(partId));
-  writePolicy(score, ordered, keepDecisions(index, view, policyParts, restored));
+  const ordered = index.partOrder.filter((partId) => policyPlayers.has(view.players.playerOf(partId)));
+  writePolicy(score, ordered, keepDecisions(index, view, policyPlayers, restored));
   const names = ordered.map((partId) => {
     const name = index.parts.get(partId)?.["name"];
     return typeof name === "string" && name.length > 0 ? name : partId;
@@ -245,6 +250,7 @@ export function mapHiddenEmptyStaves(document: Json): DenigmaDiagnostic[] {
     measureIndex,
     measureCount: globalMeasures.length,
     references: layoutReferences(scores),
+    performers: document["performers"],
     spanned: new Map(
       [...parts].map(([id, part]) => [
         id,

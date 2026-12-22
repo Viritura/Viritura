@@ -177,7 +177,6 @@ export interface DenigmaGapOutcome {
 
 export interface MusxImportOptions {
   includeTempoTool?: boolean;
-  splitInstruments?: boolean;
   indentSpaces?: number;
   cueLayer?: number;
   /** Conversion timeout, capped at the package's 120-second safety maximum. */
