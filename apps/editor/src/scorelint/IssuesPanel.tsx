@@ -7,10 +7,22 @@ import {
   MultiSelectPopover,
   Select,
   type SelectOption,
+  Tabs,
+  type TabDef,
   VirtualList,
   type ButtonGroupOption,
 } from "@viritura/ui";
-import { ChevronRight, ChevronsDownUp, ChevronsUpDown, CircleCheck, Eye, EyeOff, Wrench } from "lucide-react";
+import {
+  ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  CircleCheck,
+  Eye,
+  EyeOff,
+  ListChecks,
+  SlidersHorizontal,
+  Wrench,
+} from "lucide-react";
 import type { Score } from "@viritura/core";
 import type { FocusedIssue, ScoreIssue } from "./anchors";
 import type { AnalysisState, ProposalState } from "./analysisSession";
@@ -50,9 +62,9 @@ interface IssuesPanelProps {
 }
 
 type IssuesView = "findings" | "rules";
-const VIEW_OPTIONS: ButtonGroupOption<IssuesView>[] = [
-  { value: "findings", label: "Findings" },
-  { value: "rules", label: "Rules" },
+const VIEW_TABS: TabDef[] = [
+  { id: "findings", label: "Findings", icon: <ListChecks size={13} /> },
+  { id: "rules", label: "Rules", icon: <SlidersHorizontal size={13} /> },
 ];
 
 const GROUP_OPTIONS: ButtonGroupOption<GroupBy>[] = [
@@ -171,7 +183,7 @@ interface SelectedFinding {
 type Row =
   | { kind: "group"; id: string; group: IssueGroup; open: boolean }
   | { kind: "message"; id: string; title: string; count?: number }
-  | { kind: "issue"; id: string; issue: ScoreIssue; detail?: string };
+  | { kind: "issue"; id: string; issue: ScoreIssue; detail?: string; groupSeverity: Severity };
 
 const ROW_ESTIMATE = { group: 32, message: 24, issue: 28, detail: 180 } as const;
 const rowKey = (row: Row) => row.id;
@@ -236,7 +248,6 @@ function FindingsView({
   focus,
   onReveal,
   onPreviewFixes,
-  config,
 }: IssuesPanelProps) {
   const [groupBy, setGroupBy] = useState<GroupBy>("rule");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
@@ -289,6 +300,7 @@ function FindingsView({
               id: `${id}:${key}:${index}`,
               issue,
               detail: detail(issue),
+              groupSeverity: group.severity,
             })),
           ]),
         ];
@@ -366,7 +378,14 @@ function FindingsView({
           className={styles.row}
           selected={isSelected}
           aria-pressed={isSelected}
-          leading={<SeverityIcon severity={issue.finding.severity} size={12} />}
+          // The group header shows the severity; a row repeats it only when it differs.
+          leading={
+            issue.finding.severity === row.groupSeverity ? (
+              <span className={styles.rowIconSpace} aria-hidden="true" />
+            ) : (
+              <SeverityIcon severity={issue.finding.severity} size={12} />
+            )
+          }
           trailing={
             issue.proposal && <Wrench className={styles.fixMark} size={12} role="img" aria-label="Fix available" />
           }
@@ -384,7 +403,6 @@ function FindingsView({
             score={score}
             navigation={selected.navigation}
             onPreviewFixes={onPreviewFixes}
-            config={config}
           />
         )}
       </>
@@ -459,14 +477,18 @@ export function IssuesPanel(props: IssuesPanelProps) {
   }
   return (
     <div className={styles.panel}>
-      <div className={styles.filters}>
-        <ButtonGroup ariaLabel="Issues view" value={view} onChange={setView} options={VIEW_OPTIONS} />
-      </div>
-      {view === "rules" ? (
-        <RulesPanel config={config} report={state.kind === "report" ? state.report : undefined} />
-      ) : (
-        <FindingsView {...props} />
-      )}
+      <Tabs
+        tabs={VIEW_TABS}
+        activeTab={view}
+        onTabChange={(id) => setView(id === "rules" ? "rules" : "findings")}
+        variant="panel"
+      >
+        {view === "rules" ? (
+          <RulesPanel config={config} report={state.kind === "report" ? state.report : undefined} />
+        ) : (
+          <FindingsView {...props} />
+        )}
+      </Tabs>
     </div>
   );
 }

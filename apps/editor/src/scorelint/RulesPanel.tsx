@@ -12,7 +12,7 @@ const LEVEL_OPTIONS = (["default", ...SEVERITIES, "off"] as const).map((value) =
   label: LEVEL_LABEL[value],
 }));
 
-export function RuleLevelSelect({ ruleId, config }: { ruleId: string; config: ProjectConfigControls }) {
+function RuleLevelSelect({ ruleId, config }: { ruleId: string; config: ProjectConfigControls }) {
   if (config.state.kind !== "ready") return null;
   const level = projectRuleLevel(config.state.config, ruleId);
   if (!config.hasFolder) return <span>Project level: {LEVEL_LABEL[level]}</span>;

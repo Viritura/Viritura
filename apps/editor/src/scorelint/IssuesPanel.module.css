@@ -51,13 +51,6 @@
   padding-block: var(--space-2);
 }
 
-.ruleActions {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
 /* ── Header count, proposal status and coverage ── */
 
 .headerCount {
@@ -265,17 +258,6 @@
   margin: 0;
 }
 
-.detailHeader {
-  align-items: center;
-  display: flex;
-  gap: var(--space-2);
-}
-
-.severityLabel {
-  font-size: var(--type-eyebrow-size);
-  font-weight: var(--type-control-weight);
-}
-
 .notes h4 {
   color: var(--text-muted);
   font-size: var(--type-eyebrow-size);
@@ -312,19 +294,22 @@
   flex: none;
 }
 
-.severityIcon[data-severity="error"],
-.severityLabel[data-severity="error"] {
+.severityIcon[data-severity="error"] {
   color: var(--error);
 }
 
-.severityIcon[data-severity="warning"],
-.severityLabel[data-severity="warning"] {
+.severityIcon[data-severity="warning"] {
   color: var(--warning);
 }
 
-.severityIcon[data-severity="info"],
-.severityLabel[data-severity="info"] {
+.severityIcon[data-severity="info"] {
   color: var(--accent);
+}
+
+/* Keeps rows aligned when the group header already carries their severity. */
+.rowIconSpace {
+  flex: none;
+  width: 12px;
 }
 
 /* ── Status bar toggle ── */

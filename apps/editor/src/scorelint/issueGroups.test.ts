@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import type { Score } from "@viritura/core";
 import type { ScoreIssue } from "./anchors";
 import { coverageLine, coverageSections, summarizeReasons } from "./coverageDigest";
-import { SEVERITIES, groupIssues, rowLocation, scorePartLabel, type IssueGroup } from "./issueGroups";
+import { SEVERITIES, groupIssues, precisionLabel, rowLocation, scorePartLabel, type IssueGroup } from "./issueGroups";
 import type { Report } from "./report";
 
 const issue = (ruleId: string, severity: "error" | "warning" | "info", partIndex: number, measure: number) =>
@@ -136,4 +136,14 @@ it("reports rules with no applicable material as not applicable rather than not 
     ["checked", ["a"]],
     ["notApplicable", ["d"]],
   ]);
+});
+
+
+it("adds only the staff and voice detail a row does not already show", () => {
+  const piano = { parts: [{ id: "P1", name: "Piano", staves: 2 }, { id: "P2", name: "Flute" }] } as unknown as Score;
+  const at = (partId: string, staff: number, voice: string) =>
+    ({ anchor: null, finding: { location: { selector: "/", partId, staff, voice } } }) as unknown as ScoreIssue;
+  expect(precisionLabel(at("P1", 2, "sequence-2"), piano)).toBe("Staff 2 · Voice 2");
+  expect(precisionLabel(at("P1", 1, "sequence-1"), piano)).toBe("Staff 1");
+  expect(precisionLabel(at("P2", 1, "sequence-1"), piano)).toBeUndefined();
 });

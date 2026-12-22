@@ -11,7 +11,7 @@ import { parseProjectConfig } from "./projectConfig";
 
 afterEach(cleanup);
 
-it("shows configured and covered rules and offers project-level actions on findings", () => {
+it("keeps rule level controls in the Rules tab, not on findings", () => {
   const finding = {
     ruleId: "rhythm/tie-pitch",
     severity: "warning" as const,
@@ -47,15 +47,18 @@ it("shows configured and covered rules and offers project-level actions on findi
     />,
     { wrapper: TooltipPrimitives.Provider },
   );
-  fireEvent.click(screen.getByRole("radio", { name: "Rules" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Rules" }));
   const rules = within(screen.getByRole("list", { name: "Scorelint rules" }));
   expect(rules.getByText("Checked · Reported: Warning")).toBeTruthy();
   expect(rules.getByText("No coverage reported")).toBeTruthy();
   expect(rules.getByRole("combobox", { name: "Project level for pitch/range" }).textContent).toBe("Off");
-  fireEvent.click(screen.getByRole("radio", { name: "Findings" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Findings" }));
   fireEvent.click(screen.getByRole("button", { name: /m\.1\b/ }));
-  fireEvent.click(screen.getByRole("button", { name: "Disable rule" }));
-  expect(changeLevel).toHaveBeenCalledExactlyOnceWith(finding.ruleId, "off");
+  expect(screen.queryByRole("button", { name: "Disable rule" })).toBeNull();
+  expect(screen.queryByRole("combobox", { name: /Project level/ })).toBeNull();
+  // The row and group heading already say everything this finding has, so it has no details.
+  expect(screen.queryByRole("region", { name: "Finding details" })).toBeNull();
+  expect(changeLevel).not.toHaveBeenCalled();
 });
 
 /** Owns the severity filter as the workspace does, with the header count beside the panel. */
@@ -115,6 +118,9 @@ it("shows unplaced findings and their evidence without hiding coverage limitatio
   expect(details.getByText("The rest spans the midpoint.")).toBeTruthy();
   expect(details.getByText("The meter is grouped in two.")).toBeTruthy();
   expect(details.getByText(/no reliable position/)).toBeTruthy();
+  // Severity, rule, part, measure and message are not repeated below the row.
+  expect(screen.getAllByText("The rest obscures a beat.")).toHaveLength(1);
+  expect(details.queryByText(/rhythm\/strong-boundary|Warning|Flute|Measure 12/)).toBeNull();
   expect(onReveal).toHaveBeenCalledWith(issue);
 });
 
@@ -218,7 +224,7 @@ it("keeps the selected finding open when proposals arrive and offers individual 
   fireEvent.click(screen.getByRole("button", { name: "Fix all 2 rhythm/beam-boundary" }));
   expect(onPreviewFixes).toHaveBeenLastCalledWith("Fix all 2 rhythm/beam-boundary", proposals);
   const details = within(screen.getByRole("region", { name: "Finding details" }));
-  expect(details.getByText("Beam crosses the midpoint in 14.")).toBeTruthy();
+  expect(details.queryByText("Beam crosses the midpoint in 14.")).toBeNull();
   fireEvent.click(details.getByRole("button", { name: "Preview fix" }));
   expect(onPreviewFixes).toHaveBeenLastCalledWith("Preview fix: rhythm/beam-boundary", [proposals[1]]);
 });
@@ -240,7 +246,7 @@ it("opens the group of a finding chosen from its score marker and shows its deta
   expect(screen.queryByRole("region", { name: "Finding details" })).toBeNull();
   rerender(<Panel {...props} focus={{ finding: issues[1]!.finding }} />);
   expect(screen.getByRole("button", { name: /rhythm\/beam-boundary/ }).getAttribute("aria-expanded")).toBe("true");
-  expect(screen.getByRole("region", { name: "Finding details" }).textContent).toContain("rhythm/beam-boundary");
+  expect(screen.getByRole("button", { name: /m\.7/ }).getAttribute("aria-pressed")).toBe("true");
   expect(screen.getByRole("button", { name: /pitch\/range/ }).getAttribute("aria-expanded")).toBe("false");
 });
 it("offers the Rules tab without a project folder, listing reported rules read-only", () => {
@@ -271,10 +277,44 @@ it("offers the Rules tab without a project folder, listing reported rules read-o
     />,
     { wrapper: TooltipPrimitives.Provider },
   );
-  fireEvent.click(screen.getByRole("radio", { name: "Rules" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Rules" }));
   const rules = within(screen.getByRole("list", { name: "Scorelint rules" }));
   expect(rules.getByText("pitch/range")).toBeTruthy();
   expect(rules.getByText(/Reported: Warning/)).toBeTruthy();
   expect(screen.queryByRole("combobox")).toBeNull();
   expect(screen.getByText(/Open Project Folder/)).toBeTruthy();
+});
+
+it("shows a row's severity only when it differs from its group's", () => {
+  const issues: ScoreIssue[] = [
+    ["error", 3],
+    ["error", 4],
+    ["warning", 5],
+  ].map(([severity, measure]) => ({
+    anchor: null,
+    finding: {
+      ruleId: "rhythm/strong-boundary",
+      severity: severity as Severity,
+      message: "Crosses a beat",
+      location: { selector: "/", measure: String(measure) },
+    },
+  }));
+  render(
+    <Panel
+      score={null}
+      issues={issues}
+      onReveal={() => undefined}
+      state={{
+        kind: "report",
+        revision: 1,
+        wire: {},
+        proposals: { kind: "ready", set: { sha256: "digest", proposals: [] } },
+        report: { schemaVersion: 1, sourceFormat: "mnx", findings: [], coverage: [], limitations: [] },
+      }}
+    />,
+    { wrapper: TooltipPrimitives.Provider },
+  );
+  expect(within(screen.getByRole("button", { name: /rhythm\/strong-boundary/ })).getByLabelText("Error")).toBeTruthy();
+  expect(within(screen.getByRole("button", { name: /m\.3\b/ })).queryByLabelText("Error")).toBeNull();
+  expect(within(screen.getByRole("button", { name: /m\.5\b/ })).getByLabelText("Warning")).toBeTruthy();
 });

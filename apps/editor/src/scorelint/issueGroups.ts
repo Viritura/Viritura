@@ -63,18 +63,22 @@ function measureLabel(issue: ScoreIssue): string | undefined {
   return measure ?? (measureIndex === undefined ? undefined : String(measureIndex + 1));
 }
 
-/** Full location for the detail view, for example "Flute · Measure 12 · Staff 1 · Voice 1". */
-export function locationLabel(issue: ScoreIssue, score: Score | null): string {
-  const measure = measureLabel(issue);
+/**
+ * Location detail beyond the row's measure and part, such as "Staff 2 · Voice 2".
+ * The staff is named only in multi-staff parts and the voice only past the first.
+ */
+export function precisionLabel(issue: ScoreIssue, score: Score | null): string | undefined {
   const { staff, voice } = issue.finding.location;
-  return [
-    partName(issue, score),
-    measure === undefined ? null : `Measure ${measure}`,
-    staff === undefined ? null : `Staff ${staff}`,
-    voice ? `Voice ${voice.replace(/^sequence-/, "")}` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const voiceNumber = voice?.replace(/^sequence-/, "");
+  const multiStaff = (scorePart(issue, score)?.staves ?? 1) > 1;
+  return (
+    [
+      staff !== undefined && multiStaff ? `Staff ${staff}` : null,
+      voiceNumber && voiceNumber !== "1" ? `Voice ${voiceNumber}` : null,
+    ]
+      .filter(Boolean)
+      .join(" · ") || undefined
+  );
 }
 
 export interface RowLocation {
