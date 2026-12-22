@@ -128,6 +128,24 @@ impl Strip {
         }
     }
 
+    /// Advertise the score's tempo and meter, and optionally relocate the
+    /// musical position, for tempo-synced plugin behaviour. Takes effect on the
+    /// next processed block; a SoundFont voice has no transport.
+    pub(super) fn set_transport(
+        &mut self,
+        bpm: f64,
+        (numerator, denominator): (i32, i32),
+        position: Option<vst3_host::plugin::TransportPosition>,
+    ) {
+        if let StripSource::Vst(plugin) = &mut self.source {
+            let _ = plugin.set_tempo(bpm);
+            let _ = plugin.set_time_signature(numerator, denominator);
+            if let Some(position) = position {
+                let _ = plugin.set_transport_position(position);
+            }
+        }
+    }
+
     /// All-notes-off / reset for this source.
     pub(super) fn panic(&mut self) {
         self.pending_midi.clear();

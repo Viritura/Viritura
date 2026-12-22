@@ -57,6 +57,20 @@ export interface TempoInsertion {
   seconds: number;
 }
 
+/** A tempo-curve boundary, as exposed by {@link TempoModel.breakpoints}. */
+export interface TempoBreakpoint {
+  /** Global quarter-note beat of the boundary. */
+  beat: number;
+  /** Seconds at `beat`, after any insertion at this beat. */
+  time: number;
+  /** Quarter-note BPM at `beat`. */
+  bpm: number;
+  /** BPM change per quarter-note beat until the next breakpoint; 0 if constant. */
+  slope: number;
+  /** Seconds of silence inserted immediately before `beat`. */
+  insertionSeconds: number;
+}
+
 /** A precomputed knot: cumulative time at a region boundary (post-insertions). */
 interface Knot {
   beat: number;
@@ -316,9 +330,16 @@ export class TempoModel {
     return 60 / this.spbAtBeat(beat);
   }
 
-  /** Tempo boundaries and point insertions on the performance beat axis. */
-  breakpoints(): readonly { beat: number; insertionSeconds: number }[] {
-    return this.knots.map(({ beat, insertBefore }) => ({ beat, insertionSeconds: insertBefore }));
+  /** Tempo boundaries and point insertions on the performance beat axis. Each
+   *  breakpoint carries the tempo curve that runs from it to the next one. */
+  breakpoints(): readonly TempoBreakpoint[] {
+    return this.knots.map(({ beat, time, bpm, slope, insertBefore }) => ({
+      beat,
+      time,
+      bpm,
+      slope,
+      insertionSeconds: insertBefore,
+    }));
   }
 
   /**

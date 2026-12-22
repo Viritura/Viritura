@@ -29,6 +29,7 @@ use super::mixer::{Mixer, StripSource};
 use super::reverb_editor::ReverbEditorWindow;
 use super::schedule::resolve_schedule;
 use super::sf2::{load_soundfont, Sf2Voice};
+use super::transport_tempo::{TempoFollower, TransportTempoMap};
 use super::SlotSpec;
 use super::{SlotKind, BLOCK_SIZE, OUTPUT_CHANNELS, SAMPLE_RATE};
 
@@ -143,6 +144,11 @@ pub(super) enum HostCommand {
         seconds: f64,
         reply: Sender<Result<u64, String>>,
     },
+    /// Replace the tempo and meter curve advertised to plugins for the prepared score.
+    SetTempoMap {
+        map: TransportTempoMap,
+        reply: Sender<Result<(), String>>,
+    },
     ReleaseAll {
         reply: Sender<Result<(), String>>,
     },
@@ -243,6 +249,8 @@ struct Engine {
     /// captured and emitted to the frontend. Several can be open at once (e.g. an
     /// EQ and a compressor side by side), at most one per (channel, index) slot.
     fx_editors: Vec<OpenFxEditor>,
+    /// The prepared score's tempo curve, advertised to plugins while playing.
+    tempo: TempoFollower,
 }
 
 /// A live FX editor window plus the chain slot whose plugin it is attached to.
@@ -309,6 +317,7 @@ impl Engine {
             soundfonts: HashMap::new(),
             previews: PreviewNotes::default(),
             fx_editors: Vec::new(),
+            tempo: TempoFollower::default(),
         })
     }
 
@@ -333,6 +342,9 @@ impl Engine {
             }
             HostCommand::Seek { seconds, reply } => {
                 let _ = reply.send(Ok(self.seek(seconds)));
+            }
+            HostCommand::SetTempoMap { map, reply } => {
+                let _ = reply.send(self.tempo.set_map(map));
             }
             HostCommand::ReleaseAll { reply } => {
                 self.release_all();
@@ -425,6 +437,8 @@ impl Engine {
     /// lazily (§3.4). Slots not listed are left loaded for reuse across plays.
     fn load(&mut self, specs: Vec<SlotSpec>) -> Result<(), String> {
         self.cancel_previews();
+        // Newly instantiated plugins start without the score's transport.
+        self.tempo.invalidate();
         // Instantiating a plugin is the slow part of a cold play (seconds each),
         // so report progress to the frontend as we go. Count only the slots that
         // actually need loading (new, or whose plugin path changed) — reused slots
@@ -717,6 +731,8 @@ impl Engine {
         self.cancel_previews();
         self.generation += 1;
         self.seek_all_slots(origin_seconds, true);
+        self.tempo
+            .follow(&mut self.mixer.lock(), origin_seconds, true);
         self.origin_seconds = origin_seconds;
         self.start_instant = Some(Instant::now());
         self.playing = true;
@@ -752,6 +768,7 @@ impl Engine {
         let horizon = elapsed + LOOKAHEAD_SECONDS;
         let muted = &self.muted_parts;
         let mut core = self.mixer.lock();
+        self.tempo.follow(&mut core, elapsed, false);
         for (key, seq) in self.slots.iter_mut() {
             let Some(strip) = core.strip_mut(key) else {
                 continue;
@@ -773,7 +790,11 @@ impl Engine {
     /// loaded for the next play.
     fn stop(&mut self) {
         self.cancel_previews();
-        self.mixer.lock().for_each_strip(|strip| strip.panic());
+        self.mixer.lock().for_each_strip(|strip| {
+            strip.panic();
+            strip.set_playing(false);
+        });
+        self.tempo.invalidate();
         for seq in self.slots.values_mut() {
             seq.clear_notes();
         }
@@ -793,6 +814,7 @@ impl Engine {
         self.generation += 1;
         if self.playing {
             self.seek_all_slots(seconds, false);
+            self.tempo.follow(&mut self.mixer.lock(), seconds, true);
             self.start_instant = Some(Instant::now());
         }
         self.origin_seconds = seconds;

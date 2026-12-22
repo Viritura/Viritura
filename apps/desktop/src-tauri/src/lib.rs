@@ -112,6 +112,16 @@ fn vst_playback_seek(host: tauri::State<'_, PlaybackHost>, seconds: f64) -> Resu
     playback_host::seek(&host, seconds)
 }
 
+/// Set the prepared score's tempo and meter curve, advertised to plugins for
+/// tempo-synced behaviour (measured tremolo, synced LFOs and delays).
+#[tauri::command]
+fn vst_playback_set_tempo_map(
+    host: tauri::State<'_, PlaybackHost>,
+    map: playback_host::TransportTempoMap,
+) -> Result<(), String> {
+    playback_host::set_tempo_map(&host, map)
+}
+
 /// Unload every VST plugin instance (score close or profile change).
 #[tauri::command]
 fn vst_playback_release(host: tauri::State<'_, PlaybackHost>) -> Result<(), String> {
@@ -279,6 +289,7 @@ pub fn run() {
             vst_playback_start,
             vst_playback_stop,
             vst_playback_seek,
+            vst_playback_set_tempo_map,
             vst_playback_release,
             vst_playback_set_muted,
             vst_playback_set_reverb_chain,

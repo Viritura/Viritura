@@ -11,6 +11,13 @@ import type { MidiTimeline } from "../types";
 
 export type PlaybackTiming = Omit<MidiTimeline, "events" | "diagnostics">;
 
+export {
+  transportTempoMap,
+  type TransportMeter,
+  type TransportTempoMap,
+  type TransportTempoSegment,
+} from "./transportTempo";
+
 /** Compile only musical timing; never realize instrument notes, dynamics, or samplers. */
 export function compilePlaybackTiming(input: Score): PlaybackTiming {
   const score = expandScoreMeasureRepeats(input);

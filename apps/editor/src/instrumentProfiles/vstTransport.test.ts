@@ -373,6 +373,30 @@ describe("native mixer reconciliation", () => {
     expect(mocks.compileMapper).not.toHaveBeenCalled();
   });
 
+  it("advertises the score tempo map once per change and again after a host release", async () => {
+    const { createVstTransport } = await import("./vstTransport");
+    const transport = createVstTransport()!;
+    const tempoCalls = () => mocks.invoke.mock.calls.filter(([command]) => command === "vst_playback_set_tempo_map");
+    const document = score();
+    document.global.measures[0]!.tempos = [{ bpm: 90, value: { base: "quarter" } }];
+
+    await transport.prepare(document, plan("vst"));
+    expect(tempoCalls()).toHaveLength(1);
+    const { map } = tempoCalls()[0]![1] as {
+      map: { segments: { seconds: number; bpm: number }[]; meters: unknown[] };
+    };
+    expect(map.segments[0]).toEqual({ seconds: 0, quarters: 0, bpm: 90, slope: 0, paused: false });
+    expect(map.segments.every((segment) => segment.bpm === 90)).toBe(true);
+    expect(map.meters).toEqual([{ seconds: 0, quarters: 0, numerator: 4, denominator: 4 }]);
+
+    await transport.prepare(document, plan("vst"));
+    expect(tempoCalls()).toHaveLength(1);
+
+    await transport.release();
+    await transport.prepare(document, plan("vst"));
+    expect(tempoCalls()).toHaveLength(2);
+  });
+
   it.each(["vst", "sf2"] as const)("reapplies %s controls on cold load, reload and restart", async (kind) => {
     const { createVstTransport, invalidateVstHostMirror } = await import("./vstTransport");
     const transport = createVstTransport()!;

@@ -244,6 +244,17 @@ also have no notation signal. CSS's default keyswitch notes and the first-note
 attack delay of long articulations are not documented. The map's tuning
 constants are at the top of the script.
 
+### Transport tempo
+
+Before each play the editor sends the score's realized tempo map
+(`vst_playback_set_tempo_map`), and the host advertises tempo, meter, and musical
+position to every VST strip. Ritardandos and accelerandos follow the same
+exponential tempo curve as playback timing. Caesuras hold the musical position,
+which relocates when the pause ends. Seeking and starting relocate it as well.
+Stopping clears the playing flag. Tempo-synced plugin behaviour, such as
+measured tremolo or synced effects, therefore tracks the score. Note timing
+does not depend on this, because scheduled MIDI already uses timeline seconds.
+
 ## Windows release downloads
 
 Publishing a [GitHub Release](https://github.com/Viritura/Viritura/releases)

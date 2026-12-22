@@ -21,6 +21,7 @@ import {
   partHasGlissando,
   type TimelineOptions,
 } from "@viritura/midi";
+import { compilePlaybackTiming, transportTempoMap } from "@viritura/midi/timing";
 import type { SlotBinding, ProfileSlot, VstInstrumentProfile } from "@viritura/instrument-profiles";
 import { isDesktopHost } from "./profileHostBridge";
 import { readInstrumentProfileState, useInstrumentProfileStore } from "./instrumentProfileStore";
@@ -152,6 +153,7 @@ const stateCache = new Map<string, readonly number[]>();
 let lastSentSlotSigs = new Map<string, string>();
 let lastReverbChainKey: string | null = null;
 let lastMasterChainKey: string | null = null;
+let lastTempoMapSig: string | null = null;
 /** Which native slot voices each owned part, so the mixer can push per-part gain. */
 let ownedSlotByPart = new Map<number, string>();
 
@@ -197,6 +199,7 @@ function resetHostMirror(): void {
   lastSentSlotSigs = new Map();
   lastReverbChainKey = null;
   lastMasterChainKey = null;
+  lastTempoMapSig = null;
   ownedSlotByPart = new Map();
 }
 
@@ -584,6 +587,19 @@ async function buildSf2Slots(
   }
 }
 
+/**
+ * Advertise the score's tempo and meter curve to hosted plugins for
+ * tempo-synced behaviour. Note timing never depends on it: notes arrive as
+ * precompiled MIDI in timeline seconds.
+ */
+async function pushTempoMap(score: Score): Promise<void> {
+  const map = transportTempoMap(compilePlaybackTiming(score));
+  const sig = signature(JSON.stringify(map));
+  if (sig === lastTempoMapSig) return;
+  await tauriInvoke("vst_playback_set_tempo_map", { map });
+  lastTempoMapSig = sig;
+}
+
 async function prepareSlots(score: Score, plan: VstPreparePlan, mixer: DesiredMixer): Promise<ReadonlySet<number>> {
   const t0 = performance.now();
   const owned = new Set<number>();
@@ -615,6 +631,7 @@ async function prepareSlots(score: Score, plan: VstPreparePlan, mixer: DesiredMi
   }
 
   const result = await reconcileHost(builds, sigs, mixer);
+  if (builds.size > 0) await pushTempoMap(score);
   console.info(
     `[vst-prepare] total=${Math.round(performance.now() - t0)}ms load=${result.mode} ` +
       `slots=${sigs.size} sent=${result.sent} fx=${result.fxChanged ? "pushed" : "skip"}`,

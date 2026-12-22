@@ -21,6 +21,7 @@ mod reverb_editor;
 mod reverb_warmup;
 mod schedule;
 mod sf2;
+mod transport_tempo;
 
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
@@ -32,6 +33,7 @@ use engine::HostCommand;
 use schedule::PartScheduledMidi;
 
 pub use capture::capture_state;
+pub use transport_tempo::TransportTempoMap;
 
 /// Output stream sample rate. Every plugin is reconfigured to this so samplers
 /// don't play detuned against the device clock.
@@ -246,6 +248,16 @@ pub fn seek(host: &PlaybackHost, seconds: f64) -> Result<u64, String> {
 pub fn release_all(host: &PlaybackHost) -> Result<(), String> {
     let _operation = host.operation()?;
     request(&host.sender()?, |reply| HostCommand::ReleaseAll { reply })
+}
+
+/// Replace the tempo and meter curve advertised to plugins for the prepared
+/// score. Sent with each prepare, after its slots are loaded.
+pub fn set_tempo_map(host: &PlaybackHost, map: TransportTempoMap) -> Result<(), String> {
+    let _operation = host.operation()?;
+    request(&host.sender()?, |reply| HostCommand::SetTempoMap {
+        map,
+        reply,
+    })
 }
 
 /// Set which parts are muted, silencing their events at the host without a
