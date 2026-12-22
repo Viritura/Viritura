@@ -149,7 +149,7 @@ export function PerformersMode({
         }
         onAddInstrument={() => setDoublingHostId(row.key)}
         onGoToMeasure={onGoToMeasure}
-        footer={<PlayerActions row={row} rows={rows} onReorder={onReorderInstrument} onRemove={removePlayer} />}
+        footer={<PlayerActions row={row} rows={rows} onRemove={removePlayer} />}
       />
     );
   };

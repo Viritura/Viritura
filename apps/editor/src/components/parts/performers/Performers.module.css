@@ -75,11 +75,6 @@
   white-space: nowrap;
 }
 
-.rowMenu {
-  flex-shrink: 0;
-  margin-right: var(--space-1);
-}
-
 .chevron {
   color: var(--text-muted);
   flex-shrink: 0;

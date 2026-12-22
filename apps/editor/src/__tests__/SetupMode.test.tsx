@@ -1,6 +1,6 @@
 /** Setup-mode ensemble and performer roster coverage; opening score details now live in New Project. */
 import { createRef, useEffect, type ComponentProps, type ReactNode } from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Score } from "@viritura/core";
@@ -183,15 +183,17 @@ describe("Setup mode: Performers tab", () => {
     expect(await screen.findByText("Add instrument for Flute 2 / Piccolo")).toBeTruthy();
   });
 
-  it("moves an entire player from its expanded actions and disables moves past the first row", async () => {
+  it("keeps player reordering in the right-click menu instead of the expanded actions", async () => {
     const user = userEvent.setup();
     const onReorderInstrument = vi.fn();
     renderRoster({ onReorderInstrument });
     openPerformer("Flute 2 / Piccolo");
     const actions = screen.getByRole("group", { name: "Actions for Flute 2 / Piccolo" });
-    expect(within(actions).getByRole("button", { name: "Move up" })).toHaveProperty("disabled", true);
-    within(actions).getByRole("button", { name: "Move down" }).focus();
-    await user.keyboard("{Enter}");
+    expect(within(actions).queryByRole("button", { name: /^Move / })).toBeNull();
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Flute 2 / Piccolo" }));
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Move up" })).toHaveProperty("disabled", true);
+    await user.click(within(menu).getByRole("menuitem", { name: "Move down" }));
     expect(onReorderInstrument).toHaveBeenCalledWith("fl", "ob", true);
   });
 
@@ -212,26 +214,18 @@ describe("Setup mode: Performers tab", () => {
     const originalScore = latestScore;
     openPerformer("Flute 2 / Piccolo");
     const instruments = screen.getByRole("region", { name: "Instruments" });
-    const actions = () => within(instruments).getAllByRole("button", { name: /^Actions for/ });
-    const trigger = actions()[1]!;
-    trigger.focus();
-    await user.keyboard("{Enter}");
+    expect(within(instruments).queryByRole("button", { name: /^Actions for/ })).toBeNull();
+    fireEvent.contextMenu(within(instruments).getByRole("button", { name: "Piccolo" }));
     const menu = await screen.findByRole("menu");
     expect(within(menu).getByRole("menuitem", { name: "Move down" })).toHaveProperty("disabled", true);
-    await waitFor(() =>
-      expect(within(menu).getByRole("menuitem", { name: "Replace instrument" })).toBe(document.activeElement),
-    );
-    await user.keyboard("{ArrowDown}{Enter}");
-    expect(actions()[0]).toBe(trigger);
-    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    await user.click(within(menu).getByRole("menuitem", { name: "Move up" }));
+    expect(within(instruments).getAllByRole("button")[0]?.textContent).toBe("Piccolo");
     expect(latestScore).toBe(originalScore);
     openPerformer("Flute 2 / Piccolo");
     openPerformer("Flute 2 / Piccolo");
-    expect(
-      within(screen.getByRole("region", { name: "Instruments" }))
-        .getAllByRole("button", { name: /^Actions for/ })[0]
-        ?.getAttribute("aria-label"),
-    ).toBe("Actions for Piccolo");
+    expect(within(screen.getByRole("region", { name: "Instruments" })).getAllByRole("button")[0]?.textContent).toBe(
+      "Piccolo",
+    );
   });
 
   it("shows why the last player cannot be removed, even with multiple instruments", async () => {

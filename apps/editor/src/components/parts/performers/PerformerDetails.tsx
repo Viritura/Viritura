@@ -1,5 +1,5 @@
 import { useId, useState, type MouseEventHandler, type ReactNode } from "react";
-import { ChevronRight, Ellipsis, LocateFixed } from "lucide-react";
+import { ChevronRight, LocateFixed } from "lucide-react";
 import type { InstrumentChangeStyle, Part, Score } from "@viritura/core";
 import { Button, FormField, ListRow, Select } from "@viritura/ui";
 import {
@@ -214,18 +214,6 @@ function InstrumentRow({
         >
           <span className={styles.rowName}>{name}</span>
         </ListRow>
-        {onOpenMenu && (
-          <Button
-            size="sm"
-            shape="icon"
-            variant="ghost"
-            className={styles.rowMenu}
-            onClick={onOpenMenu}
-            ariaLabel={`Actions for ${name}`}
-          >
-            <Ellipsis size={14} aria-hidden="true" />
-          </Button>
-        )}
       </div>
       {expanded && (
         <div id={detailsId} role="region" aria-label={`${name} settings`} className={styles.details}>

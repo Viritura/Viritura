@@ -44,10 +44,10 @@ settings below the entry. Click an instrument to expand its own settings within 
 player, or click either row again to collapse it. For a player with one
 instrument, edit the name in the instrument's settings.
 
-To reorder players, drag them, or expand a player and use **Move up** or
-**Move down**. **Remove player** is also at the bottom of an expanded player,
-and right-clicking a player offers the same actions. To reorder a player's
-instruments, use **Move up** or **Move down** in an instrument's actions menu.
+To reorder players, drag them or right-click a player and choose **Move up**
+or **Move down**. **Remove player** is in the same menu and at the bottom of
+an expanded player. To reorder a player's instruments, right-click an
+instrument and choose **Move up** or **Move down**.
 Moving an instrument within a player changes only the list in Setup for the
 open document, not the score or the order of instrument changes. Click a staff
 in the score to expand its player while the Performers tab is active. If several

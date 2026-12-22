@@ -222,7 +222,7 @@ export const ScoresTabDoubling: Story = {
 function expandPlayer(performer: string, instrument?: string): NonNullable<Story["play"]> {
   return async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: performer }));
-    if (instrument) await userEvent.click(await canvas.findByRole("button", { name: instrument, exact: true }));
+    if (instrument) await userEvent.click(await canvas.findByRole("button", { name: instrument }));
   };
 }
 
