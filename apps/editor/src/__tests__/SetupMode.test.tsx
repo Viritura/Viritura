@@ -92,19 +92,14 @@ function renderRoster(props: Partial<ComponentProps<typeof PerformersMode>> = {}
 }
 
 function openPerformer(name: string) {
-  const row = screen.getAllByTestId("performer-row").find((item) => within(item).queryAllByText(name).length > 0);
-  fireEvent.click(within(row!).getAllByRole("button")[0]!);
+  fireEvent.click(within(screen.getByRole("list", { name: "Performers" })).getByRole("button", { name }));
 }
 
 describe("Setup mode: Performers tab", () => {
-  it("lists every player once, naming their instruments only when the player has its own name", () => {
+  it("lists each player once with only their name", () => {
     renderRoster();
     const rows = screen.getAllByTestId("performer-row");
-    expect(rows.map((row) => row.textContent)).toEqual([
-      "Flute 2 / Piccolo",
-      "Oboe",
-      "PercussionSnare Drum, Bass Drum",
-    ]);
+    expect(rows.map((row) => row.textContent)).toEqual(["Flute 2 / Piccolo", "Oboe", "Percussion"]);
     expect(screen.queryByText(/\bbars?\b/)).toBeNull();
   });
 
@@ -123,29 +118,37 @@ describe("Setup mode: Performers tab", () => {
     expect(screen.getByText("Change label: Automatic")).toBeTruthy();
     const name = screen.getByRole("textbox", { name: "Performer name" });
     expect(name.getAttribute("placeholder")).toBe("Flute 2 / Piccolo");
+    expect(screen.getByRole("textbox", { name: "Performer short name" })).toBeTruthy();
     fireEvent.change(name, { target: { value: "Flute 2" } });
     fireEvent.blur(name);
     expect(latestScore?.performers?.[0]?.name).toBe("Flute 2");
     await user.click(screen.getByRole("combobox", { name: "Label at each change" }));
     await user.click(screen.getByRole("option", { name: "Hide", exact: true }));
     expect(latestScore?.performers?.[0]?.showChangeLabel).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Flute 2: Flute 2, Piccolo" }));
-    expect(screen.getByRole("button", { name: "Flute 2: Flute 2, Piccolo" }).getAttribute("aria-expanded")).toBe(
-      "false",
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Flute 2" }));
+    expect(screen.getByRole("button", { name: "Flute 2" }).getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("region", { name: "Flute 2" })).toBeNull();
   });
 
-  it("drills from a performer into one instrument and back to the expanded player", () => {
+  it("expands and collapses the instrument inside the performer without hiding the roster", async () => {
+    const user = userEvent.setup();
     renderRoster();
     openPerformer("Flute 2 / Piccolo");
-    fireEvent.click(screen.getByRole("button", { name: /^Piccolo: Sounds an octave higher/ }));
-    expect(screen.getByRole("heading", { name: "Piccolo" })).toBeTruthy();
-    expect(screen.getByText("Transposition and tuning")).toBeTruthy();
-    expect(screen.queryByRole("list", { name: "Performers" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Back to Flute 2 / Piccolo" }));
-    expect(screen.getByRole("region", { name: "Flute 2 / Piccolo" })).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Flute 2 / Piccolo" }));
+    const instruments = screen.getByRole("region", { name: "Instruments" });
+    const piccolo = within(instruments).getByRole("button", { name: /^Piccolo: Sounds an octave higher/ });
+    piccolo.focus();
+    await user.keyboard("{Enter}");
+    const settings = within(instruments).getByRole("region", { name: "Piccolo settings" });
+    expect(piccolo.getAttribute("aria-expanded")).toBe("true");
+    expect(piccolo.getAttribute("aria-controls")).toBe(settings.id);
+    expect(within(settings).getByRole("textbox", { name: "Instrument name" })).toHaveProperty("value", "Piccolo");
+    expect(within(settings).getByRole("textbox", { name: "Instrument short name" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Oboe" })).toBeTruthy();
+    expect(within(instruments).getByRole("button", { name: /^Flute 2:/ })).toBeTruthy();
+    expect(document.activeElement).toBe(piccolo);
+    await user.keyboard("{Enter}");
+    expect(piccolo.getAttribute("aria-expanded")).toBe("false");
+    expect(within(instruments).queryByRole("region", { name: "Piccolo settings" })).toBeNull();
   });
 
   it("says a performer without instrument changes plays together, with no change-label settings", () => {
@@ -156,11 +159,12 @@ describe("Setup mode: Performers tab", () => {
     expect(screen.queryByText(/^Change label:/)).toBeNull();
   });
 
-  it("opens a page for a single-instrument player too", () => {
-    renderRoster();
+  it("hides performer name fields when a performer holds only one instrument", () => {
+    renderRoster({}, { ...ROSTER_SCORE, performers: [...ROSTER_SCORE.performers!, { parts: ["ob"] }] });
     openPerformer("Oboe");
     expect(screen.getByRole("region", { name: "Oboe" })).toBeTruthy();
     expect(screen.queryByRole("textbox", { name: "Performer name" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Performer short name" })).toBeNull();
     expect(screen.queryByText(/Taken from the instrument/)).toBeNull();
     expect(screen.getByRole("button", { name: "Add instrument for this player" })).toBeTruthy();
   });
@@ -194,7 +198,7 @@ describe("Setup mode: Performers tab", () => {
       within(screen.getByRole("group", { name: "Actions for Oboe" })).getByRole("button", { name: "Remove player" }),
     );
     expect(latestScore?.parts.map((part) => part.id)).not.toContain("ob");
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Percussion: Snare Drum, Bass Drum" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Percussion" }));
   });
 
   it("reorders a player's instrument rows without editing the score", async () => {

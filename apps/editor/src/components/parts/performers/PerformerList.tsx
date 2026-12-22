@@ -17,7 +17,7 @@ export interface PerformerListProps {
   renderDetails: (row: PerformerRow) => ReactNode;
 }
 
-/** Players, one line each with their instruments; the open player's details expand below its row. */
+/** One row per player, with the selected player's details below its row. */
 export function PerformerList({
   rows,
   expandedKey,
@@ -76,7 +76,6 @@ function PerformerListRow({
           onContextMenu={onOpenMenu}
           aria-expanded={expanded}
           aria-controls={expanded ? detailsId : undefined}
-          aria-label={row.namedAfterInstruments ? row.name : `${row.name}: ${row.instruments}`}
           trailing={
             <ChevronRight
               size={12}
@@ -85,10 +84,7 @@ function PerformerListRow({
             />
           }
         >
-          <span className={styles.rowText}>
-            <span className={`${styles.rowName} ${styles.playerName}`}>{row.name}</span>
-            {!row.namedAfterInstruments && <span className={styles.rowDetail}>{row.instruments}</span>}
-          </span>
+          <span className={`${styles.rowName} ${styles.playerName}`}>{row.name}</span>
         </ListRow>
       </div>
       {expanded && (

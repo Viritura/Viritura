@@ -1,7 +1,3 @@
-/* Performers tab: one type scale for the list and its drill-in pages.
-   Page title uses the heading style, section labels the eyebrow style,
-   values the body style and helper text the small muted style. */
-
 .root {
   display: flex;
   flex-direction: column;
@@ -16,7 +12,6 @@
   min-height: 0;
 }
 
-/* The expanded player's details, nested under its row by an accent rail. */
 .details {
   border-inline-start: 2px solid rgba(var(--accent-rgb, 33, 94, 78), 0.4);
   border-bottom: 1px solid var(--border-hairline);
@@ -67,8 +62,8 @@
   white-space: nowrap;
 }
 
-/* The roster is a plain list; only nested rows need emphasis against their details. */
 .playerName {
+  font-size: var(--type-small-size);
   font-weight: var(--type-body-weight);
 }
 
@@ -99,24 +94,6 @@
 
 .chevronOpen {
   transform: rotate(90deg);
-}
-
-.pageHeader {
-  align-items: center;
-  border-bottom: 1px solid var(--border-hairline);
-  display: flex;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-2);
-}
-
-.pageTitle {
-  font-size: var(--type-heading-size);
-  font-weight: var(--type-heading-weight);
-  line-height: var(--type-heading-lh);
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .page {

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Part } from "@viritura/core";
 import { TooltipPrimitives } from "@viritura/ui";
-import { InstrumentPage } from "./InstrumentPage";
+import { InstrumentDetails } from "./InstrumentDetails";
 import type { PartUpdate } from "../roster/transposition";
 
 afterEach(cleanup);
@@ -19,21 +19,23 @@ const PICCOLO: Part = {
 function page(part: Part, onUpdate?: (partId: string, updates: PartUpdate) => void, switches = false) {
   return (
     <TooltipPrimitives.Provider>
-      <InstrumentPage part={part} switches={switches} kitRows={null} onUpdate={onUpdate} onChangeInstrument={vi.fn()} />
+      <InstrumentDetails
+        part={part}
+        switches={switches}
+        kitRows={null}
+        onUpdate={onUpdate}
+        onChangeInstrument={vi.fn()}
+      />
     </TooltipPrimitives.Provider>
   );
 }
 
-async function openMore(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole("button", { name: "More" }));
-}
-
-describe("Performers instrument page", () => {
+describe("Performers instrument settings", () => {
   it("shows the instrument type with a Replace button instead of a duplicate header", () => {
     const onChangeInstrument = vi.fn();
     render(
       <TooltipPrimitives.Provider>
-        <InstrumentPage part={PICCOLO} switches={false} kitRows={null} onChangeInstrument={onChangeInstrument} />
+        <InstrumentDetails part={PICCOLO} switches={false} kitRows={null} onChangeInstrument={onChangeInstrument} />
       </TooltipPrimitives.Provider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Replace" }));
@@ -50,22 +52,19 @@ describe("Performers instrument page", () => {
     expect(screen.getByRole("button", { name: "Done" }).getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("keeps chord symbols and key in name under More", async () => {
+  it("shows chord symbols and key in name without another expansion", async () => {
     const onUpdate = vi.fn();
     const user = userEvent.setup();
     render(page({ ...PICCOLO, chordSymbolVisibility: "show" }, onUpdate));
-    expect(screen.queryByRole("combobox", { name: "Chord symbols" })).toBeNull();
-    await openMore(user);
     expect(screen.getByRole("combobox", { name: "Chord symbols" }).textContent).toBe("Show");
     await user.click(screen.getByRole("combobox", { name: "Key in name" }));
     await user.click(screen.getByRole("option", { name: "Hide", exact: true }));
     expect(onUpdate).toHaveBeenCalledExactlyOnceWith("picc", { transpositionInName: "hide" });
   });
 
-  it("omits key in name for percussion", async () => {
-    const user = userEvent.setup();
+  it("shows chord symbols but omits key in name for percussion", () => {
     render(page({ ...PICCOLO, kit: { snare: { name: "Snare" } } }, vi.fn()));
-    await openMore(user);
+    expect(screen.getByRole("combobox", { name: "Chord symbols" })).toBeTruthy();
     expect(screen.queryByRole("combobox", { name: "Key in name" })).toBeNull();
     expect(screen.getByText("Percussion map")).toBeTruthy();
   });

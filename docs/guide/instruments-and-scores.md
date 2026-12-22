@@ -40,8 +40,9 @@ and have different page setups.
 In Setup, **Performers** lets you add and configure instruments. A player
 who doubles on several instruments, such as flute and piccolo, appears as one
 entry. Click a player to expand their instruments, transpositions, and change
-labels below the entry, and click it again to collapse it. Open an instrument
-for its full settings, then use the Back button to return to the list.
+labels below the entry. Click an instrument to expand its settings within the
+player, or click either row again to collapse it. For a player with one
+instrument, edit the name in the instrument's settings.
 
 To reorder players, drag them, or expand a player and use **Move up** or
 **Move down**. **Remove player** is also at the bottom of an expanded player,
@@ -82,8 +83,8 @@ single undoable edit.
 ## Replace an instrument
 
 In **Setup → Performers**, open the player, then open the instrument and
-choose **Replace** next to **Instrument**. The instrument's right-click menu on
-the player's page offers **Replace instrument** too. This changes the
+choose **Replace** next to **Instrument**. The instrument's right-click menu
+offers **Replace instrument** too. This changes the
 instrument for the whole piece; to have the player pick up another instrument
 partway through, see
 [Instrument changes](/docs/notation-and-editing#instrument-changes). Compatible
@@ -272,8 +273,8 @@ Euphonium uses concert-pitch notation by default; a B-flat-transposing
 euphonium is labeled "Euphonium in B-flat". Octave differences alone do not
 change the key. Other instruments name their key only when they transpose.
 
-To override this for one instrument, open it in **Setup → Performers**, expand
-**More**, and set **Key in name** to **Show** or **Hide**. **Automatic** restores the
+To override this for one instrument, expand its settings in **Setup → Performers**
+and set **Key in name** to **Show** or **Hide**. **Automatic** restores the
 convention. This setting changes only the displayed name, not the
 transposition.
 

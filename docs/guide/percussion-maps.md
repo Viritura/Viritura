@@ -6,7 +6,7 @@ A **percussion map** gives each sound a staff position and a notehead.
 
 In **Setup → Performers**, open the player, then right-click an unpitched
 percussion instrument or open its actions menu and choose **Edit percussion
-map**. The instrument's page also offers **Edit percussion map** under
+map**. The instrument's expanded settings also offer **Edit percussion map** under
 **Transposition and tuning**.
 
 Viritura may also open the map automatically:

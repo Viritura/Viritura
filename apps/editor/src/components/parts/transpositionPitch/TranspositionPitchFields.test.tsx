@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { TooltipPrimitives } from "@viritura/ui";
 import type { Part } from "@viritura/core";
 import { TranspositionPitchFields, type TranspositionPitchFieldsProps } from "./index";
-import { InstrumentPage } from "../performers/InstrumentPage";
+import { InstrumentDetails } from "../performers/InstrumentDetails";
 
 afterEach(cleanup);
 
@@ -148,7 +148,13 @@ describe("Performers instrument page pitch picker", () => {
     const user = userEvent.setup();
     render(
       <TooltipPrimitives.Provider>
-        <InstrumentPage part={part} switches={false} kitRows={null} onUpdate={onUpdate} onChangeInstrument={vi.fn()} />
+        <InstrumentDetails
+          part={part}
+          switches={false}
+          kitRows={null}
+          onUpdate={onUpdate}
+          onChangeInstrument={vi.fn()}
+        />
       </TooltipPrimitives.Provider>,
     );
     await user.click(screen.getByRole("button", { name: "Edit" }));

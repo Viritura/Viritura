@@ -1,4 +1,4 @@
-import type { MouseEventHandler, ReactNode } from "react";
+import { useId, useState, type MouseEventHandler, type ReactNode } from "react";
 import { ChevronRight, Ellipsis, LocateFixed } from "lucide-react";
 import type { InstrumentChangeStyle, Part, Score } from "@viritura/core";
 import { Button, FormField, ListRow, Select } from "@viritura/ui";
@@ -17,7 +17,7 @@ import { performerChangeList, type PerformerChangeEntry, type PerformerRow } fro
 import { transpositionSummary } from "./transpositionSummary";
 import styles from "./Performers.module.css";
 
-export interface PerformerPageProps {
+export interface PerformerDetailsProps {
   row: PerformerRow;
   score: Pick<Score, "parts" | "global">;
   houseStyle: InstrumentChangeStyle | undefined;
@@ -25,17 +25,16 @@ export interface PerformerPageProps {
   instruments?: readonly Part[];
   onRename?: (updates: { name?: string; shortName?: string }) => void;
   onSetChangeLabels?: (updates: Partial<PerformerChangeLabels>) => void;
-  onOpenInstrument: (partId: string) => void;
+  renderInstrumentDetails: (part: Part) => ReactNode;
   onOpenInstrumentMenu: (part: Part, index: number) => MouseEventHandler<HTMLButtonElement> | undefined;
   onAddInstrument?: () => void;
   /** Show a bar in the score beside the panel. */
   onGoToMeasure?: (measureIndex: number) => void;
-  /** Player-level actions shown at the bottom of the page. */
+  /** Player-level actions shown below the settings. */
   footer?: ReactNode;
 }
 
-/** A player's page: names, the instruments they hold and how their instrument changes are labelled. */
-export function PerformerPage({
+export function PerformerDetails({
   row,
   score,
   houseStyle,
@@ -43,17 +42,19 @@ export function PerformerPage({
   instruments = row.parts,
   onRename,
   onSetChangeLabels,
-  onOpenInstrument,
+  renderInstrumentDetails,
   onOpenInstrumentMenu,
   onAddInstrument,
   onGoToMeasure,
   footer,
-}: PerformerPageProps) {
+}: PerformerDetailsProps) {
   const { performer } = row;
+  const [expandedInstrument, setExpandedInstrument] = useState<string>();
+  const hasMultipleInstruments = instruments.length > 1;
   const changes = performerChangeList(score, performer);
   return (
     <div className={styles.page}>
-      {performer && (
+      {performer && hasMultipleInstruments && (
         <section className={styles.section}>
           <div className={styles.nameFields}>
             <BufferedTextField
@@ -76,16 +77,22 @@ export function PerformerPage({
       <section className={styles.section} aria-label="Instruments">
         <h3 className={styles.sectionLabel}>Instruments</h3>
         <div className={styles.instrumentList}>
-          {instruments.map((part, index) => (
-            <InstrumentRow
-              key={part.id ?? part.name}
-              part={part}
-              name={instrumentName(part)}
-              showChangeLabel={row.switches}
-              onOpen={onOpenInstrument}
-              onOpenMenu={onOpenInstrumentMenu(part, index)}
-            />
-          ))}
+          {instruments.map((part, index) => {
+            const key = part.id ?? part.name;
+            const expanded = key === expandedInstrument;
+            return (
+              <InstrumentRow
+                key={key}
+                part={part}
+                name={instrumentName(part)}
+                showChangeLabel={row.switches}
+                expanded={expanded}
+                onToggle={() => setExpandedInstrument(expanded ? undefined : key)}
+                onOpenMenu={onOpenInstrumentMenu(part, index)}
+                details={expanded ? renderInstrumentDetails(part) : null}
+              />
+            );
+          })}
         </div>
         {onAddInstrument && (
           <div>
@@ -94,7 +101,9 @@ export function PerformerPage({
             </Button>
           </div>
         )}
-        {performer && !row.switches && <p className={styles.helper}>Plays these instruments at the same time.</p>}
+        {performer && hasMultipleInstruments && !row.switches && (
+          <p className={styles.helper}>Plays these instruments at the same time.</p>
+        )}
       </section>
       {performer && row.switches && (
         <section className={styles.section} aria-label="Instrument changes">
@@ -116,7 +125,7 @@ export function PerformerPage({
               onValueChange={(value) => onSetChangeLabels?.({ showAdvanceReminder: parseChangeLabelVisibility(value) })}
             />
           </FormField>
-          <p className={styles.helper}>Set the label text for each instrument on its page.</p>
+          <p className={styles.helper}>Set the label text in the settings for each instrument.</p>
         </section>
       )}
       {footer}
@@ -179,43 +188,63 @@ function InstrumentRow({
   part,
   name,
   showChangeLabel,
-  onOpen,
+  expanded,
+  onToggle,
   onOpenMenu,
+  details,
 }: {
   part: Part;
   name: string;
   showChangeLabel: boolean;
-  onOpen: (partId: string) => void;
+  expanded: boolean;
+  onToggle: () => void;
   onOpenMenu: MouseEventHandler<HTMLButtonElement> | undefined;
+  details: ReactNode;
 }) {
+  const detailsId = useId();
   const summary = transpositionSummary(part);
   const changeLabel = showChangeLabel ? `Change label: ${part.changeLabelText?.trim() || "Automatic"}` : undefined;
   return (
-    <div className={styles.row}>
-      <ListRow
-        className={styles.rowButton}
-        onClick={() => part.id && onOpen(part.id)}
-        onContextMenu={onOpenMenu}
-        aria-label={[`${name}: ${summary}`, changeLabel].filter(Boolean).join(". ")}
-        trailing={<ChevronRight size={12} className={styles.chevron} aria-hidden="true" />}
-      >
-        <span className={styles.rowText}>
-          <span className={styles.rowName}>{name}</span>
-          <span className={styles.rowDetail}>{summary}</span>
-          {changeLabel && <span className={styles.changeLabel}>{changeLabel}</span>}
-        </span>
-      </ListRow>
-      {onOpenMenu && (
-        <Button
-          size="sm"
-          shape="icon"
-          variant="ghost"
-          className={styles.rowMenu}
-          onClick={onOpenMenu}
-          ariaLabel={`Actions for ${name}`}
+    <div data-expanded={expanded || undefined}>
+      <div className={styles.row}>
+        <ListRow
+          className={styles.rowButton}
+          onClick={onToggle}
+          onContextMenu={onOpenMenu}
+          aria-expanded={expanded}
+          aria-controls={expanded ? detailsId : undefined}
+          aria-label={[`${name}: ${summary}`, changeLabel].filter(Boolean).join(". ")}
+          trailing={
+            <ChevronRight
+              size={12}
+              className={expanded ? `${styles.chevron} ${styles.chevronOpen}` : styles.chevron}
+              aria-hidden="true"
+            />
+          }
         >
-          <Ellipsis size={14} aria-hidden="true" />
-        </Button>
+          <span className={styles.rowText}>
+            <span className={styles.rowName}>{name}</span>
+            <span className={styles.rowDetail}>{summary}</span>
+            {changeLabel && <span className={styles.changeLabel}>{changeLabel}</span>}
+          </span>
+        </ListRow>
+        {onOpenMenu && (
+          <Button
+            size="sm"
+            shape="icon"
+            variant="ghost"
+            className={styles.rowMenu}
+            onClick={onOpenMenu}
+            ariaLabel={`Actions for ${name}`}
+          >
+            <Ellipsis size={14} aria-hidden="true" />
+          </Button>
+        )}
+      </div>
+      {expanded && (
+        <div id={detailsId} role="region" aria-label={`${name} settings`} className={styles.details}>
+          {details}
+        </div>
       )}
     </div>
   );

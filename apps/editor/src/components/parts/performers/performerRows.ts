@@ -19,10 +19,6 @@ export interface PerformerRow {
   performerIndex?: number;
   name: string;
   shortName: string;
-  /** The instruments the player holds, comma-separated. */
-  instruments: string;
-  /** The name is just the instrument names, so the instruments line would repeat it. */
-  namedAfterInstruments: boolean;
   /**
    * The player switches between its instruments rather than playing them
    * together: it has instrument changes, or its parts share a staff (a
@@ -40,8 +36,6 @@ export function buildPerformerRows(score: Pick<Score, "parts" | "performers" | "
   return buildPerformerRoster(score).map((entry) => {
     const parts = entry.kind === "performer" ? entry.parts : [entry.part];
     const partIds = parts.flatMap((part) => (part.id ? [part.id] : []));
-    const instrumentNames = parts.map((part) => names.get(part)?.displayName ?? part.name);
-    const instruments = instrumentNames.join(", ");
     const key = partIds[0] ?? parts[0]?.name ?? "";
     if (entry.kind === "part") {
       const name = names.get(entry.part);
@@ -51,8 +45,6 @@ export function buildPerformerRows(score: Pick<Score, "parts" | "performers" | "
         partIds,
         name: name?.displayName ?? entry.part.name,
         shortName: name?.displayShortName ?? entry.part.shortName ?? "",
-        instruments,
-        namedAfterInstruments: true,
         switches: false,
       };
     }
@@ -65,8 +57,6 @@ export function buildPerformerRows(score: Pick<Score, "parts" | "performers" | "
       performerIndex: entry.performerIndex,
       name,
       shortName: performerShortDisplayName(entry.performer, score.parts),
-      instruments,
-      namedAfterInstruments: name === instrumentNames.join(" / "),
       switches: isSwitchingPerformer(entry.performer) || doublers.has(entry.performer),
     };
   });
@@ -114,25 +104,4 @@ export function performerChangeList(
       },
     ];
   });
-}
-
-/** Which Performers page is open; at most one is visible at a time. */
-export type PerformersPage =
-  { kind: "list" } | { kind: "performer"; partId: string } | { kind: "instrument"; partId: string };
-
-/** A resolved page with its player and instrument, falling back to the list when they no longer exist. */
-export type ResolvedPerformersPage =
-  { kind: "list" } | { kind: "performer"; row: PerformerRow } | { kind: "instrument"; row: PerformerRow; part: Part };
-
-export function resolvePerformersPage(
-  page: PerformersPage,
-  rows: readonly PerformerRow[],
-  parts: readonly Part[],
-): ResolvedPerformersPage {
-  if (page.kind === "list") return page;
-  const row = findPerformerRow(rows, page.partId);
-  if (!row) return { kind: "list" };
-  if (page.kind === "performer") return { kind: "performer", row };
-  const part = parts.find((candidate) => candidate.id === page.partId);
-  return part ? { kind: "instrument", row, part } : { kind: "list" };
 }
