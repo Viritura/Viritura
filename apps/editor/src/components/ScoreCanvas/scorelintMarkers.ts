@@ -99,7 +99,7 @@ interface PaintBounds {
   maxY: number;
 }
 
-export const SEVERITY_RANK = { error: 2, warning: 1, info: 0 } as const;
+const SEVERITY_RANK = { error: 2, warning: 1, info: 0 } as const;
 
 /** Score ink colours per severity; each clears 4.5:1 on white paper. */
 export const SCORELINT_COLORS = { error: "#b91c1c", warning: "#a65b00", info: "#1755a6" } as const;
@@ -175,7 +175,7 @@ export function paintScorelintHighlights(
 }
 
 /** Score-space rectangle in visual coordinates. */
-export interface ScoreRect {
+interface ScoreRect {
   x: number;
   y: number;
   width: number;

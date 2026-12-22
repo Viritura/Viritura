@@ -5,7 +5,7 @@ import type { Severity } from "./report";
 export type ScoreHighlight = Severity | "off";
 
 /** Default: errors and warnings are highlighted; info stays in the panel. */
-export const DEFAULT_SCORE_HIGHLIGHT: ScoreHighlight = "warning";
+const DEFAULT_SCORE_HIGHLIGHT: ScoreHighlight = "warning";
 
 export const SCORE_HIGHLIGHT_OPTIONS: readonly { value: ScoreHighlight; label: string }[] = [
   { value: "error", label: "Highlight errors" },
