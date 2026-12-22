@@ -1,7 +1,14 @@
-import type { ComponentProps, CSSProperties, RefObject } from "react";
+import {
+  cloneElement,
+  isValidElement,
+  type ComponentProps,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { Panel } from "@viritura/ui";
 import { ToolbarPortal } from "../components/AppShell";
-import { FixReviewDialog, IssuesCount, IssuesPanel, IssuesToolbar, useIssuesWorkspace } from "../scorelint";
+import { FixReviewDialog, IssuesCount, IssuesPanel, IssuesStatus, useIssuesWorkspace } from "../scorelint";
 import type { WorkspaceMode } from "./workspaceMode";
 import { AppBanners } from "./AppBanners";
 import { AppWorkspace } from "./AppWorkspace";
@@ -18,6 +25,11 @@ const APP_ROOT_STYLE: CSSProperties = {
   background: "var(--bg)",
   color: "var(--text)",
 };
+
+/** Adds an item to the left slot of the mode's Write or Preview status bar. */
+function withStatusItem(statusBar: ReactNode, item: ReactNode): ReactNode {
+  return isValidElement<{ left?: ReactNode }>(statusBar) ? cloneElement(statusBar, { left: item }) : statusBar;
+}
 
 type AppBannersProps = ComponentProps<typeof AppBanners>;
 type AppWorkspaceProps = Omit<ComponentProps<typeof AppWorkspace>, "keyboardActive">;
@@ -64,21 +76,7 @@ export function AppInnerView({
     >
       {/* View toolbar — the active mode supplies its own content (MenuBar is
           global via AppShell). Only the active view paints into the portal. */}
-      {isActiveView && mode.toolbar && (
-        <ToolbarPortal>
-          {issuesAvailable ? (
-            <IssuesToolbar
-              count={issues.state.kind === "report" ? issues.issues.length : undefined}
-              open={issues.open}
-              onToggle={() => issues.setOpen(!issues.open)}
-            >
-              {mode.toolbar}
-            </IssuesToolbar>
-          ) : (
-            mode.toolbar
-          )}
-        </ToolbarPortal>
-      )}
+      {isActiveView && mode.toolbar && <ToolbarPortal>{mode.toolbar}</ToolbarPortal>}
 
       <AppBanners {...banners} />
       <AppWorkspace
@@ -89,6 +87,15 @@ export function AppInnerView({
             ? {
                 ...mode,
                 onTogglePanels: () => issues.togglePanels(mode),
+                statusBar: withStatusItem(
+                  mode.statusBar,
+                  <IssuesStatus
+                    issues={issues.issues}
+                    checked={issues.state.kind === "report"}
+                    open={issues.open}
+                    onToggle={() => issues.setOpen(!issues.open)}
+                  />,
+                ),
                 canvasProps: { ...mode.canvasProps, scorelintMarkers: issues.markers },
                 panels: issues.open
                   ? [

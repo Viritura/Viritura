@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import type { Score } from "@viritura/core";
 import type { ScoreIssue } from "./anchors";
 import { coverageLine, coverageSections, summarizeReasons } from "./coverageDigest";
-import { SEVERITIES, groupIssues, rowLocation, scorePartLabel } from "./issueGroups";
+import { SEVERITIES, groupIssues, rowLocation, scorePartLabel, type IssueGroup } from "./issueGroups";
 import type { Report } from "./report";
 
 const issue = (ruleId: string, severity: "error" | "warning" | "info", partIndex: number, measure: number) =>
@@ -56,14 +56,50 @@ it("leads rows with the measure and whichever of part or rule the group does not
   expect(rowLocation(issues[0], score, "part")).toEqual({ measure: "m.146", context: "rhythm/beam-boundary" });
 });
 
-it("lifts a group's most common message onto the group", () => {
+it("titles repeated message text once and keeps one-off text on its row", () => {
+  const titles = (group: IssueGroup | undefined) => group?.kinds.map((kind) => kind.title);
   const [churn, beams] = groupIssues(issues, all, "rule", score);
-  expect(beams?.sharedMessage).toBe("rhythm/beam-boundary");
-  expect(churn?.sharedMessage).toBe("spelling/accidental-churn");
+  expect(titles(beams)).toEqual(["rhythm/beam-boundary"]);
+  expect(titles(churn)).toEqual(["spelling/accidental-churn"]);
   const mixed = [issues[0]!, { ...issues[2]!, finding: { ...issues[2]!.finding, message: "Different" } }];
-  expect(groupIssues(mixed, all, "rule", score)[0]?.sharedMessage).toBeUndefined();
-  // A repeated message is still lifted when a few findings word it differently.
-  expect(groupIssues([...mixed, issues[0]!], all, "rule", score)[0]?.sharedMessage).toBe(issues[0]!.finding.message);
+  const [loose] = groupIssues(mixed, all, "rule", score)[0]!.kinds;
+  expect(loose?.title).toBeUndefined();
+  expect(loose?.issues.map((issue) => loose.detail(issue))).toEqual(["Different", "rhythm/beam-boundary"]);
+  // A repeated message is still titled when a few findings word it differently.
+  const [repeated, other] = groupIssues([...mixed, issues[0]!], all, "rule", score)[0]!.kinds;
+  expect([repeated?.title, other?.title]).toEqual(["rhythm/beam-boundary", undefined]);
+});
+
+it("sub-groups by message ID and shows only the arguments that vary", () => {
+  const transposition = (instrument: string, interval: string, measure: number): ScoreIssue => ({
+    anchor: null,
+    finding: {
+      ruleId: "instrument/transposition",
+      messageId: "unexpectedTransposition",
+      data: { actual: "sounds as written", instrument, expected: interval },
+      severity: "warning",
+      message: `Part sounds as written, but ${instrument} normally ${interval}`,
+      location: { selector: "/", measure: String(measure) },
+    },
+  });
+  const findings = [
+    transposition("clarinet", "sounds a major second lower", 1),
+    transposition("horn", "sounds a perfect fifth lower", 2),
+    { ...issues[0]!, finding: { ...issues[0]!.finding, ruleId: "instrument/transposition", message: "Unknown part" } },
+  ];
+  const templates = {
+    "instrument/transposition": {
+      unexpectedTransposition: "Part {{actual}}, but {{instrument}} normally {{expected}}",
+    },
+  };
+  const [group] = groupIssues(findings, all, "rule", score, templates);
+  const [kind, loose] = group!.kinds;
+  expect(kind?.title).toBe("Part sounds as written, but ‹instrument› normally ‹expected›");
+  expect(kind?.issues.map((issue) => kind.detail(issue))).toEqual([
+    "clarinet · sounds a major second lower",
+    "horn · sounds a perfect fifth lower",
+  ]);
+  expect(loose?.issues.map((issue) => loose.detail(issue))).toEqual(["Unknown part"]);
 });
 
 it("summarizes per-part coverage reasons and names a single part as the score does", () => {

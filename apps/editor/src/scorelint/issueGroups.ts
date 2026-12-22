@@ -1,7 +1,7 @@
 import type { Score } from "@viritura/core";
 import type { ScoreIssue } from "./anchors";
 import type { PartLabel } from "./coverageDigest";
-import type { Severity } from "./report";
+import type { RuleMessages, Severity } from "./report";
 
 export type GroupBy = "rule" | "part";
 
@@ -12,9 +12,21 @@ export interface IssueGroup {
   severity: Severity;
   /** Set only when grouping by rule, so the header can offer Fix all. */
   ruleId?: string;
-  /** The group's most common message, shown once under the header; rows with it omit their text. */
-  sharedMessage?: string;
+  /** Findings sub-grouped by kind of message, most frequent first. */
+  kinds: MessageKind[];
   issues: ScoreIssue[];
+}
+
+/**
+ * Findings that share a kind of message: the same rule `messageId`, or the same text
+ * when the report has no IDs. `title` is shown once above them; rows then show only
+ * `detail(issue)`. Kinds without a title list each finding's full message instead.
+ */
+interface MessageKind {
+  key: string;
+  title?: string;
+  issues: ScoreIssue[];
+  detail: (issue: ScoreIssue) => string | undefined;
 }
 
 export const SEVERITIES: readonly Severity[] = ["error", "warning", "info"];
@@ -86,13 +98,58 @@ function measureOrder(issue: ScoreIssue): number {
   return issue.anchor?.measureIndex ?? measureIndex ?? (Number(measure) || Number.MAX_SAFE_INTEGER);
 }
 
-/** The group's most common message when it repeats; rows with it omit their own text. */
-function sharedMessage(items: readonly ScoreIssue[]): string | undefined {
-  const counts = new Map<string, number>();
-  for (const { finding } of items) counts.set(finding.message, (counts.get(finding.message) ?? 0) + 1);
-  let best: [string, number] | undefined;
-  for (const entry of counts) if (!best || entry[1] > best[1]) best = entry;
-  return best && (best[1] > 1 || items.length === 1) ? best[0] : undefined;
+const PLACEHOLDER = /\{\{\s*(\w+)\s*\}\}/g;
+
+/**
+ * Fills a template with the arguments every finding of the kind shares and marks
+ * the rest as ‹name›; the varying values become each row's detail.
+ */
+function templatedKind(key: string, template: string, items: ScoreIssue[]): MessageKind {
+  const names = [...new Set(Array.from(template.matchAll(PLACEHOLDER), (match) => match[1]!))];
+  const value = (issue: ScoreIssue, name: string) => issue.finding.data?.[name];
+  const varying = names.filter((name) => items.some((issue) => value(issue, name) !== value(items[0]!, name)));
+  const title = template.replace(PLACEHOLDER, (_, name: string) =>
+    varying.includes(name) ? `‹${name}›` : (value(items[0]!, name) ?? `‹${name}›`),
+  );
+  return {
+    key,
+    title,
+    issues: items,
+    detail: (issue) =>
+      varying
+        .map((name) => value(issue, name))
+        .filter(Boolean)
+        .join(" · ") || undefined,
+  };
+}
+
+/**
+ * Sub-groups a group's findings by message kind. A kind gets a title when it has a
+ * template, repeats, or is the group's only finding; one-off texts stay as plain rows.
+ */
+function messageKinds(items: readonly ScoreIssue[], templates: RuleMessages | undefined): MessageKind[] {
+  const keyOf = ({ finding }: ScoreIssue) =>
+    finding.messageId === undefined ? `text:${finding.message}` : `id:${finding.ruleId}/${finding.messageId}`;
+  const kinds: MessageKind[] = [];
+  const loose = new Set<ScoreIssue>();
+  const buckets = [...Map.groupBy(items, keyOf)].toSorted((left, right) => right[1].length - left[1].length);
+  for (const [key, bucket] of buckets) {
+    const { ruleId, messageId, message } = bucket[0]!.finding;
+    const template = messageId === undefined ? undefined : templates?.[ruleId]?.[messageId];
+    const sameText = bucket.every((issue) => issue.finding.message === message);
+    if (template !== undefined) kinds.push(templatedKind(key, template, bucket));
+    else if (sameText && (bucket.length > 1 || items.length === 1))
+      kinds.push({ key, title: message, issues: bucket, detail: () => undefined });
+    else for (const issue of bucket) loose.add(issue);
+  }
+  // One-off messages keep the group's score order.
+  if (loose.size)
+    kinds.push({
+      key: "loose",
+      issues: items.filter((issue) => loose.has(issue)),
+      detail: (issue) => issue.finding.message,
+    });
+  return kinds;
 }
 
 export function groupIssues(
@@ -100,6 +157,7 @@ export function groupIssues(
   severities: ReadonlySet<Severity>,
   groupBy: GroupBy,
   score: Score | null,
+  templates?: RuleMessages,
 ): IssueGroup[] {
   const filtered = issues.filter((issue) => severities.has(issue.finding.severity));
   const sorted = filtered.toSorted(
@@ -116,7 +174,7 @@ export function groupIssues(
     // Items follow the severity-first sort, so the first is the worst.
     severity: items[0]?.finding.severity ?? "info",
     ruleId: groupBy === "rule" ? key : undefined,
-    sharedMessage: sharedMessage(items),
+    kinds: messageKinds(items, templates),
     issues: items,
   }));
   // Rule groups already follow the severity-first sort; parts read best in score order.

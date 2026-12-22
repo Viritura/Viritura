@@ -69,8 +69,8 @@ test("checks the live score offline and refreshes Issues after an unsaved edit",
   await openScore(page);
 
   await page.getByRole("button", { name: "Write", exact: true }).click();
-  const toggle = page.getByRole("button", { name: /^Issues(?: \(\d+\))?$/ });
-  await expect(toggle).toHaveText("Issues (1)", { timeout: 30_000 });
+  const toggle = page.getByRole("button", { name: /^Issues(?::|$)/ });
+  await expect(toggle).toHaveAccessibleName("Issues: 1 finding", { timeout: 30_000 });
   expect(wasmOrigins.length).toBeGreaterThan(0);
   expect(new Set(wasmOrigins)).toEqual(new Set([appOrigin]));
   await toggle.click();
@@ -96,7 +96,7 @@ test("checks the live score offline and refreshes Issues after an unsaved edit",
   await page.locator('canvas[tabindex="0"]').focus();
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.press("Delete");
-  await expect(toggle).toHaveText("Issues (0)", { timeout: 30_000 });
+  await expect(toggle).toHaveAccessibleName("Issues: 0 findings", { timeout: 30_000 });
   await expect(panel).toContainText("No findings from the checks that ran. Check coverage for what was not checked.");
 
   const events = await page.evaluate(() => window.scorelintEvents);
@@ -106,7 +106,7 @@ test("checks the live score offline and refreshes Issues after an unsaved edit",
 
   await page.getByRole("button", { name: "Engrave", exact: true }).click();
   await expect(panel).toBeVisible();
-  await expect(page.getByRole("button", { name: "Issues (0)" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Issues: 0 findings" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("Delete right after jumping to a finding edits the selected note", async ({ page, baseURL }) => {
@@ -115,8 +115,8 @@ test("Delete right after jumping to a finding edits the selected note", async ({
   await openOfflineEditor(page, new URL(baseURL ?? "http://localhost:5173").origin);
   await openScore(page, source);
   await page.getByRole("button", { name: "Write", exact: true }).click();
-  const toggle = page.getByRole("button", { name: /^Issues(?: \(\d+\))?$/ });
-  await expect(toggle).toHaveText("Issues (1)", { timeout: 30_000 });
+  const toggle = page.getByRole("button", { name: /^Issues(?::|$)/ });
+  await expect(toggle).toHaveAccessibleName("Issues: 1 finding", { timeout: 30_000 });
   await toggle.click();
 
   const panel = page.locator('[data-workspace-panel="scorelint-issues"]');
@@ -129,15 +129,17 @@ test("Delete right after jumping to a finding edits the selected note", async ({
 
   await page.keyboard.press("Delete");
   await expect.poll(() => latestRevision(page)).toBeGreaterThan(jumpRevision);
-  await expect(toggle).toHaveText("Issues (0)", { timeout: 30_000 });
+  await expect(toggle).toHaveAccessibleName("Issues: 0 findings", { timeout: 30_000 });
 });
 
 async function openIssuesFor(page: Page, baseURL: string | undefined, file: string, count: number) {
   await openOfflineEditor(page, new URL(baseURL ?? "http://localhost:5173").origin);
   await openScore(page, readFileSync(resolve(file), "utf8"));
   await page.getByRole("button", { name: "Write", exact: true }).click();
-  const toggle = page.getByRole("button", { name: /^Issues(?: \(\d+\))?$/ });
-  await expect(toggle).toHaveText(`Issues (${count})`, { timeout: 30_000 });
+  const toggle = page.getByRole("button", { name: /^Issues(?::|$)/ });
+  await expect(toggle).toHaveAccessibleName(`Issues: ${count} ${count === 1 ? "finding" : "findings"}`, {
+    timeout: 30_000,
+  });
   await toggle.click();
   const panel = page.locator('[data-workspace-panel="scorelint-issues"]');
   await expect(panel.getByText("Preparing proposed fixes")).toHaveCount(0, { timeout: 60_000 });
@@ -155,7 +157,7 @@ test("previews one proposed fix, applies it on Accept, and undoes it in one step
 
   await review.getByRole("button", { name: "Reject" }).click();
   await expect(review).toHaveCount(0);
-  await expect(toggle).toHaveText("Issues (1)");
+  await expect(toggle).toHaveAccessibleName("Issues: 1 finding");
 
   await panel.getByRole("button", { name: "Preview fix" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Accept" }).click();
@@ -165,7 +167,7 @@ test("previews one proposed fix, applies it on Accept, and undoes it in one step
   await page.locator('canvas[tabindex="0"]').focus();
   await page.keyboard.press("ControlOrMeta+Z");
   await expect(panel.getByRole("button", { name: /spelling\/accidental-churn/ })).toBeVisible({ timeout: 30_000 });
-  await expect(toggle).toHaveText("Issues (1)");
+  await expect(toggle).toHaveAccessibleName("Issues: 1 finding");
 });
 
 test("Fix all applies every proposal for a rule as one undo step and refuses stale proposals", async ({
@@ -181,12 +183,12 @@ test("Fix all applies every proposal for a rule as one undo step and refuses sta
   await expect(review.getByRole("heading", { name: "Fix all 14 rhythm/beam-boundary" })).toBeVisible();
   await expect(review).toContainText("Accepting applies them as one edit.");
   await review.getByRole("button", { name: "Accept" }).click();
-  await expect(toggle).toHaveText("Issues (1)", { timeout: 30_000 });
+  await expect(toggle).toHaveAccessibleName("Issues: 1 finding", { timeout: 30_000 });
   await expect(fixAll).toHaveCount(0);
 
   await page.locator('canvas[tabindex="0"]').focus();
   await page.keyboard.press("ControlOrMeta+Z");
-  await expect(toggle).toHaveText("Issues (15)", { timeout: 30_000 });
+  await expect(toggle).toHaveAccessibleName("Issues: 15 findings", { timeout: 30_000 });
   await expect(panel.getByText("Preparing proposed fixes")).toHaveCount(0, { timeout: 60_000 });
 
   // A change that lands while the review is open (here, a redo) makes the proposals stale.

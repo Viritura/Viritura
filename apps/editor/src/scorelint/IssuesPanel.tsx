@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useState } from "react";
-import type { ReactNode } from "react";
 import {
   Button,
   ButtonGroup,
@@ -9,7 +8,7 @@ import {
   VirtualList,
   type ButtonGroupOption,
 } from "@viritura/ui";
-import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Wrench } from "lucide-react";
+import { ChevronRight, ChevronsDownUp, ChevronsUpDown, CircleCheck, Wrench } from "lucide-react";
 import type { Score } from "@viritura/core";
 import type { ScoreIssue } from "./anchors";
 import type { AnalysisState, ProposalState } from "./analysisSession";
@@ -66,6 +65,14 @@ function ProposalStatus({ proposals }: { proposals: ProposalState }) {
   }
 }
 
+function worstSeverity(issues: readonly ScoreIssue[]): Severity | undefined {
+  return issues.reduce<Severity | undefined>(
+    (current, { finding }) =>
+      current === undefined || SEVERITY_ORDER[finding.severity] < SEVERITY_ORDER[current] ? finding.severity : current,
+    undefined,
+  );
+}
+
 /** Finding count for the panel header: the worst shown severity and "N findings" or "N of M". */
 export function IssuesCount({
   issues,
@@ -75,11 +82,7 @@ export function IssuesCount({
   severities: ReadonlySet<Severity>;
 }) {
   const shown = issues.filter((issue) => severities.has(issue.finding.severity));
-  const worst = shown.reduce<Severity | undefined>(
-    (current, { finding }) =>
-      current === undefined || SEVERITY_ORDER[finding.severity] < SEVERITY_ORDER[current] ? finding.severity : current,
-    undefined,
-  );
+  const worst = worstSeverity(shown);
   return (
     <span className={styles.headerCount} role="status">
       {worst && <SeverityIcon severity={worst} size={12} />}
@@ -90,24 +93,33 @@ export function IssuesCount({
   );
 }
 
-export function IssuesToolbar({
-  children,
-  count,
+/** Status bar toggle for the Issues panel: the worst severity and the finding count once checked. */
+export function IssuesStatus({
+  issues,
+  checked,
   open,
   onToggle,
 }: {
-  children: ReactNode;
-  count?: number;
+  issues: readonly ScoreIssue[];
+  checked: boolean;
   open: boolean;
   onToggle: () => void;
 }) {
+  const worst = worstSeverity(issues);
+  const label = checked ? `Issues: ${issues.length} ${issues.length === 1 ? "finding" : "findings"}` : "Issues";
   return (
-    <div className={styles.toolbar}>
-      {children}
-      <Button size="sm" aria-pressed={open} onClick={onToggle}>
-        Issues{count === undefined ? "" : ` (${count})`}
-      </Button>
-    </div>
+    <Button
+      size="sm"
+      variant="ghost"
+      className={styles.status}
+      aria-pressed={open}
+      ariaLabel={label}
+      tooltip={open ? "Hide issues" : "Show issues"}
+      onClick={onToggle}
+    >
+      {worst ? <SeverityIcon severity={worst} size={12} /> : checked && <CircleCheck size={12} aria-hidden="true" />}
+      {checked ? issues.length : "Issues"}
+    </Button>
   );
 }
 
@@ -135,9 +147,10 @@ interface SelectedFinding {
 
 type Row =
   | { kind: "group"; id: string; group: IssueGroup; open: boolean }
-  | { kind: "issue"; id: string; issue: ScoreIssue; sharedMessage: boolean };
+  | { kind: "message"; id: string; title: string; count?: number }
+  | { kind: "issue"; id: string; issue: ScoreIssue; detail?: string };
 
-const ROW_ESTIMATE = { group: 32, issue: 28, detail: 180 } as const;
+const ROW_ESTIMATE = { group: 32, message: 24, issue: 28, detail: 180 } as const;
 const rowKey = (row: Row) => row.id;
 
 function GroupHeader({
@@ -185,7 +198,6 @@ function GroupHeader({
           </Button>
         )}
       </div>
-      {open && group.sharedMessage && <p className={styles.groupMessage}>{group.sharedMessage}</p>}
     </div>
   );
 }
@@ -202,7 +214,11 @@ export function IssuesPanel({
   const [groupBy, setGroupBy] = useState<GroupBy>("rule");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [selected, setSelected] = useState<SelectedFinding>();
-  const groups = useMemo(() => groupIssues(issues, severities, groupBy, score), [issues, severities, groupBy, score]);
+  const templates = state.kind === "report" ? state.report.ruleMessages : undefined;
+  const groups = useMemo(
+    () => groupIssues(issues, severities, groupBy, score, templates),
+    [issues, severities, groupBy, score, templates],
+  );
   const shown = groups.reduce((total, group) => total + group.issues.length, 0);
   const fixesByRule = useMemo(() => {
     const fixable = issues.flatMap(({ proposal }) => (proposal ? [proposal] : []));
@@ -221,14 +237,23 @@ export function IssuesPanel({
         const open = isOpen(group);
         const header: Row = { kind: "group", id, group, open };
         if (!open) return [header];
+        // Message counts matter only when the group mixes kinds.
+        const mixed = group.kinds.length > 1;
         return [
           header,
-          ...group.issues.map((issue, index): Row => ({
-            kind: "issue",
-            id: `${id}:${index}`,
-            issue,
-            sharedMessage: issue.finding.message === group.sharedMessage,
-          })),
+          ...group.kinds.flatMap(({ key, title, issues: kindIssues, detail }): Row[] => [
+            ...(title === undefined
+              ? []
+              : [
+                  { kind: "message" as const, id: `${id}:${key}`, title, count: mixed ? kindIssues.length : undefined },
+                ]),
+            ...kindIssues.map((issue, index): Row => ({
+              kind: "issue",
+              id: `${id}:${key}:${index}`,
+              issue,
+              detail: detail(issue),
+            })),
+          ]),
         ];
       }),
     [groups, groupId, isOpen],
@@ -238,9 +263,11 @@ export function IssuesPanel({
     (row: Row) =>
       row.kind === "group"
         ? ROW_ESTIMATE.group
-        : row.issue.finding === selected?.finding
-          ? ROW_ESTIMATE.detail
-          : ROW_ESTIMATE.issue,
+        : row.kind === "message"
+          ? ROW_ESTIMATE.message
+          : row.issue.finding === selected?.finding
+            ? ROW_ESTIMATE.detail
+            : ROW_ESTIMATE.issue,
     [selected],
   );
 
@@ -278,6 +305,14 @@ export function IssuesPanel({
         />
       );
     }
+    if (row.kind === "message") {
+      return (
+        <p className={styles.groupMessage}>
+          {row.title}
+          {row.count !== undefined && <span className={styles.count}>{row.count}</span>}
+        </p>
+      );
+    }
     const { issue } = row;
     const isSelected = selected?.finding === issue.finding;
     const { measure, context } = rowLocation(issue, score, groupBy);
@@ -297,7 +332,7 @@ export function IssuesPanel({
           <span className={styles.rowText}>
             {measure && <span className={styles.rowMeasure}>{measure}</span>}
             <span className={styles.rowContext}>{context}</span>
-            {!row.sharedMessage && <span className={styles.rowMessage}>{issue.finding.message}</span>}
+            {row.detail && <span className={styles.rowMessage}>{row.detail}</span>}
           </span>
         </ListRow>
         {isSelected && (
