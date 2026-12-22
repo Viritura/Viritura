@@ -114,6 +114,13 @@ function printViewMode(mode: ViewMode): PreviewViewMode {
   }
 }
 
+function useWorkspaceCanvasRefs(modeKind: WorkspaceModeKind | undefined) {
+  const canvasRef = useRef<ScoreCanvasHandle>(null);
+  const setupStaffNavigationRef = useRef<((partIds: readonly string[]) => void) | null>(null);
+  useClickCanvasViewport(canvasRef, modeKind);
+  return { canvasRef, setupStaffNavigationRef };
+}
+
 // eslint-disable-next-line max-lines-per-function -- Write-mode shell composing 12+ child surfaces (Toolbar, PalettePanel, ScoreCanvas, JumpBar, ScoreListPanel, StatusBar, ...) wired together by ~8 context providers and the App-level callbacks. The body is JSX layout + callback prop fan-out; sub-components are already extracted.
 function AppInner({
   onMnxChange,
@@ -243,8 +250,7 @@ function AppInner({
     })),
   );
   // Viewport / Zoom canvas ref
-  const canvasRef = useRef<ScoreCanvasHandle>(null);
-  useClickCanvasViewport(canvasRef, modeKind);
+  const { canvasRef, setupStaffNavigationRef } = useWorkspaceCanvasRefs(modeKind);
 
   // ─── Engrave mode (hybrid) ────────────────────────────────────
   // The mode hooks are always called (rules of hooks); each is only `active`
@@ -597,7 +603,6 @@ function AppInner({
   const effectiveViewMode: ViewMode = noHorizon && viewMode === "horizon" ? "spread-h" : viewMode;
   const previewViewMode = printViewMode(effectiveViewMode);
 
-  /* eslint-disable react-hooks/refs -- the build*Mode helpers capture canvasRef/rightPanelRef into event-handler closures (onClick/onResize/imperative status-bar actions); they never read `.current` during render. */
   const mode: WorkspaceMode =
     modeKind === "click"
       ? buildClickMode({
@@ -611,6 +616,7 @@ function AppInner({
       : isSetup
         ? buildSetupMode({
             canvasRef,
+            staffNavigationRef: setupStaffNavigationRef,
             onTogglePanels: () => togglePanels(leftPanelRef, rightPanelRef),
             leftFloat,
             selectedScoreIndex,
@@ -698,7 +704,6 @@ function AppInner({
                 setWriteLeftTab,
                 paletteSectionRequest,
               });
-  /* eslint-enable react-hooks/refs */
 
   const workspace = {
     canvasRef,

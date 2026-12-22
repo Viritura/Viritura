@@ -1,5 +1,5 @@
 import type { Part } from "@viritura/core";
-import { Button, Collapsible, FormField, Select, SettingsRow } from "@viritura/ui";
+import { Button, FormField, Select, SettingsRow } from "@viritura/ui";
 import type { KitComponentEdit } from "../../DrumKitDialog";
 import { getCatalogInstrument } from "../../../score/InstrumentCatalog";
 import { isPercussionPart } from "../../../score/kitInput";
@@ -10,10 +10,8 @@ import { BufferedTextField } from "./BufferedTextField";
 import { TranspositionAndTuning } from "./TranspositionAndTuning";
 import styles from "./Performers.module.css";
 
-export interface InstrumentPageProps {
+export interface InstrumentDetailsProps {
   part: Part;
-  /** The player switches to and from this instrument, so its change labels apply. */
-  switches: boolean;
   kitRows: readonly KitComponentEdit[] | null;
   onUpdate?: (partId: string, updates: PartUpdate) => void;
   onChangeInstrument: (partId: string) => void;
@@ -26,17 +24,15 @@ function isPolicy(value: string): value is "auto" | "show" | "hide" {
   return value === "auto" || value === "show" || value === "hide";
 }
 
-/** One instrument a performer holds: its type, names, transposition and less common options. */
-export function InstrumentPage({
+export function InstrumentDetails({
   part,
-  switches,
   kitRows,
   onUpdate,
   onChangeInstrument,
   onEditDrumKit,
   onEditStringTuning,
   onRemoveStringTuning,
-}: InstrumentPageProps) {
+}: InstrumentDetailsProps) {
   const partId = part.id;
   const update = (updates: PartUpdate) => partId && onUpdate?.(partId, updates);
   const editable = !!partId && !!onUpdate;
@@ -55,13 +51,13 @@ export function InstrumentPage({
         </SettingsRow>
         <div className={styles.nameFields}>
           <BufferedTextField
-            label="Name"
+            label="Instrument name"
             value={part.name}
             disabled={!editable}
             onCommit={(name) => name.trim() && update({ name })}
           />
           <BufferedTextField
-            label="Short name"
+            label="Instrument short name"
             value={part.shortName ?? ""}
             placeholder="e.g. Fl."
             disabled={!editable}
@@ -77,56 +73,32 @@ export function InstrumentPage({
           onRemoveStringTuning={onRemoveStringTuning}
         />
       </section>
-      {switches && (
-        <section className={styles.section} aria-label="Changes to this instrument">
-          <h3 className={styles.sectionLabel}>Changes to this instrument</h3>
-          <div className={styles.nameFields}>
-            <BufferedTextField
-              label="Change label text"
-              value={part.changeLabelText ?? ""}
-              placeholder="Automatic"
-              disabled={!editable}
-              onCommit={(text) => update({ changeLabelText: text.trim() || undefined })}
-            />
-            <BufferedTextField
-              label="Reminder text"
-              value={part.changeReminderText ?? ""}
-              placeholder="Automatic"
-              disabled={!editable}
-              onCommit={(text) => update({ changeReminderText: text.trim() || undefined })}
-            />
-          </div>
-          <p className={styles.helper}>Used at every change to this instrument.</p>
-        </section>
-      )}
-      <Collapsible title="More">
-        <div className={styles.section}>
+      <div className={styles.section}>
+        <FormField
+          label="Chord symbols"
+          message="Automatic shows chords for recognized piano, guitar, bass guitar and double bass."
+        >
+          <Select
+            value={part.chordSymbolVisibility ?? "auto"}
+            options={CHORD_SYMBOL_VISIBILITY_OPTIONS}
+            disabled={!editable}
+            onValueChange={(value) => isPolicy(value) && update({ chordSymbolVisibility: value })}
+          />
+        </FormField>
+        {!isPercussionPart(part) && (
           <FormField
-            label="Chord symbols"
-            message="Automatic shows chords for recognized piano, guitar, bass guitar and double bass."
+            label="Key in name"
+            message="Automatic names the key for clarinets, trumpets, horns and other instruments made in several keys."
           >
             <Select
-              value={part.chordSymbolVisibility ?? "auto"}
-              options={CHORD_SYMBOL_VISIBILITY_OPTIONS}
+              value={part.transpositionInName ?? "auto"}
+              options={TRANSPOSITION_IN_NAME_OPTIONS}
               disabled={!editable}
-              onValueChange={(value) => isPolicy(value) && update({ chordSymbolVisibility: value })}
+              onValueChange={(value) => isPolicy(value) && update({ transpositionInName: value })}
             />
           </FormField>
-          {!isPercussionPart(part) && (
-            <FormField
-              label="Key in name"
-              message="Automatic names the key for clarinets, trumpets, horns and other instruments made in several keys."
-            >
-              <Select
-                value={part.transpositionInName ?? "auto"}
-                options={TRANSPOSITION_IN_NAME_OPTIONS}
-                disabled={!editable}
-                onValueChange={(value) => isPolicy(value) && update({ transpositionInName: value })}
-              />
-            </FormField>
-          )}
-        </div>
-      </Collapsible>
+        )}
+      </div>
     </div>
   );
 }

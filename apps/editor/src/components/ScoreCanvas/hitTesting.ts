@@ -32,7 +32,7 @@ export function pointerToMeasure(
   scoreY: number,
   measureBounds: readonly MeasureBounds[] | undefined,
 ): MeasureSelectionPoint | null {
-  return closestMeasureHit(scoreX, scoreY, measureBounds, 1);
+  return measureSelectionPoint(closestMeasureHit(scoreX, scoreY, measureBounds, 1), measureBounds);
 }
 
 /** Resolve a pointer only when it lies inside a measure's actual staff body. */
@@ -41,6 +41,14 @@ export function pointerToMeasureStaff(
   scoreY: number,
   measureBounds: readonly MeasureBounds[] | undefined,
 ): MeasureSelectionPoint | null {
+  return measureSelectionPoint(pointerToStaffBounds(scoreX, scoreY, measureBounds), measureBounds);
+}
+
+export function pointerToStaffBounds(
+  scoreX: number,
+  scoreY: number,
+  measureBounds: readonly MeasureBounds[] | undefined,
+): MeasureBounds | null {
   return closestMeasureHit(scoreX, scoreY, measureBounds, 0);
 }
 
@@ -49,9 +57,9 @@ function closestMeasureHit(
   scoreY: number,
   measureBounds: readonly MeasureBounds[] | undefined,
   paddingInStaffHeights: number,
-): MeasureSelectionPoint | null {
+): MeasureBounds | null {
   if (!measureBounds?.length) return null;
-  let hit: MeasureSelectionPoint | null = null;
+  let hit: MeasureBounds | null = null;
   let bestDistance = Infinity;
   for (const measure of measureBounds) {
     if (scoreX < measure.x || scoreX > measure.x + measure.width) continue;
@@ -60,15 +68,24 @@ function closestMeasureHit(
     const distance = Math.abs(scoreY - (measure.y + measure.height / 2));
     if (distance >= bestDistance) continue;
     bestDistance = distance;
-    hit = {
-      partIndex: measure.partIndex,
-      staffIndex: measure.staffIndex,
-      localStaffIndex: partLocalStaffIndex(measureBounds, measure.partIndex, measure.staffIndex),
-      measureIndex: measure.index,
-      isExpansion: measure.isExpansion,
-    };
+    hit = measure;
   }
   return hit;
+}
+
+function measureSelectionPoint(
+  measure: MeasureBounds | null,
+  bounds: readonly MeasureBounds[] | undefined,
+): MeasureSelectionPoint | null {
+  return (
+    measure && {
+      partIndex: measure.partIndex,
+      staffIndex: measure.staffIndex,
+      localStaffIndex: partLocalStaffIndex(bounds, measure.partIndex, measure.staffIndex),
+      measureIndex: measure.index,
+      isExpansion: measure.isExpansion,
+    }
+  );
 }
 
 /** Whether the pointer is inside a measure's actual five-line staff body. */

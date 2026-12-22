@@ -4,6 +4,7 @@ import { FormField, FormInput } from "@viritura/ui";
 export interface BufferedTextFieldProps {
   label: string;
   value: string;
+  fallbackValue?: string;
   placeholder?: string;
   message?: string;
   disabled?: boolean;
@@ -12,12 +13,21 @@ export interface BufferedTextFieldProps {
 }
 
 /** A labelled text input that edits a local buffer and commits when the user leaves the field. */
-export function BufferedTextField({ label, value, placeholder, message, disabled, onCommit }: BufferedTextFieldProps) {
-  const [draft, setDraft] = useState(value);
-  const [previous, setPrevious] = useState(value);
-  if (previous !== value) {
-    setPrevious(value);
-    setDraft(value);
+export function BufferedTextField({
+  label,
+  value,
+  fallbackValue,
+  placeholder,
+  message,
+  disabled,
+  onCommit,
+}: BufferedTextFieldProps) {
+  const displayedValue = value || fallbackValue || "";
+  const [draft, setDraft] = useState(displayedValue);
+  const [previous, setPrevious] = useState(displayedValue);
+  if (previous !== displayedValue) {
+    setPrevious(displayedValue);
+    setDraft(displayedValue);
   }
   return (
     <FormField label={label} message={message}>
@@ -27,7 +37,9 @@ export function BufferedTextField({ label, value, placeholder, message, disabled
         disabled={disabled}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={() => {
-          if (draft !== value) onCommit(draft);
+          if (draft === displayedValue) return;
+          if (fallbackValue && !draft.trim()) setDraft(fallbackValue);
+          onCommit(draft);
         }}
         onKeyDown={(event) => {
           if (event.key === "Enter") event.currentTarget.blur();

@@ -127,6 +127,10 @@ export function parsePerformers(arr: RawPerformer[] | undefined): Performer[] | 
     const viritura = raw._x?.["viritura"] as RawPerformerExt | undefined;
     if (viritura?.showChangeLabel !== undefined) performer.showChangeLabel = viritura.showChangeLabel;
     if (viritura?.showAdvanceReminder !== undefined) performer.showAdvanceReminder = viritura.showAdvanceReminder;
+    if (viritura?.changeLabelName !== undefined) performer.changeLabelName = viritura.changeLabelName;
+    if (viritura?.changeLabelTemplate !== undefined) performer.changeLabelTemplate = viritura.changeLabelTemplate;
+    if (viritura?.changeReminderTemplate !== undefined)
+      performer.changeReminderTemplate = viritura.changeReminderTemplate;
     if (raw.instrumentChanges) {
       performer.instrumentChanges = raw.instrumentChanges.map((change) => ({
         part: change.part,

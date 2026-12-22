@@ -93,9 +93,8 @@ fn short_name(part: &Part) -> String {
         .unwrap_or_else(|| super::super::abbreviate_part_name(&part.name))
 }
 
-/// The name of `part` at an instrument change: its full name for the change
-/// label, or its short name for an advance reminder. A change of tuning on
-/// the same instrument states the new key ("Clarinet in A").
+/// The full or short name of `part` at an instrument change. A change of
+/// tuning on the same instrument states the new key ("Clarinet in A").
 pub(crate) fn instrument_change_name(
     part: &Part,
     include_tuning: bool,

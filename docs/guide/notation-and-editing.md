@@ -409,18 +409,17 @@ instrument in another key, such as a horn changing crook. The change lasts
 until the next instrument change. Sounding pitches are preserved, so written
 notes respell for the new transposition.
 
-Labels are set up once per player rather than at each change. In
-**Setup → Performers**, open the player to see where each change happens
-(click one to show that bar in the score), to choose whether the label at each
-change and the advance reminder appear, and open an instrument to set the text
-used whenever the player switches to it. Automatic labels do not add the key
-when switching instruments, but show it when changing the same instrument's
-tuning. The house style supplies the defaults; see
+In **Setup → Performers**, open the player to set up markings for all their
+instrument changes. **Change warning** appears before the switch and uses the
+text you enter, such as `To {instrument}`. **Entry label** appears at the
+switch and can use the incoming instrument's long or short name. The generated
+name includes the key when the player changes tuning on the same instrument.
+The house style supplies the visibility defaults; see
 [Engraving & Layout](/docs/engraving-and-layout).
 
 To remove an instrument change, click its label in the score and press
-**Delete**; the player returns to the previous instrument. Deleting an advance
-reminder (such as "To Flute") hides only that reminder and keeps the change.
+**Delete**; the player returns to the previous instrument. Deleting a change
+warning (such as "To Fl.") hides only the warning and keeps the change.
 
 ## Inspector
 
