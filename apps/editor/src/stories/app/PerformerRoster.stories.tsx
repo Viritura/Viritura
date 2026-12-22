@@ -3,8 +3,8 @@
  *
  * The Performers tab lists each player on one line with the instruments they
  * hold as secondary text, including single-instrument players. Clicking a
- * player opens its page, and an instrument opens the instrument page. The
- * Scores tab
+ * player expands its details below its row, and an instrument opens the
+ * instrument page. The Scores tab
  * shows a doubling as one staff whose sources belong to one player, and part
  * scores for such a player carry every instrument on the shared staff.
  *
@@ -15,7 +15,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { parseMnx } from "@viritura/format";
-import { Button } from "@viritura/ui";
 import type { Performer, Score } from "@viritura/core";
 import { SetupPanel } from "../../components/modes/setup/SetupPanel";
 import { PartListPanel } from "../../components/PartListPanel";
@@ -132,21 +131,12 @@ function seedScore(ensemble: Ensemble): Score {
   }
 }
 
-function PlayersHarness({
-  ensemble,
-  view,
-  resizable,
-}: {
-  readonly ensemble: Ensemble;
-  readonly view: "setup" | "scores";
-  readonly resizable?: boolean;
-}) {
+function PlayersHarness({ ensemble, view }: { readonly ensemble: Ensemble; readonly view: "setup" | "scores" }) {
   const { loadScore } = useDocumentActions();
   const store = useDocumentStoreApi();
   const score = useDocumentStore((s) => s.score);
   const updateScore = useDocumentStore((s) => s.updateScore);
   const [selectedScoreIndex, setSelectedScoreIndex] = useState(0);
-  const [wide, setWide] = useState(true);
   const [, setExpandedCondensingStaves] = useState<Set<string>>(new Set());
   const actions = useScoreListActions({
     store,
@@ -174,19 +164,12 @@ function PlayersHarness({
   };
 
   return (
-    <div>
-      {resizable && (
-        <Button size="sm" onClick={() => setWide(!wide)}>
-          {wide ? "Narrow Setup panel" : "Widen Setup panel"}
-        </Button>
+    <div style={FRAME_STYLE}>
+      {view === "setup" ? (
+        <SetupPanel {...props} onAddEnsemble={actions.handleAddEnsemble} />
+      ) : (
+        <PartListPanel {...props} />
       )}
-      <div style={resizable && wide ? { ...FRAME_STYLE, width: 500 } : FRAME_STYLE}>
-        {view === "setup" ? (
-          <SetupPanel {...props} onAddEnsemble={actions.handleAddEnsemble} />
-        ) : (
-          <PartListPanel {...props} />
-        )}
-      </div>
     </div>
   );
 }
@@ -194,15 +177,13 @@ function PlayersHarness({
 function PlayersStory({
   ensemble,
   view = "setup",
-  resizable,
 }: {
   readonly ensemble: Ensemble;
   readonly view?: "setup" | "scores";
-  readonly resizable?: boolean;
 }) {
   return (
     <DocumentProvider>
-      <PlayersHarness ensemble={ensemble} view={view} resizable={resizable} />
+      <PlayersHarness ensemble={ensemble} view={view} />
     </DocumentProvider>
   );
 }
@@ -216,13 +197,9 @@ const meta: Meta<typeof PlayersStory> = {
 export default meta;
 type Story = StoryObj<typeof PlayersStory>;
 
-/** Flute 2 doubles piccolo: one player line listing both instruments. Click it to open the performer page. */
+/** Flute 2 doubles piccolo: one player line listing both instruments. Click it to expand the player's details. */
 export const DoublingPlayer: Story = {
   render: () => <PlayersStory ensemble="doubling" />,
-};
-
-export const ResponsiveRoster: Story = {
-  render: () => <PlayersStory ensemble="doubling" resizable />,
 };
 
 /** A horn player changing crook: two horn parts with different transpositions under a "Horn" player. */

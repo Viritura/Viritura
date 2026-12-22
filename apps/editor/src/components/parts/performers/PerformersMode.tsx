@@ -7,7 +7,8 @@
  *   • Performer page: names, instruments and instrument-change labels.
  *   • Instrument page: type, names, transposition and tuning, and more.
  *
- * Wide panels keep the list beside the open detail page. When the score has no parts yet and
+ * The open player's details expand below its row, so the list stays in view at any panel width.
+ * Instrument pages drill in and return to the expanded player. When the score has no parts yet and
  * the host supplies `onAddEnsemble` (Setup mode), the empty state offers the
  * ensemble templates.
  */
@@ -32,6 +33,7 @@ import {
   findPerformerRow,
   performerForStaff,
   resolvePerformersPage,
+  type PerformerRow,
   type PerformersPage,
 } from "./performerRows";
 import { instrumentMenuFor, moveMenuItems, playerMenuFor, type PerformerMenuArgs } from "./performerMenus";
@@ -68,10 +70,9 @@ export function PerformersMode({
   const updateScore = useDocumentStore((s) => s.updateScore);
   const [page, setPage] = useState<PerformersPage>({ kind: "list" });
   const [openedFromStaff, setOpenedFromStaff] = useState(false);
-  const rosterPaneRef = useRef<HTMLDivElement>(null);
-  const rosterTrigger = useRef<HTMLButtonElement>(null);
+  const rosterRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
-  const pendingFocus = useRef<"roster" | "detail" | "narrow-detail" | null>(null);
+  const pendingFocus = useRef<"player" | "reveal" | "instrument" | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   /** The part whose player is getting another instrument, while the picker is open. */
   const [doublingHostId, setDoublingHostId] = useState<string | null>(null);
@@ -92,6 +93,7 @@ export function PerformersMode({
     () => (partIds) => {
       const row = performerForStaff(rows, partIds);
       if (row) {
+        pendingFocus.current = "reveal";
         setOpenedFromStaff(true);
         setPage({ kind: "performer", partId: row.key });
       }
@@ -101,12 +103,14 @@ export function PerformersMode({
   useLayoutEffect(() => {
     const target = pendingFocus.current;
     pendingFocus.current = null;
-    const trigger = rosterTrigger.current;
-    if (target === "roster") {
-      (trigger?.isConnected ? trigger : rosterPaneRef.current?.querySelector("button"))?.focus();
-    } else if (target === "detail" || (target === "narrow-detail" && trigger?.getClientRects().length === 0)) {
+    if (target === "instrument") {
       backRef.current?.focus();
+      return;
     }
+    const expanded = rosterRef.current?.querySelector<HTMLElement>('[data-expanded="true"]');
+    if (target === "player") expanded?.querySelector<HTMLElement>("[aria-expanded]")?.focus();
+    // Following a staff click keeps focus in the score; just bring the player into view.
+    if (target === "reveal") expanded?.scrollIntoView?.({ block: "nearest" });
   }, [page]);
   // Keep the full score available when following a staff click, so another staff can be selected.
   const highlighted = view.kind === "list" || openedFromStaff ? "" : view.row.partIds.join("\n");
@@ -132,105 +136,95 @@ export function PerformersMode({
   };
   const instrumentName = (part: Part) => (part.id ? displayMap.get(part.id)?.displayName : undefined) ?? part.name;
   const playerIds = rows.map((row) => row.partIds[0]);
-  const instruments = view.kind === "performer" ? instrumentOrder.orderedParts(view.row.parts) : [];
-  const instrumentIds = instruments.map((part) => part.id);
+  const renderPlayerDetails = (row: PerformerRow) => {
+    const instruments = instrumentOrder.orderedParts(row.parts);
+    const instrumentIds = instruments.map((part) => part.id);
+    return (
+      <PerformerPage
+        key={row.key}
+        row={row}
+        score={score}
+        houseStyle={score.instrumentChangeStyle}
+        instrumentName={instrumentName}
+        instruments={instruments}
+        onRename={(updates) => performerActions.renamePlayer(row.performerIndex ?? -1, updates)}
+        onSetChangeLabels={(updates) => performerActions.setChangeLabels(row.performerIndex ?? -1, updates)}
+        onOpenInstrument={(partId) => {
+          pendingFocus.current = "instrument";
+          setPage({ kind: "instrument", partId });
+        }}
+        onOpenInstrumentMenu={(part, index) =>
+          instrumentMenuFor(
+            part,
+            menuArgs,
+            moveMenuItems(instrumentIds, index, (from, to, after) =>
+              instrumentOrder.move(instruments, from, to, after),
+            ),
+          )
+        }
+        onAddInstrument={() => setDoublingHostId(row.key)}
+        onGoToMeasure={onGoToMeasure}
+      />
+    );
+  };
 
   return (
     <div className={styles.root}>
-      <div className={styles.panes} data-has-detail={view.kind !== "list"} data-has-players={rows.length > 0}>
-        <div className={styles.rosterPane} ref={rosterPaneRef}>
-          <PanelScrollArea ref={listRef}>
-            {score.parts.length === 0 ? (
-              <InstrumentsEmptyState onAddEnsemble={onAddEnsemble} />
-            ) : (
-              <PerformerList
-                rows={rows}
-                activeKey={view.kind === "list" ? undefined : view.row.key}
-                onOpen={(row, trigger) => {
-                  rosterTrigger.current = trigger;
-                  pendingFocus.current = "narrow-detail";
-                  setOpenedFromStaff(false);
-                  setPage({ kind: "performer", partId: row.key });
-                }}
-                onOpenMenu={(row, index) =>
-                  playerMenuFor(row, menuArgs, moveMenuItems(playerIds, index, onReorderInstrument))
-                }
-                dragProps={(row) => playerDragProps(row.partIds, false)}
-              />
-            )}
+      {view.kind === "instrument" ? (
+        <>
+          <PageHeader
+            title={instrumentName(view.part)}
+            backLabel={`Back to ${view.row.name}`}
+            backRef={backRef}
+            onBack={() => {
+              pendingFocus.current = "player";
+              setPage({ kind: "performer", partId: view.row.key });
+            }}
+          />
+          <PanelScrollArea key={view.part.id}>
+            <InstrumentPage
+              key={view.part.id}
+              part={view.part}
+              switches={view.row.switches}
+              kitRows={kitRowsFor(score, view.part)}
+              onUpdate={onPartUpdate}
+              onChangeInstrument={changeInstrument.setPartId}
+              onEditDrumKit={onEditDrumKit}
+              onEditStringTuning={onEditStringTuning}
+              onRemoveStringTuning={onRemoveStringTuning}
+            />
           </PanelScrollArea>
+        </>
+      ) : (
+        <>
+          <div className={styles.roster} ref={rosterRef}>
+            <PanelScrollArea ref={listRef}>
+              {score.parts.length === 0 ? (
+                <InstrumentsEmptyState onAddEnsemble={onAddEnsemble} />
+              ) : (
+                <PerformerList
+                  rows={rows}
+                  expandedKey={view.kind === "performer" ? view.row.key : undefined}
+                  onToggle={(row) => {
+                    setOpenedFromStaff(false);
+                    setPage(
+                      view.kind === "performer" && view.row.key === row.key
+                        ? { kind: "list" }
+                        : { kind: "performer", partId: row.key },
+                    );
+                  }}
+                  onOpenMenu={(row, index) =>
+                    playerMenuFor(row, menuArgs, moveMenuItems(playerIds, index, onReorderInstrument))
+                  }
+                  dragProps={(row) => playerDragProps(row.partIds, false)}
+                  renderDetails={renderPlayerDetails}
+                />
+              )}
+            </PanelScrollArea>
+          </div>
           {onAddInstrument && <AddPlayerWorkflow {...addPlayer} />}
-        </div>
-        <div className={styles.detailPane}>
-          {view.kind === "performer" && (
-            <PageHeader
-              title={view.row.name}
-              backLabel="Back to performers"
-              backRef={backRef}
-              onBack={() => {
-                pendingFocus.current = "roster";
-                setPage({ kind: "list" });
-              }}
-            />
-          )}
-          {view.kind === "instrument" && (
-            <PageHeader
-              title={instrumentName(view.part)}
-              backLabel={`Back to ${view.row.name}`}
-              backRef={backRef}
-              onBack={() => {
-                pendingFocus.current = "detail";
-                setPage({ kind: "performer", partId: view.row.key });
-              }}
-            />
-          )}
-          <PanelScrollArea key={page.kind === "list" ? page.kind : `${page.kind}:${page.partId}`}>
-            {view.kind === "list" && <p className={styles.empty}>Select a player to view their instruments.</p>}
-            {view.kind === "performer" && (
-              <PerformerPage
-                key={view.row.key}
-                row={view.row}
-                score={score}
-                houseStyle={score.instrumentChangeStyle}
-                instrumentName={instrumentName}
-                instruments={instruments}
-                onRename={(updates) => performerActions.renamePlayer(view.row.performerIndex ?? -1, updates)}
-                onSetChangeLabels={(updates) =>
-                  performerActions.setChangeLabels(view.row.performerIndex ?? -1, updates)
-                }
-                onOpenInstrument={(partId) => {
-                  pendingFocus.current = "detail";
-                  setPage({ kind: "instrument", partId });
-                }}
-                onOpenInstrumentMenu={(part, index) =>
-                  instrumentMenuFor(
-                    part,
-                    menuArgs,
-                    moveMenuItems(instrumentIds, index, (from, to, after) =>
-                      instrumentOrder.move(instruments, from, to, after),
-                    ),
-                  )
-                }
-                onAddInstrument={() => setDoublingHostId(view.row.key)}
-                onGoToMeasure={onGoToMeasure}
-              />
-            )}
-            {view.kind === "instrument" && (
-              <InstrumentPage
-                key={view.part.id}
-                part={view.part}
-                switches={view.row.switches}
-                kitRows={kitRowsFor(score, view.part)}
-                onUpdate={onPartUpdate}
-                onChangeInstrument={changeInstrument.setPartId}
-                onEditDrumKit={onEditDrumKit}
-                onEditStringTuning={onEditStringTuning}
-                onRemoveStringTuning={onRemoveStringTuning}
-              />
-            )}
-          </PanelScrollArea>
-        </div>
-      </div>
+        </>
+      )}
 
       <ContextMenu state={contextMenu} onClose={() => setContextMenu(null)} />
       <InstrumentPickerDialog

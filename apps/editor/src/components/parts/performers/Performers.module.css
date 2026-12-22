@@ -3,46 +3,32 @@
    values the body style and helper text the small muted style. */
 
 .root {
-  container: performers / inline-size;
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
 }
 
-.panes {
-  display: grid;
-  flex: 1;
-  grid-template-rows: minmax(0, 1fr);
-  min-height: 0;
-}
-
-.rosterPane,
-.detailPane {
+.roster {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-height: 0;
-  min-width: 0;
 }
 
-.panes[data-has-detail="true"] > .rosterPane,
-.panes[data-has-detail="false"] > .detailPane {
-  display: none;
+/* The expanded player's details, nested under its row by an accent rail. */
+.details {
+  border-inline-start: 2px solid rgba(var(--accent-rgb, 33, 94, 78), 0.4);
+  border-bottom: 1px solid var(--border-hairline);
+  margin-inline-start: var(--space-2);
 }
 
-@container performers (min-width: 480px) {
-  .panes[data-has-players="true"] {
-    grid-template-columns: minmax(144px, 32%) minmax(0, 1fr);
-  }
+.details > .page {
+  padding: var(--space-3) var(--space-2) var(--space-3) var(--space-3);
+}
 
-  .panes[data-has-players="true"] > .rosterPane,
-  .panes[data-has-players="true"] > .detailPane {
-    display: flex;
-  }
-
-  .panes[data-has-players="true"] > .detailPane {
-    border-inline-start: 1px solid var(--border-hairline);
-  }
+[data-expanded="true"] > .row {
+  border-bottom-color: transparent;
 }
 
 .empty {
@@ -103,6 +89,11 @@
 .chevron {
   color: var(--text-muted);
   flex-shrink: 0;
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.chevronOpen {
+  transform: rotate(90deg);
 }
 
 .pageHeader {

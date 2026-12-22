@@ -1,4 +1,4 @@
-import type { MouseEventHandler } from "react";
+import { useId, type MouseEventHandler, type ReactNode } from "react";
 import { ChevronRight, Ellipsis } from "lucide-react";
 import { Button, ListRow } from "@viritura/ui";
 import { dropIndicatorStyle } from "../styles";
@@ -8,22 +8,33 @@ import styles from "./Performers.module.css";
 
 export interface PerformerListProps {
   rows: readonly PerformerRow[];
-  activeKey?: string;
-  onOpen: (row: PerformerRow, trigger: HTMLButtonElement) => void;
+  /** The player whose details are expanded below its row. */
+  expandedKey?: string;
+  onToggle: (row: PerformerRow) => void;
   onOpenMenu: (row: PerformerRow, index: number) => MouseEventHandler<HTMLButtonElement>;
   dragProps: (row: PerformerRow) => PlayerDragProps;
+  /** Details of the expanded player, nested below its row. */
+  renderDetails: (row: PerformerRow) => ReactNode;
 }
 
-/** Flat list of players: one line each, with the instruments they hold as secondary text. */
-export function PerformerList({ rows, activeKey, onOpen, onOpenMenu, dragProps }: PerformerListProps) {
+/** Players, one line each with their instruments; the open player's details expand below its row. */
+export function PerformerList({
+  rows,
+  expandedKey,
+  onToggle,
+  onOpenMenu,
+  dragProps,
+  renderDetails,
+}: PerformerListProps) {
   return (
     <div role="list" aria-label="Performers">
       {rows.map((row, index) => (
         <PerformerListRow
           key={row.key}
           row={row}
-          active={row.key === activeKey}
-          onOpen={onOpen}
+          expanded={row.key === expandedKey}
+          renderDetails={renderDetails}
+          onToggle={onToggle}
           onOpenMenu={onOpenMenu(row, index)}
           drag={dragProps(row)}
         />
@@ -34,38 +45,49 @@ export function PerformerList({ rows, activeKey, onOpen, onOpenMenu, dragProps }
 
 function PerformerListRow({
   row,
-  active,
-  onOpen,
+  expanded,
+  renderDetails,
+  onToggle,
   onOpenMenu,
   drag,
 }: {
   row: PerformerRow;
-  active: boolean;
-  onOpen: PerformerListProps["onOpen"];
+  expanded: boolean;
+  renderDetails: PerformerListProps["renderDetails"];
+  onToggle: PerformerListProps["onToggle"];
   onOpenMenu: MouseEventHandler<HTMLButtonElement>;
   drag: PlayerDragProps;
 }) {
   const { isDragging, dropIndicator, ...dragHandlers } = drag;
+  const detailsId = useId();
   return (
     <div
       role="listitem"
       data-testid="performer-row"
+      data-expanded={expanded || undefined}
       className={isDragging ? styles.dragging : undefined}
-      {...dragHandlers}
     >
       {dropIndicator === "before" && <div style={dropIndicatorStyle} />}
-      <div className={styles.row}>
+      {/* Only the row drags, so text in the expanded fields stays selectable. */}
+      <div className={styles.row} {...dragHandlers}>
         <ListRow
           className={styles.rowButton}
-          onClick={(event) => onOpen(row, event.currentTarget)}
+          onClick={() => onToggle(row)}
           onContextMenu={onOpenMenu}
-          selected={active}
-          aria-label={`${row.name}: ${row.instruments}`}
-          trailing={<ChevronRight size={12} className={styles.chevron} aria-hidden="true" />}
+          aria-expanded={expanded}
+          aria-controls={expanded ? detailsId : undefined}
+          aria-label={row.namedAfterInstruments ? row.name : `${row.name}: ${row.instruments}`}
+          trailing={
+            <ChevronRight
+              size={12}
+              className={expanded ? `${styles.chevron} ${styles.chevronOpen}` : styles.chevron}
+              aria-hidden="true"
+            />
+          }
         >
           <span className={styles.rowText}>
             <span className={styles.rowName}>{row.name}</span>
-            <span className={styles.rowDetail}>{row.instruments}</span>
+            {!row.namedAfterInstruments && <span className={styles.rowDetail}>{row.instruments}</span>}
           </span>
         </ListRow>
         <Button
@@ -79,6 +101,11 @@ function PerformerListRow({
           <Ellipsis size={14} aria-hidden="true" />
         </Button>
       </div>
+      {expanded && (
+        <div id={detailsId} role="region" aria-label={row.name} className={styles.details}>
+          {renderDetails(row)}
+        </div>
+      )}
       {dropIndicator === "after" && <div style={dropIndicatorStyle} />}
     </div>
   );

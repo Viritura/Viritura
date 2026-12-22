@@ -21,6 +21,8 @@ export interface PerformerRow {
   shortName: string;
   /** The instruments the player holds, comma-separated. */
   instruments: string;
+  /** The name is just the instrument names, so the instruments line would repeat it. */
+  namedAfterInstruments: boolean;
   /**
    * The player switches between its instruments rather than playing them
    * together: it has instrument changes, or its parts share a staff (a
@@ -38,7 +40,8 @@ export function buildPerformerRows(score: Pick<Score, "parts" | "performers" | "
   return buildPerformerRoster(score).map((entry) => {
     const parts = entry.kind === "performer" ? entry.parts : [entry.part];
     const partIds = parts.flatMap((part) => (part.id ? [part.id] : []));
-    const instruments = parts.map((part) => names.get(part)?.displayName ?? part.name).join(", ");
+    const instrumentNames = parts.map((part) => names.get(part)?.displayName ?? part.name);
+    const instruments = instrumentNames.join(", ");
     const key = partIds[0] ?? parts[0]?.name ?? "";
     if (entry.kind === "part") {
       const name = names.get(entry.part);
@@ -49,18 +52,21 @@ export function buildPerformerRows(score: Pick<Score, "parts" | "performers" | "
         name: name?.displayName ?? entry.part.name,
         shortName: name?.displayShortName ?? entry.part.shortName ?? "",
         instruments,
+        namedAfterInstruments: true,
         switches: false,
       };
     }
+    const name = performerDisplayName(entry.performer, score.parts);
     return {
       key,
       parts,
       partIds,
       performer: entry.performer,
       performerIndex: entry.performerIndex,
-      name: performerDisplayName(entry.performer, score.parts),
+      name,
       shortName: performerShortDisplayName(entry.performer, score.parts),
       instruments,
+      namedAfterInstruments: name === instrumentNames.join(" / "),
       switches: isSwitchingPerformer(entry.performer) || doublers.has(entry.performer),
     };
   });
