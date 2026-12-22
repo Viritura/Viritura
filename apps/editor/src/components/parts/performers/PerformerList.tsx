@@ -86,7 +86,7 @@ function PerformerListRow({
           }
         >
           <span className={styles.rowText}>
-            <span className={styles.rowName}>{row.name}</span>
+            <span className={`${styles.rowName} ${styles.playerName}`}>{row.name}</span>
             {!row.namedAfterInstruments && <span className={styles.rowDetail}>{row.instruments}</span>}
           </span>
         </ListRow>

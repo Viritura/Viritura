@@ -121,7 +121,7 @@ describe("Setup mode: Performers tab", () => {
     expect(screen.getByText("Sounds an octave higher")).toBeTruthy();
     expect(screen.getByText("Change label: To Piccolo")).toBeTruthy();
     expect(screen.getByText("Change label: Automatic")).toBeTruthy();
-    const name = screen.getByRole("textbox", { name: "Name" });
+    const name = screen.getByRole("textbox", { name: "Performer name" });
     expect(name.getAttribute("placeholder")).toBe("Flute 2 / Piccolo");
     fireEvent.change(name, { target: { value: "Flute 2" } });
     fireEvent.blur(name);
@@ -160,7 +160,8 @@ describe("Setup mode: Performers tab", () => {
     renderRoster();
     openPerformer("Oboe");
     expect(screen.getByRole("region", { name: "Oboe" })).toBeTruthy();
-    expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Performer name" })).toBeNull();
+    expect(screen.queryByText(/Taken from the instrument/)).toBeNull();
     expect(screen.getByRole("button", { name: "Add instrument for this player" })).toBeTruthy();
   });
 

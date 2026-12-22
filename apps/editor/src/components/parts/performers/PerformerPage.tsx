@@ -1,7 +1,7 @@
 import type { MouseEventHandler } from "react";
 import { ChevronRight, Ellipsis, LocateFixed } from "lucide-react";
 import type { InstrumentChangeStyle, Part, Score } from "@viritura/core";
-import { Button, FormField, ListRow, Select, SettingsRow } from "@viritura/ui";
+import { Button, FormField, ListRow, Select } from "@viritura/ui";
 import {
   performerDisplayName,
   performerShortDisplayName,
@@ -50,33 +50,26 @@ export function PerformerPage({
   const changes = performerChangeList(score, performer);
   return (
     <div className={styles.page}>
-      <section className={styles.section}>
-        {performer ? (
+      {performer && (
+        <section className={styles.section}>
           <div className={styles.nameFields}>
             <BufferedTextField
-              label="Name"
+              label="Performer name"
               value={performer.name ?? ""}
               placeholder={performerDisplayName({ ...performer, name: undefined }, score.parts)}
               disabled={!onRename}
               onCommit={(name) => onRename?.({ name })}
             />
             <BufferedTextField
-              label="Short name"
+              label="Performer short name"
               value={performer.shortName ?? ""}
               placeholder={performerShortDisplayName({ ...performer, shortName: undefined }, score.parts)}
               disabled={!onRename}
               onCommit={(shortName) => onRename?.({ shortName })}
             />
           </div>
-        ) : (
-          <SettingsRow
-            label="Name"
-            description="Taken from the instrument. A player with more than one instrument can have its own name."
-          >
-            <span className={styles.value}>{row.name}</span>
-          </SettingsRow>
-        )}
-      </section>
+        </section>
+      )}
       <section className={styles.section} aria-label="Instruments">
         <h3 className={styles.sectionLabel}>Instruments</h3>
         <div className={styles.instrumentList}>

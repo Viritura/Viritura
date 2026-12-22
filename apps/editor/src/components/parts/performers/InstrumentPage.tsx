@@ -55,13 +55,13 @@ export function InstrumentPage({
         </SettingsRow>
         <div className={styles.nameFields}>
           <BufferedTextField
-            label="Name"
+            label="Instrument name"
             value={part.name}
             disabled={!editable}
             onCommit={(name) => name.trim() && update({ name })}
           />
           <BufferedTextField
-            label="Short name"
+            label="Instrument short name"
             value={part.shortName ?? ""}
             placeholder="e.g. Fl."
             disabled={!editable}

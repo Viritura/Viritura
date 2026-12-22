@@ -67,6 +67,11 @@
   white-space: nowrap;
 }
 
+/* The roster is a plain list; only nested rows need emphasis against their details. */
+.playerName {
+  font-weight: var(--type-body-weight);
+}
+
 .rowDetail {
   color: var(--text-muted);
   font-size: var(--type-small-size);
@@ -146,10 +151,6 @@
   color: var(--text-muted);
   font-size: var(--type-small-size);
   margin: 0;
-}
-
-.value {
-  font-size: var(--type-body-size);
 }
 
 .instrumentList {
