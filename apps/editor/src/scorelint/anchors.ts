@@ -13,6 +13,8 @@ export interface IssueAnchor {
 export interface IssueMarker {
   anchor: IssueAnchor;
   severity: Severity;
+  /** The finding this marker shows; identifies its row in the Issues panel. */
+  finding: Finding;
 }
 
 export interface ScoreIssue {
@@ -20,6 +22,16 @@ export interface ScoreIssue {
   anchor: IssueAnchor | null;
   /** Scorelint's proposed fix for this finding, bound to the analyzed snapshot. */
   proposal?: FixProposal;
+}
+
+/**
+ * A finding chosen outside the panel (a score marker). Each choice is a new
+ * object, so choosing the same finding again still brings its row into view.
+ */
+export interface FocusedIssue {
+  finding: Finding;
+  /** Why the score could not show the finding, when it could not. */
+  navigation?: string;
 }
 
 function wireValue(value: unknown, path: readonly string[]): unknown {

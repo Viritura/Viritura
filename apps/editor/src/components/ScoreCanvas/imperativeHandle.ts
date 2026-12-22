@@ -45,7 +45,8 @@ export interface ScoreCanvasHandle {
   /** Scroll position that centers a page's Responsive frame, or null outside frame-centered modes. */
   getPageScroll: (index: number) => { x: number; y: number } | null;
   scrollToMeasure: (measureIndex: number) => void;
-  revealIssue: (anchor: IssueAnchor) => MeasureSelectionPoint | null;
+  /** Locates a finding's notation for selection, scrolling it into view unless `scroll` is false. */
+  revealIssue: (anchor: IssueAnchor, options?: { scroll?: boolean }) => MeasureSelectionPoint | null;
   getCurrentPageIndex: () => number;
   fitPage: () => void;
   fitWidth: () => void;
@@ -104,12 +105,13 @@ export function buildScoreCanvasHandle(args: ImperativeHandleArgs): ScoreCanvasH
     getPageScroll: pageScroll,
     scrollToMeasure: (measureIndex: number) =>
       scrollToMeasure(measureIndex, displayListRef, containerRef, viewport, viewMode, setScroll),
-    revealIssue: (anchor) => {
+    revealIssue: (anchor, { scroll = true } = {}) => {
       const dl = displayListRef.current;
       const score = docScoreRef.current;
       const geometry = dl && score && scorelintGeometry(dl, score, selectedScoreIndex, anchor);
       if (!dl || !geometry) return null;
       const { bounds, bbox } = geometry;
+      if (!scroll) return selectionPoint(dl, bounds, anchor.partIndex);
       const area = bbox ?? bounds;
       const y = area.y + area.height / 2;
       const { dx, dy } = measureProjection(dl, viewMode)(y, bounds.systemIndex);

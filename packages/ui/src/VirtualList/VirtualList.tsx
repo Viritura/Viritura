@@ -23,6 +23,11 @@ export interface VirtualListProps<T> extends Omit<HTMLAttributes<HTMLDivElement>
   overscan?: number;
   /** Viewport height assumed before layout (or where layout is unavailable). Defaults to 600. */
   fallbackViewportHeight?: number;
+  /**
+   * Scrolls an item into view. Each new object is a new request, so revealing
+   * the same key again still scrolls after the user has scrolled away.
+   */
+  reveal?: { key: string };
 }
 
 interface Viewport {
@@ -43,6 +48,7 @@ export function VirtualList<T>({
   renderItem,
   overscan = 6,
   fallbackViewportHeight = 600,
+  reveal,
   className,
   ...rest
 }: VirtualListProps<T>) {
@@ -68,6 +74,19 @@ export function VirtualList<T>({
     const element = scrollRef.current;
     if (element) setViewport({ scrollTop: element.scrollTop, height: element.clientHeight });
   }, []);
+
+  useEffect(() => {
+    const element = scrollRef.current;
+    const index = reveal && indexRef.current.get(reveal.key);
+    if (!element || index === undefined) return;
+    const top = offsetsRef.current[index]!;
+    const bottom = offsetsRef.current[index + 1]!;
+    const height = element.clientHeight || fallbackViewportHeight;
+    if (top < element.scrollTop || bottom > element.scrollTop + height) {
+      element.scrollTop = Math.max(0, top - (height - (bottom - top)) / 2);
+      readViewport();
+    }
+  }, [reveal, fallbackViewportHeight, readViewport]);
 
   const onResize = useCallback(
     (entries: ResizeObserverEntry[]) => {

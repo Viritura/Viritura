@@ -30,7 +30,7 @@ import { paintCanvasSelection } from "./selectionOverlays";
 import { paintCollaboratorCursors, type RemoteCollaboratorCursor } from "./collaboratorCursorOverlay";
 import { harpPedalWarningGlyphs, paintHarpPedalWarningGlyphs } from "./harpPedalWarningOverlay";
 import { paintEngraveAdornments, paintWriteSlurHandles } from "./paintEngraveAdornments";
-import { paintScorelintMarkers } from "./scorelintMarkers";
+import { paintScorelintHighlights } from "./scorelintMarkers";
 import type { IssueMarker } from "../../scorelint";
 import { resolveSelectedHiddenClefOverlay } from "./selectedHiddenClef";
 import { useLayoutDebugStore } from "../../debug/layoutDebugStore";
@@ -504,10 +504,15 @@ export function paintScoreFrame(args: PaintScoreFrameArgs): void {
     };
 
     const paintVisibleOverlays = (bounds: { minX: number; minY: number; maxX: number; maxY: number }): void => {
-      paintEngineOverlays(bounds);
+      // Findings paint under the selection so a selected flagged element keeps its selection highlight.
       if (!printPreview && score && args.scorelintMarkers?.length) {
-        paintScorelintMarkers(ctx, dl, score, args.selectedScoreIndex ?? 0, args.scorelintMarkers, bounds);
+        paintScorelintHighlights(ctx, dl, score, args.selectedScoreIndex ?? 0, args.scorelintMarkers, {
+          version: displayListVersion,
+          selectedIds,
+          visible: bounds,
+        });
       }
+      paintEngineOverlays(bounds);
     };
 
     // Engine-space overlays (selection, engrave adornments, spanner preview)

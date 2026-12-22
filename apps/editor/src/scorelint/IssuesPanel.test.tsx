@@ -174,3 +174,24 @@ it("keeps the selected finding open when proposals arrive and offers individual 
   fireEvent.click(details.getByRole("button", { name: "Preview fix" }));
   expect(onPreviewFixes).toHaveBeenLastCalledWith("Preview fix: rhythm/beam-boundary", [proposals[1]]);
 });
+
+it("opens the group of a finding chosen from its score marker and shows its details", () => {
+  const issues: ScoreIssue[] = ["pitch/range", "rhythm/beam-boundary"].map((ruleId, index) => ({
+    anchor: { measureIndex: index },
+    finding: { ruleId, severity: "error", message: `${ruleId} here`, location: { selector: "/", measure: "7" } },
+  }));
+  const state: AnalysisState = {
+    kind: "report",
+    revision: 1,
+    wire: {},
+    proposals: { kind: "ready", set: { sha256: "digest", proposals: [] } },
+    report: { schemaVersion: 1, sourceFormat: "mnx", findings: [], coverage: [], limitations: [] },
+  };
+  const props = { score: null, issues, state, onReveal: () => undefined };
+  const { rerender } = render(<Panel {...props} />, { wrapper: TooltipPrimitives.Provider });
+  expect(screen.queryByRole("region", { name: "Finding details" })).toBeNull();
+  rerender(<Panel {...props} focus={{ finding: issues[1]!.finding }} />);
+  expect(screen.getByRole("button", { name: /rhythm\/beam-boundary/ }).getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByRole("region", { name: "Finding details" }).textContent).toContain("rhythm/beam-boundary");
+  expect(screen.getByRole("button", { name: /pitch\/range/ }).getAttribute("aria-expanded")).toBe("false");
+});

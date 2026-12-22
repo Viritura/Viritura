@@ -1,0 +1,113 @@
+.layer {
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  position: absolute;
+  z-index: 5;
+}
+
+/* ── Markers above flagged notation ── */
+
+.marker {
+  align-items: center;
+  /* Markers sit on the paper, which stays white in every theme. */
+  background: #fff;
+  border: 1.5px solid var(--marker-color);
+  border-radius: 999px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 20%);
+  color: var(--marker-color);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  gap: 2px;
+  height: 18px;
+  line-height: 1;
+  min-width: 18px;
+  padding: 0 2px;
+  pointer-events: auto;
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 3px));
+}
+
+.marker:hover,
+.marker:focus-visible {
+  box-shadow: 0 2px 8px rgb(0 0 0 / 28%);
+  outline: none;
+  z-index: 2;
+}
+
+.marker:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.marker svg {
+  color: inherit;
+  flex: none;
+}
+
+/* ── Overview rail ── */
+
+.rail {
+  background: rgb(0 0 0 / 4%);
+  border-radius: 999px;
+  cursor: pointer;
+  pointer-events: auto;
+  position: absolute;
+}
+
+.rail[data-axis="vertical"] {
+  width: 10px;
+}
+
+.rail[data-axis="horizontal"] {
+  height: 10px;
+}
+
+.thumb {
+  background: rgb(0 0 0 / 10%);
+  border-radius: 999px;
+  pointer-events: none;
+  position: absolute;
+}
+
+.rail[data-axis="vertical"] .thumb {
+  left: 0;
+  right: 0;
+}
+
+.rail[data-axis="horizontal"] .thumb {
+  bottom: 0;
+  top: 0;
+}
+
+.tick {
+  background: var(--marker-color);
+  border: 0;
+  border-radius: 1px;
+  cursor: pointer;
+  padding: 0;
+  position: absolute;
+}
+
+.rail[data-axis="vertical"] .tick {
+  height: 3px;
+  left: 1px;
+  right: 1px;
+  transform: translateY(-50%);
+}
+
+.rail[data-axis="horizontal"] .tick {
+  bottom: 1px;
+  top: 1px;
+  transform: translateX(-50%);
+  width: 3px;
+}
+
+.tick:hover,
+.tick:focus-visible {
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 85%);
+  outline: none;
+}

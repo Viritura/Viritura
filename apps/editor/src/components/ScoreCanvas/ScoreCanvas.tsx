@@ -129,6 +129,7 @@ import { useViewStateStore } from "../../store/viewStateStore";
 import { registerJumpToMeasure, useRemoteCollaboratorCursors } from "../../live";
 import { useViewportMeasureReport } from "./useViewportMeasureReport";
 import { CollaboratorCursorBadges } from "./CollaboratorCursorBadges";
+import { ScorelintMarkerLayer } from "./ScorelintMarkerLayer";
 import { produce } from "../../score/scoreClone";
 import { reanchoredSlurElementId, reanchorSlurInScore } from "../../score/ScoreMutations";
 
@@ -151,6 +152,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       onPageCountChange,
       onPrintOverflowChange,
       scorelintMarkers,
+      onScorelintMarkerSelect,
       viewMode = "horizon",
       initialZoom,
       printPreview = false,
@@ -1682,6 +1684,21 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           <span id={selectionStatusId} aria-live="polite" style={SCREEN_READER_ONLY_STYLE}>
             {selectionStatus}
           </span>
+          {!printPreview && interactionMode !== "click" && onScorelintMarkerSelect && scorelintMarkers?.length ? (
+            <ScorelintMarkerLayer
+              displayList={displayListRef.current}
+              displayListVersion={displayListVersion}
+              score={docScore}
+              selectedScoreIndex={selectedScoreIndex}
+              markers={scorelintMarkers}
+              viewMode={viewMode}
+              viewport={viewport}
+              contentSize={contentSize}
+              safeArea={safeArea}
+              onSelect={onScorelintMarkerSelect}
+              onScroll={setScroll}
+            />
+          ) : null}
           {!printPreview && interactionMode !== "click" && remoteCursors.length > 0 && (
             <CollaboratorCursorBadges
               displayList={displayListRef.current}

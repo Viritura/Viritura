@@ -1,8 +1,16 @@
 import type { Score } from "@viritura/core";
-import type { BoundingBox, DisplayList, MeasureBounds } from "@viritura/renderer";
+import {
+  commandsForElement,
+  paintElementHighlight,
+  type BoundingBox,
+  type DisplayList,
+  type MeasureBounds,
+} from "@viritura/renderer";
+import type { WriteViewMode } from "@viritura/ui";
 import type { IssueAnchor, IssueMarker } from "../../scorelint";
 import { chordSelectionPoint } from "./elementSelection";
 import { partLocalStaffIndex } from "./hitTesting";
+import { measureProjection } from "./viewportMeasure";
 
 interface MarkerGeometry {
   bounds: MeasureBounds;
@@ -91,44 +99,122 @@ interface PaintBounds {
   maxY: number;
 }
 
-const markerStyle = {
-  error: { rank: 2, color: "#b91c1c" },
-  warning: { rank: 1, color: "#a65b00" },
-  info: { rank: 0, color: "#1755a6" },
-};
+export const SEVERITY_RANK = { error: 2, warning: 1, info: 0 } as const;
 
-export function paintScorelintMarkers(
+/** Score ink colours per severity; each clears 4.5:1 on white paper. */
+export const SCORELINT_COLORS = { error: "#b91c1c", warning: "#a65b00", info: "#1755a6" } as const;
+
+/** Alpha (hex suffix) of the tint laid over a flagged bar. */
+const BAR_TINT_ALPHA = "1f"; // ~12%
+
+const bySeverity = (left: IssueMarker, right: IssueMarker) =>
+  SEVERITY_RANK[left.severity] - SEVERITY_RANK[right.severity];
+
+function outside(box: BoundingBox | MeasureBounds, visible?: PaintBounds): boolean {
+  return Boolean(
+    visible &&
+      (box.x > visible.maxX ||
+        box.x + box.width < visible.minX ||
+        box.y > visible.maxY ||
+        box.y + box.height < visible.minY),
+  );
+}
+
+/** Staves a bar-level finding covers: one staff, a part's staves, or the whole system for a global finding. */
+function barBounds(displayList: DisplayList, anchor: IssueAnchor, geometry: MarkerGeometry): MeasureBounds[] {
+  if (anchor.partIndex !== undefined && anchor.staff !== undefined) return [geometry.bounds];
+  const all = indexGeometry(displayList).measures.get(anchor.measureIndex) ?? [];
+  if (anchor.partIndex === undefined) {
+    return all.filter((bound) => bound.systemIndex === geometry.bounds.systemIndex);
+  }
+  const partIndex = anchor.partIndex;
+  return all.filter(
+    (bound) =>
+      bound.systemIndex === geometry.bounds.systemIndex &&
+      (bound.sourcePartIndices ?? [bound.partIndex]).includes(partIndex),
+  );
+}
+
+const isSelected = (elementId: string, selectedIds: ReadonlySet<string> | null | undefined) =>
+  Boolean(
+    selectedIds && [...selectedIds].some((id) => id === elementId || elementId.startsWith(`${id}/`)),
+  );
+
+/**
+ * Highlights flagged notation the way the editor shows a selection: an
+ * element finding re-inks the offending marks in its severity colour inside
+ * the shared shape-conformal halo, and a bar-level finding tints the bar.
+ * Worse severities paint last so they win where findings overlap. Selected
+ * elements keep the selection highlight.
+ */
+export function paintScorelintHighlights(
   ctx: CanvasRenderingContext2D,
   displayList: DisplayList,
   score: Score,
   selectedScoreIndex: number,
   markers: readonly IssueMarker[],
-  visible?: PaintBounds,
+  options: { version: number; selectedIds?: ReadonlySet<string> | null; visible?: PaintBounds },
 ): void {
-  const points = new Map<string, { x: number; y: number; style: (typeof markerStyle)[keyof typeof markerStyle] }>();
-  for (const { anchor, severity } of markers) {
+  const { version, selectedIds, visible } = options;
+  ctx.save();
+  for (const { anchor, severity } of markers.toSorted(bySeverity)) {
     const geometry = scorelintGeometry(displayList, score, selectedScoreIndex, anchor);
     if (!geometry) continue;
-    const { bbox, bounds } = geometry;
-    const x = bbox ? bbox.x + bbox.width / 2 : bounds.x + 7;
-    const y = (bbox ? bbox.y : bounds.y) - 6;
-    if (visible && (x < visible.minX || x > visible.maxX || y < visible.minY || y > visible.maxY)) continue;
-    const key = `${x},${y}`;
-    const style = markerStyle[severity];
-    if ((points.get(key)?.style.rank ?? -1) < style.rank) points.set(key, { x, y, style });
-  }
-  ctx.save();
-  for (const { x, y, style } of points.values()) {
-    ctx.fillStyle = style.color;
-    ctx.beginPath();
-    ctx.moveTo(x - 5, y - 5);
-    ctx.lineTo(x + 5, y - 5);
-    ctx.lineTo(x, y + 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = "#fff";
-    ctx.lineWidth = 1;
-    ctx.stroke();
+    const color = SCORELINT_COLORS[severity];
+    const { elementId } = anchor;
+    if (elementId && geometry.bbox) {
+      if (outside(geometry.bbox, visible) || isSelected(elementId, selectedIds)) continue;
+      const commands = commandsForElement(displayList, elementId, version);
+      if (commands) paintElementHighlight(ctx, commands, color);
+      continue;
+    }
+    ctx.fillStyle = color + BAR_TINT_ALPHA;
+    for (const bound of barBounds(displayList, anchor, geometry)) {
+      if (!outside(bound, visible)) ctx.fillRect(bound.x, bound.y, bound.width, bound.height);
+    }
   }
   ctx.restore();
+}
+
+/** Findings sharing one marker position, worst first. */
+export interface MarkerPlacement {
+  key: string;
+  /** Marker point in visual score coordinates: above the flagged element, or at the bar's top-left. */
+  x: number;
+  y: number;
+  markers: readonly IssueMarker[];
+}
+
+/**
+ * Where each finding's marker sits for the active view mode. Findings at the
+ * same point share one marker led by the worst severity.
+ */
+export function scorelintPlacements(
+  displayList: DisplayList,
+  score: Score,
+  selectedScoreIndex: number,
+  markers: readonly IssueMarker[],
+  viewMode: WriteViewMode,
+): MarkerPlacement[] {
+  const project = measureProjection(displayList, viewMode);
+  const placements = new Map<string, { x: number; y: number; markers: IssueMarker[] }>();
+  for (const marker of markers) {
+    const geometry = scorelintGeometry(displayList, score, selectedScoreIndex, marker.anchor);
+    if (!geometry) continue;
+    const { bbox, bounds } = geometry;
+    const engineX = bbox ? bbox.x + bbox.width / 2 : bounds.x + 4;
+    const engineY = bbox ? bbox.y : bounds.y;
+    const { dx, dy } = project(bounds.y + bounds.height / 2, bounds.systemIndex);
+    const x = engineX + dx;
+    const y = engineY + dy;
+    const key = `${Math.round(x)},${Math.round(y)}`;
+    const placement = placements.get(key);
+    if (placement) placement.markers.push(marker);
+    else placements.set(key, { x, y, markers: [marker] });
+  }
+  return [...placements].map(([key, placement]) => ({
+    key,
+    ...placement,
+    markers: placement.markers.toSorted((left, right) => bySeverity(right, left)),
+  }));
 }

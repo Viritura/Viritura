@@ -2,21 +2,24 @@ import { useMemo, useRef, useState, type RefObject } from "react";
 import { usePanelState } from "@viritura/ui";
 import type { ScoreCanvasHandle } from "../components/ScoreCanvas";
 import { useSelectionActions } from "../store/selectionStore";
-import { resolveIssueAnchor, type IssueMarker, type ScoreIssue } from "./anchors";
+import { resolveIssueAnchor, type FocusedIssue, type IssueMarker, type ScoreIssue } from "./anchors";
 import { proposalsByFinding } from "./proposals";
 import { SEVERITIES } from "./issueGroups";
 import type { Severity } from "./report";
 import { issuesToggleStep, type HiddenByToggle } from "./issuesPanelToggle";
+import { highlightsSeverity, storeScoreHighlight, storedScoreHighlight, type ScoreHighlight } from "./scoreHighlight";
 import { useFixReview } from "./useFixReview";
 import { useScorelint } from "./useScorelint";
 
 const EMPTY_ISSUES: readonly ScoreIssue[] = [];
-
+const EMPTY_MARKERS: readonly IssueMarker[] = [];
 export function useIssuesWorkspace(available: boolean, canvasRef: RefObject<ScoreCanvasHandle | null>) {
   const { score, documentGeneration, state, isCurrent } = useScorelint(available);
   const fixes = useFixReview({ score, documentGeneration, wire: state.kind === "report" ? state.wire : undefined });
   const [open, setOpenState] = useState(false);
   const [severities, setSeverities] = useState<ReadonlySet<Severity>>(() => new Set(SEVERITIES));
+  const [highlight, setHighlightState] = useState<ScoreHighlight>(storedScoreHighlight);
+  const [focus, setFocus] = useState<FocusedIssue>();
   const panel = usePanelState({ storageKey: "viritura.issues.w", defaultWidth: 400, min: 280, max: 640 });
   const hiddenByToggle = useRef<HiddenByToggle | null>(null);
   const { selectElement, selectMeasure } = useSelectionActions();
@@ -47,15 +50,21 @@ export function useIssuesWorkspace(available: boolean, canvasRef: RefObject<Scor
   }, [score, state]);
   const markers = useMemo(
     () =>
-      issues.flatMap(({ anchor, finding }): IssueMarker[] => (anchor ? [{ anchor, severity: finding.severity }] : [])),
-    [issues],
+      highlight === "off"
+        ? EMPTY_MARKERS
+        : issues.flatMap(({ anchor, finding }): IssueMarker[] =>
+            anchor && severities.has(finding.severity) && highlightsSeverity(highlight, finding.severity)
+              ? [{ anchor, severity: finding.severity, finding }]
+              : [],
+          ),
+    [issues, severities, highlight],
   );
 
-  function reveal(issue: ScoreIssue): string | undefined {
+  function reveal(issue: ScoreIssue, scroll = true): string | undefined {
     if (!isCurrent()) return "The score changed. Wait for the updated findings.";
     const { anchor } = issue;
     if (!anchor) return "This finding has no reliable position in the score.";
-    const point = canvasRef.current?.revealIssue(anchor);
+    const point = canvasRef.current?.revealIssue(anchor, { scroll });
     if (!point) return "This passage is not visible in the current layout.";
     if (anchor.elementId) selectElement(anchor.elementId, { ...point, sourceStaff: anchor.staff });
     else if (anchor.partIndex !== undefined) {
@@ -64,12 +73,30 @@ export function useIssuesWorkspace(available: boolean, canvasRef: RefObject<Scor
     return undefined;
   }
 
+  /** Selects a score marker's finding: opens the panel on its row and selects its notation. */
+  function selectMarker(marker: IssueMarker, options: { scroll: boolean }) {
+    const issue = issues.find(({ finding }) => finding === marker.finding);
+    if (!issue) return;
+    const navigation = reveal(issue, options.scroll);
+    setOpen(true);
+    setFocus({ finding: issue.finding, navigation });
+  }
+
+  function setHighlight(next: ScoreHighlight) {
+    setHighlightState(next);
+    storeScoreHighlight(next);
+  }
+
   return {
     score,
     documentGeneration,
     state,
     issues,
     markers,
+    selectMarker,
+    focus,
+    highlight,
+    setHighlight,
     open,
     setOpen,
     togglePanels,

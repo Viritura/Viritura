@@ -96,7 +96,11 @@ export function AppInnerView({
                     onToggle={() => issues.setOpen(!issues.open)}
                   />,
                 ),
-                canvasProps: { ...mode.canvasProps, scorelintMarkers: issues.markers },
+                canvasProps: {
+                  ...mode.canvasProps,
+                  scorelintMarkers: issues.markers,
+                  onScorelintMarkerSelect: issues.selectMarker,
+                },
                 panels: issues.open
                   ? [
                       ...mode.panels,
@@ -123,6 +127,9 @@ export function AppInnerView({
                           issues={issues.issues}
                           severities={issues.severities}
                           onSeveritiesChange={issues.setSeverities}
+                          highlight={issues.highlight}
+                          onHighlightChange={issues.setHighlight}
+                          focus={issues.focus}
                           onReveal={issues.reveal}
                           onPreviewFixes={issues.fixes.preview}
                         />

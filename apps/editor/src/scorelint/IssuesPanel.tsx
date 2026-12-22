@@ -5,12 +5,14 @@ import {
   IconButton,
   ListRow,
   MultiSelectPopover,
+  Select,
+  type SelectOption,
   VirtualList,
   type ButtonGroupOption,
 } from "@viritura/ui";
-import { ChevronRight, ChevronsDownUp, ChevronsUpDown, CircleCheck, Wrench } from "lucide-react";
+import { ChevronRight, ChevronsDownUp, ChevronsUpDown, CircleCheck, Eye, EyeOff, Wrench } from "lucide-react";
 import type { Score } from "@viritura/core";
-import type { ScoreIssue } from "./anchors";
+import type { FocusedIssue, ScoreIssue } from "./anchors";
 import type { AnalysisState, ProposalState } from "./analysisSession";
 import { CoverageSummary } from "./CoverageSummary";
 import { FindingDetail, type PreviewFixes } from "./FindingDetail";
@@ -24,6 +26,7 @@ import {
   type IssueGroup,
 } from "./issueGroups";
 import type { Severity } from "./report";
+import { SCORE_HIGHLIGHT_OPTIONS, isScoreHighlight, type ScoreHighlight } from "./scoreHighlight";
 import { SeverityIcon } from "./SeverityIcon";
 import styles from "./IssuesPanel.module.css";
 
@@ -34,6 +37,11 @@ interface IssuesPanelProps {
   /** Severities shown. Owned by the workspace so the header count and filter agree across re-checks. */
   severities: ReadonlySet<Severity>;
   onSeveritiesChange: (severities: ReadonlySet<Severity>) => void;
+  /** Least severe finding highlighted in the score, applied on top of `severities`. */
+  highlight?: ScoreHighlight;
+  onHighlightChange?: (highlight: ScoreHighlight) => void;
+  /** A finding chosen from its score marker: selected, expanded and scrolled into view. */
+  focus?: FocusedIssue;
   onReveal: (issue: ScoreIssue) => string | undefined;
   onPreviewFixes?: PreviewFixes;
 }
@@ -44,6 +52,12 @@ const GROUP_OPTIONS: ButtonGroupOption<GroupBy>[] = [
 ];
 
 const SEVERITY_TITLE = { error: "Errors", warning: "Warnings", info: "Info" } as const;
+
+const HIGHLIGHT_OPTIONS: readonly SelectOption[] = SCORE_HIGHLIGHT_OPTIONS.map(({ value, label }) => ({
+  value,
+  label,
+  triggerLabel: value === "off" ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />,
+}));
 
 function ProposalStatus({ proposals }: { proposals: ProposalState }) {
   switch (proposals.kind) {
@@ -208,12 +222,16 @@ export function IssuesPanel({
   issues,
   severities,
   onSeveritiesChange,
+  highlight,
+  onHighlightChange,
+  focus,
   onReveal,
   onPreviewFixes,
 }: IssuesPanelProps) {
   const [groupBy, setGroupBy] = useState<GroupBy>("rule");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [selected, setSelected] = useState<SelectedFinding>();
+  const [appliedFocus, setAppliedFocus] = useState<FocusedIssue>();
   const templates = state.kind === "report" ? state.report.ruleMessages : undefined;
   const groups = useMemo(
     () => groupIssues(issues, severities, groupBy, score, templates),
@@ -230,6 +248,15 @@ export function IssuesPanel({
     (group: IssueGroup) => groups.length === 1 || expanded.has(groupId(group)),
     [groups.length, expanded, groupId],
   );
+  // A finding chosen from its score marker is selected here, with its group opened.
+  if (focus !== appliedFocus) {
+    setAppliedFocus(focus);
+    if (focus) {
+      setSelected(focus);
+      const group = groups.find((candidate) => candidate.issues.some((issue) => issue.finding === focus.finding));
+      if (group && !isOpen(group)) setExpanded(new Set([...expanded, groupId(group)]));
+    }
+  }
   const rows = useMemo(
     () =>
       groups.flatMap((group): Row[] => {
@@ -259,6 +286,12 @@ export function IssuesPanel({
     [groups, groupId, isOpen],
   );
   const partLabel = useMemo(() => scorePartLabel(score), [score]);
+  const revealKey = rows.find((row) => row.kind === "issue" && row.issue.finding === appliedFocus?.finding)?.id;
+  // A new focus is a new request, so a re-chosen marker scrolls its row back into view.
+  const revealRow = useMemo(
+    () => (appliedFocus && revealKey ? { key: revealKey } : undefined),
+    [appliedFocus, revealKey],
+  );
   const estimateSize = useCallback(
     (row: Row) =>
       row.kind === "group"
@@ -355,6 +388,19 @@ export function IssuesPanel({
           />
         </div>
         <ButtonGroup ariaLabel="Group by" value={groupBy} onChange={setGroupBy} options={GROUP_OPTIONS} />
+        {highlight && onHighlightChange && (
+          <Select
+            aria-label="Highlight in score"
+            triggerVariant="icon-button"
+            fullWidth={false}
+            active={highlight !== "off"}
+            value={highlight}
+            options={HIGHLIGHT_OPTIONS}
+            onValueChange={(value) => {
+              if (isScoreHighlight(value)) onHighlightChange(value);
+            }}
+          />
+        )}
         <IconButton
           size="sm"
           className={styles.toggleAll}
@@ -378,6 +424,7 @@ export function IssuesPanel({
           getKey={rowKey}
           estimateSize={estimateSize}
           renderItem={renderRow}
+          reveal={revealRow}
         />
       )}
       <CoverageSummary report={state.report} partLabel={partLabel} />
