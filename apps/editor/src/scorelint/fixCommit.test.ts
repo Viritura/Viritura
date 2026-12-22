@@ -3,7 +3,13 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseMnx, serializeMnx } from "@viritura/format";
 import { buildFixCommit } from "./fixCommit";
-import { parseProposalSet, proposalsByFinding, type FixProposal, type PatchOperation } from "./proposals";
+import {
+  isApplicableProposal,
+  parseProposalSet,
+  proposalsByFinding,
+  type FixProposal,
+  type PatchOperation,
+} from "./proposals";
 
 const source = JSON.parse(readFileSync(resolve(__dirname, "../../../../mnx/upstream/examples/beams.mnx"), "utf8"));
 const score = parseMnx(source);
@@ -83,5 +89,18 @@ describe("proposal sets", () => {
     };
     const other = { ...finding, message: "unrelated" };
     expect([...proposalsByFinding([finding, other], parsed.proposals)]).toEqual([[finding, splitBeam]]);
+    // A level changed by project config is a different finding from the one the fix was proposed for.
+    expect(proposalsByFinding([{ ...finding, severity: "error" }], parsed.proposals).size).toBe(0);
+  });
+
+  it("offers only fixes Viritura can apply as measure beam and voice content edits", () => {
+    const addVoice = proposal("add-voice", [
+      { op: "add", path: "/parts/0/measures/0/sequences/1", value: { content: [] } },
+    ]);
+    const measureField = proposal("time", [{ op: "add", path: "/parts/0/measures/0/clefs", value: [] }]);
+    expect([splitBeam, respell, addVoice, measureField].map(isApplicableProposal)).toEqual([true, true, false, false]);
+    const finding = ({ ruleId, severity, message, location }: FixProposal) => ({ ruleId, severity, message, location });
+    const paired = proposalsByFinding([finding(splitBeam), finding(addVoice)], [splitBeam, addVoice]);
+    expect([...paired.values()]).toEqual([splitBeam]);
   });
 });

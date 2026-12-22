@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import type { Score } from "@viritura/core";
 import { useDocumentStoreApi } from "../store/DocumentContext";
 import { buildFixCommit, type FixCommit } from "./fixCommit";
-import type { FixProposal } from "./proposals";
+import { inProposalOrder, type FixProposal } from "./proposals";
 
 export interface FixReview {
   title: string;
@@ -20,6 +20,8 @@ interface AnalyzedSnapshot {
   documentGeneration: number;
   configJson?: string;
   wire: unknown;
+  /** Every proposal for the snapshot, in Scorelint's order; any subset is applied in this order. */
+  order?: readonly FixProposal[];
 }
 
 export const STALE_FIX_MESSAGE =
@@ -49,15 +51,17 @@ export function useFixReview(snapshot: AnalyzedSnapshot) {
     );
   }
 
-  function preview(title: string, proposals: readonly FixProposal[]): void {
-    const { score, documentGeneration, wire } = snapshot;
-    if (!score || !proposals.length) return;
+  function preview(title: string, chosen: readonly FixProposal[]): void {
+    const { score, documentGeneration, wire, order } = snapshot;
+    if (!score || !chosen.length) return;
+    const proposals = order ? inProposalOrder(chosen, order) : chosen;
     try {
       const commit = buildFixCommit(score, wire, proposals);
+      const rules = new Set(proposals.map(({ ruleId }) => ruleId));
       const summary =
         proposals.length === 1
           ? proposals[0]!.message
-          : `${proposals.length} proposed fixes for ${proposals[0]!.ruleId}. Accepting applies them as one edit.`;
+          : `${proposals.length} proposed fixes${rules.size === 1 ? ` for ${proposals[0]!.ruleId}` : ""}. Accepting applies them as one edit.`;
       setReview({
         title,
         summary,

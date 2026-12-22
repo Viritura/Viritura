@@ -25,6 +25,7 @@ export function useIssuesWorkspace(available: boolean, canvasRef: RefObject<Scor
     documentGeneration,
     configJson,
     wire: state.kind === "report" ? state.wire : undefined,
+    order: state.kind === "report" && state.proposals.kind === "ready" ? state.proposals.set.proposals : undefined,
   });
   const [open, setOpenState] = useState(false);
   const [severities, setSeverities] = useState<ReadonlySet<Severity>>(() => new Set(SEVERITIES));

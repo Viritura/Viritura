@@ -61,16 +61,43 @@ export function parseProposalSet(json: string): ProposalSet {
   return { sha256: value.source.sha256, proposals: value.proposals };
 }
 
-function findingKey({ ruleId, location, message }: Pick<Finding, "ruleId" | "location" | "message">): string {
-  return JSON.stringify([ruleId, location.selector, message]);
+function findingKey({
+  ruleId,
+  severity,
+  location,
+  message,
+}: Pick<Finding, "ruleId" | "severity" | "location" | "message">): string {
+  return JSON.stringify([ruleId, severity, location.selector, message]);
 }
 
-/** Pair each finding with the proposal Scorelint made for the same rule, target, and message. */
+/** Measure beams and existing voices' content: the parts of a measure a fix can rewrite as one edit. */
+const APPLICABLE_PATH =
+  /^\/parts\/(0|[1-9]\d*)\/measures\/(0|[1-9]\d*)\/(beams(\/.*)?|sequences\/(0|[1-9]\d*)\/content(\/.*)?)$/;
+
+/**
+ * Whether Viritura can apply a proposal: it may change measure beams and the
+ * content of existing voices only. Fixes that add voices or touch other fields
+ * are left out, so they never block a batch of fixes that can be applied.
+ */
+export function isApplicableProposal(proposal: FixProposal): boolean {
+  return proposal.patch.every(({ path }) => APPLICABLE_PATH.test(path));
+}
+
+/**
+ * Proposals in the order Scorelint listed them. Patches address array indices
+ * in reverse document order, so any subset must be applied in this order.
+ */
+export function inProposalOrder(subset: readonly FixProposal[], order: readonly FixProposal[]): FixProposal[] {
+  const rank = new Map(order.map((proposal, index) => [proposal, index]));
+  return subset.toSorted((left, right) => (rank.get(left) ?? Infinity) - (rank.get(right) ?? Infinity));
+}
+
+/** Pair each finding with the applicable proposal Scorelint made for the same rule, severity, target and message. */
 export function proposalsByFinding(
   findings: readonly Finding[],
   proposals: readonly FixProposal[],
 ): Map<Finding, FixProposal> {
-  const byKey = new Map(proposals.map((proposal) => [findingKey(proposal), proposal]));
+  const byKey = new Map(proposals.filter(isApplicableProposal).map((proposal) => [findingKey(proposal), proposal]));
   const result = new Map<Finding, FixProposal>();
   for (const finding of findings) {
     const proposal = byKey.get(findingKey(finding));

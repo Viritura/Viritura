@@ -32,20 +32,56 @@ const proposals: FixProposal[] = [0, 1].map((measure) => ({
   ],
 }));
 
-function useHarness(configJson: string) {
+function useHarness(configJson: string, order?: readonly FixProposal[]) {
   const store = useDocumentStoreApi();
   const score = useDocumentStore((state) => state.workingScore ?? state.score);
   const documentGeneration = useDocumentStore((state) => state.documentGeneration);
-  const fixes = useFixReview({ score, documentGeneration, configJson, wire: score ? serializeMnx(score) : undefined });
+  const fixes = useFixReview({
+    score,
+    documentGeneration,
+    configJson,
+    wire: score ? serializeMnx(score) : undefined,
+    order,
+  });
   return { store, fixes };
 }
 
-function setup() {
+function setup(order?: readonly FixProposal[]) {
   const wrapper = ({ children }: { children: ReactNode }) => <DocumentProvider>{children}</DocumentProvider>;
-  const hook = renderHook(useHarness, { wrapper, initialProps: "{}" });
+  const hook = renderHook((configJson: string) => useHarness(configJson, order), { wrapper, initialProps: "{}" });
   act(() => hook.result.current.store.getState().loadScore(parseMnx(source), "beams.mnx"));
   return hook;
 }
+
+it("applies a chosen subset in Scorelint's order, whatever order it was chosen in", () => {
+  // Two fixes on one beam list. Scorelint lists the later beam first, so the
+  // earlier fix's insertion cannot shift the index the later fix replaces.
+  const split = (beam: number, events: string[]): FixProposal => ({
+    id: `split-beam-${beam}`,
+    ruleId: "rhythm/beam-boundary",
+    severity: "warning",
+    message: `Beam ${beam + 1} crosses the midpoint`,
+    description: "Break the beam at the midpoint",
+    location: { selector: `/parts/0/measures/0/beams/${beam}` },
+    patch: [
+      { op: "replace", path: `/parts/0/measures/0/beams/${beam}`, value: { events: events.slice(0, 2) } },
+      { op: "add", path: `/parts/0/measures/0/beams/${beam + 1}`, value: { events: events.slice(2) } },
+    ],
+  });
+  const first = split(0, ["ev1", "ev2", "ev3", "ev4"]);
+  const second = split(1, ["ev5", "ev6", "ev7", "ev8"]);
+  const { result } = setup([second, first]);
+  act(() => result.current.fixes.preview("Fix 2 in selection", [first, second]));
+  act(() => result.current.fixes.accept());
+  expect(
+    result.current.store.getState().workingScore!.parts[0]!.measures[0]!.beams!.map(({ events }) => events),
+  ).toEqual([
+    ["ev1", "ev2"],
+    ["ev3", "ev4"],
+    ["ev5", "ev6"],
+    ["ev7", "ev8"],
+  ]);
+});
 
 it("accepts every fix of a rule as one measure-scoped commit", () => {
   const { result } = setup();
