@@ -30,8 +30,10 @@ export function RuleLevelSelect({ ruleId, config }: { ruleId: string; config: Pr
   );
 }
 
-export function RulesPanel({ report, config }: { report?: Report; config: ProjectConfigControls }) {
-  const settings = config.state.kind === "ready" ? config.state.config : DEFAULT_CONFIG;
+/** Lists the rules Scorelint ran. Levels are editable only with a project folder open. */
+export function RulesPanel({ report, config }: { report?: Report; config?: ProjectConfigControls }) {
+  const settings = config?.state.kind === "ready" ? config.state.config : DEFAULT_CONFIG;
+  const editable = Boolean(config?.hasFolder);
   const coverage = new Map(
     report && coverageSections(report).flatMap(({ status, rows }) => rows.map(({ key }) => [key, status] as const)),
   );
@@ -41,31 +43,31 @@ export function RulesPanel({ report, config }: { report?: Report; config: Projec
     <>
       <div className={styles.filters}>
         <span>Project rule levels</span>
-        {config.hasFolder && (
+        {config?.hasFolder && (
           <Button size="xs" disabled={config.saving || config.state.kind === "loading"} onClick={config.reload}>
             Reload scorelint.json
           </Button>
         )}
       </div>
-      {config.state.kind === "error" && (
+      {config?.state.kind === "error" && (
         <p className={styles.message} role="alert">
           {config.state.message}
         </p>
       )}
-      {config.state.kind === "loading" && (
+      {config?.state.kind === "loading" && (
         <p className={styles.message} role="status">
           Reading scorelint.json
         </p>
       )}
-      {config.saving && (
+      {config?.saving && (
         <p className={styles.message} role="status">
           Saving scorelint.json
         </p>
       )}
       <p className={styles.message}>
-        {config.hasFolder
+        {editable
           ? "Change a level in scorelint.json, or choose Inherited to remove your project override. Part settings can override the project level."
-          : "Open a project folder to change rule levels."}
+          : "These are the levels from the last check. To change them, open the score's project folder with File > Open Project Folder (Ctrl+O)."}
       </p>
       {rules.length > 0 ? (
         <ul className={styles.rules} aria-label="Scorelint rules">
@@ -80,13 +82,13 @@ export function RulesPanel({ report, config }: { report?: Report; config: Projec
                   {status ? COVERAGE_LABEL[status] : "No coverage reported"}
                   {severities.length > 0 && ` · Reported: ${severities.join(", ")}`}
                 </span>
-                <RuleLevelSelect ruleId={ruleId} config={config} />
+                {editable && config && <RuleLevelSelect ruleId={ruleId} config={config} />}
               </li>
             );
           })}
         </ul>
       ) : (
-        config.state.kind === "ready" && <p className={styles.message}>No rules reported yet.</p>
+        (config?.state.kind ?? "ready") === "ready" && <p className={styles.message}>No rules reported yet.</p>
       )}
     </>
   );

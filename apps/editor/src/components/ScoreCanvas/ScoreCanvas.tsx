@@ -1693,10 +1693,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
               markers={scorelintMarkers}
               viewMode={viewMode}
               viewport={viewport}
-              contentSize={contentSize}
-              safeArea={safeArea}
               onSelect={onScorelintMarkerSelect}
-              onScroll={setScroll}
             />
           ) : null}
           {!printPreview && interactionMode !== "click" && remoteCursors.length > 0 && (

@@ -243,3 +243,38 @@ it("opens the group of a finding chosen from its score marker and shows its deta
   expect(screen.getByRole("region", { name: "Finding details" }).textContent).toContain("rhythm/beam-boundary");
   expect(screen.getByRole("button", { name: /pitch\/range/ }).getAttribute("aria-expanded")).toBe("false");
 });
+it("offers the Rules tab without a project folder, listing reported rules read-only", () => {
+  const finding = {
+    ruleId: "pitch/range",
+    severity: "warning" as const,
+    message: "Out of range",
+    location: { selector: "/" },
+  };
+  render(
+    <Panel
+      score={null}
+      issues={[{ anchor: null, finding }]}
+      onReveal={() => undefined}
+      state={{
+        kind: "report",
+        revision: 1,
+        wire: {},
+        proposals: { kind: "ready", set: { sha256: "digest", proposals: [] } },
+        report: {
+          schemaVersion: 1,
+          sourceFormat: "mnx",
+          findings: [finding],
+          coverage: [{ ruleId: "pitch/range", status: "checked" }],
+          limitations: [],
+        },
+      }}
+    />,
+    { wrapper: TooltipPrimitives.Provider },
+  );
+  fireEvent.click(screen.getByRole("radio", { name: "Rules" }));
+  const rules = within(screen.getByRole("list", { name: "Scorelint rules" }));
+  expect(rules.getByText("pitch/range")).toBeTruthy();
+  expect(rules.getByText(/Reported: Warning/)).toBeTruthy();
+  expect(screen.queryByRole("combobox")).toBeNull();
+  expect(screen.getByText(/Open Project Folder/)).toBeTruthy();
+});

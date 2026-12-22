@@ -176,13 +176,34 @@ export function paintScorelintHighlights(
   ctx.restore();
 }
 
+/** Score-space rectangle in visual coordinates. */
+export interface ScoreRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 /** Findings sharing one marker position, worst first. */
 export interface MarkerPlacement {
   key: string;
   /** Marker point in visual score coordinates: above the flagged element, or at the bar's top-left. */
   x: number;
   y: number;
+  /** Highlighted area whose hover reveals the marker: the flagged element or the tinted bars. */
+  area: ScoreRect;
   markers: readonly IssueMarker[];
+}
+
+function union(left: ScoreRect, right: ScoreRect): ScoreRect {
+  const x = Math.min(left.x, right.x);
+  const y = Math.min(left.y, right.y);
+  return {
+    x,
+    y,
+    width: Math.max(left.x + left.width, right.x + right.width) - x,
+    height: Math.max(left.y + left.height, right.y + right.height) - y,
+  };
 }
 
 /**
@@ -197,24 +218,49 @@ export function scorelintPlacements(
   viewMode: WriteViewMode,
 ): MarkerPlacement[] {
   const project = measureProjection(displayList, viewMode);
-  const placements = new Map<string, { x: number; y: number; markers: IssueMarker[] }>();
+  const placements = new Map<string, { x: number; y: number; area: ScoreRect; markers: IssueMarker[] }>();
   for (const marker of markers) {
     const geometry = scorelintGeometry(displayList, score, selectedScoreIndex, marker.anchor);
     if (!geometry) continue;
     const { bbox, bounds } = geometry;
-    const engineX = bbox ? bbox.x + bbox.width / 2 : bounds.x + 4;
-    const engineY = bbox ? bbox.y : bounds.y;
     const { dx, dy } = project(bounds.y + bounds.height / 2, bounds.systemIndex);
-    const x = engineX + dx;
-    const y = engineY + dy;
+    const engineArea =
+      marker.anchor.elementId && bbox
+        ? bbox
+        : barBounds(displayList, marker.anchor, geometry).reduce<ScoreRect>(union, bounds);
+    const area = { ...engineArea, x: engineArea.x + dx, y: engineArea.y + dy };
+    const x = (bbox ? bbox.x + bbox.width / 2 : bounds.x + 4) + dx;
+    const y = (bbox ? bbox.y : bounds.y) + dy;
     const key = `${Math.round(x)},${Math.round(y)}`;
     const placement = placements.get(key);
-    if (placement) placement.markers.push(marker);
-    else placements.set(key, { x, y, markers: [marker] });
+    if (placement) {
+      placement.markers.push(marker);
+      placement.area = union(placement.area, area);
+    } else placements.set(key, { x, y, area, markers: [marker] });
   }
   return [...placements].map(([key, placement]) => ({
     key,
     ...placement,
     markers: placement.markers.toSorted((left, right) => bySeverity(right, left)),
   }));
+}
+
+/**
+ * The placement whose highlight is under a visual score point. The most
+ * specific (smallest) area wins, so a flagged note inside a flagged bar shows
+ * the note's marker. `reach` extends each area upward to cover its marker.
+ */
+export function placementAt(
+  placements: readonly MarkerPlacement[],
+  point: { x: number; y: number },
+  reach: number,
+): MarkerPlacement | undefined {
+  let best: MarkerPlacement | undefined;
+  for (const placement of placements) {
+    const { x, y, width, height } = placement.area;
+    const top = Math.min(y, placement.y - reach);
+    if (point.x < x || point.x > x + width || point.y < top || point.y > y + height) continue;
+    if (!best || width * height < best.area.width * best.area.height) best = placement;
+  }
+  return best;
 }

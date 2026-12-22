@@ -457,7 +457,6 @@ export function IssuesPanel(props: IssuesPanelProps) {
     setSeenFocus(props.focus);
     if (props.focus) setView("findings");
   }
-  if (!config) return <FindingsView {...props} />;
   return (
     <div className={styles.panel}>
       <div className={styles.filters}>
