@@ -16,10 +16,14 @@ use vst3_host::{
     backends::CpalBackend, playback::play_with_backend, window::PluginWindow, AudioConfig,
     AudioHandle,
 };
-use winapi::shared::minwindef::DWORD;
+use winapi::shared::minwindef::{BOOL, DWORD, FALSE, LPARAM, TRUE};
+use winapi::shared::windef::HWND;
+use winapi::um::processthreadsapi::GetCurrentThreadId;
 use winapi::um::winuser::{
-    DispatchMessageW, MsgWaitForMultipleObjectsEx, PeekMessageW, TranslateMessage,
-    MWMO_INPUTAVAILABLE, PM_REMOVE, QS_ALLINPUT, WM_QUIT,
+    AttachThreadInput, BringWindowToTop, DispatchMessageW, EnumThreadWindows, GetClassNameW,
+    GetForegroundWindow, GetWindowThreadProcessId, MsgWaitForMultipleObjectsEx, PeekMessageW,
+    SetForegroundWindow, ShowWindow, TranslateMessage, MWMO_INPUTAVAILABLE, PM_REMOVE, QS_ALLINPUT,
+    SW_SHOWNORMAL, WM_QUIT,
 };
 
 use super::{build_host, HostError, BLOCK_SIZE, OUTPUT_CHANNELS, SAMPLE_RATE};
@@ -72,7 +76,9 @@ struct LiveEditor {
 
 impl EditorSession for LiveEditor {
     fn open(&mut self) -> Result<(), HostError> {
-        self.window.open().map_err(HostError::backend)
+        self.window.open().map_err(HostError::backend)?;
+        raise_editor_windows();
+        Ok(())
     }
 
     fn poll(&self) -> Result<bool, HostError> {
@@ -124,6 +130,47 @@ fn capture_editor(session: impl EditorSession) -> Result<Vec<u8>, HostError> {
     session.0.open()?;
     pump_messages(|| session.0.poll())?;
     session.0.save_state()
+}
+
+/// Window class vst3-host registers for the editor's native parent window.
+const EDITOR_WINDOW_CLASS: &str = "VST3PluginWindow";
+
+/// Bring this thread's freshly opened editor window in front of the app.
+///
+/// The editor is created on a worker thread, so Windows does not activate it and
+/// it opens behind a maximized main window, looking as if nothing launched.
+fn raise_editor_windows() {
+    unsafe extern "system" fn raise(hwnd: HWND, _: LPARAM) -> BOOL {
+        let mut class = [0u16; 64];
+        // SAFETY: the buffer pointer and length describe `class`.
+        let len = unsafe { GetClassNameW(hwnd, class.as_mut_ptr(), class.len() as i32) };
+        if len > 0 && String::from_utf16_lossy(&class[..len as usize]) == EDITOR_WINDOW_CLASS {
+            // SAFETY: `hwnd` is a live window enumerated on this thread.
+            unsafe { bring_to_front(hwnd) };
+        }
+        TRUE
+    }
+    // SAFETY: the callback only inspects and raises windows owned by this thread.
+    unsafe { EnumThreadWindows(GetCurrentThreadId(), Some(raise), 0) };
+}
+
+/// Activate `hwnd`, sharing input state with the current foreground thread so
+/// the foreground-lock rules let a worker-thread window take focus.
+unsafe fn bring_to_front(hwnd: HWND) {
+    let current = unsafe { GetCurrentThreadId() };
+    let foreground = unsafe { GetWindowThreadProcessId(GetForegroundWindow(), ptr::null_mut()) };
+    let attach = foreground != 0 && foreground != current;
+    unsafe {
+        if attach {
+            AttachThreadInput(current, foreground, TRUE);
+        }
+        ShowWindow(hwnd, SW_SHOWNORMAL);
+        BringWindowToTop(hwnd);
+        SetForegroundWindow(hwnd);
+        if attach {
+            AttachThreadInput(current, foreground, FALSE);
+        }
+    }
 }
 
 /// Pump until close intent or WM_QUIT, without destroying the editor before save.
