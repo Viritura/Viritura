@@ -55,16 +55,16 @@
 }
 
 .rowName {
-  font-size: var(--type-body-size);
-  font-weight: var(--type-control-weight);
+  font-size: var(--type-small-size);
+  font-weight: var(--type-body-weight);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.playerName {
-  font-size: var(--type-small-size);
-  font-weight: var(--type-body-weight);
+.changeName {
+  font-size: var(--type-body-size);
+  font-weight: var(--type-control-weight);
 }
 
 .rowDetail {
@@ -73,12 +73,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.changeLabel {
-  color: var(--text-muted);
-  font-size: var(--type-small-size);
-  overflow-wrap: anywhere;
 }
 
 .rowMenu {

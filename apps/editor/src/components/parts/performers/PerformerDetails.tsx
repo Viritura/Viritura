@@ -14,7 +14,6 @@ import {
   parseChangeLabelVisibility,
 } from "./changeLabelVisibility";
 import { performerChangeList, type PerformerChangeEntry, type PerformerRow } from "./performerRows";
-import { transpositionSummary } from "./transpositionSummary";
 import styles from "./Performers.module.css";
 
 export interface PerformerDetailsProps {
@@ -83,9 +82,7 @@ export function PerformerDetails({
             return (
               <InstrumentRow
                 key={key}
-                part={part}
                 name={instrumentName(part)}
-                showChangeLabel={row.switches}
                 expanded={expanded}
                 onToggle={() => setExpandedInstrument(expanded ? undefined : key)}
                 onOpenMenu={onOpenInstrumentMenu(part, index)}
@@ -178,32 +175,26 @@ function ChangeList({
 function ChangeText({ bar, name }: { bar: string; name: string }) {
   return (
     <span className={styles.rowText}>
-      <span className={styles.rowName}>{name}</span>
+      <span className={`${styles.rowName} ${styles.changeName}`}>{name}</span>
       <span className={styles.rowDetail}>{bar}</span>
     </span>
   );
 }
 
 function InstrumentRow({
-  part,
   name,
-  showChangeLabel,
   expanded,
   onToggle,
   onOpenMenu,
   details,
 }: {
-  part: Part;
   name: string;
-  showChangeLabel: boolean;
   expanded: boolean;
   onToggle: () => void;
   onOpenMenu: MouseEventHandler<HTMLButtonElement> | undefined;
   details: ReactNode;
 }) {
   const detailsId = useId();
-  const summary = transpositionSummary(part);
-  const changeLabel = showChangeLabel ? `Change label: ${part.changeLabelText?.trim() || "Automatic"}` : undefined;
   return (
     <div data-expanded={expanded || undefined}>
       <div className={styles.row}>
@@ -213,7 +204,6 @@ function InstrumentRow({
           onContextMenu={onOpenMenu}
           aria-expanded={expanded}
           aria-controls={expanded ? detailsId : undefined}
-          aria-label={[`${name}: ${summary}`, changeLabel].filter(Boolean).join(". ")}
           trailing={
             <ChevronRight
               size={12}
@@ -222,11 +212,7 @@ function InstrumentRow({
             />
           }
         >
-          <span className={styles.rowText}>
-            <span className={styles.rowName}>{name}</span>
-            <span className={styles.rowDetail}>{summary}</span>
-            {changeLabel && <span className={styles.changeLabel}>{changeLabel}</span>}
-          </span>
+          <span className={styles.rowName}>{name}</span>
         </ListRow>
         {onOpenMenu && (
           <Button

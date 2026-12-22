@@ -39,8 +39,8 @@ and have different page setups.
 
 In Setup, **Performers** lets you add and configure instruments. A player
 who doubles on several instruments, such as flute and piccolo, appears as one
-entry. Click a player to expand their instruments, transpositions, and change
-labels below the entry. Click an instrument to expand its settings within the
+entry. Click a player to expand their instrument list and any instrument-change
+settings below the entry. Click an instrument to expand its own settings within the
 player, or click either row again to collapse it. For a player with one
 instrument, edit the name in the instrument's settings.
 

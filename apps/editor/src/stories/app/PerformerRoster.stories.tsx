@@ -219,14 +219,14 @@ export const ScoresTabDoubling: Story = {
   render: () => <PlayersStory ensemble="doubling" view="scores" />,
 };
 
-function expandPlayer(performer: string, instrument?: RegExp): NonNullable<Story["play"]> {
+function expandPlayer(performer: string, instrument?: string): NonNullable<Story["play"]> {
   return async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: performer }));
-    if (instrument) await userEvent.click(await canvas.findByRole("button", { name: instrument }));
+    if (instrument) await userEvent.click(await canvas.findByRole("button", { name: instrument, exact: true }));
   };
 }
 
-/** Flute 2 / Piccolo expanded: names, instruments with transposition summaries, and change labels. */
+/** Flute 2 / Piccolo expanded: names, the instrument list, and instrument-change settings. */
 export const DoublingPerformerPage: Story = {
   args: { ensemble: "doubling" },
   play: expandPlayer("Flute 2 / Piccolo"),
@@ -235,7 +235,7 @@ export const DoublingPerformerPage: Story = {
 /** The Piccolo settings expanded inside its player's instrument list. */
 export const PiccoloInstrumentPage: Story = {
   args: { ensemble: "doubling" },
-  play: expandPlayer("Flute 2 / Piccolo", /^Piccolo:/),
+  play: expandPlayer("Flute 2 / Piccolo", "Piccolo"),
 };
 
 /** A percussionist who plays snare and bass drum together: a read-only note replaces change labels. */

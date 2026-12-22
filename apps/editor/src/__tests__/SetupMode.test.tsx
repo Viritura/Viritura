@@ -92,7 +92,12 @@ function renderRoster(props: Partial<ComponentProps<typeof PerformersMode>> = {}
 }
 
 function openPerformer(name: string) {
-  fireEvent.click(within(screen.getByRole("list", { name: "Performers" })).getByRole("button", { name }));
+  const trigger = screen
+    .getAllByTestId("performer-row")
+    .map((row) => within(row).getAllByRole("button")[0])
+    .find((button) => button?.textContent === name);
+  expect(trigger).toBeDefined();
+  fireEvent.click(trigger!);
 }
 
 describe("Setup mode: Performers tab", () => {
@@ -113,9 +118,6 @@ describe("Setup mode: Performers tab", () => {
     expect(trigger.getAttribute("aria-controls")).toBe(details.id);
     expect(screen.getAllByTestId("performer-row")[0]?.contains(details)).toBe(true);
     expect(screen.getAllByTestId("performer-row")).toHaveLength(3);
-    expect(screen.getByText("Sounds an octave higher")).toBeTruthy();
-    expect(screen.getByText("Change label: To Piccolo")).toBeTruthy();
-    expect(screen.getByText("Change label: Automatic")).toBeTruthy();
     const name = screen.getByRole("textbox", { name: "Performer name" });
     expect(name.getAttribute("placeholder")).toBe("Flute 2 / Piccolo");
     expect(screen.getByRole("textbox", { name: "Performer short name" })).toBeTruthy();
@@ -125,8 +127,8 @@ describe("Setup mode: Performers tab", () => {
     await user.click(screen.getByRole("combobox", { name: "Label at each change" }));
     await user.click(screen.getByRole("option", { name: "Hide", exact: true }));
     expect(latestScore?.performers?.[0]?.showChangeLabel).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Flute 2" }));
-    expect(screen.getByRole("button", { name: "Flute 2" }).getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("region", { name: "Flute 2" })).toBeNull();
   });
 
@@ -135,7 +137,8 @@ describe("Setup mode: Performers tab", () => {
     renderRoster();
     openPerformer("Flute 2 / Piccolo");
     const instruments = screen.getByRole("region", { name: "Instruments" });
-    const piccolo = within(instruments).getByRole("button", { name: /^Piccolo: Sounds an octave higher/ });
+    const piccolo = within(instruments).getByRole("button", { name: "Piccolo" });
+    expect(piccolo.textContent).toBe("Piccolo");
     piccolo.focus();
     await user.keyboard("{Enter}");
     const settings = within(instruments).getByRole("region", { name: "Piccolo settings" });
@@ -143,8 +146,10 @@ describe("Setup mode: Performers tab", () => {
     expect(piccolo.getAttribute("aria-controls")).toBe(settings.id);
     expect(within(settings).getByRole("textbox", { name: "Instrument name" })).toHaveProperty("value", "Piccolo");
     expect(within(settings).getByRole("textbox", { name: "Instrument short name" })).toBeTruthy();
+    expect(within(settings).getByText("Sounds an octave higher")).toBeTruthy();
+    expect(within(settings).getByRole("textbox", { name: "Change label text" })).toHaveProperty("value", "To Piccolo");
     expect(screen.getByRole("button", { name: "Oboe" })).toBeTruthy();
-    expect(within(instruments).getByRole("button", { name: /^Flute 2:/ })).toBeTruthy();
+    expect(within(instruments).getByRole("button", { name: "Flute 2" })).toBeTruthy();
     expect(document.activeElement).toBe(piccolo);
     await user.keyboard("{Enter}");
     expect(piccolo.getAttribute("aria-expanded")).toBe("false");
