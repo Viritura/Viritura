@@ -7,6 +7,7 @@
 
 import { markPerformance, measurePerformance } from "./performanceTimeline";
 import { decodeBinaryDisplayList } from "./binaryDisplayList";
+import { readAssetBytes } from "./assetBytes";
 
 // Type re-exports — definitions live in wasmTypes.ts.
 export * from "./wasmTypes";
@@ -84,10 +85,27 @@ let wasmModule: {
     page_width_mm: number,
     page_height_mm: number,
   ) => string;
+  export_svg_excerpt: (
+    mnx_json: string,
+    bravura_data: Uint8Array,
+    text_font_data: Uint8Array,
+    options_json: string,
+  ) => string;
   set_emit_layout_debug?: (enabled: boolean) => void;
   get_emit_layout_debug?: () => boolean;
   set_wasm_timing?: (enabled: boolean) => void;
 } | null = null;
+
+/** Render a single-staff MNX excerpt without exposing the underlying display list. */
+export function wasmExportSvgExcerpt(
+  mnx: string,
+  bravura: Uint8Array,
+  text: Uint8Array,
+  options: string,
+): { svg: string; viewBox: BoundingBox } {
+  if (!wasmModule) throw new Error("WASM engine is not initialized");
+  return JSON.parse(wasmModule.export_svg_excerpt(mnx, bravura, text, options));
+}
 
 let initPromise: Promise<void> | null = null;
 let lastInitError: unknown = null;
@@ -122,11 +140,7 @@ export async function initWasm(): Promise<void> {
           : "";
 
       // Step 1: Fetch the WASM binary
-      const wasmResponse = await fetch(`${basePath}wasm/viritura_wasm_bg${assetHash}.wasm`);
-      if (!wasmResponse.ok) {
-        throw new Error(`Failed to fetch WASM binary: ${wasmResponse.status}`);
-      }
-      const wasmBytes = await wasmResponse.arrayBuffer();
+      const wasmBytes = await readAssetBytes(`${basePath}wasm/viritura_wasm_bg${assetHash}.wasm`);
 
       // Step 2: Import the same-origin generated glue directly. Avoiding a
       // blob: module lets production enforce `script-src 'self'`.

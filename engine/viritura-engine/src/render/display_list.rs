@@ -10,6 +10,8 @@ mod shape_registry;
 
 pub use shape_registry::classify_element_kind;
 
+pub(super) const STAFF_LINE_ID: &str = "staff/line";
+
 /// A complete display list for a page/system.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DisplayList {
