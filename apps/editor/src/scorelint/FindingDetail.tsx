@@ -76,7 +76,8 @@ export function FindingDetail({
           <Button
             size="xs"
             disabled={config.saving}
-            title="Set the project rule level to Off. Part settings may override it."
+            ariaLabel="Disable rule"
+            tooltip="Set the project rule level to Off. Part settings may override it."
             onClick={() => void config.changeLevel(finding.ruleId, "off")}
           >
             Disable rule
