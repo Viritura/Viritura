@@ -7,8 +7,56 @@ import { SEVERITIES } from "./issueGroups";
 import type { Severity } from "./report";
 import type { AnalysisState } from "./analysisSession";
 import type { ScoreIssue } from "./anchors";
+import { parseProjectConfig } from "./projectConfig";
 
 afterEach(cleanup);
+
+it("shows configured and covered rules and offers project-level actions on findings", () => {
+  const finding = {
+    ruleId: "rhythm/tie-pitch",
+    severity: "warning" as const,
+    message: "Tied pitches differ",
+    location: { selector: "/", measure: "1" },
+  };
+  const changeLevel = vi.fn(async () => {});
+  render(
+    <Panel
+      score={null}
+      issues={[{ anchor: null, finding }]}
+      onReveal={() => undefined}
+      state={{
+        kind: "report",
+        revision: 1,
+        wire: {},
+        proposals: { kind: "unavailable" },
+        report: {
+          schemaVersion: 1,
+          sourceFormat: "mnx",
+          findings: [finding],
+          coverage: [{ ruleId: finding.ruleId, status: "checked" }],
+          limitations: [],
+        },
+      }}
+      config={{
+        state: { kind: "ready", config: parseProjectConfig('{"rules":{"pitch/range":"off"}}') },
+        hasFolder: true,
+        saving: false,
+        changeLevel,
+        reload: vi.fn(),
+      }}
+    />,
+    { wrapper: TooltipPrimitives.Provider },
+  );
+  fireEvent.click(screen.getByRole("radio", { name: "Rules" }));
+  const rules = within(screen.getByRole("list", { name: "Scorelint rules" }));
+  expect(rules.getByText("Checked · Reported: Warning")).toBeTruthy();
+  expect(rules.getByText("No coverage reported")).toBeTruthy();
+  expect(rules.getByRole("combobox", { name: "Project level for pitch/range" }).textContent).toBe("Off");
+  fireEvent.click(screen.getByRole("radio", { name: "Findings" }));
+  fireEvent.click(screen.getByRole("button", { name: /m\.1\b/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Disable rule" }));
+  expect(changeLevel).toHaveBeenCalledExactlyOnceWith(finding.ruleId, "off");
+});
 
 /** Owns the severity filter as the workspace does, with the header count beside the panel. */
 function Panel(props: Omit<ComponentProps<typeof IssuesPanel>, "severities" | "onSeveritiesChange">) {

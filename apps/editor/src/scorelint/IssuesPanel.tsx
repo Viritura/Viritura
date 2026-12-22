@@ -24,7 +24,9 @@ import {
   type IssueGroup,
 } from "./issueGroups";
 import type { Severity } from "./report";
+import { RulesPanel } from "./RulesPanel";
 import { SeverityIcon } from "./SeverityIcon";
+import type { ProjectConfigControls } from "./useProjectConfig";
 import styles from "./IssuesPanel.module.css";
 
 interface IssuesPanelProps {
@@ -36,7 +38,14 @@ interface IssuesPanelProps {
   onSeveritiesChange: (severities: ReadonlySet<Severity>) => void;
   onReveal: (issue: ScoreIssue) => string | undefined;
   onPreviewFixes?: PreviewFixes;
+  config?: ProjectConfigControls;
 }
+
+type IssuesView = "findings" | "rules";
+const VIEW_OPTIONS: ButtonGroupOption<IssuesView>[] = [
+  { value: "findings", label: "Findings" },
+  { value: "rules", label: "Rules" },
+];
 
 const GROUP_OPTIONS: ButtonGroupOption<GroupBy>[] = [
   { value: "rule", label: "Rule", tooltip: "Group by rule" },
@@ -202,7 +211,7 @@ function GroupHeader({
   );
 }
 
-export function IssuesPanel({
+function FindingsView({
   state,
   score,
   issues,
@@ -210,6 +219,7 @@ export function IssuesPanel({
   onSeveritiesChange,
   onReveal,
   onPreviewFixes,
+  config,
 }: IssuesPanelProps) {
   const [groupBy, setGroupBy] = useState<GroupBy>("rule");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
@@ -336,7 +346,13 @@ export function IssuesPanel({
           </span>
         </ListRow>
         {isSelected && (
-          <FindingDetail issue={issue} score={score} navigation={selected.navigation} onPreviewFixes={onPreviewFixes} />
+          <FindingDetail
+            issue={issue}
+            score={score}
+            navigation={selected.navigation}
+            onPreviewFixes={onPreviewFixes}
+            config={config}
+          />
         )}
       </>
     );
@@ -381,6 +397,24 @@ export function IssuesPanel({
         />
       )}
       <CoverageSummary report={state.report} partLabel={partLabel} />
+    </div>
+  );
+}
+
+export function IssuesPanel(props: IssuesPanelProps) {
+  const [view, setView] = useState<IssuesView>("findings");
+  const { config, state } = props;
+  if (!config) return <FindingsView {...props} />;
+  return (
+    <div className={styles.panel}>
+      <div className={styles.filters}>
+        <ButtonGroup ariaLabel="Issues view" value={view} onChange={setView} options={VIEW_OPTIONS} />
+      </div>
+      {view === "rules" ? (
+        <RulesPanel config={config} report={state.kind === "report" ? state.report : undefined} />
+      ) : (
+        <FindingsView {...props} />
+      )}
     </div>
   );
 }

@@ -15,10 +15,10 @@ async function sha256(source: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-async function run({ revision, kind, source }: AnalysisRequest): Promise<AnalysisResponse> {
-  if (kind === "analyze") return { revision, kind: "report", report: parseReport(analyze(source, "mnx", "{}")) };
+async function run({ revision, kind, source, configJson }: AnalysisRequest): Promise<AnalysisResponse> {
+  if (kind === "analyze") return { revision, kind: "report", report: parseReport(analyze(source, "mnx", configJson)) };
   if (!proposeFixes) return { revision, kind: "proposals", proposals: null };
-  const proposals = parseProposalSet(proposeFixes(source, "mnx", "{}"));
+  const proposals = parseProposalSet(proposeFixes(source, "mnx", configJson));
   if (proposals.sha256 !== (await sha256(source))) {
     throw new Error("Scorelint proposed fixes for a different snapshot.");
   }

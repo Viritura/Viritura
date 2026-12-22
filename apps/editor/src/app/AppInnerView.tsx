@@ -125,6 +125,7 @@ export function AppInnerView({
                           onSeveritiesChange={issues.setSeverities}
                           onReveal={issues.reveal}
                           onPreviewFixes={issues.fixes.preview}
+                          config={issues.config}
                         />
                       </Panel>,
                     ]

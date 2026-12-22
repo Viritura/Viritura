@@ -5,6 +5,7 @@ export interface AnalysisRequest {
   revision: number;
   kind: "analyze" | "propose";
   source: string;
+  configJson: string;
 }
 
 export type AnalysisResponse =

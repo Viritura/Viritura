@@ -33,6 +33,31 @@
   margin-left: auto;
 }
 
+.rules {
+  display: grid;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  overflow: auto;
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+.rule {
+  align-items: start;
+  border-bottom: 1px solid var(--border-hairline);
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+  padding-block: var(--space-2);
+}
+
+.ruleActions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 /* ── Header count, proposal status and coverage ── */
 
 .headerCount {

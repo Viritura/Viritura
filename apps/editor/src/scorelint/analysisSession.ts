@@ -19,6 +19,7 @@ export type AnalysisState =
 export interface LiveSnapshot {
   score: Score | null;
   documentGeneration: number;
+  configJson: string;
 }
 
 interface PendingSnapshot {
@@ -95,7 +96,7 @@ export function createAnalysisSession(
       if (data.kind !== "report") return;
       current = { ...data, wire, proposals: { kind: "pending" } };
       publish(active, current);
-      post(fixes, { revision: data.revision, kind: "propose", source });
+      post(fixes, { revision: data.revision, kind: "propose", source, configJson: active.configJson });
       return;
     }
     if (current?.revision !== data.revision || data.kind === "report") return;
@@ -114,7 +115,7 @@ export function createAnalysisSession(
       const wire = serializeMnx(score);
       const source = JSON.stringify(wire);
       pending = { revision: requestRevision, wire, source };
-      post(lint, { revision: requestRevision, kind: "analyze", source });
+      post(lint, { revision: requestRevision, kind: "analyze", source, configJson: snapshot.configJson });
     } catch (error) {
       pending = undefined;
       publish(snapshot, { kind: "error", message: errorMessage(error, "Could not prepare the score for analysis.") });
@@ -123,7 +124,12 @@ export function createAnalysisSession(
 
   return {
     update(snapshot: LiveSnapshot) {
-      if (active && snapshot.score === active.score && snapshot.documentGeneration === active.documentGeneration)
+      if (
+        active &&
+        snapshot.score === active.score &&
+        snapshot.documentGeneration === active.documentGeneration &&
+        snapshot.configJson === active.configJson
+      )
         return;
       active = snapshot;
       pending = undefined;
