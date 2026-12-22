@@ -1189,6 +1189,50 @@
           "type": "array",
           "items": { "$ref": "#/$defs/glissando" },
           "description": "Glissando/portamento lines to target events."
+        },
+        "playback": { "$ref": "#/$defs/event-playback" }
+      },
+      "additionalProperties": false
+    },
+
+    "event-playback": {
+      "type": "object",
+      "description": "Playback-only performance overrides for an event. They do not affect engraving; any omitted field keeps the value derived from the notation.",
+      "properties": {
+        "technique": {
+          "type": "string",
+          "enum": [
+            "sustain",
+            "staccato",
+            "spiccato",
+            "staccatissimo",
+            "sfz",
+            "marcato",
+            "pizzicato",
+            "bartok",
+            "colLegno",
+            "tremolo",
+            "measuredTremolo",
+            "trill",
+            "harmonic"
+          ],
+          "description": "Playing technique for the event's notes."
+        },
+        "connection": {
+          "type": "string",
+          "enum": ["attack", "legato", "portamento", "rebow", "detached"],
+          "description": "How the event joins the preceding note: a fresh attack, a legato transition, a portamento slide, a connected bow change, or a separated stroke."
+        },
+        "legatoSpeed": {
+          "type": "string",
+          "enum": ["slow", "medium", "fast"],
+          "description": "Transition speed for a legato connection."
+        },
+        "offsetMs": {
+          "type": "number",
+          "minimum": -500,
+          "maximum": 500,
+          "description": "Manual timing nudge in milliseconds; positive values play later."
         }
       },
       "additionalProperties": false

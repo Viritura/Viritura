@@ -15,6 +15,8 @@ mod cinematic_studio_strings_tests;
 pub use protocol::{
     Articulations, MidiMessage, NotationNote, PlaybackEvent, PlayingState, ScheduledMidi,
 };
+#[cfg(test)]
+use protocol::{Connection, LegatoSpeed, Technique};
 pub use runtime::{LuaMapper, LuaMapperConfig, LuaMapperError};
 
 /// Compile a mapper script and run a whole part's event stream through it.
@@ -54,6 +56,10 @@ fn probe_sequence() -> Vec<PlaybackEvent> {
         dynamics: 0.6,
         articulations: Articulations::default(),
         state: PlayingState::default(),
+        technique: None,
+        connection: None,
+        next_connection: None,
+        legato_speed: None,
     };
     let pizz = NotationNote {
         id: "probe-note-2".to_owned(),
@@ -66,6 +72,10 @@ fn probe_sequence() -> Vec<PlaybackEvent> {
             pizzicato: true,
             ..PlayingState::default()
         },
+        technique: None,
+        connection: None,
+        next_connection: None,
+        legato_speed: None,
     };
     vec![
         PlaybackEvent::Reset { time: 0.0 },
@@ -124,6 +134,10 @@ mod golden_tests {
                 pizzicato: pizz,
                 ..PlayingState::default()
             },
+            technique: None,
+            connection: None,
+            next_connection: None,
+            legato_speed: None,
         }
     }
 

@@ -6,25 +6,33 @@
 --   CC58  Keyswitch CC  -- articulation, legato, and con sordino, by value range
 --   CC1   Dynamics      -- long articulations; also the short-note type selector
 --   CC59  Round-robin reset
+--   CC64  Re-bow        -- repeated notes in legato mode re-bow while it is held
 --
 -- Everything is selected through the Keyswitch CC rather than keyswitch notes: the CC values are
 -- fixed by the CSS manual, survive transposition, and are restored by seek chase. All three
 -- Keyswitch-CC functions share one controller, and chase replays only its last value, so every
 -- phrase-starting note re-sends the complete state with the articulation last.
 --
+-- Each note arrives with a resolved `technique` and with how it joins its neighbours
+-- (`connection` from the previous note, `nextConnection` into the next). Viritura derives these
+-- from the notation and lets the score override them per note. Streams without them fall back to
+-- the written marks.
+--
 -- Timing compensation (CSS manual, v1.7):
 --   short notes   60 ms from note-on to their rhythmic peak
 --   legato        Low Latency mode, ~150 ms transition at the medium speed
 --
--- The library sees a monophonic line in legato mode. Notes slurred into the next note
--- (`articulations.legato`) overlap it; every other long note releases slightly early so a new
--- phrase always starts with a fresh attack. Simultaneous notes switch legato off for the chord.
+-- The library sees a monophonic line in legato mode. A note followed by a legato or portamento
+-- connection overlaps the next note; a note followed by a re-bow releases just before it; every
+-- other long note releases slightly early so the next note starts with a fresh attack.
+-- Simultaneous notes switch legato off for the chord.
 
 local CHANNEL = 0
 
 local KEYSWITCH_CC = 58
 local DYNAMICS_CC = 1
 local ROUND_ROBIN_CC = 59
+local REBOW_CC = 64
 
 -- Keyswitch CC values: the centre of each documented range.
 local SUSTAIN = 3 -- 0-5    Sustain, Low Latency legato
@@ -33,14 +41,33 @@ local STACCATISSIMO = 18 -- 16-20
 local STACCATO = 23 -- 21-25
 local SFZ = 28 -- 26-30
 local PIZZICATO = 33 -- 31-35
+local BARTOK = 38 -- 36-40
+local COL_LEGNO = 43 -- 41-45
 local TRILL = 48 -- 46-50
 local HARMONICS = 53 -- 51-55
 local TREMOLO = 58 -- 56-60
+local MEASURED_TREMOLO = 63 -- 61-65  synced to the host tempo
 local MARCATO = 68 -- 66-70  Marcato without spiccato overlay
 local LEGATO_ON = 78 -- 76-80
 local LEGATO_OFF = 83 -- 81-85
 local CON_SORDINO_ON = 88 -- 86-90
 local CON_SORDINO_OFF = 93 -- 91-95
+
+local TECHNIQUES = {
+    sustain = SUSTAIN,
+    staccato = STACCATO,
+    spiccato = SPICCATO,
+    staccatissimo = STACCATISSIMO,
+    sfz = SFZ,
+    marcato = MARCATO,
+    pizzicato = PIZZICATO,
+    bartok = BARTOK,
+    colLegno = COL_LEGNO,
+    tremolo = TREMOLO,
+    measuredTremolo = MEASURED_TREMOLO,
+    trill = TRILL,
+    harmonic = HARMONICS,
+}
 
 local SHORT = {
     [SPICCATO] = true,
@@ -48,25 +75,35 @@ local SHORT = {
     [STACCATO] = true,
     [SFZ] = true,
     [PIZZICATO] = true,
+    [BARTOK] = true,
+    [COL_LEGNO] = true,
 }
 
 local SHORT_DELAY = 0.060 -- documented short-note delay
-local LEGATO_DELAY = 0.150 -- documented Low Latency medium-speed transition
 local LONG_ATTACK_DELAY = 0.0 -- undocumented; raise if first notes of phrases sound late
 
--- Legato speed follows velocity. Low Latency has a medium and a fast speed; 60 stays in the medium
--- zone under either plausible split (<= 64 or <= 100) and above the portamento threshold (<= 20).
-local LEGATO_VELOCITY = 60
+-- Low Latency legato speed follows velocity: a medium (~150 ms) and a fast speed. Velocities at
+-- or below 20 play portamento. 60 stays in the medium zone under either plausible split
+-- (<= 64 or <= 100); 120 is fast under both.
+local TRANSITIONS = {
+    slow = { delay = 0.150, velocity = 60 }, -- Low Latency has no slow speed; uses medium
+    medium = { delay = 0.150, velocity = 60 },
+    fast = { delay = 0.100, velocity = 120 }, -- delay undocumented; measure and adjust
+    portamento = { delay = 0.150, velocity = 10 }, -- delay undocumented; measure and adjust
+}
+
 local LONG_VELOCITY = 80
 local MARCATO_ACCENT_VELOCITY = 100 -- marcato accents notes above 75
 local MARCATO_VELOCITY = 70
 
-local SPICCATO_MAX_SECONDS = 0.2 -- staccato notes this short or shorter use spiccato
+local SPICCATO_MAX_SECONDS = 0.2 -- fallback only: staccato notes this short use spiccato
 local RELEASE_GAP = 0.04 -- detached long notes end early so they never overlap the next attack
+local REBOW_GAP = 0.005 -- re-bowed notes end just before the next note-on
+local REBOW_HOLD = 0.05 -- CC64 stays down this long after a re-bowed note-on
 local MIN_LENGTH = 0.02
 local SWITCH_LEAD = 0.02 -- Keyswitch CC lead before the note-on
 local STEP = 0.001 -- separation that keeps same-burst messages strictly ordered
-local CONTIGUOUS = 0.01 -- a slurred note within this gap of the next note connects to it
+local CONTIGUOUS = 0.01 -- a note within this gap of the previous note's end connects to it
 local TRILL_INTERVAL = 2 -- notation does not yet carry the trill interval; whole tone
 local ROUND_ROBIN_SEED = 1
 
@@ -88,7 +125,8 @@ local function to_velocity(value)
     return data
 end
 
-local function articulation_for(note)
+-- Fallback when the stream carries no resolved technique: read the written marks.
+local function written_articulation(note)
     local marks = note.articulations
     local playing = note.state
     if playing.pizzicato then
@@ -114,17 +152,39 @@ local function articulation_for(note)
     return SUSTAIN
 end
 
+local function articulation_for(note)
+    if note.technique ~= nil then
+        return TECHNIQUES[note.technique] or SUSTAIN
+    end
+    return written_articulation(note)
+end
+
+-- How the next note joins this one. Without a resolved connection, a slur means legato.
+local function next_connection(note)
+    if note.nextConnection ~= nil then
+        return note.nextConnection
+    elseif note.articulations.legato then
+        return "legato"
+    end
+    return "detached"
+end
+
+local function keeps_legato(connection)
+    return connection == "legato" or connection == "portamento" or connection == "rebow"
+end
+
 local function keyswitch(time, value)
     midi.cc(time, KEYSWITCH_CC, value, CHANNEL)
 end
 
 function reset(time)
-    state.previous = nil -- last single-note line position: { long, legato_out, end_time, pitch }
+    state.previous = nil -- last single-note line position: { long, next, end_time, pitch, released }
     state.group = nil -- notes sharing the current onset: { time, start, switch_time, legato }
     state.last_note_on = nil
     state.articulation = nil
     state.long_active = false
     midi.cc(time, ROUND_ROBIN_CC, ROUND_ROBIN_SEED, CHANNEL)
+    midi.cc(time + STEP, REBOW_CC, 0, CHANNEL)
 end
 
 function dynamics(time, value)
@@ -133,39 +193,59 @@ function dynamics(time, value)
     end
 end
 
-local function is_transition(time, note, articulation)
+-- Classify the join into this note as "transition", "rebow", or "attack". Only a long note that
+-- directly continues the previous long note of the same articulation can join it in legato mode.
+local function join_kind(time, note, articulation)
     local previous = state.previous
-    return previous ~= nil
+    local joinable = previous ~= nil
+        and previous.long
+        and keeps_legato(previous.next)
         and not SHORT[articulation]
         and articulation ~= TRILL
         and articulation == state.articulation
-        and previous.long
-        and previous.legato_out
-        and previous.pitch ~= note.pitch
         and math.abs(previous.end_time - time) <= CONTIGUOUS
-end
-
-local function start_delay(articulation, transition)
-    if transition then
-        return LEGATO_DELAY
-    elseif SHORT[articulation] then
-        return SHORT_DELAY
+    if not joinable then
+        return "attack"
     end
-    return LONG_ATTACK_DELAY
+    local connection = note.connection or previous.next
+    if previous.pitch == note.pitch then
+        -- A repeated pitch cannot slur; legato mode re-bows it while CC64 is held.
+        return (connection == "legato" or connection == "rebow") and "rebow" or "attack"
+    elseif connection == "legato" or connection == "portamento" then
+        return "transition"
+    end
+    -- A re-bow onto a new pitch is a fresh attack with no gap.
+    return "attack"
 end
 
-local function velocity_for(note, articulation, transition)
-    if SHORT[articulation] then
+local function transition_for(note)
+    if (note.connection or state.previous.next) == "portamento" then
+        return TRANSITIONS.portamento
+    end
+    return TRANSITIONS[note.legatoSpeed or "medium"] or TRANSITIONS.medium
+end
+
+local function velocity_for(note, articulation, join)
+    if join == "transition" then
+        return transition_for(note).velocity
+    elseif SHORT[articulation] then
         return to_velocity(note.dynamics)
     elseif articulation == MARCATO then
         if note.articulations.accent or note.articulations.marcato then
             return MARCATO_ACCENT_VELOCITY
         end
         return MARCATO_VELOCITY
-    elseif transition then
-        return LEGATO_VELOCITY
     end
     return LONG_VELOCITY
+end
+
+local function start_delay(note, articulation, join)
+    if join == "transition" then
+        return transition_for(note).delay
+    elseif SHORT[articulation] then
+        return SHORT_DELAY
+    end
+    return LONG_ATTACK_DELAY
 end
 
 -- Re-send the complete Keyswitch-CC state, articulation last so a seek chase restores it.
@@ -181,7 +261,7 @@ local function send_state(time, note, articulation, legato)
 end
 
 -- A second note at the same onset turns the line into a chord: legato must be off.
-local function join_chord(note, articulation)
+local function join_chord(articulation)
     local group = state.group
     if group.legato and not SHORT[articulation] then
         keyswitch(group.switch_time + 4 * STEP, LEGATO_OFF)
@@ -193,8 +273,13 @@ local function join_chord(note, articulation)
 end
 
 local function begin_onset(time, note, articulation)
-    local transition = is_transition(time, note, articulation)
-    local start = time - start_delay(articulation, transition)
+    local join = join_kind(time, note, articulation)
+    local start = time - start_delay(note, articulation, join)
+    local previous = state.previous
+    -- The same key cannot sound twice: start after the previous release of this pitch.
+    if previous and previous.pitch == note.pitch and start <= previous.released then
+        start = previous.released + STEP
+    end
     local switch_time = start - SWITCH_LEAD
     -- Never switch before the previous attack, or that note would take this articulation.
     if state.last_note_on and switch_time <= state.last_note_on then
@@ -202,8 +287,11 @@ local function begin_onset(time, note, articulation)
         start = math.max(start, switch_time + 4 * STEP)
     end
 
-    local legato = transition or note.articulations.legato
-    if not transition then
+    local legato = join ~= "attack" or keeps_legato(next_connection(note))
+    if join == "rebow" then
+        midi.cc(switch_time, REBOW_CC, 127, CHANNEL)
+        midi.cc(start + REBOW_HOLD, REBOW_CC, 0, CHANNEL)
+    elseif join == "attack" then
         send_state(switch_time, note, articulation, legato)
     end
     state.group = {
@@ -212,33 +300,36 @@ local function begin_onset(time, note, articulation)
         switch_time = switch_time,
         legato = legato and not SHORT[articulation],
     }
-    return start, transition
+    return start, join
+end
+
+local function release_time(note, articulation, start)
+    local natural_end = note.startTime + note.duration
+    local following = next_connection(note)
+    if SHORT[articulation] then
+        return start + note.duration
+    elseif (following == "legato" or following == "portamento") and state.group.legato then
+        return natural_end
+    elseif following == "rebow" then
+        return natural_end - REBOW_GAP
+    end
+    return natural_end - RELEASE_GAP
 end
 
 function note_on(time, note)
     local articulation = articulation_for(note)
-    local start, transition
+    local start, join
     local group = state.group
     local chord = group ~= nil and math.abs(group.time - time) < 1e-6
     if chord then
-        start = join_chord(note, articulation)
-        transition = false
+        start = join_chord(articulation)
+        join = "attack"
     else
-        start, transition = begin_onset(time, note, articulation)
+        start, join = begin_onset(time, note, articulation)
     end
 
-    local natural_end = time + note.duration
-    local end_time
-    if SHORT[articulation] then
-        end_time = start + note.duration
-    elseif note.articulations.legato and state.group.legato then
-        end_time = natural_end
-    else
-        end_time = natural_end - RELEASE_GAP
-    end
-    end_time = math.max(end_time, start + MIN_LENGTH)
-
-    local velocity = velocity_for(note, articulation, transition)
+    local end_time = math.max(release_time(note, articulation, start), start + MIN_LENGTH)
+    local velocity = velocity_for(note, articulation, join)
     midi.note({
         startTime = start,
         endTime = end_time,
@@ -263,9 +354,10 @@ function note_on(time, note)
     if not chord then
         state.previous = {
             long = not SHORT[articulation],
-            legato_out = note.articulations.legato,
-            end_time = natural_end,
+            next = next_connection(note),
+            end_time = time + note.duration,
             pitch = note.pitch,
+            released = end_time,
         }
     end
 end

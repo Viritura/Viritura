@@ -3008,6 +3008,51 @@ glissando-family lines use browser SoundFont playback with a notification.
 }
 ```
 
+### `playback`
+
+Playback-only performance overrides. They never change the engraving. Any
+omitted field keeps the value derived from the notation. The inspector's
+Playback section edits these fields for every selected note at once; rests are
+skipped.
+
+| Property      | Type                                                                                                                                                                                                         | Required | Description                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | --------------------------------------------------------------------- |
+| `technique`   | `"sustain"` \| `"staccato"` \| `"spiccato"` \| `"staccatissimo"` \| `"sfz"` \| `"marcato"` \| `"pizzicato"` \| `"bartok"` \| `"colLegno"` \| `"tremolo"` \| `"measuredTremolo"` \| `"trill"` \| `"harmonic"` | No       | Playing technique for the event's notes                               |
+| `connection`  | `"attack"` \| `"legato"` \| `"portamento"` \| `"rebow"` \| `"detached"`                                                                                                                                      | No       | How the event joins the preceding note                                |
+| `legatoSpeed` | `"slow"` \| `"medium"` \| `"fast"`                                                                                                                                                                           | No       | Transition speed for a legato connection. Default: medium             |
+| `offsetMs`    | number (-500 to 500)                                                                                                                                                                                         | No       | Timing nudge in milliseconds. Positive plays later; the release stays |
+
+Without an override, the technique follows standard string-section practice.
+Pizzicato, trill, tremolo, and harmonic playing states win over marks. A
+staccatissimo plays staccatissimo. A staccato with an accent plays sforzando. A
+staccato note of 200 ms or less plays spiccato, and a longer one plays staccato.
+An accent or strong accent alone plays marcato. Everything else sustains.
+
+The connection reads the part as one line in onset order. A note after a rest or
+gap, or a chord on either side, is a new attack. A short technique on either side
+is detached. Inside a slur, a new pitch is legato and a repeated pitch is a re-bow.
+Contiguous unslurred sustained notes are re-bowed, because string players change
+bow without a gap.
+
+Sample-library articulation maps on the desktop receive the resolved `technique`,
+`connection`, `nextConnection` (how the following note joins this one), and
+`legatoSpeed` for each note. Each map decides how to realize them, including
+keyswitches and latency compensation. The browser SoundFont playback ignores
+these overrides.
+
+```json
+{
+  "id": "ev2",
+  "duration": { "base": "eighth" },
+  "_x": {
+    "viritura": {
+      "playback": { "technique": "spiccato", "connection": "rebow", "offsetMs": -10 }
+    }
+  },
+  "notes": [{ "pitch": { "step": "D", "octave": 5 } }]
+}
+```
+
 ---
 
 ## Slur Extensions

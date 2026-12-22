@@ -596,6 +596,27 @@ export interface components {
         "event-extensions": {
             /** @description Glissando/portamento lines to target events. */
             glissandos?: components["schemas"]["glissando"][];
+            playback?: components["schemas"]["event-playback"];
+        };
+        /** @description Playback-only performance overrides for an event. They do not affect engraving; any omitted field keeps the value derived from the notation. */
+        "event-playback": {
+            /**
+             * @description Playing technique for the event's notes.
+             * @enum {string}
+             */
+            technique?: "sustain" | "staccato" | "spiccato" | "staccatissimo" | "sfz" | "marcato" | "pizzicato" | "bartok" | "colLegno" | "tremolo" | "measuredTremolo" | "trill" | "harmonic";
+            /**
+             * @description How the event joins the preceding note: a fresh attack, a legato transition, a portamento slide, a connected bow change, or a separated stroke.
+             * @enum {string}
+             */
+            connection?: "attack" | "legato" | "portamento" | "rebow" | "detached";
+            /**
+             * @description Transition speed for a legato connection.
+             * @enum {string}
+             */
+            legatoSpeed?: "slow" | "medium" | "fast";
+            /** @description Manual timing nudge in milliseconds; positive values play later. */
+            offsetMs?: number;
         };
         "fermata-extensions": {
             globalFermataId?: string;
@@ -1317,6 +1338,7 @@ export type TupletExtensions = components["schemas"]["tuplet-extensions"];
 export type PositionedStaffConfigExtensions = components["schemas"]["positioned-staff-config-extensions"];
 export type EventMarkingsExtensions = components["schemas"]["event-markings-extensions"];
 export type EventExtensions = components["schemas"]["event-extensions"];
+export type EventPlayback = components["schemas"]["event-playback"];
 export type FermataExtensions = components["schemas"]["fermata-extensions"];
 export type KitComponentExtensions = components["schemas"]["kit-component-extensions"];
 export type NoteheadExtensions = components["schemas"]["notehead-extensions"];

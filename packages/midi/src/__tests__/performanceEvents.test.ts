@@ -8,6 +8,7 @@ import {
   type Score,
 } from "@viritura/core";
 import { generatePerformanceEvents, type PerformanceEvent } from "../performanceEvents";
+import { derivedTechnique } from "../playbackIntent";
 
 type Step = "C" | "D" | "E" | "F" | "G" | "A" | "B";
 
@@ -164,6 +165,68 @@ describe("generatePerformanceEvents", () => {
     const legato = noteOns(generatePerformanceEvents(score, 0)).map((event) => event.note.articulations.legato);
 
     expect(legato).toEqual([true, true, false, false]);
+  });
+
+  it("resolves how each note joins the line from slurs, repeated pitches, and short techniques", () => {
+    const score = buildScore([
+      {
+        notes: [
+          { id: "a", eventId: "e1", step: "C" },
+          { id: "b", eventId: "e2", step: "D" },
+          { id: "c", eventId: "e3", step: "D" },
+          { id: "d", eventId: "e4", step: "E", markings: { staccato: {} } },
+        ],
+      },
+      { notes: [{ id: "rest-follow", eventId: "e5", base: "half" }] },
+    ]);
+    const content = score.parts[0]!.measures[0]!.sequences[0]!.content as NoteEvent[];
+    content[0]!.slurs = [{ target: "e3" }];
+    score.parts[0]!.measures[1]!.sequences[0]!.content.unshift({
+      type: "event",
+      duration: { base: "half" },
+      rest: {},
+    });
+
+    const notes = noteOns(generatePerformanceEvents(score, 0)).map((event) => event.note);
+
+    expect(notes.map((note) => [note.technique, note.connection])).toEqual([
+      ["sustain", "attack"],
+      ["sustain", "legato"],
+      ["sustain", "rebow"],
+      ["staccato", "detached"],
+      ["sustain", "attack"],
+    ]);
+  });
+
+  it("applies per-event playback overrides over the notation defaults", () => {
+    const score = buildScore([
+      {
+        notes: [
+          { id: "a", eventId: "e1" },
+          { id: "b", eventId: "e2", step: "D", markings: { staccato: {} } },
+          { id: "c", eventId: "e3", step: "E", markings: { staccato: {} } },
+        ],
+      },
+    ]);
+    const content = score.parts[0]!.measures[0]!.sequences[0]!.content as NoteEvent[];
+    content[1]!.playback = { technique: "sustain", connection: "legato", legatoSpeed: "fast", offsetMs: 20 };
+
+    const [a, b, c] = noteOns(generatePerformanceEvents(score, 0)).map((event) => event.note);
+
+    expect(a!.technique).toBe("sustain");
+    expect(b).toMatchObject({ technique: "sustain", connection: "legato", legatoSpeed: "fast" });
+    expect(b!.startTime).toBeCloseTo(0.52);
+    expect(b!.startTime + b!.duration).toBeCloseTo(1);
+    expect(c).toMatchObject({ technique: "staccato", connection: "detached", legatoSpeed: "medium" });
+  });
+
+  it("plays fast staccato notes spiccato and accented staccato as sfz", () => {
+    const [{ note }] = noteOns(generatePerformanceEvents(buildScore([{ notes: [{}] }]), 0)) as [NoteOnEvent];
+    const { articulations: marks, state } = note;
+    expect(derivedTechnique({ ...marks, staccato: true }, state, 0.15)).toBe("spiccato");
+    expect(derivedTechnique({ ...marks, staccato: true }, state, 0.3)).toBe("staccato");
+    expect(derivedTechnique({ ...marks, staccato: true, accent: true }, state, 0.15)).toBe("sfz");
+    expect(derivedTechnique(marks, { ...state, pizzicato: true }, 1)).toBe("pizzicato");
   });
 
   it("emits pizz/arco technique changes and stamps subsequent notes with pizzicato state", () => {

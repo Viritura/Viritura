@@ -1,16 +1,18 @@
 //! Golden tests for the bundled Cinematic Studio Strings mapper.
 
 use super::{
-    compile_and_dispatch, probe, Articulations, MidiMessage, NotationNote, PlaybackEvent,
-    PlayingState, ScheduledMidi,
+    compile_and_dispatch, probe, Articulations, Connection, LegatoSpeed, MidiMessage, NotationNote,
+    PlaybackEvent, PlayingState, ScheduledMidi, Technique,
 };
 
 const CSS: &str =
     include_str!("../../../../editor/public/articulations/cinematic_studio_strings.lua");
 
 const KEYSWITCH_CC: u8 = 58;
+const REBOW_CC: u8 = 64;
 const SUSTAIN: u8 = 3;
 const SPICCATO: u8 = 13;
+const BARTOK: u8 = 38;
 const TRILL: u8 = 48;
 const LEGATO_ON: u8 = 78;
 const LEGATO_OFF: u8 = 83;
@@ -24,6 +26,10 @@ fn note(id: &str, start: f64, duration: f64, pitch: u8) -> NotationNote {
         dynamics: 0.5,
         articulations: Articulations::default(),
         state: PlayingState::default(),
+        technique: None,
+        connection: None,
+        next_connection: None,
+        legato_speed: None,
     }
 }
 
@@ -195,4 +201,95 @@ fn fast_transitions_never_precede_the_previous_attack() {
     let c = note_on(&actions, "c").0;
     assert!(a < b && b < c, "attacks keep notated order: {a} {b} {c}");
     assert!(note_off(&actions, "a") > b);
+}
+
+/// Two contiguous long notes joined by `connection`, as the editor resolves them.
+fn joined(connection: Connection, from: u8, to: u8) -> [NotationNote; 2] {
+    let mut a = note("a", 1.0, 1.0, from);
+    let mut b = note("b", 2.0, 1.0, to);
+    for n in [&mut a, &mut b] {
+        n.technique = Some(Technique::Sustain);
+    }
+    a.connection = Some(Connection::Attack);
+    a.next_connection = Some(connection);
+    b.connection = Some(connection);
+    [a, b]
+}
+
+fn controller_between(actions: &[ScheduledMidi], controller: u8, from: f64, to: f64) -> Vec<u8> {
+    actions
+        .iter()
+        .filter(|action| action.at_seconds > from && action.at_seconds < to)
+        .filter_map(|action| match action.message {
+            MidiMessage::ControlChange {
+                controller: c,
+                value,
+                ..
+            } if c == controller => Some(value),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn resolved_techniques_select_their_keyswitch() {
+    let mut bartok = note("p", 1.0, 0.5, 55);
+    bartok.technique = Some(Technique::Bartok);
+    let actions = compile(&[bartok]);
+
+    let (on, _, _) = note_on(&actions, "p");
+    assert!((on - 0.94).abs() < 1e-9, "short-note delay: {on}");
+    assert_eq!(
+        controller_values_before(&actions, KEYSWITCH_CC, on).last(),
+        Some(&BARTOK)
+    );
+}
+
+#[test]
+fn legato_speed_and_portamento_choose_transition_velocity_and_delay() {
+    let mut fast = joined(Connection::Legato, 60, 64);
+    fast[1].legato_speed = Some(LegatoSpeed::Fast);
+    let (on, _, velocity) = note_on(&compile(&fast), "b");
+    assert_eq!(velocity, 120);
+    assert!((on - 1.9).abs() < 1e-9, "fast transition delay: {on}");
+
+    let actions = compile(&joined(Connection::Portamento, 60, 64));
+    let (on, _, velocity) = note_on(&actions, "b");
+    assert_eq!(velocity, 10, "portamento velocity zone");
+    assert!(note_off(&actions, "a") > on, "portamento overlaps");
+}
+
+#[test]
+fn rebowing_a_repeated_pitch_holds_cc64_without_resending_state() {
+    let actions = compile(&joined(Connection::Rebow, 62, 62));
+
+    let a_on = note_on(&actions, "a").0;
+    let a_off = note_off(&actions, "a");
+    let (b_on, _, _) = note_on(&actions, "b");
+    assert!(a_off < b_on, "same key releases first: {a_off} {b_on}");
+    assert!(controller_values_before(&actions, KEYSWITCH_CC, a_on).contains(&LEGATO_ON));
+    assert!(controller_between(&actions, KEYSWITCH_CC, a_on, b_on).is_empty());
+    assert_eq!(
+        controller_between(&actions, REBOW_CC, a_on, b_on),
+        vec![127]
+    );
+    assert_eq!(controller_between(&actions, REBOW_CC, b_on, 10.0), vec![0]);
+}
+
+#[test]
+fn rebowing_onto_a_new_pitch_is_a_fresh_attack_without_a_gap() {
+    let actions = compile(&joined(Connection::Rebow, 60, 64));
+
+    let a_on = note_on(&actions, "a").0;
+    let a_off = note_off(&actions, "a");
+    let (b_on, _, velocity) = note_on(&actions, "b");
+    assert!(
+        a_off < b_on && b_on - a_off < 0.01,
+        "no audible gap: {a_off} {b_on}"
+    );
+    assert_eq!(velocity, 80, "long attack, not a transition");
+    assert_eq!(
+        controller_between(&actions, KEYSWITCH_CC, a_on, b_on).last(),
+        Some(&SUSTAIN)
+    );
 }

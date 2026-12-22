@@ -2613,6 +2613,9 @@ impl ::std::default::Default for DynamicGroupExtensions {
 ///      "items": {
 ///        "$ref": "#/$defs/glissando"
 ///      }
+///    },
+///    "playback": {
+///      "$ref": "#/$defs/event-playback"
 ///    }
 ///  },
 ///  "additionalProperties": false
@@ -2625,6 +2628,8 @@ pub struct EventExtensions {
     ///Glissando/portamento lines to target events.
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub glissandos: ::std::vec::Vec<Glissando>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub playback: ::std::option::Option<EventPlayback>,
 }
 impl ::std::convert::From<&EventExtensions> for EventExtensions {
     fn from(value: &EventExtensions) -> Self {
@@ -2635,6 +2640,7 @@ impl ::std::default::Default for EventExtensions {
     fn default() -> Self {
         Self {
             glissandos: Default::default(),
+            playback: Default::default(),
         }
     }
 }
@@ -2848,6 +2854,422 @@ for EventMarkingsExtensionsStaccatissimoWedgePlacement {
 }
 impl ::std::convert::TryFrom<::std::string::String>
 for EventMarkingsExtensionsStaccatissimoWedgePlacement {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+///Playback-only performance overrides for an event. They do not affect engraving; any omitted field keeps the value derived from the notation.
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "description": "Playback-only performance overrides for an event. They do not affect engraving; any omitted field keeps the value derived from the notation.",
+///  "type": "object",
+///  "properties": {
+///    "connection": {
+///      "description": "How the event joins the preceding note: a fresh attack, a legato transition, a portamento slide, a connected bow change, or a separated stroke.",
+///      "type": "string",
+///      "enum": [
+///        "attack",
+///        "legato",
+///        "portamento",
+///        "rebow",
+///        "detached"
+///      ]
+///    },
+///    "legatoSpeed": {
+///      "description": "Transition speed for a legato connection.",
+///      "type": "string",
+///      "enum": [
+///        "slow",
+///        "medium",
+///        "fast"
+///      ]
+///    },
+///    "offsetMs": {
+///      "description": "Manual timing nudge in milliseconds; positive values play later.",
+///      "type": "number"
+///    },
+///    "technique": {
+///      "description": "Playing technique for the event's notes.",
+///      "type": "string",
+///      "enum": [
+///        "sustain",
+///        "staccato",
+///        "spiccato",
+///        "staccatissimo",
+///        "sfz",
+///        "marcato",
+///        "pizzicato",
+///        "bartok",
+///        "colLegno",
+///        "tremolo",
+///        "measuredTremolo",
+///        "trill",
+///        "harmonic"
+///      ]
+///    }
+///  },
+///  "additionalProperties": false
+///}
+/// ```
+/// </details>
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct EventPlayback {
+    ///How the event joins the preceding note: a fresh attack, a legato transition, a portamento slide, a connected bow change, or a separated stroke.
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub connection: ::std::option::Option<EventPlaybackConnection>,
+    ///Transition speed for a legato connection.
+    #[serde(
+        rename = "legatoSpeed",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub legato_speed: ::std::option::Option<EventPlaybackLegatoSpeed>,
+    #[serde(
+        rename = "offsetMs",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub offset_ms: ::std::option::Option<f64>,
+    ///Playing technique for the event's notes.
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub technique: ::std::option::Option<EventPlaybackTechnique>,
+}
+impl ::std::convert::From<&EventPlayback> for EventPlayback {
+    fn from(value: &EventPlayback) -> Self {
+        value.clone()
+    }
+}
+impl ::std::default::Default for EventPlayback {
+    fn default() -> Self {
+        Self {
+            connection: Default::default(),
+            legato_speed: Default::default(),
+            offset_ms: Default::default(),
+            technique: Default::default(),
+        }
+    }
+}
+///How the event joins the preceding note: a fresh attack, a legato transition, a portamento slide, a connected bow change, or a separated stroke.
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "description": "How the event joins the preceding note: a fresh attack, a legato transition, a portamento slide, a connected bow change, or a separated stroke.",
+///  "type": "string",
+///  "enum": [
+///    "attack",
+///    "legato",
+///    "portamento",
+///    "rebow",
+///    "detached"
+///  ]
+///}
+/// ```
+/// </details>
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum EventPlaybackConnection {
+    #[serde(rename = "attack")]
+    Attack,
+    #[serde(rename = "legato")]
+    Legato,
+    #[serde(rename = "portamento")]
+    Portamento,
+    #[serde(rename = "rebow")]
+    Rebow,
+    #[serde(rename = "detached")]
+    Detached,
+}
+impl ::std::convert::From<&Self> for EventPlaybackConnection {
+    fn from(value: &EventPlaybackConnection) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display for EventPlaybackConnection {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Attack => f.write_str("attack"),
+            Self::Legato => f.write_str("legato"),
+            Self::Portamento => f.write_str("portamento"),
+            Self::Rebow => f.write_str("rebow"),
+            Self::Detached => f.write_str("detached"),
+        }
+    }
+}
+impl ::std::str::FromStr for EventPlaybackConnection {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "attack" => Ok(Self::Attack),
+            "legato" => Ok(Self::Legato),
+            "portamento" => Ok(Self::Portamento),
+            "rebow" => Ok(Self::Rebow),
+            "detached" => Ok(Self::Detached),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for EventPlaybackConnection {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for EventPlaybackConnection {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for EventPlaybackConnection {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+///Transition speed for a legato connection.
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "description": "Transition speed for a legato connection.",
+///  "type": "string",
+///  "enum": [
+///    "slow",
+///    "medium",
+///    "fast"
+///  ]
+///}
+/// ```
+/// </details>
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum EventPlaybackLegatoSpeed {
+    #[serde(rename = "slow")]
+    Slow,
+    #[serde(rename = "medium")]
+    Medium,
+    #[serde(rename = "fast")]
+    Fast,
+}
+impl ::std::convert::From<&Self> for EventPlaybackLegatoSpeed {
+    fn from(value: &EventPlaybackLegatoSpeed) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display for EventPlaybackLegatoSpeed {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Slow => f.write_str("slow"),
+            Self::Medium => f.write_str("medium"),
+            Self::Fast => f.write_str("fast"),
+        }
+    }
+}
+impl ::std::str::FromStr for EventPlaybackLegatoSpeed {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "slow" => Ok(Self::Slow),
+            "medium" => Ok(Self::Medium),
+            "fast" => Ok(Self::Fast),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for EventPlaybackLegatoSpeed {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for EventPlaybackLegatoSpeed {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for EventPlaybackLegatoSpeed {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+///Playing technique for the event's notes.
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "description": "Playing technique for the event's notes.",
+///  "type": "string",
+///  "enum": [
+///    "sustain",
+///    "staccato",
+///    "spiccato",
+///    "staccatissimo",
+///    "sfz",
+///    "marcato",
+///    "pizzicato",
+///    "bartok",
+///    "colLegno",
+///    "tremolo",
+///    "measuredTremolo",
+///    "trill",
+///    "harmonic"
+///  ]
+///}
+/// ```
+/// </details>
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum EventPlaybackTechnique {
+    #[serde(rename = "sustain")]
+    Sustain,
+    #[serde(rename = "staccato")]
+    Staccato,
+    #[serde(rename = "spiccato")]
+    Spiccato,
+    #[serde(rename = "staccatissimo")]
+    Staccatissimo,
+    #[serde(rename = "sfz")]
+    Sfz,
+    #[serde(rename = "marcato")]
+    Marcato,
+    #[serde(rename = "pizzicato")]
+    Pizzicato,
+    #[serde(rename = "bartok")]
+    Bartok,
+    #[serde(rename = "colLegno")]
+    ColLegno,
+    #[serde(rename = "tremolo")]
+    Tremolo,
+    #[serde(rename = "measuredTremolo")]
+    MeasuredTremolo,
+    #[serde(rename = "trill")]
+    Trill,
+    #[serde(rename = "harmonic")]
+    Harmonic,
+}
+impl ::std::convert::From<&Self> for EventPlaybackTechnique {
+    fn from(value: &EventPlaybackTechnique) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display for EventPlaybackTechnique {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Sustain => f.write_str("sustain"),
+            Self::Staccato => f.write_str("staccato"),
+            Self::Spiccato => f.write_str("spiccato"),
+            Self::Staccatissimo => f.write_str("staccatissimo"),
+            Self::Sfz => f.write_str("sfz"),
+            Self::Marcato => f.write_str("marcato"),
+            Self::Pizzicato => f.write_str("pizzicato"),
+            Self::Bartok => f.write_str("bartok"),
+            Self::ColLegno => f.write_str("colLegno"),
+            Self::Tremolo => f.write_str("tremolo"),
+            Self::MeasuredTremolo => f.write_str("measuredTremolo"),
+            Self::Trill => f.write_str("trill"),
+            Self::Harmonic => f.write_str("harmonic"),
+        }
+    }
+}
+impl ::std::str::FromStr for EventPlaybackTechnique {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "sustain" => Ok(Self::Sustain),
+            "staccato" => Ok(Self::Staccato),
+            "spiccato" => Ok(Self::Spiccato),
+            "staccatissimo" => Ok(Self::Staccatissimo),
+            "sfz" => Ok(Self::Sfz),
+            "marcato" => Ok(Self::Marcato),
+            "pizzicato" => Ok(Self::Pizzicato),
+            "bartok" => Ok(Self::Bartok),
+            "colLegno" => Ok(Self::ColLegno),
+            "tremolo" => Ok(Self::Tremolo),
+            "measuredTremolo" => Ok(Self::MeasuredTremolo),
+            "trill" => Ok(Self::Trill),
+            "harmonic" => Ok(Self::Harmonic),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for EventPlaybackTechnique {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for EventPlaybackTechnique {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for EventPlaybackTechnique {
     type Error = self::error::ConversionError;
     fn try_from(
         value: ::std::string::String,
@@ -19732,6 +20154,9 @@ impl ::std::convert::TryFrom<::std::string::String> for VideoSyncFrameRate {
 ///    "event-markings-extensions": {
 ///      "$ref": "#/$defs/event-markings-extensions"
 ///    },
+///    "event-playback": {
+///      "$ref": "#/$defs/event-playback"
+///    },
 ///    "expression-placement": {
 ///      "$ref": "#/$defs/expression-placement"
 ///    },
@@ -20142,6 +20567,12 @@ pub struct VirituraExtensionsRoot {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub event_markings_extensions: ::std::option::Option<EventMarkingsExtensions>,
+    #[serde(
+        rename = "event-playback",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub event_playback: ::std::option::Option<EventPlayback>,
     #[serde(
         rename = "expression-placement",
         default,
@@ -20792,6 +21223,7 @@ impl ::std::default::Default for VirituraExtensionsRoot {
             dynamic_group_extensions: Default::default(),
             event_extensions: Default::default(),
             event_markings_extensions: Default::default(),
+            event_playback: Default::default(),
             expression_placement: Default::default(),
             fermata_extensions: Default::default(),
             fingering: Default::default(),

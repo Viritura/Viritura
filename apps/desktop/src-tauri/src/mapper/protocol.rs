@@ -78,6 +78,82 @@ pub struct NotationNote {
     /// Active persistent playing state for this note.
     #[serde(default)]
     pub state: PlayingState,
+    /// Resolved playing technique; absent from streams that predate playback intent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub technique: Option<Technique>,
+    /// How the note joins the preceding note in the part's line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connection: Option<Connection>,
+    /// How the following note joins this one, so a script can choose this note's release.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_connection: Option<Connection>,
+    /// Transition speed for a legato connection.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub legato_speed: Option<LegatoSpeed>,
+}
+
+/// Library-neutral playing technique, resolved from notation and per-event overrides.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Technique {
+    Sustain,
+    Staccato,
+    Spiccato,
+    Staccatissimo,
+    Sfz,
+    Marcato,
+    Pizzicato,
+    Bartok,
+    ColLegno,
+    Tremolo,
+    MeasuredTremolo,
+    Trill,
+    Harmonic,
+}
+
+/// How a note joins the note before it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Connection {
+    Attack,
+    Legato,
+    Portamento,
+    Rebow,
+    Detached,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum LegatoSpeed {
+    Slow,
+    Medium,
+    Fast,
+}
+
+/// The camelCase wire name, which is also the value a Lua script compares against.
+fn wire_name(value: impl Serialize) -> String {
+    match serde_json::to_value(value) {
+        Ok(serde_json::Value::String(name)) => name,
+        _ => unreachable!("unit enum variants serialize as strings"),
+    }
+}
+
+impl Technique {
+    pub fn name(self) -> String {
+        wire_name(self)
+    }
+}
+
+impl Connection {
+    pub fn name(self) -> String {
+        wire_name(self)
+    }
+}
+
+impl LegatoSpeed {
+    pub fn name(self) -> String {
+        wire_name(self)
+    }
 }
 
 impl NotationNote {
@@ -307,6 +383,10 @@ mod tests {
                 pizzicato: true,
                 ..PlayingState::default()
             },
+            technique: None,
+            connection: None,
+            next_connection: None,
+            legato_speed: None,
         }
     }
 

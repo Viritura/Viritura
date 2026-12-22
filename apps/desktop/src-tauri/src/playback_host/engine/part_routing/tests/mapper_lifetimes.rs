@@ -20,6 +20,10 @@ fn performance_note(start: f64, duration: f64) -> PlaybackEvent {
             dynamics: 0.8,
             articulations: Articulations::default(),
             state: PlayingState::default(),
+            technique: None,
+            connection: None,
+            next_connection: None,
+            legato_speed: None,
         },
     }
 }

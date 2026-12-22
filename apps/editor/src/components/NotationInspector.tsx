@@ -18,6 +18,8 @@ import { ColorSection } from "./inspector/ColorSection";
 import { NoteheadSection } from "./inspector/NoteheadSection";
 import { NoteMarkingsSection } from "./inspector/NoteMarkingsSection";
 import { useNoteMarkingHandler } from "./inspector/useNoteMarkingHandler";
+import { PlaybackSection } from "./inspector/PlaybackSection";
+import { usePlaybackOverrides } from "../playbackOverrides";
 import { FermataSection } from "./inspector/FermataSection";
 import { CaesuraSection } from "./inspector/CaesuraSection";
 import { RestPositionSection } from "./inspector/RestPositionSection";
@@ -184,6 +186,7 @@ export function NotationInspector(_props: NotationInspectorProps = {}) {
     selection,
     updateScore,
   });
+  const playbackOverrides = usePlaybackOverrides({ score, selection, updateScore });
   const {
     selectionTarget: colorTarget,
     colorInput,
@@ -229,6 +232,7 @@ export function NotationInspector(_props: NotationInspectorProps = {}) {
     !staffConfig.target &&
     !measureNumber.isAvailable &&
     !beam.isAvailable &&
+    !playbackOverrides.summary &&
     selection.kind !== "measure" &&
     selection.kind !== "range"
   ) {
@@ -251,7 +255,9 @@ export function NotationInspector(_props: NotationInspectorProps = {}) {
         : `Selected: bar ${staffConfig.target.measureIndex + 1}, staff ${staffConfig.target.staff}`
       : measureNumber.isAvailable
         ? `Selected: bar ${measureNumber.measureIndex! + 1}`
-        : `Selected: ${beam.selectedEventCount} events`;
+        : beam.isAvailable || !playbackOverrides.summary
+          ? `Selected: ${beam.selectedEventCount} events`
+          : `Selected: ${playbackOverrides.summary.eventCount} notes`;
 
   return (
     <aside style={panelStyle} data-testid="notation-inspector">
@@ -466,6 +472,14 @@ export function NotationInspector(_props: NotationInspectorProps = {}) {
               onEnclosureChange={noteMarkingHandlers.setEnclosure}
             />
           )}
+
+        {!isLyricSelected && playbackOverrides.summary && (
+          <PlaybackSection
+            key={JSON.stringify(playbackOverrides.summary.offsetMs)}
+            summary={playbackOverrides.summary}
+            onChange={playbackOverrides.apply}
+          />
+        )}
 
         {!isLyricSelected && isEvent && selectedNotehead !== null && (
           <NoteheadSection

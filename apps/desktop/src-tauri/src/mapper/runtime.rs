@@ -4,8 +4,9 @@ use std::rc::Rc;
 use mlua::{Function, HookTriggers, Lua, LuaOptions, StdLib, Table, Value, VmState};
 
 use super::protocol::{
-    validate_channel, validate_data, Articulations, MidiMessage, MidiValidationError, NotationNote,
-    PlaybackEvent, PlaybackEventValidationError, PlayingState, ScheduledMidi,
+    validate_channel, validate_data, Articulations, Connection, LegatoSpeed, MidiMessage,
+    MidiValidationError, NotationNote, PlaybackEvent, PlaybackEventValidationError, PlayingState,
+    ScheduledMidi, Technique,
 };
 
 #[cfg(test)]
@@ -495,6 +496,10 @@ fn notation_note_table(lua: &Lua, note: &NotationNote) -> Result<Table, mlua::Er
         articulations_table(lua, &note.articulations)?,
     )?;
     table.set("state", playing_state_table(lua, &note.state)?)?;
+    table.set("technique", note.technique.map(Technique::name))?;
+    table.set("connection", note.connection.map(Connection::name))?;
+    table.set("nextConnection", note.next_connection.map(Connection::name))?;
+    table.set("legatoSpeed", note.legato_speed.map(LegatoSpeed::name))?;
     Ok(table)
 }
 
@@ -558,6 +563,10 @@ mod tests {
                 pizzicato: true,
                 ..PlayingState::default()
             },
+            technique: None,
+            connection: None,
+            next_connection: None,
+            legato_speed: None,
         }
     }
 

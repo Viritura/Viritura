@@ -320,6 +320,21 @@ export interface Glissando {
 }
 
 /**
+ * Playback-only overrides (`event._x.viritura.playback`). An omitted field keeps
+ * the value derived from the notation; `offsetMs` is a timing nudge where
+ * positive plays later.
+ */
+export type EventPlayback = import("../raw/raw-viritura").EventPlayback;
+
+/** Playing technique a sample library realizes for a note. */
+export type PlaybackTechnique = NonNullable<EventPlayback["technique"]>;
+
+/** How a note joins the note before it. */
+export type PlaybackConnection = NonNullable<EventPlayback["connection"]>;
+
+export type LegatoSpeed = NonNullable<EventPlayback["legatoSpeed"]>;
+
+/**
  * An event is a single rhythmic moment: a note, chord, or rest.
  * This is the fundamental unit of content in a sequence.
  */
@@ -343,6 +358,8 @@ export interface NoteEvent {
   slurs?: Slur[];
   /** Glissando lines starting from this event */
   glissandos?: Glissando[];
+  /** Playback-only performance overrides */
+  playback?: EventPlayback;
   /** Articulation markings */
   markings?: Markings;
   /** Native MNX fermata (event-level since v15). */

@@ -644,6 +644,14 @@ export function serializeEvent(ev: NoteEvent): Obj {
       return gObj;
     });
   }
+  if (ev.playback) {
+    const playback: Obj = {};
+    if (ev.playback.technique) playback["technique"] = ev.playback.technique;
+    if (ev.playback.connection) playback["connection"] = ev.playback.connection;
+    if (ev.playback.legatoSpeed) playback["legatoSpeed"] = ev.playback.legatoSpeed;
+    if (ev.playback.offsetMs) playback["offsetMs"] = ev.playback.offsetMs;
+    if (Object.keys(playback).length > 0) evViritura["playback"] = playback;
+  }
   if (Object.keys(evViritura).length > 0) {
     evObj["_x"] = { viritura: evViritura };
   }

@@ -233,16 +233,24 @@ The map selects everything through the documented Keyswitch CC values rather
 than keyswitch notes, so transposition and seek chase do not disturb it. Seek
 chase keeps only the last value of each controller. Articulation, legato, and
 con sordino all share CC 58, so the map re-sends all three before each new
-phrase, always ending with the articulation. Slurred notes use Low Latency
-legato. Those transitions start 150 ms early at a medium-speed velocity. Short
-notes start 60 ms early. Other long notes release slightly early so each new
-phrase gets a fresh attack. Simultaneous notes turn legato off.
+phrase, always ending with the articulation. Each note's articulation and its
+connection to the neighbouring notes come from the editor. Those values follow
+the notation unless overridden in the inspector's Playback section, which offers
+all 13 CSS articulations, including Bartók snap, col legno, and measured tremolo.
 
-Notation does not yet supply a trill interval, so trills use a whole tone.
-Bartók snap, col legno, portamento, measured tremolo, and re-bowed repeated notes
-also have no notation signal. CSS's default keyswitch notes and the first-note
-attack delay of long articulations are not documented. The map's tuning
-constants are at the top of the script.
+- Legato and portamento connections use Low Latency legato. A transition starts
+  150 ms early at the medium speed. Fast transitions use velocity 120, and
+  portamento uses velocity 10.
+- A re-bow on a repeated pitch holds CC 64 so CSS re-bows the note in legato
+  mode. A re-bow onto a new pitch releases just before the next note, which then
+  starts with a fresh attack and no audible gap.
+- Short notes start 60 ms early. Other long notes release slightly early so the
+  next note gets a fresh attack. Simultaneous notes turn legato off.
+
+Notation does not yet supply a trill interval, so trills use a whole tone. The
+CSS manual does not document the default keyswitch notes, the first-note attack
+delay of long articulations, or the fast-legato and portamento delays. The map's
+tuning constants are at the top of the script.
 
 ### Transport tempo
 

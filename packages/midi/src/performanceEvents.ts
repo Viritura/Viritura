@@ -1,8 +1,11 @@
 import type {
   Grace,
+  LegatoSpeed,
   MultiNoteTremolo,
   Note,
   NoteEvent,
+  PlaybackConnection,
+  PlaybackTechnique,
   Score,
   Sequence,
   SequenceContent,
@@ -38,6 +41,7 @@ import { compileRhythmProgram, realizeRhythmEvent, type RhythmTimings } from "./
 import { withSoundingNotes } from "./unpitchedNoteheads";
 import { realizeSlashPlayback } from "./slashPlayback";
 import { collectPartLegatoOut } from "./legato";
+import { applyTimingOffset, derivedTechnique, resolveConnections } from "./playbackIntent";
 
 export interface Articulations {
   staccato: boolean;
@@ -67,6 +71,13 @@ export interface PerformanceNote {
   dynamics: number;
   articulations: Articulations;
   state: PlayingState;
+  /** Resolved playing technique (notation default or per-event override). */
+  technique: PlaybackTechnique;
+  /** How the note joins the preceding note; resolved once the part's line is known. */
+  connection?: PlaybackConnection;
+  /** How the following note joins this one; absent for the part's last note. */
+  nextConnection?: PlaybackConnection;
+  legatoSpeed: LegatoSpeed;
 }
 
 export type PerformanceEvent =
@@ -314,6 +325,8 @@ function processNoteEvent(
     segmentSeconds = Math.max(segmentSeconds, ctx.model.timeAtBeat(ctx.measureStartBeat + resumeBeat) - startTime);
   const articulations = noteArticulations(event, ctx.legatoOut);
   const playingState = noteState(stateForEvent(ctx, realized.start), event);
+  const override = event.playback;
+  const technique = override?.technique ?? derivedTechnique(articulations, playingState, segmentSeconds);
 
   for (const [noteIndex, note] of (event.notes ?? []).entries()) {
     const pitch = pitchToMidi(note.pitch);
@@ -349,8 +362,12 @@ function processNoteEvent(
       dynamics: noteDynamics(ctx, startTime),
       articulations: { ...articulations },
       state: playingState,
+      technique,
+      ...(override?.connection ? { connection: override.connection } : {}),
+      legatoSpeed: override?.legatoSpeed ?? "medium",
     };
-    ctx.order = pushEvent(ctx, { kind: "noteOn", time: startTime, note: performanceNote });
+    applyTimingOffset(performanceNote, override);
+    ctx.order = pushEvent(ctx, { kind: "noteOn", time: performanceNote.startTime, note: performanceNote });
     if (tiedOut) ctx.pendingTies.set(key, performanceNote);
     else emitNoteOff(ctx, performanceNote);
     recordTieTargets(ctx.pendingTieTargets, key, note);
@@ -454,6 +471,8 @@ function generateChordPerformanceEvents(score: Score, options?: TimelineOptions)
       dynamics: 80 / 127,
       articulations: { ...DEFAULT_ARTICULATIONS },
       state: { ...DEFAULT_PLAYING_STATE },
+      technique: "sustain",
+      legatoSpeed: "medium",
     };
     events.push(
       { kind: "noteOn", time: note.startTime, note },
@@ -474,17 +493,22 @@ export function generatePerformanceEvents(
   const spans = options?.expandRepeats === false ? undefined : scorePlaybackItinerary(score);
   const crossJumpContinuations = new Map<number, PerformanceNote[]>();
   const events = generateFullPerformanceEvents(score, partIndex, options, spans, crossJumpContinuations);
-  if (spans === undefined) return events;
+  if (spans === undefined) return withConnections(events);
   if (
     !score.global.measures.some((measure) => measure.jump !== undefined) &&
     !spans.some((span) => span.startBeat > 0 || span.endBeat < span.measureBeats)
   )
-    return events;
+    return withConnections(events);
   const timing = buildPerformanceTiming(
     score,
     spans.map((span) => span.measureIndex),
   );
-  return realizePerformanceNavigation(events, timing, spans, crossJumpContinuations);
+  return withConnections(realizePerformanceNavigation(events, timing, spans, crossJumpContinuations));
+}
+
+function withConnections(events: PerformanceEvent[]): PerformanceEvent[] {
+  resolveConnections(events);
+  return events;
 }
 
 function retainCrossJumpPerformanceNotes(

@@ -4,7 +4,7 @@
 // tuplet, multi-note-tremolo, space, note, kit-note, tie, pitch,
 // note-value, lyrics, slur, event-markings, rest, written, accidental-
 // display) now consume the generated Raw* types. Vendor-extension
-// blocks under `_x.viritura` (glissandos, slur shape overrides, trill,
+// blocks under `_x.viritura` (glissandos, playback overrides, slur shape overrides, trill,
 // ornaments, fingerings, staccatissimo wedge) keep
 // narrow VendorObj casts because the MNX schema deliberately leaves vendor
 // dicts opaque. Caesura is native as of MNX schema version 36; the legacy
@@ -33,6 +33,7 @@ import type {
   Slur,
   Glissando,
   GlissandoStyle,
+  EventPlayback,
   CaesuraStyle,
   Lyrics,
   LyricLine,
@@ -283,8 +284,19 @@ function parseEvent(raw: RawEvent): NoteEvent {
   if (viritura?.glissandos) {
     event.glissandos = viritura.glissandos.map(parseGlissando);
   }
+  const playback = viritura?.playback ? parseEventPlayback(viritura.playback) : undefined;
+  if (playback) event.playback = playback;
 
   return event;
+}
+
+function parseEventPlayback(raw: EventPlayback): EventPlayback | undefined {
+  const playback: EventPlayback = {};
+  if (raw.technique) playback.technique = raw.technique;
+  if (raw.connection) playback.connection = raw.connection;
+  if (raw.legatoSpeed) playback.legatoSpeed = raw.legatoSpeed;
+  if (raw.offsetMs !== undefined && raw.offsetMs !== 0) playback.offsetMs = raw.offsetMs;
+  return Object.keys(playback).length > 0 ? playback : undefined;
 }
 
 // ═══════════════════════════════════════════
