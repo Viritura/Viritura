@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { buildSelectionContextMenuItems } from "../components/selectionContextMenuItems";
+import { buildSelectionContextMenuItems, withSelectionFixItem } from "../components/selectionContextMenuItems";
 import type { MenuBarCallbacks, MenuBarState } from "../components/menuBarItems";
 
 const callbacks: MenuBarCallbacks = {
@@ -141,5 +141,18 @@ describe("buildSelectionContextMenuItems", () => {
       items.find((item) => item.label === "Swap Staff Contents")?.action?.();
       expect(onSwapStaffContents).toHaveBeenCalledOnce();
     }
+  });
+});
+
+describe("withSelectionFixItem", () => {
+  it("adds the selection fix command only when the selection has fixable findings", () => {
+    const base = buildSelectionContextMenuItems(callbacks, { hasDocument: true }, { hasSelection: true });
+    expect(withSelectionFixItem(base, undefined)).toBe(base);
+    const action = vi.fn();
+    const items = withSelectionFixItem(base, { count: 2, action });
+    expect(items.at(-2)?.separator).toBe(true);
+    expect(items.at(-1)?.label).toBe("Fix 2 Scorelint issues in selection");
+    items.at(-1)?.action?.();
+    expect(action).toHaveBeenCalledOnce();
   });
 });

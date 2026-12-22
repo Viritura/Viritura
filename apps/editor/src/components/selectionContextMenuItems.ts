@@ -76,3 +76,19 @@ export function buildSelectionContextMenuItems(
   ];
   return collapseSeparators(items.filter((item) => item.separator || item.action !== undefined));
 }
+
+/** A command that fixes the Scorelint findings inside the selection. */
+export interface SelectionFixCommand {
+  count: number;
+  action: () => void;
+}
+
+/** Appends "Fix N Scorelint issues in selection" when the selection has fixable findings. */
+export function withSelectionFixItem(
+  items: readonly MenuItemDef[],
+  fix: SelectionFixCommand | undefined,
+): readonly MenuItemDef[] {
+  if (!fix) return items;
+  const label = `Fix ${fix.count} Scorelint ${fix.count === 1 ? "issue" : "issues"} in selection`;
+  return collapseSeparators([...items, SEPARATOR, { label, action: fix.action }]);
+}

@@ -318,3 +318,36 @@ it("shows a row's severity only when it differs from its group's", () => {
   expect(within(screen.getByRole("button", { name: /m\.3\b/ })).queryByLabelText("Error")).toBeNull();
   expect(within(screen.getByRole("button", { name: /m\.5\b/ })).getByLabelText("Warning")).toBeTruthy();
 });
+
+it("offers to fix the findings inside the score selection", () => {
+  const finding = {
+    ruleId: "rhythm/strong-boundary",
+    severity: "warning" as const,
+    location: { selector: "/parts/0/measures/2" },
+    message: "Note crosses beat 3.",
+  };
+  const proposal = { ...finding, id: "fix-3", description: "Split the note", patch: [] };
+  const onPreviewFixes = vi.fn();
+  const state: AnalysisState = {
+    kind: "report",
+    revision: 1,
+    wire: {},
+    proposals: { kind: "ready", set: { sha256: "digest", proposals: [proposal] } },
+    report: { schemaVersion: 1, sourceFormat: "mnx", findings: [finding], coverage: [], limitations: [] },
+  };
+  const panel = (selectionFixes: ComponentProps<typeof IssuesPanel>["selectionFixes"]) => (
+    <Panel
+      score={null}
+      issues={[{ anchor: null, finding, proposal }]}
+      onReveal={() => undefined}
+      onPreviewFixes={onPreviewFixes}
+      selectionFixes={selectionFixes}
+      state={state}
+    />
+  );
+  const { rerender } = render(panel([]), { wrapper: TooltipPrimitives.Provider });
+  expect(screen.queryByRole("region", { name: "Selection fixes" })).toBeNull();
+  rerender(panel([proposal]));
+  fireEvent.click(screen.getByRole("button", { name: "Fix 1 in selection" }));
+  expect(onPreviewFixes).toHaveBeenCalledWith("Fix 1 in selection", [proposal]);
+});

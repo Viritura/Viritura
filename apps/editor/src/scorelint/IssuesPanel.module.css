@@ -318,3 +318,7 @@
   font-variant-numeric: tabular-nums;
   gap: var(--space-1);
 }
+
+.selectionFix {
+  margin: var(--space-2) var(--space-3) 0;
+}

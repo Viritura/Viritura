@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import type { Score } from "@viritura/core";
 import type { DisplayList } from "@viritura/renderer";
 import { Tooltip, type WriteViewMode } from "@viritura/ui";
+import { Wrench } from "lucide-react";
 import { SeverityIcon, type IssueMarker } from "../../scorelint";
 import { SCORELINT_COLORS, placementAt, scorelintPlacements } from "./scorelintMarkers";
 import styles from "./ScorelintMarkerLayer.module.css";
@@ -16,6 +17,8 @@ export interface ScorelintMarkerLayerProps {
   viewport: { zoom: number; scrollX: number; scrollY: number };
   /** Selects a finding in the Issues panel. */
   onSelect: (marker: IssueMarker, options: { scroll: boolean }) => void;
+  /** Opens the fix review for a fixable finding. */
+  onFix?: (marker: IssueMarker) => void;
 }
 
 /** Screen pixels above a highlight that still count as over it, covering its marker. */
@@ -40,6 +43,7 @@ export function ScorelintMarkerLayer({
   viewMode,
   viewport,
   onSelect,
+  onFix,
 }: ScorelintMarkerLayerProps) {
   const layerRef = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState<string>();
@@ -83,20 +87,34 @@ export function ScorelintMarkerLayer({
   } as CSSProperties;
   return (
     <div ref={layerRef} className={styles.layer}>
-      <Tooltip content={summary} side="top">
-        {/* eslint-disable-next-line no-restricted-syntax -- positional canvas trigger: a severity badge placed over the score at the finding's coordinates */}
-        <button
-          type="button"
-          className={styles.marker}
-          data-scorelint-marker=""
-          style={style}
-          aria-label={`${summary}. Show in Issues`}
-          onClick={() => onSelect(lead, { scroll: false })}
-        >
-          <SeverityIcon severity={lead.severity} size={11} />
-          {count > 1 && count}
-        </button>
-      </Tooltip>
+      <div className={styles.markerGroup} data-scorelint-marker="" style={style}>
+        <Tooltip content={summary} side="top">
+          {/* eslint-disable-next-line no-restricted-syntax -- positional canvas trigger: a severity badge placed over the score at the finding's coordinates */}
+          <button
+            type="button"
+            className={styles.marker}
+            aria-label={`${summary}. Show in Issues`}
+            onClick={() => onSelect(lead, { scroll: false })}
+          >
+            <SeverityIcon severity={lead.severity} size={11} />
+            {count > 1 && count}
+          </button>
+        </Tooltip>
+        {onFix && lead.fixable && (
+          <Tooltip content="Preview Scorelint's fix" side="top">
+            {/* eslint-disable-next-line no-restricted-syntax -- positional canvas trigger: sits beside the finding's badge over the score */}
+            <button
+              type="button"
+              className={`${styles.marker} ${styles.fix}`}
+              aria-label={`Fix: ${lead.finding.message}`}
+              onClick={() => onFix(lead)}
+            >
+              <Wrench size={11} aria-hidden="true" />
+              Fix
+            </button>
+          </Tooltip>
+        )}
+      </div>
     </div>
   );
 }

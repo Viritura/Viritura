@@ -37,8 +37,10 @@ import {
   type GroupBy,
   type IssueGroup,
 } from "./issueGroups";
+import type { FixProposal } from "./proposals";
 import type { Severity } from "./report";
 import { RulesPanel } from "./RulesPanel";
+import { selectionFixTitle } from "./selectionFixes";
 import { SCORE_HIGHLIGHT_OPTIONS, isScoreHighlight, type ScoreHighlight } from "./scoreHighlight";
 import { SeverityIcon } from "./SeverityIcon";
 import type { ProjectConfigControls } from "./useProjectConfig";
@@ -59,6 +61,8 @@ interface IssuesPanelProps {
   onReveal: (issue: ScoreIssue) => string | undefined;
   onPreviewFixes?: PreviewFixes;
   config?: ProjectConfigControls;
+  /** Proposed fixes for the findings inside the current score selection. */
+  selectionFixes?: readonly FixProposal[];
 }
 
 type IssuesView = "findings" | "rules";
@@ -293,6 +297,19 @@ function FindingsToolbar({
   );
 }
 
+function SelectionFixBar({ fixes, onPreviewFixes }: { fixes: readonly FixProposal[]; onPreviewFixes: PreviewFixes }) {
+  const title = selectionFixTitle(fixes.length);
+  return (
+    <div className={`${styles.fix} ${styles.selectionFix}`} role="region" aria-label="Selection fixes">
+      <span>{fixes.length === 1 ? "1 fixable finding" : `${fixes.length} fixable findings`} in the selection</span>
+      <Button size="xs" variant="ghost" onClick={() => onPreviewFixes(title, fixes)}>
+        <Wrench size={12} aria-hidden="true" />
+        {title}
+      </Button>
+    </div>
+  );
+}
+
 function FindingsView({
   state,
   score,
@@ -304,6 +321,7 @@ function FindingsView({
   focus,
   onReveal,
   onPreviewFixes,
+  selectionFixes,
 }: IssuesPanelProps) {
   const [groupBy, setGroupBy] = useState<GroupBy>("rule");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
@@ -475,6 +493,9 @@ function FindingsView({
         onToggleAll={() => setExpanded(anyOpen ? new Set() : new Set(groups.map(groupId)))}
       />
       <ProposalStatus proposals={state.proposals} />
+      {onPreviewFixes && selectionFixes && selectionFixes.length > 0 && (
+        <SelectionFixBar fixes={selectionFixes} onPreviewFixes={onPreviewFixes} />
+      )}
       {issues.length === 0 ? (
         <p className={styles.message}>No findings from the checks that ran. Check coverage for what was not checked.</p>
       ) : shown === 0 ? (

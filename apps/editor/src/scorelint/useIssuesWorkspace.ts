@@ -1,13 +1,14 @@
 import { useMemo, useRef, useState, type RefObject } from "react";
 import { usePanelState } from "@viritura/ui";
 import type { ScoreCanvasHandle } from "../components/ScoreCanvas";
-import { useSelectionActions } from "../store/selectionStore";
+import { useSelection, useSelectionActions, useSelectionStore } from "../store/selectionStore";
 import { resolveIssueAnchor, type FocusedIssue, type IssueMarker, type ScoreIssue } from "./anchors";
 import { proposalsByFinding } from "./proposals";
 import { SEVERITIES } from "./issueGroups";
 import type { Severity } from "./report";
 import { issuesToggleStep, type HiddenByToggle } from "./issuesPanelToggle";
 import { highlightsSeverity, storeScoreHighlight, storedScoreHighlight, type ScoreHighlight } from "./scoreHighlight";
+import { selectionFixTitle, selectionFixes } from "./selectionFixes";
 import { useFixReview } from "./useFixReview";
 import { useProjectConfig } from "./useProjectConfig";
 import { useScorelint } from "./useScorelint";
@@ -61,13 +62,35 @@ export function useIssuesWorkspace(available: boolean, canvasRef: RefObject<Scor
     () =>
       highlight === "off"
         ? EMPTY_MARKERS
-        : issues.flatMap(({ anchor, finding }): IssueMarker[] =>
+        : issues.flatMap(({ anchor, finding, proposal }): IssueMarker[] =>
             anchor && severities.has(finding.severity) && highlightsSeverity(highlight, finding.severity)
-              ? [{ anchor, severity: finding.severity, finding }]
+              ? [{ anchor, severity: finding.severity, finding, fixable: proposal !== undefined }]
               : [],
           ),
     [issues, severities, highlight],
   );
+  const selection = useSelection();
+  const inSelection = useMemo(() => selectionFixes(issues, selection, score), [issues, selection, score]);
+
+  /**
+   * The right-click command for the fixable findings in the current selection,
+   * read at menu-open time. Findings from an older revision of the score are not offered.
+   */
+  function selectionFixCommand(): { count: number; action: () => void } | undefined {
+    if (!isCurrent()) return undefined;
+    const proposals = selectionFixes(issues, useSelectionStore.getState().selection, score);
+    if (!proposals.length) return undefined;
+    return {
+      count: proposals.length,
+      action: () => fixes.preview(selectionFixTitle(proposals.length), proposals),
+    };
+  }
+
+  /** Opens the fix review for a score marker's finding. */
+  function fixMarker(marker: IssueMarker): void {
+    const proposal = issues.find(({ finding }) => finding === marker.finding)?.proposal;
+    if (proposal) fixes.preview(`Preview fix: ${proposal.ruleId}`, [proposal]);
+  }
 
   function reveal(issue: ScoreIssue, scroll = true): string | undefined {
     if (!isCurrent()) return "The score changed. Wait for the updated findings.";
@@ -103,6 +126,9 @@ export function useIssuesWorkspace(available: boolean, canvasRef: RefObject<Scor
     issues,
     markers,
     selectMarker,
+    fixMarker,
+    selectionFixes: inSelection,
+    selectionFixCommand,
     focus,
     highlight,
     setHighlight,

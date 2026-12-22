@@ -153,6 +153,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       onPrintOverflowChange,
       scorelintMarkers,
       onScorelintMarkerSelect,
+      onScorelintMarkerFix,
       viewMode = "horizon",
       initialZoom,
       printPreview = false,
@@ -1694,6 +1695,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
               viewMode={viewMode}
               viewport={viewport}
               onSelect={onScorelintMarkerSelect}
+              onFix={onScorelintMarkerFix}
             />
           ) : null}
           {!printPreview && interactionMode !== "click" && remoteCursors.length > 0 && (

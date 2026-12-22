@@ -8,6 +8,7 @@ import {
 } from "react";
 import { Panel } from "@viritura/ui";
 import { ToolbarPortal } from "../components/AppShell";
+import { withSelectionFixItem } from "../components/selectionContextMenuItems";
 import { FixReviewDialog, IssuesCount, IssuesPanel, IssuesStatus, useIssuesWorkspace } from "../scorelint";
 import type { WorkspaceMode } from "./workspaceMode";
 import { AppBanners } from "./AppBanners";
@@ -100,6 +101,14 @@ export function AppInnerView({
                   ...mode.canvasProps,
                   scorelintMarkers: issues.markers,
                   onScorelintMarkerSelect: issues.selectMarker,
+                  onScorelintMarkerFix: issues.fixMarker,
+                  buildSelectionMenuItems: mode.canvasProps.buildSelectionMenuItems
+                    ? (context) =>
+                        withSelectionFixItem(
+                          mode.canvasProps.buildSelectionMenuItems?.(context) ?? [],
+                          issues.selectionFixCommand(),
+                        )
+                    : undefined,
                 },
                 panels: issues.open
                   ? [
@@ -133,6 +142,7 @@ export function AppInnerView({
                           onReveal={issues.reveal}
                           onPreviewFixes={issues.fixes.preview}
                           config={issues.config}
+                          selectionFixes={issues.selectionFixes}
                         />
                       </Panel>,
                     ]

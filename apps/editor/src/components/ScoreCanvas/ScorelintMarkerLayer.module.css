@@ -8,6 +8,15 @@
 
 /* ── Markers above flagged notation ── */
 
+/* The badge and its Fix action, centred above the highlight. */
+.markerGroup {
+  display: flex;
+  gap: 3px;
+  pointer-events: auto;
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 3px));
+}
+
 .marker {
   align-items: center;
   /* Markers sit on the paper, which stays white in every theme. */
@@ -27,9 +36,11 @@
   line-height: 1;
   min-width: 18px;
   padding: 0 2px;
-  pointer-events: auto;
-  position: absolute;
-  transform: translate(-50%, calc(-100% - 3px));
+}
+
+.fix {
+  --marker-color: var(--accent);
+  padding: 0 5px 0 4px;
 }
 
 .marker:hover,

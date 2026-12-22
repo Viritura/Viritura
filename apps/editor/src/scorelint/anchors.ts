@@ -15,6 +15,8 @@ export interface IssueMarker {
   severity: Severity;
   /** The finding this marker shows; identifies its row in the Issues panel. */
   finding: Finding;
+  /** Scorelint proposed a fix for this finding. */
+  fixable?: boolean;
 }
 
 export interface ScoreIssue {

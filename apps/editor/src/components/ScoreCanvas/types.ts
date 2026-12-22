@@ -134,6 +134,8 @@ export interface ScoreCanvasProps {
   scorelintMarkers?: readonly import("../../scorelint").IssueMarker[];
   /** Selects a finding from its score marker; `scroll` is true when it may be off screen. */
   onScorelintMarkerSelect?: (marker: import("../../scorelint").IssueMarker, options: { scroll: boolean }) => void;
+  /** Opens the fix review for a fixable marker's finding. */
+  onScorelintMarkerFix?: (marker: import("../../scorelint").IssueMarker) => void;
   partIndex?: number;
   /** Render a source part independently of authored score layouts (written pitch by default). */
   sourcePartIndex?: number;
