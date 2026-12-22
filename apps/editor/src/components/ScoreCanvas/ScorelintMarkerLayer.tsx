@@ -44,8 +44,7 @@ export function ScorelintMarkerLayer({
   const layerRef = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState<string>();
   const placements = useMemo(
-    () =>
-      displayList && score ? scorelintPlacements(displayList, score, selectedScoreIndex, markers, viewMode) : [],
+    () => (displayList && score ? scorelintPlacements(displayList, score, selectedScoreIndex, markers, viewMode) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- displayListVersion invalidates the reused display list
     [displayList, displayListVersion, score, selectedScoreIndex, markers, viewMode],
   );
@@ -85,6 +84,7 @@ export function ScorelintMarkerLayer({
   return (
     <div ref={layerRef} className={styles.layer}>
       <Tooltip content={summary} side="top">
+        {/* eslint-disable-next-line no-restricted-syntax -- positional canvas trigger: a severity badge placed over the score at the finding's coordinates */}
         <button
           type="button"
           className={styles.marker}

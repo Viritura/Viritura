@@ -113,10 +113,10 @@ const bySeverity = (left: IssueMarker, right: IssueMarker) =>
 function outside(box: BoundingBox | MeasureBounds, visible?: PaintBounds): boolean {
   return Boolean(
     visible &&
-      (box.x > visible.maxX ||
-        box.x + box.width < visible.minX ||
-        box.y > visible.maxY ||
-        box.y + box.height < visible.minY),
+    (box.x > visible.maxX ||
+      box.x + box.width < visible.minX ||
+      box.y > visible.maxY ||
+      box.y + box.height < visible.minY),
   );
 }
 
@@ -136,9 +136,7 @@ function barBounds(displayList: DisplayList, anchor: IssueAnchor, geometry: Mark
 }
 
 const isSelected = (elementId: string, selectedIds: ReadonlySet<string> | null | undefined) =>
-  Boolean(
-    selectedIds && [...selectedIds].some((id) => id === elementId || elementId.startsWith(`${id}/`)),
-  );
+  Boolean(selectedIds && [...selectedIds].some((id) => id === elementId || elementId.startsWith(`${id}/`)));
 
 /**
  * Highlights flagged notation the way the editor shows a selection: an

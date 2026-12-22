@@ -138,9 +138,13 @@ it("reports rules with no applicable material as not applicable rather than not 
   ]);
 });
 
-
 it("adds only the staff and voice detail a row does not already show", () => {
-  const piano = { parts: [{ id: "P1", name: "Piano", staves: 2 }, { id: "P2", name: "Flute" }] } as unknown as Score;
+  const piano = {
+    parts: [
+      { id: "P1", name: "Piano", staves: 2 },
+      { id: "P2", name: "Flute" },
+    ],
+  } as unknown as Score;
   const at = (partId: string, staff: number, voice: string) =>
     ({ anchor: null, finding: { location: { selector: "/", partId, staff, voice } } }) as unknown as ScoreIssue;
   expect(precisionLabel(at("P1", 2, "sequence-2"), piano)).toBe("Staff 2 · Voice 2");

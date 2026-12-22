@@ -237,6 +237,62 @@ function GroupHeader({
   );
 }
 
+function FindingsToolbar({
+  issues,
+  severities,
+  onSeveritiesChange,
+  groupBy,
+  onGroupByChange,
+  highlight,
+  onHighlightChange,
+  hasGroups,
+  anyOpen,
+  onToggleAll,
+}: Pick<IssuesPanelProps, "issues" | "severities" | "onSeveritiesChange" | "highlight" | "onHighlightChange"> & {
+  groupBy: GroupBy;
+  onGroupByChange: (groupBy: GroupBy) => void;
+  hasGroups: boolean;
+  anyOpen: boolean;
+  onToggleAll: () => void;
+}) {
+  return (
+    <div className={styles.filters} role="toolbar" aria-label="Issue filters">
+      <div className={styles.severityFilter}>
+        <MultiSelectPopover
+          ariaLabel="Severity"
+          value={[...severities]}
+          summary={severitySummary(severities, issues)}
+          groups={severityGroups(issues)}
+          onValueChange={(value) => onSeveritiesChange(new Set(value as Severity[]))}
+        />
+      </div>
+      <ButtonGroup ariaLabel="Group by" value={groupBy} onChange={onGroupByChange} options={GROUP_OPTIONS} />
+      {highlight && onHighlightChange && (
+        <Select
+          aria-label="Highlight in score"
+          triggerVariant="icon-button"
+          fullWidth={false}
+          active={highlight !== "off"}
+          value={highlight}
+          options={HIGHLIGHT_OPTIONS}
+          onValueChange={(value) => {
+            if (isScoreHighlight(value)) onHighlightChange(value);
+          }}
+        />
+      )}
+      <IconButton
+        size="sm"
+        className={styles.toggleAll}
+        disabled={!hasGroups}
+        tooltip={anyOpen ? "Collapse all groups" : "Expand all groups"}
+        onClick={onToggleAll}
+      >
+        {anyOpen ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />}
+      </IconButton>
+    </div>
+  );
+}
+
 function FindingsView({
   state,
   score,
@@ -398,12 +454,7 @@ function FindingsView({
           </span>
         </ListRow>
         {isSelected && (
-          <FindingDetail
-            issue={issue}
-            score={score}
-            navigation={selected.navigation}
-            onPreviewFixes={onPreviewFixes}
-          />
+          <FindingDetail issue={issue} score={score} navigation={selected.navigation} onPreviewFixes={onPreviewFixes} />
         )}
       </>
     );
@@ -411,40 +462,18 @@ function FindingsView({
 
   return (
     <div className={styles.panel}>
-      <div className={styles.filters} role="toolbar" aria-label="Issue filters">
-        <div className={styles.severityFilter}>
-          <MultiSelectPopover
-            ariaLabel="Severity"
-            value={[...severities]}
-            summary={severitySummary(severities, issues)}
-            groups={severityGroups(issues)}
-            onValueChange={(value) => onSeveritiesChange(new Set(value as Severity[]))}
-          />
-        </div>
-        <ButtonGroup ariaLabel="Group by" value={groupBy} onChange={setGroupBy} options={GROUP_OPTIONS} />
-        {highlight && onHighlightChange && (
-          <Select
-            aria-label="Highlight in score"
-            triggerVariant="icon-button"
-            fullWidth={false}
-            active={highlight !== "off"}
-            value={highlight}
-            options={HIGHLIGHT_OPTIONS}
-            onValueChange={(value) => {
-              if (isScoreHighlight(value)) onHighlightChange(value);
-            }}
-          />
-        )}
-        <IconButton
-          size="sm"
-          className={styles.toggleAll}
-          disabled={!groups.length}
-          tooltip={anyOpen ? "Collapse all groups" : "Expand all groups"}
-          onClick={() => setExpanded(anyOpen ? new Set() : new Set(groups.map(groupId)))}
-        >
-          {anyOpen ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />}
-        </IconButton>
-      </div>
+      <FindingsToolbar
+        issues={issues}
+        severities={severities}
+        onSeveritiesChange={onSeveritiesChange}
+        groupBy={groupBy}
+        onGroupByChange={setGroupBy}
+        highlight={highlight}
+        onHighlightChange={onHighlightChange}
+        hasGroups={groups.length > 0}
+        anyOpen={anyOpen}
+        onToggleAll={() => setExpanded(anyOpen ? new Set() : new Set(groups.map(groupId)))}
+      />
       <ProposalStatus proposals={state.proposals} />
       {issues.length === 0 ? (
         <p className={styles.message}>No findings from the checks that ran. Check coverage for what was not checked.</p>
