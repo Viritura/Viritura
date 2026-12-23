@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { ClipboardList, Palette, Paperclip } from "lucide-react";
+import { Badge } from "../Badge/Badge";
 import { Panel, PanelColumns, PanelScrollArea } from "../Panel";
 import { WorkspaceShell } from "../WorkspaceShell";
 import { Tabs } from "./Tabs";
@@ -134,8 +135,8 @@ export const PanelTabs: Story = {
       <Tabs
         variant="panel"
         tabs={[
-          { id: "changes", label: "Changes · 3" },
-          { id: "versions", label: "Versions · 12" },
+          { id: "changes", label: "Changes", badge: <Badge variant="muted">3</Badge> },
+          { id: "versions", label: "Versions", badge: <Badge variant="muted">12</Badge> },
         ]}
         defaultTab="changes"
       >

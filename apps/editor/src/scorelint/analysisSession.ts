@@ -3,6 +3,7 @@ import { serializeMnx } from "@viritura/format";
 import type { AnalysisRequest, AnalysisResponse } from "./protocol";
 import type { ProposalSet } from "./proposals";
 import type { Report } from "./report";
+import type { RuleInfo } from "./ruleCatalog";
 
 export type ProposalState =
   | { kind: "pending" }
@@ -14,7 +15,7 @@ export type AnalysisState =
   | { kind: "idle" }
   | { kind: "pending" }
   | { kind: "error"; message: string }
-  | { kind: "report"; revision: number; report: Report; wire: unknown; proposals: ProposalState };
+  | { kind: "report"; revision: number; report: Report; rules?: RuleInfo[]; wire: unknown; proposals: ProposalState };
 
 export interface LiveSnapshot {
   score: Score | null;

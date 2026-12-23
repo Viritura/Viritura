@@ -2,7 +2,7 @@ import { useState, type ComponentProps } from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { TooltipPrimitives } from "@viritura/ui";
-import { IssuesCount, IssuesPanel } from "./IssuesPanel";
+import { IssuesPanel } from "./IssuesPanel";
 import { SEVERITIES } from "./issueGroups";
 import type { Severity } from "./report";
 import type { AnalysisState } from "./analysisSession";
@@ -11,7 +11,7 @@ import { parseProjectConfig } from "./projectConfig";
 
 afterEach(cleanup);
 
-it("keeps rule level controls in the Rules tab, not on findings", () => {
+it("keeps rule level controls in the Lint rules tab, not on findings", () => {
   const finding = {
     ruleId: "rhythm/tie-pitch",
     severity: "warning" as const,
@@ -19,6 +19,7 @@ it("keeps rule level controls in the Rules tab, not on findings", () => {
     location: { selector: "/", measure: "1" },
   };
   const changeLevel = vi.fn(async () => {});
+  const reload = vi.fn();
   render(
     <Panel
       score={null}
@@ -42,34 +43,32 @@ it("keeps rule level controls in the Rules tab, not on findings", () => {
         hasFolder: true,
         saving: false,
         changeLevel,
-        reload: vi.fn(),
+        reload,
       }}
     />,
     { wrapper: TooltipPrimitives.Provider },
   );
-  fireEvent.click(screen.getByRole("tab", { name: "Rules" }));
-  const rules = within(screen.getByRole("list", { name: "Scorelint rules" }));
-  expect(rules.getByText("Checked · Reported: Warning")).toBeTruthy();
-  expect(rules.getByText("No coverage reported")).toBeTruthy();
-  expect(rules.getByRole("combobox", { name: "Project level for pitch/range" }).textContent).toBe("Off");
-  fireEvent.click(screen.getByRole("tab", { name: "Findings" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Lint rules" }));
+  const rules = within(screen.getByRole("list", { name: "Lint rules" }));
+  // A fully checked rule at its default level needs no explanation.
+  expect(within(rules.getByText("rhythm/tie-pitch").parentElement!).queryByText(/·|scorelint\.json/)).toBeNull();
+  expect(rules.getByText("scorelint.json")).toBeTruthy();
+  expect(rules.getByRole("combobox", { name: "Level for pitch/range" }).textContent).toBe("Off");
+  fireEvent.click(screen.getByRole("button", { name: "Reload scorelint.json" }));
+  expect(reload).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("tab", { name: /^Findings/ }));
   fireEvent.click(screen.getByRole("button", { name: /m\.1\b/ }));
   expect(screen.queryByRole("button", { name: "Disable rule" })).toBeNull();
-  expect(screen.queryByRole("combobox", { name: /Project level/ })).toBeNull();
+  expect(screen.queryByRole("combobox", { name: /Level for/ })).toBeNull();
   // The row and group heading already say everything this finding has, so it has no details.
   expect(screen.queryByRole("region", { name: "Finding details" })).toBeNull();
   expect(changeLevel).not.toHaveBeenCalled();
 });
 
-/** Owns the severity filter as the workspace does, with the header count beside the panel. */
+/** Owns the severity filter as the workspace does; the Findings tab shows the count. */
 function Panel(props: Omit<ComponentProps<typeof IssuesPanel>, "severities" | "onSeveritiesChange">) {
   const [severities, setSeverities] = useState<ReadonlySet<Severity>>(() => new Set(SEVERITIES));
-  return (
-    <>
-      <IssuesCount issues={props.issues} severities={severities} />
-      <IssuesPanel {...props} severities={severities} onSeveritiesChange={setSeverities} />
-    </>
-  );
+  return <IssuesPanel {...props} severities={severities} onSeveritiesChange={setSeverities} />;
 }
 
 it("shows unplaced findings and their evidence without hiding coverage limitations", () => {
@@ -165,9 +164,11 @@ it("starts with rule groups collapsed and filters them by any set of severities"
   expect(severity.textContent).toBe("All severities");
   fireEvent.click(severity);
   expect((screen.getByLabelText("Warnings (0)") as HTMLInputElement).disabled).toBe(true);
+  const findingsTab = screen.getByRole("tab", { name: /^Findings/ });
+  expect(findingsTab.textContent).toBe("Findings3");
   fireEvent.click(screen.getByLabelText("Errors (2)"));
   expect(severity.textContent).toBe("Info");
-  expect(screen.getByRole("status").textContent).toBe("1 of 3");
+  expect(findingsTab.textContent).toBe("Findings1/3");
   expect(screen.queryByRole("button", { name: /pitch\/range/ })).toBeNull();
   // The only remaining group opens on its own.
   expect(screen.getByRole("button", { name: /m\.5\b/ })).toBeTruthy();
@@ -249,7 +250,7 @@ it("opens the group of a finding chosen from its score marker and shows its deta
   expect(screen.getByRole("button", { name: /m\.7/ }).getAttribute("aria-pressed")).toBe("true");
   expect(screen.getByRole("button", { name: /pitch\/range/ }).getAttribute("aria-expanded")).toBe("false");
 });
-it("offers the Rules tab without a project folder, listing reported rules read-only", () => {
+it("offers the Lint rules tab without a project folder, listing reported rules read-only", () => {
   const finding = {
     ruleId: "pitch/range",
     severity: "warning" as const,
@@ -277,12 +278,57 @@ it("offers the Rules tab without a project folder, listing reported rules read-o
     />,
     { wrapper: TooltipPrimitives.Provider },
   );
-  fireEvent.click(screen.getByRole("tab", { name: "Rules" }));
-  const rules = within(screen.getByRole("list", { name: "Scorelint rules" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Lint rules" }));
+  const rules = within(screen.getByRole("list", { name: "Lint rules" }));
   expect(rules.getByText("pitch/range")).toBeTruthy();
-  expect(rules.getByText(/Reported: Warning/)).toBeTruthy();
+  expect(rules.getByText("Default")).toBeTruthy();
   expect(screen.queryByRole("combobox")).toBeNull();
-  expect(screen.getByText(/Open Project Folder/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Reload scorelint.json" })).toBeNull();
+  expect(screen.getByText("Open the project folder to edit levels")).toBeTruthy();
+});
+
+it("explains rules from Scorelint's catalog: description, fixability, inherited level and part overrides", () => {
+  render(
+    <Panel
+      score={null}
+      issues={[]}
+      onReveal={() => undefined}
+      state={{
+        kind: "report",
+        revision: 1,
+        wire: {},
+        proposals: { kind: "unavailable" },
+        report: { schemaVersion: 2, sourceFormat: "mnx", findings: [], coverage: [], limitations: [] },
+        rules: [
+          {
+            id: "rhythm/beam-boundary",
+            description: "Flags beams that cross a strong beat.",
+            defaultLevel: "off",
+            level: "info",
+            levelSource: "preset",
+            preset: "scorelint:default",
+            fixable: true,
+            partOverrides: [{ partId: "P3", level: "off" }],
+          },
+        ],
+      }}
+      config={{
+        state: { kind: "ready", config: parseProjectConfig(null) },
+        hasFolder: true,
+        saving: false,
+        changeLevel: vi.fn(async () => {}),
+        reload: vi.fn(),
+      }}
+    />,
+    { wrapper: TooltipPrimitives.Provider },
+  );
+  fireEvent.click(screen.getByRole("tab", { name: "Lint rules" }));
+  const rules = within(screen.getByRole("list", { name: "Lint rules" }));
+  expect(rules.getByText("Flags beams that cross a strong beat.")).toBeTruthy();
+  expect(rules.getByRole("img", { name: "Fixable" })).toBeTruthy();
+  expect(rules.getByRole("combobox", { name: "Level for rhythm/beam-boundary" }).textContent).toBe("Default (Info)");
+  expect(rules.getByText("1 part override")).toBeTruthy();
+  expect(screen.getByText("No scorelint.json")).toBeTruthy();
 });
 
 it("shows a row's severity only when it differs from its group's", () => {

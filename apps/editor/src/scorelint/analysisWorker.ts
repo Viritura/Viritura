@@ -4,10 +4,12 @@ import { runWithDefaultPresetFallback } from "./projectConfig";
 import type { AnalysisRequest, AnalysisResponse } from "./protocol";
 import { parseProposalSet } from "./proposals";
 import { parseReport } from "./report";
+import { parseRuleCatalog } from "./ruleCatalog";
 
 const { default: init, analyze } = scorelint;
-// Fix proposals arrived after the first published package; older builds analyze only.
+// Fix proposals and the rule catalog arrived after the first published package; older builds analyze only.
 const { proposeFixes } = scorelint as Partial<Record<"proposeFixes", typeof scorelint.analyze>>;
+const { describeRules } = scorelint as Partial<Record<"describeRules", (configJson: string) => string>>;
 
 let ready: ReturnType<typeof init> | undefined;
 
@@ -20,7 +22,12 @@ async function run({ revision, kind, source, configJson }: AnalysisRequest): Pro
   const check = kind === "analyze" ? analyze : proposeFixes;
   if (!check) return { revision, kind: "proposals", proposals: null };
   const result = runWithDefaultPresetFallback(configJson, (json) => check(source, "mnx", json));
-  if (kind === "analyze") return { revision, kind: "report", report: parseReport(result) };
+  if (kind === "analyze") {
+    const report = parseReport(result);
+    return describeRules
+      ? { revision, kind: "report", report, rules: parseRuleCatalog(describeRules(configJson)) }
+      : { revision, kind: "report", report };
+  }
   const proposals = parseProposalSet(result);
   if (proposals.sha256 !== (await sha256(source))) {
     throw new Error("Scorelint proposed fixes for a different snapshot.");

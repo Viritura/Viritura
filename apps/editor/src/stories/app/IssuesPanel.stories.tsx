@@ -1,7 +1,7 @@
 import { useState, type ComponentProps, type CSSProperties } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Panel, TooltipPrimitives } from "@viritura/ui";
-import { IssuesCount, IssuesPanel, type ScoreIssue } from "../../scorelint";
+import { IssuesPanel, type ScoreIssue } from "../../scorelint";
 
 const finding = (measure: number, partId: string): ScoreIssue["finding"] => ({
   ruleId: "rhythm/strong-boundary",
@@ -80,18 +80,13 @@ const FRAME: Record<PreviewProps["docked"], CSSProperties> = {
   right: { width: 380, height: 640, position: "relative" },
 };
 
-/** Docks the panel as the editor does, with the severity filter and header count wired together. */
+/** Docks the panel as the editor does, with the severity filter and the Findings tab count wired together. */
 function IssuesPreview({ docked, ...props }: PreviewProps) {
   const [severities, setSeverities] = useState<ReadonlySet<ScoreIssue["finding"]["severity"]>>(SEVERITIES);
   return (
     <TooltipPrimitives.Provider>
       <div style={FRAME[docked]}>
-        <Panel
-          side={docked}
-          width={docked === "bottom" ? 900 : 380}
-          title="Issues"
-          actions={props.state.kind === "report" && <IssuesCount issues={props.issues} severities={severities} />}
-        >
+        <Panel side={docked} width={docked === "bottom" ? 900 : 380}>
           <IssuesPanel {...props} severities={severities} onSeveritiesChange={setSeverities} />
         </Panel>
       </div>

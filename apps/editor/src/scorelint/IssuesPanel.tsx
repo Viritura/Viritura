@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import {
+  Badge,
   Button,
   ButtonGroup,
   IconButton,
@@ -66,10 +67,9 @@ interface IssuesPanelProps {
 }
 
 type IssuesView = "findings" | "rules";
-const VIEW_TABS: TabDef[] = [
-  { id: "findings", label: "Findings", icon: <ListChecks size={13} /> },
-  { id: "rules", label: "Rules", icon: <SlidersHorizontal size={13} /> },
-];
+const FINDINGS_TAB: TabDef = { id: "findings", label: "Findings", icon: <ListChecks size={13} /> };
+const RULES_TAB: TabDef = { id: "rules", label: "Lint rules", icon: <SlidersHorizontal size={13} /> };
+const BADGE_VARIANT = { error: "error", warning: "warning", info: "muted" } as const;
 
 const GROUP_OPTIONS: ButtonGroupOption<GroupBy>[] = [
   { value: "rule", label: "Rule", tooltip: "Group by rule" },
@@ -112,23 +112,15 @@ function worstSeverity(issues: readonly ScoreIssue[]): Severity | undefined {
   );
 }
 
-/** Finding count for the panel header: the worst shown severity and "N findings" or "N of M". */
-export function IssuesCount({
-  issues,
-  severities,
-}: {
-  issues: readonly ScoreIssue[];
-  severities: ReadonlySet<Severity>;
-}) {
+/** Findings tab badge: the shown count, or "shown/total" when filtered, tinted by the worst shown severity. */
+function FindingsBadge({ issues, severities }: { issues: readonly ScoreIssue[]; severities: ReadonlySet<Severity> }) {
   const shown = issues.filter((issue) => severities.has(issue.finding.severity));
   const worst = worstSeverity(shown);
+  const filtered = shown.length !== issues.length;
   return (
-    <span className={styles.headerCount} role="status">
-      {worst && <SeverityIcon severity={worst} size={12} />}
-      {shown.length === issues.length
-        ? `${issues.length} ${issues.length === 1 ? "finding" : "findings"}`
-        : `${shown.length} of ${issues.length}`}
-    </span>
+    <Badge variant={worst ? BADGE_VARIANT[worst] : "muted"} className={styles.tabBadge}>
+      {filtered ? `${shown.length}/${issues.length}` : issues.length}
+    </Badge>
   );
 }
 
@@ -525,16 +517,26 @@ export function IssuesPanel(props: IssuesPanelProps) {
     setSeenFocus(props.focus);
     if (props.focus) setView("findings");
   }
+  const tabs: TabDef[] = [
+    state.kind === "report"
+      ? { ...FINDINGS_TAB, badge: <FindingsBadge issues={props.issues} severities={props.severities} /> }
+      : FINDINGS_TAB,
+    RULES_TAB,
+  ];
   return (
     <div className={styles.panel}>
       <Tabs
-        tabs={VIEW_TABS}
+        tabs={tabs}
         activeTab={view}
         onTabChange={(id) => setView(id === "rules" ? "rules" : "findings")}
         variant="panel"
       >
         {view === "rules" ? (
-          <RulesPanel config={config} report={state.kind === "report" ? state.report : undefined} />
+          <RulesPanel
+            config={config}
+            report={state.kind === "report" ? state.report : undefined}
+            catalog={state.kind === "report" ? state.rules : undefined}
+          />
         ) : (
           <FindingsView {...props} />
         )}

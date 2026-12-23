@@ -52,6 +52,14 @@ export function configuredRuleIds({ document, rules }: ProjectConfig): string[] 
   return [...Object.keys(rules), ...partRuleIds, ...plugins];
 }
 
+/** Part IDs whose `parts.<id>.rules` sets this rule. */
+export function partOverrides({ document }: ProjectConfig, ruleId: string): string[] {
+  if (!isRecord(document.parts)) return [];
+  return Object.entries(document.parts).flatMap(([partId, part]) =>
+    isRecord(part) && isRecord(part.rules) && Object.hasOwn(part.rules, ruleId) ? [partId] : [],
+  );
+}
+
 export function runWithDefaultPresetFallback(configJson: string, run: (json: string) => string): string {
   try {
     return run(configJson);
