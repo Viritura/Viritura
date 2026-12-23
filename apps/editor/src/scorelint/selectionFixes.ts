@@ -1,4 +1,5 @@
 import type { Score } from "@viritura/core";
+import { extractMeasureIndex, extractPartIndex } from "../score/ElementPath";
 import type { Selection } from "../store/selectionStore";
 import { resolveSelectionScope } from "../store/selectionUtils";
 import type { ScoreIssue } from "./anchors";
@@ -23,6 +24,22 @@ function selectedIds(selection: Selection): ReadonlySet<string> | undefined {
 }
 
 /**
+ * The bars and parts a selection covers. A range whose ends are not events
+ * (Select All starts on bar 1's full-measure rest, for example) still covers
+ * the bars and parts named by its endpoint IDs.
+ */
+function selectionBars(selection: Selection, score: Score) {
+  const scope = resolveSelectionScope(selection, score);
+  if (scope || selection.kind !== "range") return scope;
+  const parts = [selection.startElementId, selection.endElementId].map(extractPartIndex);
+  const measures = [selection.startElementId, selection.endElementId].map(extractMeasureIndex);
+  if (parts.includes(undefined) || measures.includes(undefined)) return null;
+  const [startPart, endPart] = (parts as number[]).toSorted((a, b) => a - b);
+  const [startMeasure, endMeasure] = (measures as number[]).toSorted((a, b) => a - b);
+  return { startPart: startPart!, endPart: endPart!, startMeasure: startMeasure!, endMeasure: endMeasure! };
+}
+
+/**
  * Fix proposals for the findings inside the score selection. A finding is
  * inside when its anchor lies in the selection's bars and parts; when notes
  * or events are picked individually, a finding on a specific element also
@@ -35,7 +52,7 @@ export function selectionFixes(
   score: Score | null,
 ): readonly FixProposal[] {
   if (!score || selection.kind === "none") return [];
-  const scope = resolveSelectionScope(selection, score);
+  const scope = selectionBars(selection, score);
   if (!scope) return [];
   const ids = selectedIds(selection);
   const allParts = scope.startPart <= 0 && scope.endPart >= score.parts.length - 1;

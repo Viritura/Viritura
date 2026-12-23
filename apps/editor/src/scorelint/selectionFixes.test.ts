@@ -82,6 +82,16 @@ describe("selectionFixes", () => {
     ]);
   });
 
+  it("covers a Select All range that starts on a full-measure rest", () => {
+    expect(ids({ kind: "range", startElementId: "p0/m0/s0/__auto_m0_v0_e0", endElementId: "p1/m2/s0/n12" })).toEqual([
+      "bar-p0m1",
+      "note-p0m1",
+      "note-p1m1",
+      "bar-p0m2",
+      "global-m1",
+    ]);
+  });
+
   it("offers nothing without a selection or a score", () => {
     expect(ids({ kind: "none" })).toEqual([]);
     expect(selectionFixes(issues, bars(0, 1, 0, 2), null)).toEqual([]);
