@@ -45,7 +45,7 @@
     "@viritura/renderer": "workspace:*",
     "@viritura/score-viewer": "workspace:*",
     "@viritura/score-viewer-react": "workspace:*",
-    "@viritura/scorelint-wasm": "0.1.0",
+    "@viritura/scorelint-wasm": "0.2.0",
     "@viritura/sound-profiles": "workspace:*",
     "@viritura/ui": "workspace:^",
     "@viritura/video-sync": "workspace:*",
