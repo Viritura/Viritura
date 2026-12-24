@@ -19,10 +19,16 @@
  * To regenerate:  pnpm gen:raw
  * To verify in CI: pnpm gen:raw:check  (fails if generated file is stale)
  */
-import { copyFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import openapiTS, { astToString } from "openapi-typescript";
-import { readJsonSchema, rewriteDefsRefs, writeSchemaTypes, type JsonObject } from "./schemaTypeCodegen";
+import {
+  readJsonSchema,
+  rewriteDefsRefs,
+  writeFileIfChanged,
+  writeSchemaTypes,
+  type JsonObject,
+} from "./schemaTypeCodegen";
 
 const here = import.meta.dirname;
 const schemaPath = resolve(here, "../schemas/mnx-schema.json");
@@ -63,5 +69,5 @@ await writeSchemaTypes(
 // the format package. The two artifacts are derived from the same source
 // (packages/format/schemas/mnx-schema.json) and stay in lock-step via
 // `pnpm gen:raw`.
-copyFileSync(schemaPath, schemaCopyPath);
+writeFileIfChanged(schemaCopyPath, readFileSync(schemaPath));
 console.log(`Copied ${schemaPath} → ${schemaCopyPath}`);
