@@ -33,9 +33,9 @@ impl ScorePatchChanges {
         };
         self.ottavas |= before.ottavas != after.ottavas;
         self.lyrics |= !crate::layout::lyric_extenders::measure_inputs_match(before, after);
-        let instrument_changed = before.instrument_changes != after.instrument_changes;
-        self.instrument_timeline |= instrument_changed;
-        self.staff_topology |= instrument_changed || before.staff_meters != after.staff_meters;
+        // Performer change labels and reminders read these overrides.
+        self.instrument_timeline |= before.condensing_labels != after.condensing_labels;
+        self.staff_topology |= before.staff_meters != after.staff_meters;
         if self.repeat_glissandos || before.sequences == after.sequences {
             return;
         }

@@ -32,7 +32,7 @@ import {
 import { layoutArgs, layoutFailure, messageOf, mnxJson } from "./layoutRequest";
 import { createLayoutWorker } from "./layoutWorkerClient";
 import { paintInk } from "./paint";
-import { exportPageSvg } from "./svgExport";
+import { exportPageSvg, exportSvgExcerpt } from "./svgExport";
 import { createTileRenderer } from "./tileRenderer";
 import type { Timeline, TimelineOptions } from "./timeline";
 import { buildTimeline } from "./timelineBuilder";
@@ -52,6 +52,8 @@ import type {
   ScoreInfo,
   ScoreMeasurements,
   ScorePosition,
+  SvgExcerpt,
+  SvgExcerptOptions,
   SvgOptions,
   SystemGeometry,
   TileRenderer,
@@ -95,6 +97,8 @@ export interface Engine {
   timeline(mnx: string | object, opts?: TimelineOptions): Timeline;
   /** Standalone SVG for one page (fonts converted to outlines). */
   toSvg(displayList: DisplayList, opts?: SvgOptions): Promise<string>;
+  /** Ink-cropped inline SVG for a single-staff MNX excerpt, in staff spaces. */
+  toSvgExcerpt(mnx: string | object, opts?: SvgExcerptOptions): Promise<SvgExcerpt>;
 
   /** Run layout in a dedicated worker. */
   createLayoutWorker(opts?: LayoutWorkerOptions): LayoutWorker;
@@ -102,7 +106,7 @@ export interface Engine {
   createTileRenderer(): TileRenderer;
 }
 
-let enginePromise: Promise<Engine> | null = null;
+const enginePromises = new Map<boolean, Promise<Engine>>();
 let loadedEngine: Engine | null = null;
 
 /**
@@ -112,18 +116,17 @@ let loadedEngine: Engine | null = null;
 export function loadEngine(opts: LoadEngineOptions = {}): Promise<Engine> {
   const base = opts.assetBaseUrl ?? bundledAssetBase();
   if (base) setAssetBasePath(base);
-  if (enginePromise) return enginePromise;
-  const attempt = loadOnce(opts.textFont !== false).then(
-    (engine) => {
-      loadedEngine = engine;
-      return engine;
-    },
+  const canvasFonts = opts.canvasFonts ?? typeof document !== "undefined";
+  const existing = enginePromises.get(canvasFonts);
+  if (existing) return existing;
+  const attempt = loadOnce(canvasFonts, opts.textFont !== false).then(
+    () => (loadedEngine ??= createEngine()),
     (err: unknown) => {
-      if (enginePromise === attempt) enginePromise = null;
+      enginePromises.delete(canvasFonts);
       throw err;
     },
   );
-  enginePromise = attempt;
+  enginePromises.set(canvasFonts, attempt);
   return attempt;
 }
 
@@ -132,7 +135,7 @@ export function isEngineReady(): boolean {
   return loadedEngine !== null;
 }
 
-async function loadOnce(textFont: boolean): Promise<Engine> {
+async function loadOnce(canvasFonts: boolean, textFont: boolean): Promise<void> {
   await initWasm();
   if (!isWasmReady()) {
     const cause = getWasmInitError();
@@ -142,6 +145,7 @@ async function loadOnce(textFont: boolean): Promise<Engine> {
       cause,
     );
   }
+  if (!canvasFonts) return;
   let failed: readonly string[];
   try {
     ({ failed } = await loadMusicFont({ textFont }));
@@ -151,7 +155,6 @@ async function loadOnce(textFont: boolean): Promise<Engine> {
   if (failed.includes("Bravura")) {
     throw new EngineLoadError("Failed to load the Bravura music font", "font");
   }
-  return createEngine();
 }
 
 function absoluteAssetBase(): string {
@@ -219,6 +222,10 @@ export function createEngine(): Engine {
 
     toSvg(displayList, opts = {}) {
       return exportPageSvg(unwrapDisplayList(displayList), absoluteAssetBase(), opts);
+    },
+
+    toSvgExcerpt(mnx, opts = {}) {
+      return exportSvgExcerpt(mnx, absoluteAssetBase(), opts);
     },
 
     createLayoutWorker: (opts) => createLayoutWorker(absoluteAssetBase(), opts),

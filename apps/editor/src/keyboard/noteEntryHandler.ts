@@ -165,7 +165,6 @@ function buildEntryPitch(
     }
   }
   if (!ni.isRest) {
-    const position = { measureIndex: entryCtx.cursorMeasure, fraction: beatPositionToFraction(entryCtx.cursorBeat) };
     // Percussion previews the mapped drum, not the pitch: the part plays on the
     // GM drum channel, where a pitch would sound as an unrelated instrument.
     // If the drum can't be resolved we still preview the pitch rather than go
@@ -176,9 +175,9 @@ function buildEntryPitch(
       part && kitComponent ? midiNumberForKitComponent(part, currentScore.global?.sounds, kitComponent) : null;
     const previewMidi = ctx.previewMidi;
     if (kitMidi !== null && previewMidi) {
-      setTimeout(() => previewMidi(kitMidi, entryCtx.partIndex, position), 0);
+      setTimeout(() => previewMidi(kitMidi, entryCtx.partIndex), 0);
     } else {
-      setTimeout(() => ctx.previewPitch(sounding, entryCtx.partIndex, position), 0);
+      setTimeout(() => ctx.previewPitch(sounding, entryCtx.partIndex), 0);
     }
   }
   return { pitch: sounding, writtenPitch };
@@ -205,7 +204,10 @@ function tryChordEntry(
 ): void {
   const ni = ctx.getNoteInput();
   const layoutId = getActiveLayoutId(currentScore, ctx.getConfig().selectedScoreIndex ?? 0);
-  const cs = ni.condensingRouting == null ? findCondensingStaff(currentScore, layoutId, entryCtx.partIndex) : null;
+  const cs =
+    ni.condensingRouting == null
+      ? findCondensingStaff(currentScore, layoutId, entryCtx.partIndex, entryCtx.cursorMeasure)
+      : null;
 
   if (loc && cs) {
     const highestExisting = findHighestPitchAtLoc(currentScore, cs.sourcePartIndices, loc);
@@ -285,7 +287,9 @@ function planInsert(ctx: KeyboardHandlerContext, currentScore: Score, entryCtx: 
 
   const layoutId = getActiveLayoutId(currentScore, ctx.getConfig().selectedScoreIndex ?? 0);
   const condensingStaff =
-    ni.condensingRouting != null ? findCondensingStaff(currentScore, layoutId, entryCtx.partIndex) : null;
+    ni.condensingRouting != null
+      ? findCondensingStaff(currentScore, layoutId, entryCtx.partIndex, timing.measureIdx)
+      : null;
   const targets: EntryTarget[] = condensingStaff
     ? resolveEditTargets(
         ni.condensingRouting ?? detectCondensingMode(currentScore, condensingStaff, timing.measureIdx),

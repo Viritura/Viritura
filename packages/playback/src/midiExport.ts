@@ -4,10 +4,9 @@ import { requireSf2Sound, resolvePlaybackPrograms, resolveScorePlaybackParts } f
 
 export function exportScoreMidi(score: Score, accompanimentSeed?: string): { bytes: Uint8Array; warnings: string[] } {
   const parts = resolveScorePlaybackParts(score).slice(0, score.parts.length);
-  const { partPrograms, instrumentPrograms } = resolvePlaybackPrograms(parts);
+  const partPrograms = resolvePlaybackPrograms(parts);
   const timeline = generateTimeline(score, {
     partPrograms,
-    instrumentPrograms,
     includeGlobalChords: false,
     humanizeTiming: false,
     accompanimentSeed,

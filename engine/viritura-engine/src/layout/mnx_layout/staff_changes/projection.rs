@@ -272,9 +272,6 @@ impl StaffSourceSpan {
         retain(&mut part.staff_configs, |item| {
             span.includes_position(item.position.as_ref().map(|p| p.fraction))
         });
-        retain(&mut part.instrument_changes, |item| {
-            span.includes_position(item.position.as_ref().map(|p| p.fraction))
-        });
         retain(&mut part.expressions, |item| {
             span.includes_position(Some(item.position.fraction))
         });
@@ -337,7 +334,6 @@ pub(in crate::layout::mnx_layout) fn build_measure(
         result
             .projected_string_configs
             .extend(part.projected_string_configs);
-        append(&mut result.instrument_changes, part.instrument_changes);
         append(&mut result.expressions, part.expressions);
         append(&mut result.dynamics, part.dynamics);
         append(&mut result.pedals, part.pedals);

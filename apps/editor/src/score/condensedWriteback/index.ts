@@ -98,7 +98,7 @@ export function planCondensedEventWriteback(
     return { visualEvent: location, sourceEvents: [location], strategy: "direct" };
   }
   const layoutId = getActiveLayoutId(score, selectedScoreIndex);
-  const staff = findCondensingStaff(score, layoutId, location.partIndex);
+  const staff = findCondensingStaff(score, layoutId, location.partIndex, location.measureIndex);
   if (!staff) {
     return { visualEvent: location, sourceEvents: [location], strategy: "direct" };
   }

@@ -7,7 +7,7 @@
  */
 
 import type { MenuItemDef } from "@viritura/ui";
-import type { MenuBarCallbacks, MenuBarState } from "./menuBarItems";
+import { instrumentChangeMenuItem, type MenuBarCallbacks, type MenuBarState } from "./menuBarItems";
 import type { SelectionMenuContext } from "./ScoreCanvas/types";
 import { IS_MAC, MOD } from "./menuShortcutLabels";
 
@@ -54,11 +54,7 @@ export function buildSelectionContextMenuItems(
       disabled: !state.hasDocument || !state.canDeleteSelectedBars,
     },
     SEPARATOR,
-    {
-      label: "Change instrument or tuning",
-      action: callbacks.onBarInstrumentChange,
-      disabled: !state.canChangeBarInstrument,
-    },
+    instrumentChangeMenuItem(callbacks, state),
     { label: "Set harp pedals", action: callbacks.onSetHarpPedals, disabled: !state.canSetHarpPedals },
     SEPARATOR,
     { label: "Explode to Staves", action: callbacks.onExplodeSelection, disabled: !canDistribute },
@@ -74,7 +70,9 @@ export function buildSelectionContextMenuItems(
     SEPARATOR,
     { label: "Select All", shortcut: `${MOD}A`, action: callbacks.onSelectAll, disabled: !callbacks.onSelectAll },
   ];
-  return collapseSeparators(items.filter((item) => item.separator || item.action !== undefined));
+  return collapseSeparators(
+    items.filter((item) => item.separator || item.action !== undefined || item.children !== undefined),
+  );
 }
 
 /** A command that fixes the Scorelint findings inside the selection. */

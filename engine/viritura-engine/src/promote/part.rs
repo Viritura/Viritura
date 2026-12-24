@@ -63,6 +63,15 @@ pub(crate) fn promote_part(
             .ok()
         })
         .and_then(|ext| ext.chord_symbol_visibility);
+    if read_viritura_ext(r.x.as_ref()).is_some_and(|json| {
+        json.contains_key("instruments") || json.contains_key("initialInstrument")
+    }) {
+        return Err(PromoteError::UnsupportedInstrumentChange(
+            "part _x.viritura.instruments and initialInstrument are retired; \
+             use one part per instrument and root performers"
+                .into(),
+        ));
+    }
 
     Ok(ModelPart {
         id: r.id.map(String::from),
@@ -188,26 +197,6 @@ mod tests {
             part.chord_symbol_visibility = Some(ChordSymbolVisibility::Hide);
             assert!(!part.shows_chord_symbols(), "{instrument_id:?}");
         }
-    }
-
-    #[test]
-    fn automatic_chord_visibility_uses_initial_instrument_definition() {
-        let json = serde_json::json!({
-            "measures": [],
-            "_x": {"viritura": {
-                "initialInstrument": "guitar",
-                "instruments": {
-                    "guitar": {"instrumentId": "pluck.guitar.electric"},
-                    "flute": {"instrumentId": "wind.flutes.flute"}
-                }
-            }}
-        });
-        let mut part = parse(&json.to_string());
-        assert!(part.shows_chord_symbols());
-        part.instrument_extensions.initial_instrument = Some("flute".into());
-        assert!(!part.shows_chord_symbols());
-        part.instrument_extensions.initial_instrument = Some("missing".into());
-        assert!(!part.shows_chord_symbols());
     }
 
     #[test]

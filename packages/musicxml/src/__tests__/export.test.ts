@@ -42,6 +42,44 @@ function score(): Score {
     ],
   };
 }
+const rest = (id: string): NoteEvent => ({ type: "event", id, duration: { base: "whole" }, rest: {} });
+/** A flutist doubling piccolo: flute in m1 and m3, piccolo in m2, plus the cello. */
+function doubling(): Score {
+  const source = score();
+  const piccolo = { interval: { staffDistance: -7, halfSteps: -12 }, prefersWrittenPitches: true };
+  const bars = (active: readonly boolean[], id: string) =>
+    active.map((sounding, i) => ({
+      sequences: [{ content: [sounding ? whole(`${id}${i + 1}`, "A", 5) : rest(`${id}-rest${i + 1}`)] }],
+    }));
+  source.global.measures.push({ id: "m2" }, { id: "m3" });
+  source.parts = [
+    { id: "flute", name: "Flute", _x: { viritura: { midiProgram: 73 } }, measures: bars([true, false, true], "fl") },
+    {
+      id: "piccolo",
+      name: "Piccolo",
+      transposition: piccolo,
+      _x: { viritura: { midiProgram: 72 } },
+      measures: bars([false, true, false], "picc"),
+    },
+    { ...source.parts[1]!, measures: bars([true, true, true], "vc") },
+  ];
+  source.performers = [
+    {
+      name: "Flute 1",
+      shortName: "Fl. 1",
+      parts: ["flute", "piccolo"],
+      instrumentChanges: ["flute", "piccolo", "flute"].map((part, i) => ({
+        location: { measure: `m${i + 1}`, position: { fraction: [0, 1] } },
+        part,
+      })),
+    },
+  ];
+  source.layouts![0]!.content = [
+    { type: "staff", sources: [{ part: "flute" }, { part: "piccolo" }] },
+    { type: "staff", sources: [{ part: "cello" }] },
+  ];
+  return source;
+}
 const document = (xml: string) =>
   new DOMParser({
     onError: (_level, message) => {
@@ -786,21 +824,101 @@ describe("MusicXML export", () => {
   });
 
   it("resets preferred written octave transposition after an instrument change", () => {
-    const source = score();
-    source.parts = [source.parts[0]!];
-    source.layouts![0]!.content = [{ type: "staff", sources: [{ part: "clarinet" }] }];
-    source.parts[0]!.transposition = { interval: { staffDistance: 7, halfSteps: 12 }, prefersWrittenPitches: true };
-    source.global.measures.push({ id: "m2" });
-    source.parts[0]!.measures.push({
-      sequences: [{ content: [whole("reset")] }],
-      instrumentChanges: [{ transposition: { interval: { staffDistance: 0, halfSteps: 0 } } }],
-    });
+    const source = doubling();
+    source.parts.pop();
+    source.performers![0]!.instrumentChanges![0]!.part = "piccolo";
+    source.performers![0]!.instrumentChanges![1]!.part = "flute";
+    source.performers![0]!.instrumentChanges!.pop();
+    source.global.measures.pop();
+    for (const part of source.parts) part.measures.pop();
+    [source.parts[0]!.measures, source.parts[1]!.measures] = [source.parts[1]!.measures, source.parts[0]!.measures];
+    source.layouts![0]!.content.pop();
     const xml = convertScoreToMusicXml(source, { scoreIndex: 0 }).xml;
-    expect(texts(xml, "octave")).toEqual(["5", "4"]);
+    expect(texts(xml, "octave")).toEqual(["4", "5"]);
     expect(texts(xml, "chromatic")).toContain("0");
     const imported = convertMusicXmlToMnx(xml);
     for (const measure of imported.parts[0]!.measures)
-      expect(measure.sequences![0]!.content[0]).toMatchObject({ notes: [{ pitch: { octave: 4 } }] });
+      expect(measure.sequences![0]!.content[0]).toMatchObject({ notes: [{ pitch: { octave: 5 } }] });
+  });
+
+  it("exports a switching performer as one part with an instrument per MNX part", () => {
+    const xml = document(convertScoreToMusicXml(doubling(), { scoreIndex: 0 }).xml);
+    const parts = Array.from(xml.getElementsByTagName("score-part"));
+    expect(parts.map((part) => part.getElementsByTagName("part-name")[0]?.textContent)).toEqual(["Flute 1", "Cello"]);
+    expect(parts[0]!.getElementsByTagName("part-abbreviation")[0]?.textContent).toBe("Fl. 1");
+    expect(
+      Array.from(parts[0]!.getElementsByTagName("score-instrument")).map((instrument) => [
+        instrument.getAttribute("id"),
+        instrument.getElementsByTagName("instrument-name")[0]?.textContent,
+      ]),
+    ).toEqual([
+      ["P1-I0", "Flute"],
+      ["P1-I1", "Piccolo"],
+    ]);
+    expect(texts(parts[0]!.toString(), "midi-program")).toEqual(["74", "73"]);
+    const [performer, cello] = Array.from(xml.getElementsByTagName("part"));
+    const measures = Array.from(performer!.getElementsByTagName("measure"));
+    expect(measures.map((measure) => measure.getElementsByTagName("instrument")[0]?.getAttribute("id"))).toEqual([
+      "P1-I0",
+      "P1-I1",
+      "P1-I0",
+    ]);
+    expect(measures.map((measure) => texts(measure.toString(), "words"))).toEqual([[], ["Piccolo"], ["Flute"]]);
+    expect(measures.map((measure) => measure.getElementsByTagName("transpose").length)).toEqual([0, 1, 1]);
+    expect(measures.map((measure) => texts(measure.toString(), "octave-change"))).toEqual([[], ["1", "1"], []]);
+    expect(texts(cello!.toString(), "note")).toHaveLength(3);
+  });
+
+  it("exports a mid-measure instrument change as the incoming part's own voice", () => {
+    const source = doubling();
+    const half = (id: string, sounding: boolean): NoteEvent => ({
+      ...(sounding ? whole(id, "A", 5) : rest(id)),
+      duration: { base: "half" },
+    });
+    source.performers![0]!.instrumentChanges![1]!.location.position = { fraction: [1, 2] };
+    source.parts[0]!.measures[1]!.sequences = [{ content: [half("fl-a", true), half("fl-b", false)] }];
+    source.parts[1]!.measures[1]!.sequences = [{ content: [half("picc-a", false), half("picc-b", true)] }];
+    const diagnostics = new DiagnosticCollector();
+    const xml = document(convertScoreToMusicXml(source, { scoreIndex: 0, diagnostics }).xml);
+    const measure = xml.getElementsByTagName("part")[0]!.getElementsByTagName("measure")[1]!;
+    const notes = Array.from(measure.getElementsByTagName("note")).filter(
+      (note) => !note.getElementsByTagName("rest")[0],
+    );
+    expect(notes.map((note) => note.getElementsByTagName("instrument")[0]?.getAttribute("id"))).toEqual([
+      "P1-I0",
+      "P1-I1",
+    ]);
+    expect(new Set(notes.map((note) => texts(note.toString(), "voice")[0])).size).toBe(2);
+    expect(diagnostics.all().map((diagnostic) => diagnostic.code)).toContain("musicxml-mid-measure-instrument-change");
+  });
+
+  it("honors instrument-change label style and per-measure entry overrides", () => {
+    const source = doubling();
+    source.instrumentChangeStyle = { showChangeLabel: false };
+    source.parts[0]!.measures[2]!.condensingLabels = [{ slot: "entry", hidden: false, text: "Take flute" }];
+    expect(texts(convertScoreToMusicXml(source, { scoreIndex: 0 }).xml, "words")).toEqual(["Take flute"]);
+    delete source.instrumentChangeStyle;
+    source.parts[1]!.measures[1]!.condensingLabels = [{ slot: "entry", hidden: true }];
+    expect(texts(convertScoreToMusicXml(source, { scoreIndex: 0 }).xml, "words")).toEqual(["Take flute"]);
+  });
+
+  it("keeps a performer's parts separate when they do not share staves or a selection", () => {
+    const source = doubling();
+    source.parts[1]!.staves = 2;
+    source.layouts![0]!.content[0] = {
+      type: "staff",
+      sources: [{ part: "flute" }, { part: "piccolo" }, { part: "piccolo", staff: 2 }],
+    };
+    expect(texts(convertScoreToMusicXml(source, { scoreIndex: 0 }).xml, "part-name")).toEqual([
+      "Flute",
+      "Piccolo",
+      "Cello",
+    ]);
+    const extract = doubling();
+    extract.layouts![1]!.content = [{ type: "staff", sources: [{ part: "piccolo" }] }];
+    const xml = convertScoreToMusicXml(extract, { scoreIndex: 1 }).xml;
+    expect(texts(xml, "part-name")).toEqual(["Piccolo"]);
+    expect(texts(xml, "words")).toEqual([]);
   });
 
   it("retains shared caesuras, bounded arpeggios and grace color without inventing playback timing", () => {

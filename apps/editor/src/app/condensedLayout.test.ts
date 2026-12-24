@@ -19,19 +19,11 @@ describe("condensed instrument identity", () => {
       id: "ob2",
       name: "Oboe in C",
       measures: [],
-      _x: {
-        viritura: {
-          initialInstrument: "ob",
-          instruments: {
-            ob: { instrumentId: "wind.reed.oboe", name: "Oboe", midiProgram: 68 },
-            eh: { instrumentId: "wind.reed.english-horn", name: "English Horn" },
-          },
-        },
-      },
+      _x: { viritura: { instrumentId: "wind.reed.oboe" } },
     },
   ];
 
-  it("pairs a doubling oboe with a plain oboe despite different display names", () => {
+  it("pairs oboes by catalog identity despite different display names", () => {
     expect(buildCondensedLayoutContent(content, parts)).toEqual([
       {
         type: "group",
@@ -92,6 +84,26 @@ describe("condensed instrument identity", () => {
         content: [{ type: "staff", sources: [{ part: "ob1" }, { part: "ob2" }] }],
       },
     ]);
+  });
+
+  it("keeps a performer's parts and shared doubling staves unpaired", () => {
+    const withDoubling: LayoutContent[] = [
+      {
+        type: "group",
+        symbol: "bracket",
+        content: [
+          { type: "staff", sources: [{ part: "ob1" }] },
+          { type: "staff", sources: [{ part: "ob2" }, { part: "eh" }] },
+          { type: "staff", sources: [{ part: "ob3" }] },
+        ],
+      },
+    ];
+    const doublingParts: Part[] = [
+      ...parts,
+      { id: "eh", name: "English Horn", measures: [], _x: { viritura: { instrumentId: "wind.reed.english-horn" } } },
+      { id: "ob3", name: "Oboe 3", measures: [], _x: { viritura: { instrumentId: "wind.reed.oboe" } } },
+    ];
+    expect(buildCondensedLayoutContent(withDoubling, doublingParts, [{ parts: ["ob1", "ob3"] }])).toEqual(withDoubling);
   });
 
   it("keeps a top-level grand staff's staves separate", () => {

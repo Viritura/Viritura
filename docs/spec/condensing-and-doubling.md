@@ -47,30 +47,35 @@ No `_x.viritura` vendor extension involved — this is native MNX.
 
 ## 1. Doubling
 
-A doubling player (one human, multiple instruments) is modeled as **two separate parts** that share a staff in the **full-score layout**. That shared staff is what defines them as one player; no explicit player-identity field is stored.
+A doubling player (one human, multiple instruments) is modeled as **separate parts** grouped by a native MNX `performers` entry (MNX v67). The performer's `instrumentChanges` record which part is active from the start and where the player switches; only the active part has music. See [Performer instrument changes](./viritura-extensions.md#performer-instrument-changes) for the document shape, generated labels, and the remaining house-style extension.
 
-### Player identity is inferred from the full-score layout
+### Placement on staves
+
+In the full-score layout the performer's parts are `sources` of one staff; the engine shows whichever part is active at each point. Documents may instead route the active part with `system.staffChanges`. A switching performer counts as **one player** when a condensed staff references several of its parts, so merge analysis operates on player count, not raw source count.
 
 ```json
 {
-  "id": "full-score",
-  "content": [
-    { "type": "staff", "sources": [{ "part": "P1" }, { "part": "P2" }] },
-    { "type": "staff", "sources": [{ "part": "P3" }] }
+  "performers": [
+    {
+      "id": "player-fl1",
+      "parts": ["P1", "P2"],
+      "instrumentChanges": [
+        { "part": "P1", "location": { "measure": "m1", "position": { "fraction": [0, 1] } } },
+        { "part": "P2", "location": { "measure": "m9", "position": { "fraction": [0, 1] } } }
+      ]
+    }
   ]
 }
 ```
 
-P1 (Flute) + P2 (Piccolo) = 1 player. P3 (Flute 2) = 1 player. When a _condensed_ score references all three, the engine consults the full-score layout to compute: **3 source parts, 2 players** → merge analysis runs between 2 voices.
-
-This means condensing merge analysis operates on **player count**, not raw source count. The active instrument for a doubling player at any given measure is determined by which part has music.
+A performer with no `instrumentChanges` (for example a multi-percussion setup) means its parts may sound simultaneously; they keep their own staves.
 
 ### UI
 
-- Staves with `sources.length > 1` render as collapsible items in the Parts Panel.
-- Collapsed: combined name ("Flute 1 / Piccolo") with source count.
-- Expanded: indented sub-items per source.
-- Context menu: "Add Doubling" / "Remove Doubling".
+- **Setup → Performers** lists every player on one line, with the instruments it holds as secondary text; single-instrument players are rows too. A player opens a page with its names, instruments and change-label visibility; an instrument opens a page with its type, names, transposition and tuning, and change-label text.
+- **Setup → Scores** adds or removes a doubling by creating, extending, or removing the performer, and builds the staff tree from performers.
+- **Switch instrument** is a submenu listing the performer's instruments (the active one checked); picking one switches at the selected bar with no dialog. **New instrument** adds a new part to the performer and switches to it; **New tuning** adds a transposition-only part (such as a horn crook). Setup's **Replace instrument** is different: it changes a part's instrument for the whole piece.
+- A player's page in Setup lists its instrument changes by bar; clicking one shows that bar in the score, and the player's staves are highlighted while the page is open. A performer whose parts share a staff is presented as a doubling even before its first change.
 
 ## 2. The condensed score is a score definition, not a toggle
 

@@ -3,21 +3,6 @@
   flex-direction: column;
 }
 
-.heading {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2) 0;
-}
-
-.sectionLabel {
-  color: var(--text-muted);
-  font-size: var(--type-eyebrow-size);
-  font-weight: var(--type-heading-weight);
-  letter-spacing: var(--type-eyebrow-tracking);
-  text-transform: var(--type-eyebrow-transform);
-}
-
 .writtenPitches {
   padding: var(--space-2) 0;
 }

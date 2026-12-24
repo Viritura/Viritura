@@ -2680,3 +2680,42 @@ fn test_parse_strict_round_trips_all_fixtures() {
             .join("\n")
     );
 }
+
+#[test]
+fn rejects_retired_single_part_instrument_changes_in_both_parse_paths() {
+    let measure = serde_json::json!({"sequences":[{"content":[
+        {"duration":{"base":"whole"},"rest":{}}
+    ]}]});
+    let document = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [{"id": "m1", "time": {"count": 4, "unit": 4}}]},
+        "parts": [{"id": "p1", "name": "Clarinet", "measures": [measure]}]
+    });
+    parse_mnx(&document.to_string()).expect("the base document is valid");
+    let mut invalid = Vec::new();
+    let mut instruments = document.clone();
+    instruments["parts"][0]["_x"] = serde_json::json!({"viritura": {"instruments": [
+        {"id": "cl", "name": "Clarinet"}
+    ]}});
+    invalid.push(instruments);
+    let mut initial = document.clone();
+    initial["parts"][0]["_x"] = serde_json::json!({"viritura": {"initialInstrument": "cl"}});
+    invalid.push(initial);
+    let mut changes = document.clone();
+    changes["parts"][0]["measures"][0]["_x"] = serde_json::json!({"viritura": {
+        "instrumentChanges": [{"instrument": "cl", "position": {"fraction": [0, 1]}}]
+    }});
+    invalid.push(changes);
+    for value in invalid {
+        for error in [
+            parse_mnx(&value.to_string()).unwrap_err().to_string(),
+            parse_mnx_strict_value(&value).unwrap_err().to_string(),
+        ] {
+            assert!(
+                error.contains("retired") || error.contains("Additional properties"),
+                "{error}"
+            );
+        }
+        assert!(!crate::validator::is_raw_score(&value));
+    }
+}

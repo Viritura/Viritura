@@ -23,34 +23,44 @@ import { scoreLayoutIds } from "../../score/scoreLayoutIds";
 export { effectiveInstrumentNameDisplay } from "@viritura/core";
 export type { InstrumentNameDisplaySource } from "@viritura/core";
 
-function applyLabelRef(content: LayoutContent[], labelRef: StaffLabelRef | undefined, resetGroupLabels: boolean): void {
+interface LabelRewrite {
+  labelRef: StaffLabelRef | undefined;
+  resetGroupLabels: boolean;
+  /** Performer ids whose staff label targets survive, so a shared staff keeps its player name. */
+  performerIds: ReadonlySet<string>;
+}
+
+function applyLabelRef(content: LayoutContent[], rewrite: LabelRewrite): void {
   for (const node of content) {
     if (node.type === "group") {
-      if (resetGroupLabels && collectLayoutParts(node.content).size <= 1) {
+      if (rewrite.resetGroupLabels && collectLayoutParts(node.content).size <= 1) {
         delete node.label;
         delete node.labelRef;
       }
-      applyLabelRef(node.content, labelRef, resetGroupLabels);
+      applyLabelRef(node.content, rewrite);
       continue;
     }
+    const target = node.labelRef?.target;
     delete node.label;
     delete node.labelRef;
     for (const source of node.sources) {
       delete source.label;
       delete source.labelRef;
     }
-    if (labelRef !== undefined) node.labelRef = labelRef;
+    if (rewrite.labelRef === undefined) continue;
+    node.labelRef =
+      target !== undefined && rewrite.performerIds.has(target) ? { ...rewrite.labelRef, target } : rewrite.labelRef;
   }
 }
 
-function setInstrumentNameDisplay(
-  content: readonly LayoutContent[],
-  labelRef: StaffLabelRef | undefined,
-  resetGroupLabels: boolean,
-): LayoutContent[] {
+function setInstrumentNameDisplay(content: readonly LayoutContent[], rewrite: LabelRewrite): LayoutContent[] {
   const next = structuredClone(content) as LayoutContent[];
-  applyLabelRef(next, labelRef, resetGroupLabels);
+  applyLabelRef(next, rewrite);
   return next;
+}
+
+function performerIdsOf(document: Pick<Score, "performers">): Set<string> {
+  return new Set((document.performers ?? []).flatMap((performer) => (performer.id ? [performer.id] : [])));
 }
 
 export function instrumentNameDisplayLayoutIds(score: ScoreDefinition): Set<string> {
@@ -77,10 +87,11 @@ function rewriteScoreLabels(
   scoreIndices: readonly number[],
   settings: InstrumentNameDisplaySettings,
   resetGroupLabels = false,
+  performerIds: ReadonlySet<string> = new Set(),
 ): { layouts: LayoutDefinition[]; scores: ScoreDefinition[] } {
   const batch = new Set(scoreIndices.filter((index) => scores[index]));
   const layoutIds = new Set([...batch].flatMap((index) => [...instrumentNameDisplayLayoutIds(scores[index]!)]));
-  const labelRef = standardLabelRef(settings);
+  const rewrite: LabelRewrite = { labelRef: standardLabelRef(settings), resetGroupLabels, performerIds };
   const layoutsUsedByOtherScores = new Set<string>();
   scores.forEach((candidate, index) => {
     if (!batch.has(index)) {
@@ -91,7 +102,7 @@ function rewriteScoreLabels(
   const staffIds = new Map<string, Map<string, string>>();
   const nextLayouts = layouts.flatMap((layout) => {
     if (!layoutIds.has(layout.id)) return [layout];
-    const updated = { ...layout, content: setInstrumentNameDisplay(layout.content, labelRef, resetGroupLabels) };
+    const updated = { ...layout, content: setInstrumentNameDisplay(layout.content, rewrite) };
     if (!layoutsUsedByOtherScores.has(layout.id)) return [updated];
     const id = generateId();
     replacements.set(layout.id, id);
@@ -132,9 +143,10 @@ export function setScoreInstrumentNameDisplay(
   scores: readonly ScoreDefinition[],
   scoreIndex: number,
   settings: InstrumentNameDisplaySettings,
+  performerIds: ReadonlySet<string> = new Set(),
 ): { layouts: LayoutDefinition[]; scores: ScoreDefinition[] } {
   if (!scores[scoreIndex]) return { layouts: [...layouts], scores: [...scores] };
-  const next = rewriteScoreLabels(layouts, scores, [scoreIndex], settings);
+  const next = rewriteScoreLabels(layouts, scores, [scoreIndex], settings, false, performerIds);
   next.scores[scoreIndex] = { ...next.scores[scoreIndex]!, instrumentNameDisplay: { ...settings } };
   return next;
 }
@@ -144,7 +156,14 @@ export function resetScoreInstrumentNameDisplay(document: Score, scoreIndex: num
   const view = document.scores?.[scoreIndex];
   if (!view) return document;
   const settings = houseInstrumentNameDisplay(document, scorePageSetupRole(document, scoreIndex));
-  const next = rewriteScoreLabels(document.layouts ?? [], document.scores ?? [], [scoreIndex], settings, true);
+  const next = rewriteScoreLabels(
+    document.layouts ?? [],
+    document.scores ?? [],
+    [scoreIndex],
+    settings,
+    true,
+    performerIdsOf(document),
+  );
   const { instrumentNameDisplay: _removed, ...rest } = next.scores[scoreIndex]!;
   next.scores[scoreIndex] = rest;
   return { ...document, layouts: next.layouts, scores: next.scores };
@@ -157,7 +176,13 @@ export function changeScoreInstrumentNameDisplay(
   settings: InstrumentNameDisplaySettings | null,
 ): Score {
   if (settings === null) return resetScoreInstrumentNameDisplay(document, scoreIndex);
-  const next = setScoreInstrumentNameDisplay(document.layouts ?? [], document.scores ?? [], scoreIndex, settings);
+  const next = setScoreInstrumentNameDisplay(
+    document.layouts ?? [],
+    document.scores ?? [],
+    scoreIndex,
+    settings,
+    performerIdsOf(document),
+  );
   return { ...document, layouts: next.layouts, scores: next.scores };
 }
 
@@ -182,6 +207,8 @@ export function setHouseInstrumentNameDisplay(
     document.scores ?? [],
     inheriting,
     settings ?? BUILT_IN_INSTRUMENT_NAME_DISPLAY[role],
+    false,
+    performerIdsOf(document),
   );
   const nextDocument: Score = { ...document, layouts: next.layouts, scores: next.scores };
   if (defaults.score || defaults.part) nextDocument.instrumentNameDisplayDefaults = defaults;

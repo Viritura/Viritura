@@ -34,9 +34,9 @@ editor-integration gaps.
   Mixed ordinary/explicit lyric intent does not switch off inference globally.
   Structural-edit reference lifecycle and staff-local timing remain under
   integration review; schema acceptance alone does not establish those paths.
-- The pinned Denigma producer (`bce9255f`) emits document version `65` and
+- The pinned Denigma producer (`308bc258`) emits document version `67` and
   gap-report schema v8. Its eleven acceptance scores validate against MNX
-  schema 66, including native noteheads, positioned text, text formatting,
+  schema 67, including native noteheads, positioned text, text formatting,
   tablature, clefs, staff state, and articulation gaps. Unsupported gap types
   remain explicit unhandled import diagnostics; unsupported MNX output fails
   acceptance rather than being adapted from an old draft.
@@ -196,6 +196,12 @@ key spelling, instrument changes, notation spanners, lyrics, harmony, tempo,
 dynamics, shared caesuras, pedals, navigation, metadata, and page defaults. MusicXML's transpose
 direction is the inverse of the native sounding-to-written interval.
 Authored enharmonic key flips adjust the written key and diatonic transpose together.
+A performer that switches instruments exports as one MusicXML part when all of
+its parts are selected and share the same staves. Each MNX part becomes a
+`<score-instrument>`, notes reference the active one with `<instrument>`, and
+each change writes its `<transpose>`/`<key>` when the transposition differs plus
+a direction with the generated change label. Import does not create performers:
+MusicXML instrument switches within a part are read as one instrument.
 Octave shifts serialize displayed pitches while retaining sounding playback.
 Import resolves transpose and octave-shift changes in musical time, independently
 of XML voice order, and respects positioned direction offsets.

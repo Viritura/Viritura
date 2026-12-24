@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildInstrumentContextMenuItems } from "./instrumentContextMenu";
+import { buildInstrumentContextMenuItems, buildPlayerContextMenuItems } from "./instrumentContextMenu";
 
 describe("buildInstrumentContextMenuItems", () => {
   it("offers percussion-specific and removal commands when available", () => {
@@ -16,7 +16,7 @@ describe("buildInstrumentContextMenuItems", () => {
     });
 
     expect(items.map((item) => item.label ?? "separator")).toEqual([
-      "Change instrument",
+      "Replace instrument",
       "Edit percussion map",
       "separator",
       "Remove instrument",
@@ -42,7 +42,7 @@ describe("buildInstrumentContextMenuItems", () => {
       onRemoveStringTuning,
     });
 
-    expect(items.map((item) => item.label)).toEqual(["Change instrument", "Edit string tuning"]);
+    expect(items.map((item) => item.label)).toEqual(["Replace instrument", "Edit string tuning"]);
     items[1]?.action?.();
     expect(onEditStringTuning).toHaveBeenCalledWith("gtr");
     expect(onRemoveStringTuning).not.toHaveBeenCalled();
@@ -62,7 +62,7 @@ describe("buildInstrumentContextMenuItems", () => {
     });
 
     expect(items.map((item) => item.label)).toEqual([
-      "Change instrument",
+      "Replace instrument",
       "Edit string tuning",
       "Remove string tuning",
     ]);
@@ -89,6 +89,19 @@ describe("buildInstrumentContextMenuItems", () => {
       onChangeInstrument: vi.fn(),
     });
 
-    expect(items.map((item) => item.label)).toEqual(["Change instrument"]);
+    expect(items.map((item) => item.label)).toEqual(["Replace instrument"]);
+  });
+});
+
+describe("buildPlayerContextMenuItems", () => {
+  it("offers removing the player only when another player remains", () => {
+    const onRemovePlayer = vi.fn();
+    expect(buildPlayerContextMenuItems({ onAddInstrument: vi.fn() }).map((item) => item.label)).toEqual([
+      "Add instrument for this player",
+    ]);
+    const items = buildPlayerContextMenuItems({ onAddInstrument: vi.fn(), onRemovePlayer });
+    expect(items.map((item) => item.label)).toEqual(["Add instrument for this player", undefined, "Remove player"]);
+    items[2]!.action?.();
+    expect(onRemovePlayer).toHaveBeenCalledOnce();
   });
 });

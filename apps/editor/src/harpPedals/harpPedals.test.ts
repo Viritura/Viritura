@@ -89,17 +89,6 @@ describe("harp pedal selection and edits", () => {
     ).toBeNull();
   });
 
-  it("gates the command on the instrument change at the selected onset", () => {
-    const score = fixture();
-    score.parts[0]!._x!.viritura = {
-      initialInstrument: "harp",
-      instruments: { harp: { instrumentId: "pluck.harp" }, flute: { instrumentId: "wind.flutes.flute" } },
-    };
-    score.parts[0]!.measures[0]!.instrumentChanges = [{ instrument: "flute", position: { fraction: [1, 4] } }];
-    expect(resolveHarpPedalTarget(score, selected("p0/m0/s0/upper-1"))).not.toBeNull();
-    expect(resolveHarpPedalTarget(score, selected("p0/m0/s0/upper-2"))).toBeNull();
-  });
-
   it("targets a selected harp bar or positioned dynamic without defaulting to another part", () => {
     const score = fixture();
     score.parts[0]!.measures[0]!.dynamics = [

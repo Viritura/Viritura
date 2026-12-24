@@ -239,11 +239,13 @@ fn promote_root_unrecorded(root_json: serde_json::Value) -> Result<ModelScore, P
         .collect::<Result<_, _>>()?;
 
     let vendor_ext = promote_root_vendor(raw_root.x.as_ref())?;
+    let performers = super::performer::promote_performers(raw_root.performers, &global, &parts)?;
 
     let score = ModelScore {
         mnx,
         global,
         parts,
+        performers,
         layouts,
         scores,
         vendor_ext,

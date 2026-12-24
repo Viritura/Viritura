@@ -67,21 +67,6 @@ function displayList(noteCount = 2): DisplayList {
   };
 }
 
-function changeFluteToBassoon(score: Score, fraction: [number, number]): void {
-  const part = score.parts[0]!;
-  part._x = {
-    viritura: {
-      instrumentId: "wind.flutes.flute",
-      initialInstrument: "flute",
-      instruments: {
-        flute: { instrumentId: "wind.flutes.flute" },
-        bassoon: { instrumentId: "wind.reed.bassoon" },
-      },
-    },
-  };
-  part.measures[0]!.instrumentChanges = [{ instrument: "bassoon", position: { fraction } }];
-}
-
 describe("instrument note-range highlights", () => {
   it("reclassifies replaced measures and changed instrument contexts without mutating older frames", () => {
     const score = makeScore("wind.flutes.flute");
@@ -145,7 +130,7 @@ describe("instrument note-range highlights", () => {
     expect(reads).toBe(0);
   });
 
-  it("invalidates a shared measure when it moves or its incoming instrument changes", () => {
+  it("invalidates a shared measure when it moves", () => {
     const score = makeScore("wind.flutes.flute");
     highlightOutOfRangeNoteheads(displayList(), score);
     const moved = produce(score, (draft) => {
@@ -155,13 +140,6 @@ describe("instrument note-range highlights", () => {
     movedDisplay.elementIds = movedDisplay.elementIds!.map((id) => id.replace("/m0/", "/m1/"));
     expect(highlightOutOfRangeNoteheads(movedDisplay, moved).commands[0]).toMatchObject({
       color: OUT_OF_RANGE_NOTE_COLOR,
-    });
-    const instrumentChange = produce(moved, (draft) => {
-      changeFluteToBassoon(draft, [0, 1]);
-    });
-    expect(instrumentChange.parts[0]!.measures[1]).toBe(moved.parts[0]!.measures[1]);
-    expect(highlightOutOfRangeNoteheads(movedDisplay, instrumentChange).commands[0]).toMatchObject({
-      color: "#000000",
     });
   });
 
@@ -516,59 +494,6 @@ describe("instrument note-range highlights", () => {
     expect(highlightOutOfRangeNoteheads(source, makeScore("wind.flutes.flute", "")).commands[0]?.color).toBe(
       OUT_OF_RANGE_NOTE_COLOR,
     );
-  });
-
-  it("uses the active instrument at each onset, including after a change within a measure", () => {
-    const score = makeScore("wind.flutes.flute");
-    changeFluteToBassoon(score, [1, 2]);
-    score.parts[0]!.measures[0]!.sequences[0]!.content = [
-      { type: "event", id: "before", duration: { base: "half" }, notes: [{ pitch: { step: "A", octave: 1 } }] },
-      { type: "event", id: "after", duration: { base: "half" }, notes: [{ pitch: { step: "A", octave: 1 } }] },
-    ];
-    score.global.measures.push({});
-    score.parts[0]!.measures.push({
-      sequences: [
-        {
-          content: [
-            { type: "event", id: "next", duration: { base: "whole" }, notes: [{ pitch: { step: "A", octave: 1 } }] },
-          ],
-        },
-      ],
-    });
-    const source = displayList(3);
-    source.elementIds = ["p0/m0/s0/before/n0", "p0/m0/s0/after/n0", "p0/m1/s0/next/n0"];
-
-    expect(
-      highlightOutOfRangeNoteheads(source, score).commands.map((command) =>
-        "color" in command ? command.color : null,
-      ),
-    ).toEqual([OUT_OF_RANGE_NOTE_COLOR, EXTENDED_RANGE_NOTE_COLOR, EXTENDED_RANGE_NOTE_COLOR]);
-  });
-
-  it("uses scaled tuplet onsets for instrument changes", () => {
-    const score = makeScore("wind.flutes.flute");
-    changeFluteToBassoon(score, [1, 6]);
-    score.parts[0]!.measures[0]!.sequences[0]!.content = [
-      {
-        type: "tuplet",
-        inner: { duration: { base: "eighth" }, multiple: 3 },
-        outer: { duration: { base: "quarter" }, multiple: 1 },
-        content: ["first", "second", "third"].map((id) => ({
-          type: "event",
-          id,
-          duration: { base: "eighth" },
-          notes: [{ pitch: { step: "A", octave: 1 } }],
-        })),
-      },
-    ];
-    const source = displayList(3);
-    source.elementIds = ["p0/m0/s0/first/n0", "p0/m0/s0/second/n0", "p0/m0/s0/third/n0"];
-
-    expect(
-      highlightOutOfRangeNoteheads(source, score).commands.map((command) =>
-        "color" in command ? command.color : null,
-      ),
-    ).toEqual([OUT_OF_RANGE_NOTE_COLOR, OUT_OF_RANGE_NOTE_COLOR, EXTENDED_RANGE_NOTE_COLOR]);
   });
 
   it("does not count grace events when matching generated principal-event IDs", () => {

@@ -63,6 +63,7 @@ export {
   computeNotePreview as wasmComputeNotePreview,
   getScoreInfo,
   wasmExportSvg,
+  wasmExportSvgExcerpt,
   createCachedLayoutEngine,
   setEmitLayoutDebug,
   getEmitLayoutDebug,
@@ -145,3 +146,4 @@ export type { PdfBatchJob, PdfBatchResult, PdfFontAssets } from "./pdfBatch";
 export { exportSvg, exportSvgPages } from "./svgPainter";
 export type { SvgExportOptions, SvgPage } from "./svgPainter";
 export { resolveBasePath, setAssetBasePath } from "./basePath";
+export { readAssetBytes } from "./assetBytes";

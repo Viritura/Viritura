@@ -1,10 +1,8 @@
-export { BarInstrumentChangeDialogHost, BarInstrumentChangeDialogs } from "./BarInstrumentChangeDialog";
+export { BarInstrumentDialogHost, BarInstrumentDialogs } from "./BarInstrumentDialogs";
+export { switchToInstrument } from "./barChanges";
 export {
-  resolveBarInstrumentTarget,
-  barStartChange,
-  setBarInstrument,
-  setBarTransposition,
-  removeBarInstrumentChange,
-  deleteInstrumentChangeByElementId,
-} from "./barChanges";
-export { synchronizeInitialInstrument } from "./initialInstrument";
+  instrumentChangeMenuState,
+  removeSelectedBarInstrumentChange,
+  switchSelectedBarInstrument,
+} from "./changeMenu";
+export { useBarInstrumentChangeMenu } from "./useBarInstrumentChangeMenu";

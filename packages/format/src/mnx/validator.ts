@@ -16,7 +16,7 @@ import type { Root as RawScore } from "@viritura/core/raw";
 import type { MeasureGlobalExtensions } from "@viritura/core/raw-viritura";
 import { DURATION_BEATS, isNoteValueBase, isSupportedDynamicGlyph, validateFretboard } from "@viritura/core";
 import { diagnoseMnxSchemaErrors, normaliseErrors } from "./schemaDiagnostics";
-import { validateInstrumentChanges } from "./instrumentChangeValidation";
+import { validatePerformers } from "./performerValidation";
 import { validateHarpPedals } from "./harpPedalValidation";
 import { validateLyricLines } from "./lyricValidation";
 import { legacyLayoutChangeErrors, validateLabelReferences, validateStaffChanges } from "./layoutValidation";
@@ -29,6 +29,7 @@ import {
   keyExtensions,
   tempoExtensions,
   partExtensions,
+  performerExtensions,
   kitComponentExtensions,
   partMeasureExtensions,
   tupletExtensions,
@@ -56,6 +57,7 @@ type ExtensionDefinition =
   | "key-extensions"
   | "tempo-extensions"
   | "part-extensions"
+  | "performer-extensions"
   | "kit-component-extensions"
   | "part-measure-extensions"
   | "tuplet-extensions"
@@ -84,6 +86,7 @@ const extensionValidators: Record<ExtensionDefinition, StandaloneValidateFunctio
   "key-extensions": keyExtensions,
   "tempo-extensions": tempoExtensions,
   "part-extensions": partExtensions,
+  "performer-extensions": performerExtensions,
   "kit-component-extensions": kitComponentExtensions,
   "part-measure-extensions": partMeasureExtensions,
   "tuplet-extensions": tupletExtensions,
@@ -137,7 +140,7 @@ export function validateRawScore(json: unknown): RawScoreValidationResult {
       ...validateChordSymbols(value),
       ...validateDynamicGroups(value),
       ...validateKitReferences(value),
-      ...validateInstrumentChanges(value),
+      ...validatePerformers(value),
       ...validateHarpPedals(value),
       ...validateLyricLines(value),
       ...validateLabelReferences(value),
@@ -301,6 +304,10 @@ function validateVirituraExtensions(document: unknown): RawScoreValidationError[
       validateAt(tempo, `${measurePointer}/tempos/${tempoIndex}`, "tempo-extensions"),
     );
   });
+
+  asObjects(root["performers"]).forEach((performer, performerIndex) =>
+    validateAt(performer, `/performers/${performerIndex}`, "performer-extensions"),
+  );
 
   asObjects(root["parts"]).forEach((part, partIndex) => {
     const partPointer = `/parts/${partIndex}`;

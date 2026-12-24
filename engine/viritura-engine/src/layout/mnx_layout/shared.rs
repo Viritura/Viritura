@@ -151,6 +151,13 @@ pub(super) fn build_virtual_measure(
     force_divisi: bool,
     span: Option<&super::StaffSourceSpan>,
 ) -> (PartMeasure, Option<MergeMode>) {
+    if let Some(built) =
+        super::performer_staff::build_active_sources(flat_staff, measure_index, score, |staff| {
+            build_virtual_measure(staff, measure_index, score, force_divisi, span)
+        })
+    {
+        return built;
+    }
     let sequences_for = |pm: &PartMeasure, source: &FlatSource, index| {
         let mut sequences = filter_sequences_for_source(pm, source, index);
         if let Some(span) = span {
@@ -172,7 +179,6 @@ pub(super) fn build_virtual_measure(
     let mut string_configs = None;
     let mut grouping_display_overrides: Option<Vec<StaffGroupingDisplayOverride>> = None;
     let mut beams = Vec::new();
-    let mut instrument_changes = Vec::new();
 
     // --- Condensing merge mode analysis ---
     // When condensing with multiple sources, analyze parts to determine rendering mode.
@@ -351,10 +357,9 @@ pub(super) fn build_virtual_measure(
             let mut instructions = PartMeasure::default();
             super::super::instrument_changes::append_instructions(
                 &mut instructions,
-                part,
+                score,
                 measure_index,
                 source.part_index,
-                score,
             );
             if let Some(instructions) = instructions.expressions {
                 expressions
@@ -362,7 +367,6 @@ pub(super) fn build_virtual_measure(
                     .extend(instructions);
             }
         }
-        instrument_changes.extend(pm.instrument_changes.iter().flatten().cloned());
 
         // For Unison/Amalgamate/Solo: only take directions from the first active source
         // (they're identical or we only show one). For Divisi: merge from all.
@@ -569,7 +573,6 @@ pub(super) fn build_virtual_measure(
             condensing_override: None,
             grouping_display_overrides,
             staff_meters: None,
-            instrument_changes: (!instrument_changes.is_empty()).then_some(instrument_changes),
             condensing_labels: None,
         },
         condensing_mode,

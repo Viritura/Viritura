@@ -1,0 +1,98 @@
+import { useId, type MouseEventHandler, type ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
+import { ListRow } from "@viritura/ui";
+import { dropIndicatorStyle } from "../styles";
+import type { PlayerDragProps } from "../useRosterDrag";
+import type { PerformerRow } from "./performerRows";
+import styles from "./Performers.module.css";
+
+export interface PerformerListProps {
+  rows: readonly PerformerRow[];
+  /** The player whose details are expanded below its row. */
+  expandedKey?: string;
+  onToggle: (row: PerformerRow) => void;
+  onOpenMenu: (row: PerformerRow, index: number) => MouseEventHandler<HTMLButtonElement>;
+  dragProps: (row: PerformerRow) => PlayerDragProps;
+  /** Details of the expanded player, nested below its row. */
+  renderDetails: (row: PerformerRow) => ReactNode;
+}
+
+/** One row per player, with the selected player's details below its row. */
+export function PerformerList({
+  rows,
+  expandedKey,
+  onToggle,
+  onOpenMenu,
+  dragProps,
+  renderDetails,
+}: PerformerListProps) {
+  return (
+    <div role="list" aria-label="Performers">
+      {rows.map((row, index) => (
+        <PerformerListRow
+          key={row.key}
+          row={row}
+          expanded={row.key === expandedKey}
+          renderDetails={renderDetails}
+          onToggle={onToggle}
+          onOpenMenu={onOpenMenu(row, index)}
+          drag={dragProps(row)}
+        />
+      ))}
+    </div>
+  );
+}
+
+function PerformerListRow({
+  row,
+  expanded,
+  renderDetails,
+  onToggle,
+  onOpenMenu,
+  drag,
+}: {
+  row: PerformerRow;
+  expanded: boolean;
+  renderDetails: PerformerListProps["renderDetails"];
+  onToggle: PerformerListProps["onToggle"];
+  onOpenMenu: MouseEventHandler<HTMLButtonElement>;
+  drag: PlayerDragProps;
+}) {
+  const { isDragging, dropIndicator, ...dragHandlers } = drag;
+  const detailsId = useId();
+  return (
+    <div
+      role="listitem"
+      data-testid="performer-row"
+      data-expanded={expanded || undefined}
+      className={isDragging ? styles.dragging : undefined}
+    >
+      {dropIndicator === "before" && <div style={dropIndicatorStyle} />}
+      {/* Only the row drags, so text in the expanded fields stays selectable. */}
+      <div className={styles.row} {...dragHandlers}>
+        <ListRow
+          className={styles.rowButton}
+          onClick={() => onToggle(row)}
+          onContextMenu={onOpenMenu}
+          aria-expanded={expanded}
+          aria-controls={expanded ? detailsId : undefined}
+          trailing={
+            <ChevronRight
+              size={12}
+              className={expanded ? `${styles.chevron} ${styles.chevronOpen}` : styles.chevron}
+              aria-hidden="true"
+            />
+          }
+        >
+          <span className={styles.rowName}>{row.name}</span>
+        </ListRow>
+      </div>
+      {expanded && (
+        <div id={detailsId} role="region" aria-label={row.name} className={styles.details}>
+          {renderDetails(row)}
+        </div>
+      )}
+      {dropIndicator === "after" && <div style={dropIndicatorStyle} />}
+    </div>
+  );
+}

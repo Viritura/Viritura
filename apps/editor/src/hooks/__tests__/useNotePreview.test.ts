@@ -285,10 +285,7 @@ describe("useNotePreview chord-symbol selection", () => {
     renderHook(() => useNotePreview());
 
     select("p0/m0/s0/ev1/n0");
-    expect(previewNote).toHaveBeenCalledExactlyOnceWith(60, 0, 80, 400, undefined, {
-      measureIndex: 0,
-      fraction: [0, 1],
-    });
+    expect(previewNote).toHaveBeenCalledExactlyOnceWith(60, 0, 80, 400);
 
     expect(previewChord).not.toHaveBeenCalled();
 
@@ -313,9 +310,6 @@ describe("useNotePreview chord-symbol selection", () => {
     rerender();
     expectNoAudition();
     select("p0/m0/s0/ev1/n0");
-    expect(previewNote).toHaveBeenCalledWith(62, 0, 80, 400, undefined, {
-      measureIndex: 0,
-      fraction: [0, 1],
-    });
+    expect(previewNote).toHaveBeenCalledWith(62, 0, 80, 400);
   });
 });

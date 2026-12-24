@@ -6,7 +6,6 @@ import type { Pitch } from "../pitch";
 import { measureBeats, type TimeSignature } from "../time";
 import { resolveStaffMeterTimeline } from "../staffMeter";
 import { isHarpInstrumentAt, partHasHarpSegment, resolveHarpPedalState } from "./pedalState";
-import { listInstrumentChanges, type LocatedInstrumentChange } from "../instrumentChange";
 
 const STEPS: readonly HarpPedalLetter[] = ["C", "D", "E", "F", "G", "A", "B"];
 const STEP_SEMITONES: Readonly<Record<HarpPedalLetter, number>> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -192,12 +191,11 @@ export function analyzeHarpPedalCompatibility(score: Score, partIndex: number): 
   const part = score.parts[partIndex];
   if (!part) return { notes: [], issues: [] };
   const notes = collectHarpPedalNotes(score, partIndex);
-  const changes = listInstrumentChanges(part);
-  if (!partHasHarpSegment(part, changes)) return { notes, issues: [] };
+  if (!partHasHarpSegment(part)) return { notes, issues: [] };
   const issues: HarpPedalIssue[] = [];
   for (const note of notes) {
-    if (!isHarpInstrumentAt(part, note.measureIndex, note.fraction, changes)) continue;
-    const tuning = tuningAtBeat(part, note.measureIndex, note.fraction, changes);
+    if (!isHarpInstrumentAt(part, note.measureIndex, note.fraction)) continue;
+    const tuning = tuningAtBeat(part, note.measureIndex, note.fraction);
     if (!tuning) continue;
     const reason =
       Math.abs(note.pitch.alter) > 1
@@ -210,14 +208,9 @@ export function analyzeHarpPedalCompatibility(score: Score, partIndex: number): 
   return { notes, issues };
 }
 
-function tuningAtBeat(
-  part: Part,
-  measureIndex: number,
-  fraction: [number, number],
-  changes: readonly LocatedInstrumentChange[],
-): HarpPedalTuning | undefined {
+function tuningAtBeat(part: Part, measureIndex: number, fraction: [number, number]): HarpPedalTuning | undefined {
   if (fraction[0] < 0) return undefined;
-  return resolveHarpPedalState(part, measureIndex, fraction, changes)?.tuning;
+  return resolveHarpPedalState(part, measureIndex, fraction)?.tuning;
 }
 
 export function harpPedalSpellingMidi(note: HarpPedalNote["pitch"]): number {

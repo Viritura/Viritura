@@ -1,12 +1,12 @@
 # Music Notation Reference coverage audit
 
-<!-- notationref-audit-meta {"taxonomyCommit":"7aca090091a3f25f5ee726ba1f124612f3d39677","mnxCommit":"345a0a14e30c553d2c89f914ed5836b69d80f2e1","musicXmlCommit":"7464ab1405a945f4f418a4119a82c2c826752e8b","virituraCommit":"f608f4eb0b8be2aecb627a46dce51892e865d955","upstreamSyncedAt":"2026-12-18","virituraAuditedAt":"2026-12-18"} -->
+<!-- notationref-audit-meta {"taxonomyCommit":"7aca090091a3f25f5ee726ba1f124612f3d39677","mnxCommit":"4b3b68c42ab95255d0f1877e3d670316fbc567a7","musicXmlCommit":"7464ab1405a945f4f418a4119a82c2c826752e8b","virituraCommit":"d2140be81af818be4ad93dd8046f248c9a71bfcd","upstreamSyncedAt":"2026-12-20","virituraAuditedAt":"2026-12-20"} -->
 
 > Taxonomy: [`music-notationref@7aca090`](https://github.com/w3c-cg/music-notationref/commit/7aca090091a3f25f5ee726ba1f124612f3d39677)
-> · MNX matrix: [`mnx@345a0a1`](https://github.com/w3c-cg/mnx/commit/345a0a14e30c553d2c89f914ed5836b69d80f2e1)
+> · MNX matrix: [`mnx@4b3b68c`](https://github.com/w3c-cg/mnx/commit/4b3b68c42ab95255d0f1877e3d670316fbc567a7)
 > · MusicXML matrix: [`musicxml@7464ab1`](https://github.com/w3c-cg/musicxml/commit/7464ab1405a945f4f418a4119a82c2c826752e8b)
-> · Viritura source: [`f608f4e`](https://github.com/Viritura/Viritura/commit/f608f4eb0b8be2aecb627a46dce51892e865d955)
-> · Upstream synced 2026-12-18; Viritura audited 2026-12-18.
+> · Viritura source: [`d2140be`](https://github.com/Viritura/Viritura/commit/d2140be81af818be4ad93dd8046f248c9a71bfcd)
+> · Upstream synced 2026-12-20; Viritura audited 2026-12-20.
 
 This source-first audit maps every visible leaf row in the W3C Music Notation
 Reference to the current Viritura MNX ingest/model/engraving pipeline and the
@@ -67,7 +67,7 @@ or round-trip support unless a row note says so.
 | ------------------------------ | --: | --: | --: | --: | --: |
 | Upstream MNX                   | 336 |  28 | 487 |   0 |   1 |
 | Upstream MusicXML              | 673 | 126 |  53 |   0 |   0 |
-| Viritura MNX pipeline          | 521 |  75 | 256 |   0 |   0 |
+| Viritura MNX pipeline          | 520 |  76 | 256 |   0 |   0 |
 | Viritura MusicXML/MXL importer | 350 |  93 | 359 |  50 |   0 |
 
 ### Viritura coverage by taxonomy group
@@ -80,7 +80,7 @@ or round-trip support unless a row note says so.
 | Measures          |  104 |            72/6/26/0 |           53/1/44/6/0 |
 | Voices and layers |    6 |              4/0/2/0 |             2/0/2/2/0 |
 | Structure         |  117 |           80/18/19/0 |          30/25/60/2/0 |
-| Instruments       |    8 |              7/0/1/0 |             4/1/2/1/0 |
+| Instruments       |    8 |              6/1/1/0 |             4/1/2/1/0 |
 | Metadata          |   12 |              6/0/6/0 |             0/5/7/0/0 |
 | Lyrics            |   30 |             20/2/8/0 |           18/1/10/1/0 |
 | Chord symbols     |   84 |            51/9/24/0 |           37/0/46/1/0 |
@@ -800,7 +800,7 @@ or round-trip support unless a row note says so.
 | Instruments | Instrument name (full name, e.g., "Violin I")                                        | `instrument-name`          |  S  |    S     |      S       |      S       | -                                                                                                                                                                                                    |
 | Instruments | Abbreviated instrument name (e.g., "Vln. I")                                         | `instrument-abbrev`        |  S  |    S     |      S       |      S       | -                                                                                                                                                                                                    |
 | Instruments | Instrument name display preference (e.g., first system full, subsequent abbreviated) | `instrument-name-display`  |  S  |    S     |      S       |      NA      | -                                                                                                                                                                                                    |
-| Instruments | Instrument change mid-flow (e.g., Flute → Piccolo)                                   | `instrument-change`        |  S  |    S     |      S       |      N       | -                                                                                                                                                                                                    |
+| Instruments | Instrument change mid-flow (e.g., Flute → Piccolo)                                   | `instrument-change`        |  S  |    S     |      P       |      N       | Viritura MNX [Approximation]: a change inside a bar keeps both parts on the shared staff for that bar, though the change label still appears at its position                                         |
 | Instruments | Instrument transposition definition                                                  | `instrument-transposition` |  S  |    S     |      S       |      S       | -                                                                                                                                                                                                    |
 | Instruments | MIDI program / sound assignment                                                      | `instrument-midi-program`  |  N  |    S     |      S       |      P       | Viritura MXL [Extension required]: the standard instrument-sound identifier is kept as the part's sound identity only when vendor extensions are enabled; explicit MIDI program numbers are not read |
 | Instruments | MIDI channel                                                                         | `instrument-midi-channel`  |  N  |    S     |      N       |      N       | -                                                                                                                                                                                                    |

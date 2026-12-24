@@ -1,6 +1,5 @@
 import type { PartMeasure } from "./measure";
 import type { KitComponent } from "./kit";
-import type { InstrumentDefinition } from "./instrumentChange";
 
 /**
  * MNX interval — chromatic + diatonic components.
@@ -43,11 +42,6 @@ export interface PartVirituraExt {
   /** Spatial-audio stage position in concert-hall meters. Persisted from Play
    *  mode so a user's instrument arrangement survives reload. */
   spatial?: { x: number; y: number };
-  /** Provisional: instruments this part can switch between, keyed by a
-   *  document-local key. See `./instrumentChange`. */
-  instruments?: Record<string, InstrumentDefinition>;
-  /** Key into {@link instruments} for the instrument active at the start. */
-  initialInstrument?: string;
 }
 
 /**
@@ -68,6 +62,10 @@ export interface Part {
   chordSymbolVisibility?: "auto" | "show" | "hide";
   /** Whether automatic part names state the instrument key ("Trumpet in C"); unset/auto follows instrument convention. */
   transpositionInName?: "auto" | "show" | "hide";
+  /** Replaces the generated label at each performer change to this part (`_x.viritura.changeLabelText`). */
+  changeLabelText?: string;
+  /** Replaces the generated advance reminder before each change to this part (`_x.viritura.changeReminderText`). */
+  changeReminderText?: string;
   /** Transposition for transposing instruments (MNX `transposition`). */
   transposition?: Transposition;
   /** Drum-kit component map (MNX `kit`). Key = component ID (referenced by

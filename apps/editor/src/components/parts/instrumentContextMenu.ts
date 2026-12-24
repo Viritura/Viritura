@@ -13,6 +13,9 @@ export interface InstrumentContextMenuArgs {
   hasStringTuning?: boolean;
   onRemoveStringTuning?: (partId: string) => void;
   onRemove?: (partId: string) => void;
+  moveItems?: readonly MenuItemDef[];
+  /** Add another instrument played by this part's player (a doubling). */
+  onAddDoubling?: (partId: string) => void;
 }
 
 function instrumentContextMenuState(
@@ -47,13 +50,18 @@ export function buildInstrumentContextMenuItems({
   hasStringTuning,
   onRemoveStringTuning,
   onRemove,
+  moveItems,
+  onAddDoubling,
 }: InstrumentContextMenuArgs): MenuItemDef[] {
   const items: MenuItemDef[] = [
     {
-      label: "Change instrument",
+      label: "Replace instrument",
       action: () => onChangeInstrument(partId),
     },
   ];
+  if (onAddDoubling) {
+    items.push({ label: "Add instrument for this player", action: () => onAddDoubling(partId) });
+  }
   if (isPercussion && onEditDrumKit) {
     items.push({
       label: "Edit percussion map",
@@ -72,6 +80,7 @@ export function buildInstrumentContextMenuItems({
       action: () => onRemoveStringTuning(partId),
     });
   }
+  if (moveItems?.length) items.push({ separator: true }, ...moveItems);
   if (canRemove && onRemove) {
     items.push(
       { separator: true },
@@ -82,4 +91,43 @@ export function buildInstrumentContextMenuItems({
     );
   }
   return items;
+}
+
+export interface PlayerContextMenuArgs {
+  onAddInstrument: () => void;
+  onRemovePlayer?: () => void;
+  removeDisabledReason?: string;
+  moveItems?: readonly MenuItemDef[];
+}
+
+export function buildPlayerContextMenuItems({
+  onAddInstrument,
+  onRemovePlayer,
+  removeDisabledReason,
+  moveItems,
+}: PlayerContextMenuArgs): MenuItemDef[] {
+  const items: MenuItemDef[] = [{ label: "Add instrument for this player", action: onAddInstrument }];
+  if (moveItems?.length) items.push({ separator: true }, ...moveItems);
+  if (removeDisabledReason) {
+    items.push({ separator: true }, { label: `Remove player (${removeDisabledReason})`, disabled: true });
+  } else if (onRemovePlayer) {
+    items.push({ separator: true }, { label: "Remove player", action: onRemovePlayer });
+  }
+  return items;
+}
+
+export function createPlayerContextMenuHandler(
+  args: PlayerContextMenuArgs,
+  setState: (state: ContextMenuState) => void,
+): MouseEventHandler<HTMLButtonElement> {
+  return (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const triggerBounds = event.currentTarget.getBoundingClientRect();
+    setState({
+      x: event.clientX || triggerBounds.right,
+      y: event.clientY || triggerBounds.bottom,
+      items: buildPlayerContextMenuItems(args),
+    });
+  };
 }

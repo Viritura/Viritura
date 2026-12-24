@@ -37,7 +37,28 @@ and have different page setups.
 
 ## The Setup panel
 
-In Setup, **Instruments** lets you add and configure instruments. **Scores**
+In Setup, **Performers** lets you add and configure instruments. A player
+who doubles on several instruments, such as flute and piccolo, appears as one
+entry. Click a player to expand their instrument list and any instrument-change
+settings below the entry. Click an instrument to expand its own settings within the
+player, or click either row again to collapse it. For a player with one
+instrument, edit the name in the instrument's settings.
+
+For a player who switches instruments, **Change warning** controls the marking
+before the switch. Use `{instrument}` in **Warning text** to insert the incoming
+instrument's short name, as in `To {instrument}`. **Entry label** controls the
+marking at the switch. Choose **Long name** or **Short name** for that label.
+
+To reorder players, drag them or right-click a player and choose **Move up**
+or **Move down**. **Remove player** is in the same menu and at the bottom of
+an expanded player. To reorder a player's instruments, right-click an
+instrument and choose **Move up** or **Move down**.
+Moving an instrument within a player changes only the list in Setup for the
+open document, not the score or the order of instrument changes. Click a staff
+in the score to expand its player while the Performers tab is active. If several
+players share the staff, the panel leaves the current player open.
+
+**Scores**
 controls which staves appear in scores and parts, as well as their order and
 grouping. **Project** holds the project details.
 
@@ -46,8 +67,10 @@ orientation.
 
 ## Add an instrument
 
-In **Instruments**, click **Add instrument** and pick from the catalog. Viritura
-adds it to the document and creates its instrumental part automatically.
+In **Setup → Performers**, click **Add player** and pick from the catalog. Viritura
+adds it to the document and creates its instrumental part automatically. To
+give an existing player another instrument (a doubling, such as Flute 2 also
+playing Piccolo), open the player and choose **Add instrument for this player**.
 
 If the document contains multiple full or section scores, choose which of those
 multi-instrument scores should include the new instrument. This checklist
@@ -58,14 +81,19 @@ When you add a multi‑piece percussion kit, the percussion-map editor opens so
 you can map sounds and noteheads right away.
 
 To add several instruments at once, use an **ensemble template** (string
-quartet, concert band, …) from the Instruments tab. Templates are not
+quartet, concert band, …) from the Performers tab. Templates are not
 restricted to score creation — adding one to an already‑populated score is a
 single undoable edit.
 
-## Change an instrument
+## Replace an instrument
 
-In **Instruments**, right-click an instrument or open its **Instrument actions**
-menu, then choose **Change instrument**. Compatible changes keep the existing
+In **Setup → Performers**, open the player, then open the instrument and
+choose **Replace** next to **Instrument**. The instrument's right-click menu
+offers **Replace instrument** too. This changes the
+instrument for the whole piece; to have the player pick up another instrument
+partway through, see
+[Instrument changes](/docs/notation-and-editing#instrument-changes). Compatible
+replacements keep the existing
 music — for example, Flute to Oboe. Percussion-to-percussion changes rebind
 existing hits to the nearest position in the replacement map after confirmation.
 
@@ -89,8 +117,8 @@ catalog start in standard tuning, with TAB below the notation. Any other
 pitched instrument that has a tuning, such as an imported fretted part, can
 use TAB too.
 
-To change the strings, open **Setup → Instruments**, right-click the instrument,
-and choose **Edit string tuning**. In **String Tuning**:
+To change the strings, open the player in **Setup → Performers**, right-click
+the instrument, and choose **Edit string tuning**. In **String Tuning**:
 
 - Pick a **Tuning** preset (guitar standard, drop D, DADGAD, 4- or 5-string
   bass, ukulele, mandolin, 5-string banjo, and others), or edit the strings
@@ -217,7 +245,9 @@ and the list auto‑scrolls.
 
 ### Set an instrument's transposition
 
-Expand an instrument in **Setup → Instruments** to edit its transposition:
+In **Setup → Performers**, open the player and then the instrument. Its
+**Transposition and tuning** row summarizes how it sounds (for example,
+"Sounds an octave higher"); choose **Edit** to change it:
 
 - **Chromatic** is the sounding-to-written distance in semitones.
 - **Staff distance** is the same interval measured in diatonic staff steps. It
@@ -248,8 +278,8 @@ Euphonium uses concert-pitch notation by default; a B-flat-transposing
 euphonium is labeled "Euphonium in B-flat". Octave differences alone do not
 change the key. Other instruments name their key only when they transpose.
 
-To override this for one instrument, expand it in **Setup → Instruments** and
-set **Key in name** to **Show** or **Hide**. **Automatic** restores the
+To override this for one instrument, expand its settings in **Setup → Performers**
+and set **Key in name** to **Show** or **Hide**. **Automatic** restores the
 convention. This setting changes only the displayed name, not the
 transposition.
 

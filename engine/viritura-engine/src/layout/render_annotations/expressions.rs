@@ -714,6 +714,7 @@ fn system_text_expression(
         source_part_index: None,
         source_expression_index: None,
         instrument_reminder: false,
+        instrument_change: false,
         manual_offset: text.manual_offset,
         avoid_collisions: text.avoid_collisions,
     }

@@ -15,6 +15,7 @@ import { useSelectionStore } from "../store/selectionStore";
 import { useDocumentStoreApi } from "../store/DocumentContext";
 import { resolveStaffSwapTarget } from "../commands/staffSwap";
 import { resolveHarpPedalTarget } from "../harpPedals";
+import { instrumentChangeMenuState } from "../instrumentChanges";
 
 interface UseMenuBarWiringParams extends MenuBarConfigDeps {
   isActiveView: boolean | undefined;
@@ -80,6 +81,10 @@ export function useMenuBarWiring({
               store.getState().workingScore ?? store.getState().score,
               useSelectionStore.getState().selection,
             ) !== null,
+          instrumentChange: instrumentChangeMenuState(
+            store.getState().workingScore ?? store.getState().score,
+            useSelectionStore.getState().selection,
+          ),
         },
         context,
       ),

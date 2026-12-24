@@ -18,8 +18,7 @@ import type {
   Sequence,
   Beam,
   StaffMeterChange,
-  InstrumentChange,
-  InstrumentDefinition,
+  Performer,
   Transposition,
 } from "@viritura/core";
 import { isStaffMeterReset } from "@viritura/core";
@@ -55,18 +54,11 @@ export function serializePart(part: Part, helpers: PartSerializerHelpers): Obj {
     if (partExt.solo !== undefined) ext["solo"] = partExt.solo;
     if (partExt.family !== undefined) ext["family"] = partExt.family;
     if (partExt.spatial !== undefined) ext["spatial"] = { x: partExt.spatial.x, y: partExt.spatial.y };
-    if (partExt.instruments !== undefined) {
-      ext["instruments"] = Object.fromEntries(
-        Object.entries(partExt.instruments).map(([key, instrument]) => [
-          key,
-          serializeInstrumentDefinition(instrument),
-        ]),
-      );
-    }
-    if (partExt.initialInstrument !== undefined) ext["initialInstrument"] = partExt.initialInstrument;
   }
   if (part.chordSymbolVisibility !== undefined) ext["chordSymbolVisibility"] = part.chordSymbolVisibility;
   if (part.transpositionInName !== undefined) ext["transpositionInName"] = part.transpositionInName;
+  if (part.changeLabelText) ext["changeLabelText"] = part.changeLabelText;
+  if (part.changeReminderText) ext["changeReminderText"] = part.changeReminderText;
   if (Object.keys(ext).length > 0) {
     partObj["_x"] = { viritura: ext };
   }
@@ -85,33 +77,28 @@ function serializeTransposition(t: Transposition): Obj {
   return out;
 }
 
-function serializeInstrumentDefinition(instrument: InstrumentDefinition): Obj {
-  const out: Obj = { instrumentId: instrument.instrumentId };
-  if (instrument.name !== undefined) out["name"] = instrument.name;
-  if (instrument.shortName !== undefined) out["shortName"] = instrument.shortName;
-  if (instrument.transposition) out["transposition"] = serializeTransposition(instrument.transposition);
-  if (instrument.midiProgram !== undefined) out["midiProgram"] = instrument.midiProgram;
-  if (instrument.solo !== undefined) out["solo"] = instrument.solo;
-  return out;
-}
-
-function serializeInstrumentChange(change: InstrumentChange): Obj {
+export function serializePerformer(performer: Performer): Obj {
   const out: Obj = {};
-  if (change.position) out["position"] = change.position;
-  if (change.instrument !== undefined) out["instrument"] = change.instrument;
-  if (change.transposition) out["transposition"] = serializeTransposition(change.transposition);
-  if (change.instruction) {
-    const instruction: Obj = {};
-    if (change.instruction.text !== undefined) instruction["text"] = change.instruction.text;
-    if (change.instruction.hidden !== undefined) instruction["hidden"] = change.instruction.hidden;
-    out["instruction"] = instruction;
+  if (performer.id !== undefined) out["id"] = performer.id;
+  if (performer.name !== undefined) out["name"] = performer.name;
+  if (performer.shortName !== undefined) out["shortName"] = performer.shortName;
+  out["parts"] = [...performer.parts];
+  if (performer.instrumentChanges && performer.instrumentChanges.length > 0) {
+    out["instrumentChanges"] = performer.instrumentChanges.map((change) => ({
+      part: change.part,
+      location: {
+        measure: change.location.measure,
+        position: { fraction: [...change.location.position.fraction] },
+      },
+    }));
   }
-  if (change.reminder) {
-    const reminder: Obj = {};
-    if (change.reminder.text !== undefined) reminder["text"] = change.reminder.text;
-    if (change.reminder.hidden !== undefined) reminder["hidden"] = change.reminder.hidden;
-    out["reminder"] = reminder;
-  }
+  const ext: Obj = {};
+  if (performer.showChangeLabel !== undefined) ext["showChangeLabel"] = performer.showChangeLabel;
+  if (performer.showAdvanceReminder !== undefined) ext["showAdvanceReminder"] = performer.showAdvanceReminder;
+  if (performer.changeLabelName !== undefined) ext["changeLabelName"] = performer.changeLabelName;
+  if (performer.changeLabelTemplate !== undefined) ext["changeLabelTemplate"] = performer.changeLabelTemplate;
+  if (performer.changeReminderTemplate !== undefined) ext["changeReminderTemplate"] = performer.changeReminderTemplate;
+  if (Object.keys(ext).length > 0) out["_x"] = { viritura: ext };
   return out;
 }
 
@@ -281,9 +268,6 @@ function collectPartMeasureVendorExt(pm: PartMeasure): Obj {
   }
   if (pm.staffMeters && pm.staffMeters.length > 0) {
     ext["staffMeters"] = pm.staffMeters.map(serializeStaffMeterChange);
-  }
-  if (pm.instrumentChanges && pm.instrumentChanges.length > 0) {
-    ext["instrumentChanges"] = pm.instrumentChanges.map(serializeInstrumentChange);
   }
   if (pm.condensingLabels && pm.condensingLabels.length > 0) {
     ext["condensingLabels"] = copyCondensingLabelOverrides(pm.condensingLabels);

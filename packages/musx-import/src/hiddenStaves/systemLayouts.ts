@@ -1,3 +1,5 @@
+import type { StaffPlayers } from "./staffPlayers";
+
 type Json = Record<string, unknown>;
 
 function isRecord(value: unknown): value is Json {
@@ -8,10 +10,14 @@ function sources(staff: Json): Json[] {
   return Array.isArray(staff["sources"]) ? staff["sources"].filter(isRecord) : [];
 }
 
-function staffKey(staff: Json): string {
-  return sources(staff)
-    .map((source) => `${String(source["part"])}:${typeof source["staff"] === "number" ? source["staff"] : 1}`)
-    .join("+");
+function sourceKey(source: Json, players: StaffPlayers): string {
+  const staff = typeof source["staff"] === "number" ? source["staff"] : 1;
+  return `${players.playerOf(String(source["part"]))}:${staff}`;
+}
+
+/** Identifies a staff by the players it shows, whichever of their instruments it lists. */
+function staffKeyFor(staff: Json, players: StaffPlayers): string {
+  return [...new Set(sources(staff).map((source) => sourceKey(source, players)))].join("+");
 }
 
 function children(node: Json): unknown[] {
@@ -56,7 +62,7 @@ function sameKeys(left: Set<string>, right: Set<string>): boolean {
 
 /**
  * Rebuild a per-system layout from the score's full layout so the staves
- * Finale left out for `restoredParts` return under automatic hiding. Staff and
+ * Finale left out for `restoredPlayers` return under automatic hiding. Staff and
  * group nodes the system already has keep their system-specific labels.
  * Returns undefined when the system layout is not the full layout minus whole
  * restored instruments, so unrelated system edits stay untouched.
@@ -64,8 +70,10 @@ function sameKeys(left: Set<string>, right: Set<string>): boolean {
 export function restoreSystemLayout(
   full: unknown[],
   system: unknown[],
-  restoredParts: ReadonlySet<string>,
+  restoredPlayers: ReadonlySet<string>,
+  players: StaffPlayers,
 ): unknown[] | undefined {
+  const staffKey = (staff: Json) => staffKeyFor(staff, players);
   const systemStaves = new Map(layoutStaves(system).map((staff) => [staffKey(staff), staff]));
   const fullStaves = layoutStaves(full);
   const fullKeys = fullStaves.map(staffKey);
@@ -76,9 +84,8 @@ export function restoreSystemLayout(
   }
   const omitted = fullStaves.filter((staff) => !systemStaves.has(staffKey(staff)));
   if (omitted.length === 0) return undefined;
-  if (!omitted.every((staff) => sources(staff).every((source) => restoredParts.has(String(source["part"]))))) {
-    return undefined;
-  }
+  const isRestored = (source: Json) => restoredPlayers.has(players.playerOf(String(source["part"])));
+  if (!omitted.every((staff) => sources(staff).every(isRestored))) return undefined;
 
   const style = labelStyle(system);
   const systemGroups = groups(system).map((group) => ({

@@ -50,6 +50,7 @@ pub(super) fn diagram_expression(
             source_part_index: None,
             source_expression_index: None,
             instrument_reminder: false,
+            instrument_change: false,
             manual_offset: setting.manual_offset,
             avoid_collisions: setting.avoid_collisions,
         },

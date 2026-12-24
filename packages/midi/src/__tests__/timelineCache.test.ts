@@ -117,14 +117,13 @@ describe("incremental timeline cache", () => {
     expectIncrementalEqualsFull(score, score, { expandRepeats: false });
   });
 
-  it("matches a full rebuild after instrument program changes", () => {
+  it("matches a full rebuild after part program changes", () => {
     const score = fixture("parts");
     const cache = createTimelineCache();
     const before = { partPrograms: score.parts.map(() => 0) };
     generateTimeline(score, { ...before, cache });
     const after: TimelineOptions = {
-      partPrograms: score.parts.map((_, index) => (index === 0 ? 40 : 0)),
-      instrumentPrograms: new Map([[1, new Map([["initial", 73]])]]),
+      partPrograms: score.parts.map((_, index) => (index === 0 ? 40 : index === 1 ? 73 : 0)),
     };
     expect(generateTimeline(score, { ...after, cache })).toEqual(generateTimeline(score, after));
   });

@@ -539,8 +539,7 @@ export function expandTemplate(templateId: string): Player[] {
  *
  * Match strategy:
  *   1. Existing `_x.viritura.instrumentId` — never overwritten.
- *   2. Declared initial instrument, if present.
- *   3. Name match against `INSTRUMENT_CATALOG` (catalog `name`, `baseName`,
+ *   2. Name match against `INSTRUMENT_CATALOG` (catalog `name`, `baseName`,
  *      trailing numbering tolerated), preferring the entry whose
  *      transposition (halfSteps) and staves also agree.
  *
@@ -561,18 +560,14 @@ export function enrichInstrumentIdentities<
   let filled = 0;
   for (const part of score.parts) {
     const ext = part._x?.viritura ?? {};
-    const key = ext.initialInstrument;
-    const initial =
-      key !== undefined && ext.instruments && Object.hasOwn(ext.instruments, key) ? ext.instruments[key] : undefined;
-    const explicitId = ext.instrumentId ?? initial?.instrumentId;
+    const explicitId = ext.instrumentId;
     const inst = explicitId ? getCatalogInstrument(explicitId) : getCatalogInstrumentForPart(part);
     const instrumentId = explicitId ?? inst?.id;
     if (instrumentId === undefined) continue;
-    const initialMidiProgram = initial?.instrumentId === instrumentId ? initial.midiProgram : undefined;
     const enriched = {
       ...ext,
       instrumentId,
-      midiProgram: ext.midiProgram ?? initialMidiProgram ?? inst?.midiProgram,
+      midiProgram: ext.midiProgram ?? inst?.midiProgram,
       family: ext.family ?? inst?.family,
     };
     if (

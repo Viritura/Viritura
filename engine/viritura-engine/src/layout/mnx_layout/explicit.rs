@@ -672,11 +672,8 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
         )
         .flat_map(|staff| staff.sources.iter().map(|source| source.part_index))
         .collect();
-    let part_score_name = resolve_part_score_name(
-        score_def,
-        &score.parts,
-        &shown.into_iter().collect::<Vec<_>>(),
-    );
+    let part_score_name =
+        resolve_part_score_name(score_def, score, &shown.into_iter().collect::<Vec<_>>());
     let system_count = system_measure_ranges.len();
     let lyric_line_order = score
         .global

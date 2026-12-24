@@ -1,43 +1,5 @@
-import type { LayoutContent, LayoutStaff, LayoutGroup } from "@viritura/core";
+import type { LayoutContent, LayoutStaff } from "@viritura/core";
 import { collectPartIdsInLayout } from "../score/scoreMembership";
-
-// ─── Doubling layout helpers ──────────────────────────────────
-
-/** Add a part source to the staff at the given path within layout content. */
-export function addSourceToStaffAt(content: LayoutContent[], path: number[], partId: string): LayoutContent[] {
-  return content.map((node, i) => {
-    if (path.length === 1 && i === path[0]) {
-      if (node.type === "staff") {
-        return { ...node, sources: [...node.sources, { part: partId }] } as LayoutStaff;
-      }
-      return node;
-    }
-    if (path.length > 1 && i === path[0] && node.type === "group") {
-      return { ...node, content: addSourceToStaffAt(node.content, path.slice(1), partId) } as LayoutGroup;
-    }
-    return node;
-  });
-}
-
-/** Remove a source by index from the staff at the given path. */
-export function removeSourceFromStaffAt(
-  content: LayoutContent[],
-  path: number[],
-  sourceIndex: number,
-): LayoutContent[] {
-  return content.map((node, i) => {
-    if (path.length === 1 && i === path[0]) {
-      if (node.type === "staff") {
-        return { ...node, sources: node.sources.filter((_, si) => si !== sourceIndex) } as LayoutStaff;
-      }
-      return node;
-    }
-    if (path.length > 1 && i === path[0] && node.type === "group") {
-      return { ...node, content: removeSourceFromStaffAt(node.content, path.slice(1), sourceIndex) } as LayoutGroup;
-    }
-    return node;
-  });
-}
 
 /** Get the staff node at a given path (searches the first layout that contains any content). */
 export function getStaffNodeAt(layouts: { content: LayoutContent[] }[], path: number[]): LayoutStaff | undefined {

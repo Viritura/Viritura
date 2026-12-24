@@ -68,19 +68,29 @@ pub struct Part {
 }
 
 impl Part {
+    /// The written-pitch interval and key-signature flip point this part's
+    /// notation uses: the transposition applies in written-pitch scores and
+    /// for instruments that prefer written pitches in concert scores.
+    pub(crate) fn display_transposition(
+        &self,
+        use_written: bool,
+    ) -> (Option<(i32, i32)>, Option<i32>) {
+        let transposition = self
+            .transposition
+            .as_ref()
+            .filter(|t| use_written || t.prefers_written_pitches.unwrap_or(false));
+        (
+            transposition.map(|t| (t.interval.staff_distance, t.interval.half_steps)),
+            transposition.and_then(|t| t.key_fifths_flip_at),
+        )
+    }
+
     pub(crate) fn shows_chord_symbols(&self) -> bool {
         match self.chord_symbol_visibility {
             Some(ChordSymbolVisibility::Show) => true,
             Some(ChordSymbolVisibility::Hide) => false,
             None | Some(ChordSymbolVisibility::Auto) => {
-                let extensions = &self.instrument_extensions;
-                let instrument_id = extensions.instrument_id.as_deref().or_else(|| {
-                    extensions
-                        .initial_instrument
-                        .as_ref()
-                        .and_then(|key| extensions.instruments.get(key))
-                        .map(|instrument| instrument.instrument_id.as_str())
-                });
+                let instrument_id = self.instrument_extensions.instrument_id.as_deref();
                 instrument_id.is_some_and(|id| {
                     // Keep the sound-ID families in sync with @viritura/core.
                     [

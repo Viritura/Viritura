@@ -231,7 +231,9 @@
   max-width: 60%;
 }
 
-.statusZone[data-side="bottom"] .barContent {
+.statusZone[data-side="bottom"] .barZone > * {
+  max-width: 100%;
+  min-width: 0;
   overflow: auto;
   scrollbar-width: none;
 }

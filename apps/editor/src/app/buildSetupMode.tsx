@@ -30,6 +30,7 @@ const SetupPanelAny = SetupPanel as ComponentType<SetupPanelProps>;
 
 export interface BuildSetupModeArgs {
   canvasRef: RefObject<ScoreCanvasHandle | null>;
+  staffNavigationRef: RefObject<((partIds: readonly string[]) => void) | null>;
   onTogglePanels: () => void;
   leftFloat: FloatingPanel;
   selectedScoreIndex: number;
@@ -83,6 +84,7 @@ export function buildSetupMode(args: BuildSetupModeArgs): WorkspaceMode {
         onCollapse={() => leftFloat.setCollapsed(true)}
       >
         <SetupPanelAny
+          staffNavigationRef={args.staffNavigationRef}
           scoreDefinitions={args.resolvedScoreDefs}
           selectedScoreIndex={args.selectedScoreIndex}
           onSelectScore={args.handleSelectScore}
@@ -118,6 +120,7 @@ export function buildSetupMode(args: BuildSetupModeArgs): WorkspaceMode {
       // Selecting an instrument in the panel highlights its staves on the
       // canvas, so the roster and the engraving stay visually linked.
       selectedPartIds: args.selectedPartIds,
+      onStaffSelect: (partIds) => args.staffNavigationRef.current?.(partIds),
       onToggleCondensedStaff: args.handleExpandCondensingStave,
     },
     panels,

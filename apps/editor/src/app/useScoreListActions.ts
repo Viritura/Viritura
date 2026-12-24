@@ -1,14 +1,11 @@
 import { useCallback } from "react";
 import { toast } from "sonner";
 import type { Score, ScoreDefinition, LayoutContent, LayoutStaff } from "@viritura/core";
-import { resolvePartDisplayName } from "@viritura/core";
-import { createPlayer, getCatalogInstrument, ENSEMBLE_TEMPLATES } from "../score/InstrumentCatalog";
+import { getCatalogInstrument, ENSEMBLE_TEMPLATES } from "../score/InstrumentCatalog";
 import {
   addInstrumentToScore,
   addEnsembleToScore,
-  buildNewPart,
   collectPartIdsInLayout,
-  nextUniquePartId,
   removeInstrumentFromScore,
   reorderInstrumentInScore,
   synchronizePartScoreDefinitions,
@@ -16,10 +13,12 @@ import {
 import { addPartToScoreLayout, removePartFromScoreLayout } from "../score/ScoreMutations";
 import { createSectionScore, setScoreLayoutMembership } from "../score/ScoreMutations";
 import { openDrumKitEditorForPart } from "../store/drumKitTargetStore";
-import { addSourceToStaffAt, removeSourceFromStaffAt, getStaffNodeAt, collectPartIds } from "./layoutHelpers";
+import { addDoublingInstrument } from "../score/instrumentMutations";
+import { getStaffNodeAt } from "./layoutHelpers";
 import { buildCondensedLayoutContent, addOrReuseLayout } from "./condensedLayout";
+import { buildPartScoreEntry } from "./partScoreEntry";
+import { doublingPartOnStaff, isSinglePlayerLayout } from "../score/performerRoster";
 import type { DocumentStore } from "../store/documentStore";
-import { synchronizeInitialInstrument } from "../instrumentChanges";
 import { resetScoreInstrumentNameDisplay } from "../components/parts/instrumentNameDisplay";
 
 export interface ScoreListActionsDeps {
@@ -167,7 +166,7 @@ export function useScoreListActions(deps: ScoreListActionsDeps): ScoreListAction
       const isCondensed = hasCondensing(layouts[layoutIdx]!.content);
 
       const newContent = isCondensed
-        ? buildCondensedLayoutContent(fullLayout.content, score.parts)
+        ? buildCondensedLayoutContent(fullLayout.content, score.parts, score.performers)
         : [...fullLayout.content];
 
       layouts[layoutIdx] = { ...layouts[layoutIdx]!, content: newContent };
@@ -196,12 +195,11 @@ export function useScoreListActions(deps: ScoreListActionsDeps): ScoreListAction
       const partIndex = score.parts.findIndex((p) => p.id === partId);
       if (partIndex < 0) return;
       const newParts = [...score.parts];
-      const previous = newParts[partIndex]!;
-      newParts[partIndex] = synchronizeInitialInstrument(previous, { ...previous, ...updates });
+      newParts[partIndex] = { ...newParts[partIndex]!, ...updates };
       updateScore({
         ...score,
         parts: newParts,
-        scores: synchronizePartScoreDefinitions(newParts, score.scores ?? []),
+        scores: synchronizePartScoreDefinitions(newParts, score.scores ?? [], score),
       });
     },
     [store, updateScore],
@@ -326,12 +324,12 @@ export function useScoreListActions(deps: ScoreListActionsDeps): ScoreListAction
     (staffPath: number[], instrumentId: string) => {
       const { score } = store.getState();
       if (!score) return;
-      const result = computeAddDoubling(score, staffPath, instrumentId);
+      const result = computeAddDoubling(score, selectedScoreIndex, staffPath, instrumentId);
       if (!result) return;
       updateScore(result.score);
       toast.success(`Added ${result.displayName} as doubling`);
     },
-    [store, updateScore],
+    [store, updateScore, selectedScoreIndex],
   );
 
   const handleReorderInstrument = useCallback(
@@ -347,23 +345,13 @@ export function useScoreListActions(deps: ScoreListActionsDeps): ScoreListAction
     (staffPath: number[], sourceIndex: number) => {
       const { score } = store.getState();
       if (!score) return;
-      const staffNode = getStaffNodeAt(score.layouts ?? [], staffPath);
-      if (!staffNode || staffNode.sources.length <= 1) return;
-      const removedPartId = staffNode.sources[sourceIndex]?.part;
-      const removedPartName = removedPartId
-        ? (score.parts.find((p) => p.id === removedPartId)?.name ?? removedPartId)
-        : "";
-      const newLayouts = (score.layouts ?? []).map((layout) => ({
-        ...layout,
-        content: removeSourceFromStaffAt(layout.content, staffPath, sourceIndex),
-      }));
-      const allReferencedParts = new Set<string>();
-      for (const layout of newLayouts) collectPartIds(layout.content, allReferencedParts);
-      const newParts = score.parts.filter((p) => p.id && allReferencedParts.has(p.id));
-      updateScore({ ...score, parts: newParts, layouts: newLayouts });
+      const removedPartId = doublingPartOnStaff(score, staffAt(score, selectedScoreIndex, staffPath), sourceIndex);
+      if (!removedPartId) return;
+      const removedPartName = score.parts.find((p) => p.id === removedPartId)?.name ?? removedPartId;
+      updateScore(removeInstrumentFromScore(score, removedPartId));
       toast.success(`Removed doubling ${removedPartName}`);
     },
-    [store, updateScore],
+    [store, updateScore, selectedScoreIndex],
   );
 
   return {
@@ -400,6 +388,7 @@ function computeAddScore(
   type: "full" | "condensed" | "custom" | "part",
   partId: string | undefined,
 ): AddScoreResult | null {
+  let base = score;
   const layouts = [...(score.layouts ?? [])];
   const scores = [...(score.scores ?? [])];
   let selectedIndex: number;
@@ -408,13 +397,13 @@ function computeAddScore(
     if (!existing) return null;
     const id = `layout-full-${Date.now()}`;
     layouts.push({ ...existing, id });
-    selectedIndex = insertBeforePartScores(scores, layouts, { name: "Full Score (copy)", layout: id });
+    selectedIndex = insertBeforePartScores(score, scores, layouts, { name: "Full Score (copy)", layout: id });
   } else if (type === "condensed") {
     const fullLayout = layouts.find((l) => l.id === (scores[0]?.layout ?? scores[0]?.pages?.[0]?.systems?.[0]?.layout));
     if (!fullLayout) return null;
-    const condensedContent = buildCondensedLayoutContent(fullLayout.content, score.parts);
+    const condensedContent = buildCondensedLayoutContent(fullLayout.content, score.parts, score.performers);
     const id = addOrReuseLayout(layouts, `layout-condensed-${Date.now()}`, condensedContent);
-    selectedIndex = insertBeforePartScores(scores, layouts, { name: "Condensed Score", layout: id });
+    selectedIndex = insertBeforePartScores(score, scores, layouts, { name: "Condensed Score", layout: id });
   } else if (type === "custom") {
     const id = `layout-custom-${Date.now()}`;
     const fullLayout = layouts[0];
@@ -424,13 +413,14 @@ function computeAddScore(
   } else if (type === "part" && partId) {
     const partScore = buildPartScoreEntry(score, partId);
     if (!partScore) return null;
+    base = partScore.score;
     layouts.push(partScore.layout);
     scores.push(partScore.scoreDef);
     selectedIndex = scores.length - 1;
   } else {
     return null;
   }
-  const next = { ...score, layouts, scores };
+  const next = { ...base, layouts, scores };
   // A new view inherits the project's house-style labels; mirror them into its MNX layout.
   return {
     score: score.instrumentNameDisplayDefaults ? resetScoreInstrumentNameDisplay(next, selectedIndex) : next,
@@ -439,6 +429,7 @@ function computeAddScore(
 }
 
 function insertBeforePartScores(
+  score: Pick<Score, "performers">,
   scores: ScoreDefinition[],
   layouts: NonNullable<Score["layouts"]>,
   scoreDefinition: ScoreDefinition,
@@ -446,36 +437,19 @@ function insertBeforePartScores(
   const firstPartIndex = scores.findIndex((candidate) => {
     const layoutId = candidate.layout ?? candidate.pages?.[0]?.systems?.[0]?.layout;
     const layout = layouts.find((item) => item.id === layoutId);
-    return layout !== undefined && collectPartIdsInLayout(layout.content).size <= 1;
+    return layout !== undefined && isSinglePlayerLayout(score, collectPartIdsInLayout(layout.content));
   });
   const insertionIndex = firstPartIndex < 0 ? scores.length : firstPartIndex;
   scores.splice(insertionIndex, 0, scoreDefinition);
   return insertionIndex;
 }
 
-function buildPartScoreEntry(
-  score: Score,
-  partId: string,
-): { layout: { id: string; content: LayoutContent[] }; scoreDef: { name: string; layout: string } } | null {
-  const part = score.parts.find((p) => p.id === partId);
-  if (!part) return null;
-  const numStaves = part.staves ?? 1;
-  const id = `layout-part-${partId}-${Date.now()}`;
-  let content: LayoutContent[];
-  if (numStaves > 1) {
-    const staffNodes: LayoutStaff[] = [];
-    for (let s = 1; s <= numStaves; s++) {
-      staffNodes.push({ type: "staff", sources: [{ part: partId, staff: s }] });
-    }
-    content = [{ type: "group", symbol: "brace", content: staffNodes }];
-  } else {
-    content = [{ type: "staff", sources: [{ part: partId }] }];
-  }
-  const displayInfo = resolvePartDisplayName(partId, score.parts);
-  return {
-    layout: { id, content },
-    scoreDef: { name: displayInfo?.displayName ?? part.name ?? partId, layout: id },
-  };
+/** The staff at `path` in the selected score's layout. */
+function staffAt(score: Score, selectedScoreIndex: number, path: number[]): LayoutStaff | undefined {
+  const definition = score.scores?.[selectedScoreIndex];
+  const layoutId = definition?.layout ?? definition?.pages?.[0]?.systems?.[0]?.layout;
+  const layout = score.layouts?.find((candidate) => candidate.id === layoutId);
+  return getStaffNodeAt(layout ? [layout] : (score.layouts ?? []), path);
 }
 
 interface AddDoublingResult {
@@ -483,16 +457,15 @@ interface AddDoublingResult {
   displayName: string;
 }
 
-function computeAddDoubling(score: Score, staffPath: number[], instrumentId: string): AddDoublingResult | null {
-  const newPlayer = createPlayer(instrumentId);
-  const newPartId = nextUniquePartId(score);
-  const newPart = buildNewPart(newPlayer, newPartId, score.global.measures.length);
-  const newLayouts = (score.layouts ?? []).map((layout) => ({
-    ...layout,
-    content: addSourceToStaffAt(layout.content, staffPath, newPartId),
-  }));
-  return {
-    score: { ...score, parts: [...score.parts, newPart], layouts: newLayouts },
-    displayName: newPlayer.displayName,
-  };
+function computeAddDoubling(
+  score: Score,
+  selectedScoreIndex: number,
+  staffPath: number[],
+  instrumentId: string,
+): AddDoublingResult | null {
+  const hostPartId = staffAt(score, selectedScoreIndex, staffPath)?.sources[0]?.part;
+  if (!hostPartId) return null;
+  const result = addDoublingInstrument(score, hostPartId, instrumentId);
+  if (!result) return null;
+  return { score: result.score, displayName: getCatalogInstrument(instrumentId)?.name ?? result.part.name };
 }

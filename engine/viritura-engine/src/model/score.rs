@@ -343,6 +343,9 @@ pub struct Score {
     pub mnx: MnxMeta,
     pub global: Global,
     pub parts: Vec<Part>,
+    /// MNX performers: players of several parts, with their instrument changes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub performers: Vec<super::performer::Performer>,
     /// MNX layout definitions (staff groupings, brackets, braces).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub layouts: Vec<LayoutDefinition>,

@@ -26,13 +26,14 @@ Without a bundler, import `score-engine.js` from the
 [release archive](/developers#release-archive) by URL instead, and omit
 `assetBaseUrl`.
 
-`loadEngine` fetches the WebAssembly and fonts once. Concurrent calls share the
-same load, and every later call returns the same engine.
+`loadEngine` loads WebAssembly once. Browser documents also register fonts
+for Canvas painting by default. SVG exports load outline fonts independently.
 
-| Option         | Default                    | Notes                                                              |
-| -------------- | -------------------------- | ------------------------------------------------------------------ |
-| `assetBaseUrl` | the module's own directory | Base URL containing `wasm/`, `fonts/` and `score-engine.worker.js` |
-| `textFont`     | `true`                     | `false` to skip Libertinus Serif and use the page's `serif` font   |
+| Option         | Default                     | Notes                                                                |
+| -------------- | --------------------------- | -------------------------------------------------------------------- |
+| `assetBaseUrl` | the module's own directory  | Base URL containing `wasm/`, `fonts/` and `score-engine.worker.js`   |
+| `canvasFonts`  | `true` in browser documents | `false` to skip Canvas font registration, including for SVG-only use |
+| `textFont`     | `true`                      | `false` to skip Libertinus Serif and use the page's `serif` font     |
 
 If loading fails, the promise rejects with `EngineLoadError`. Its `code` is
 `wasm` or `font`, and `cause` holds the underlying error. Calling
@@ -181,6 +182,27 @@ const svg = await engine.toSvg(displayList, { page: 0, ink: "#000" });
 
 Returns a standalone SVG for one page. Text and glyphs are converted to
 outlines, so the file displays the same without Viritura's fonts installed.
+
+For an inline excerpt instead of a page, call `toSvgExcerpt` with the MNX for
+a single part and staff. It works from the installed npm package in Node
+builds (such as Astro) without copying runtime assets or using browser APIs:
+
+```js
+import { loadEngine } from "@viritura/score-engine";
+
+const engine = await loadEngine();
+const { svg, viewBox } = await engine.toSvgExcerpt(mnx);
+const clef = await engine.toSvgExcerpt(mnx, { include: ["clef"] });
+```
+
+An excerpt is transparent, uses `currentColor`, and is cropped to the
+selected ink plus padding (0.25 staff spaces by default). `include` can
+select `music` (the default), `staffLines`, `clef`, `keySignature`,
+`timeSignature`, and `barlines`; it doesn't reflow the engraving. One
+view box unit equals one staff space. For a standard five-line staff
+the top line is always at y = 0 and the bottom at y = 4, so the SVG can
+align with a staff drawn by the host. This API takes MNX directly; layouts
+returned by `layout` remain opaque.
 
 ## Large documents
 

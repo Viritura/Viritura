@@ -212,16 +212,6 @@ const cases: CoverageCase[] = [
   { kind: "fine", id: "m1/fine", present: (s) => s.global.measures[1]!.fine !== undefined },
   { kind: "clef", id: "p0/m1/clef", present: (s) => Boolean(s.parts[0]!.measures[1]!.clefs?.length) },
   {
-    kind: "instrument-change",
-    id: "p0/m1/expr-instchange0",
-    prepare: (s) => {
-      s.parts[0]!.measures[1]!.instrumentChanges = [
-        { transposition: { interval: { halfSteps: -2, staffDistance: -1 } } },
-      ];
-    },
-    present: (s) => s.parts[0]!.measures[1]!.instrumentChanges !== undefined,
-  },
-  {
     kind: "condensing-label",
     id: "p0/m1/expr-condlabel-entry",
     prepare: (s) => {

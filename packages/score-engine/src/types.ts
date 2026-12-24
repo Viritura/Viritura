@@ -137,6 +137,23 @@ export interface SvgOptions {
   ink?: string;
 }
 
+/** Notation categories available to `engine.toSvgExcerpt()`. */
+export type SvgExcerptItem = "music" | "staffLines" | "clef" | "keySignature" | "timeSignature" | "barlines";
+
+export interface SvgExcerptOptions {
+  /** Categories to retain. Defaults to `["music"]`; use `["clef"]` for clef-only output. */
+  include?: readonly SvgExcerptItem[];
+  /** Padding on each side in staff spaces. Defaults to 0.25. */
+  padding?: number;
+}
+
+export interface SvgExcerpt {
+  /** Transparent inline SVG markup, with notation painted in `currentColor`. */
+  readonly svg: string;
+  /** Ink crop in staff spaces; top staff line is y=0 and the bottom line is y=4 on a five-line staff. */
+  readonly viewBox: Rect;
+}
+
 /** Options for `loadEngine()`. */
 export interface LoadEngineOptions {
   /**
@@ -146,10 +163,14 @@ export interface LoadEngineOptions {
    */
   assetBaseUrl?: string;
   /**
+   * Register browser Canvas fonts. Defaults to true in a browser document
+   * and false in Node. Set false for SVG-only use, even in a browser.
+   */
+  canvasFonts?: boolean;
+  /**
    * Load the bundled Libertinus Serif text face as `Viritura Serif`. Default
    * true. Pass false to use the page's generic `serif` family (or register a
-   * `Viritura Serif` face yourself). The Bravura music font is always loaded:
-   * layout is measured with Bravura's metrics, so it cannot be replaced.
+   * `Viritura Serif` face yourself). Ignored when Canvas fonts are disabled.
    */
   textFont?: boolean;
 }

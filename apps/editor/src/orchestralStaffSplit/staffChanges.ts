@@ -24,6 +24,10 @@ export function remapStaffChanges(
 ): ScoreDefinition {
   if (!hasStaffChanges(definition)) return { ...definition };
   const partIds = new Set(result.parts.map((part) => part.id));
+  const labelTargets = new Set([
+    ...partIds,
+    ...(result.performers ?? []).flatMap((performer) => (performer.id ? [performer.id] : [])),
+  ]);
   return {
     ...definition,
     pages: definition.pages?.map((page) => ({
@@ -45,7 +49,7 @@ export function remapStaffChanges(
               sources.some(
                 (source) =>
                   !partIds.has(source.part) ||
-                  (source.labelRef?.target !== undefined && !partIds.has(source.labelRef.target)),
+                  (source.labelRef?.target !== undefined && !labelTargets.has(source.labelRef.target)),
               )
             ) {
               throw new Error(

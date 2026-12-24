@@ -419,8 +419,9 @@ diagram completes the setting.
 ### String tuning
 
 Fretted instruments use their string tuning for tablature and for choosing
-which string plays each note. In **Setup → Instruments**, right-click the
-instrument or open **Instrument actions**, then choose **Edit string tuning**.
+which string plays each note. In **Setup → Performers**, open the player,
+right-click the instrument or open its actions menu, then choose **Edit string
+tuning**.
 Pick a preset or step each string by a semitone, add or remove strings, and
 choose **Apply**. Click a pitch to hear the open string, or drag across the
 strings to strum. **Remove string tuning** in the same menu clears it.
@@ -431,18 +432,27 @@ strings to strum. **Remove string tuning** in the same menu clears it.
 ### Instrument changes
 
 To switch a player to another instrument partway through, select a single bar
-in that instrument and choose **Edit → Change instrument or tuning** (also in
-the right-click menu and jump bar). The change lasts until the next instrument
-change. Sounding pitches are preserved, so written notes respell for the new
-transposition. The dialog can customize the tuning and set the printed label
-and an advance reminder. Automatic labels do not add the key when switching
-instruments, but show it when changing the same instrument's tuning. House
-style controls whether these labels appear; see
+in that instrument and open **Edit → Switch instrument** (also in the
+right-click menu). The submenu lists the instruments that player already plays,
+with a check next to the one playing at that bar; pick another to switch there.
+To switch to a new instrument, choose **New instrument** at the end of the
+submenu and pick it from the full instrument list. It is added to the player
+and the switch happens right away. **New tuning** switches to the same
+instrument in another key, such as a horn changing crook. The change lasts
+until the next instrument change. Sounding pitches are preserved, so written
+notes respell for the new transposition.
+
+In **Setup → Performers**, open the player to set up markings for all their
+instrument changes. **Change warning** appears before the switch and uses the
+text you enter, such as `To {instrument}`. **Entry label** appears at the
+switch and can use the incoming instrument's long or short name. The generated
+name includes the key when the player changes tuning on the same instrument.
+The house style supplies the visibility defaults; see
 [Engraving & Layout](/docs/engraving-and-layout).
 
 To remove an instrument change, click its label in the score and press
-**Delete**; the player returns to the previous instrument. Deleting an advance
-reminder (such as "To Flute") hides only that reminder and keeps the change.
+**Delete**; the player returns to the previous instrument. Deleting a change
+warning (such as "To Fl.") hides only the warning and keeps the change.
 
 ## Inspector
 

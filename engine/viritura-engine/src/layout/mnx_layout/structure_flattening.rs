@@ -1,5 +1,5 @@
 use super::super::full_score::{FlatLabel, FlatSource, FlatStaff, GroupRange};
-use super::super::page::{resolve_part_display_names, PartDisplayInfo};
+use super::instrument_labels::{label_names, LabelNames};
 use crate::model::{LayoutContent, Score};
 use std::collections::{HashMap, HashSet};
 
@@ -42,9 +42,7 @@ pub(super) fn flat_staff_transposition_at(
     else {
         return (None, None);
     };
-    let part = &score.parts[source.part_index];
-    crate::model::ActiveInstrument::at(part, measure_index, (0, 1))
-        .display_transposition(use_written)
+    score.parts[source.part_index].display_transposition(use_written)
 }
 
 /// Flatten a layout-content tree into renderable staves and group ranges.
@@ -70,7 +68,7 @@ pub(super) fn flatten_layout_for_measures(
     measures: std::ops::Range<usize>,
     use_written: bool,
 ) -> (Vec<FlatStaff>, Vec<GroupRange>) {
-    let display_names = resolve_part_display_names(&score.parts);
+    let display_names = label_names(score, measures.start);
     let mut staves = Vec::new();
     let mut groups = Vec::new();
     flatten_content_recursive(
@@ -117,7 +115,7 @@ struct StaffProjection {
 fn flatten_content_recursive(
     content: &[LayoutContent],
     part_id_map: &HashMap<String, usize>,
-    display_names: &[PartDisplayInfo],
+    display_names: &LabelNames,
     score: &Score,
     staves: &mut Vec<FlatStaff>,
     groups: &mut Vec<GroupRange>,
@@ -163,7 +161,11 @@ fn flatten_content_recursive(
                         group.label_ref.as_ref(),
                         default_part,
                         false,
-                        part_id_map,
+                        &LabelTargets {
+                            parts: part_id_map,
+                            score,
+                            performer_parts: &[],
+                        },
                     );
                     let labels = super::instrument_labels::resolve_components(
                         &label_components,
@@ -198,8 +200,7 @@ fn flatten_content_recursive(
                         })
                     })
                     .collect();
-                let (label_components, condensed_numbers) =
-                    staff_labels(staff, part_id_map, display_names);
+                let (label_components, condensed_numbers) = staff_labels(staff, part_id_map, score);
                 let labels =
                     super::instrument_labels::resolve_components(&label_components, display_names);
                 let flat_staff = FlatStaff {
@@ -217,7 +218,11 @@ fn flatten_content_recursive(
                     chord_symbol_source: None,
                     chord_symbol_transposition: None,
                     tablature: staff.tablature,
+                    performer_parts: Vec::new(),
                 };
+                let mut flat_staff = flat_staff;
+                flat_staff.performer_parts =
+                    super::performer_staff::performer_parts(&flat_staff.sources, score);
                 if sources_cover_distinct_staves_of_one_part(&flat_staff)
                     || super::resolve_condensing::has_incompatible_staff_meters(&flat_staff, score)
                     || super::source_engraving::needs_separate_staves(
@@ -226,26 +231,33 @@ fn flatten_content_recursive(
                         projection.measures.clone(),
                         projection.use_written,
                     )
-                    || super::super::instrument_changes::sources_need_separate_staves(
+                    || super::performer_staff::needs_separate_staves(
                         &flat_staff,
                         score,
                         projection.measures.clone(),
                     )
                 {
-                    for (source_index, source) in flat_staff.sources.iter().cloned().enumerate() {
+                    let known: Vec<_> = staff
+                        .sources
+                        .iter()
+                        .filter(|source| part_id_map.contains_key(&source.part))
+                        .collect();
+                    for unit in super::performer_staff::split_units(&flat_staff, score) {
+                        let source_index = unit[0];
                         let mut split_staff = flat_staff.clone();
                         split_staff.layout_staff_slot = Some(source_index);
-                        split_staff.sources = vec![source];
-                        if let Some(original_source) = staff
-                            .sources
+                        split_staff.sources = unit
                             .iter()
-                            .filter(|source| part_id_map.contains_key(&source.part))
-                            .nth(source_index)
-                        {
+                            .map(|&index| flat_staff.sources[index].clone())
+                            .collect();
+                        split_staff.performer_parts =
+                            super::performer_staff::performer_parts(&split_staff.sources, score);
+                        if unit.iter().all(|&index| index < known.len()) {
                             let mut split_layout_staff = staff.clone();
-                            split_layout_staff.sources = vec![original_source.clone()];
+                            split_layout_staff.sources =
+                                unit.iter().map(|&index| known[index].clone()).collect();
                             let (components, _) =
-                                staff_labels(&split_layout_staff, part_id_map, display_names);
+                                staff_labels(&split_layout_staff, part_id_map, score);
                             let labels = super::instrument_labels::resolve_components(
                                 &components,
                                 display_names,
@@ -297,48 +309,134 @@ pub(super) fn resolve_chord_symbol_sources(staves: &mut [FlatStaff], score: &Sco
     }
 }
 
+/// What a labelRef can name: a part, or a performer by id.
+struct LabelTargets<'a> {
+    parts: &'a HashMap<String, usize>,
+    score: &'a Score,
+    /// Parts of a switching performer shared on the labelled staff; their
+    /// untargeted labels name the part the performer plays.
+    performer_parts: &'a [usize],
+}
+
+impl LabelTargets<'_> {
+    fn part_label(
+        &self,
+        part_index: usize,
+        reference: Option<crate::raw::LabelRefType>,
+        base_name: bool,
+    ) -> FlatLabel {
+        match self.score.switching_performer_index(part_index) {
+            Some(performer_index) if self.performer_parts.contains(&part_index) => {
+                FlatLabel::Performer {
+                    performer_index,
+                    reference,
+                    explicit: false,
+                }
+            }
+            _ => FlatLabel::Part {
+                part_index,
+                reference,
+                base_name,
+            },
+        }
+    }
+
+    fn target(
+        &self,
+        target: &str,
+        reference: Option<crate::raw::LabelRefType>,
+        base_name: bool,
+    ) -> Option<FlatLabel> {
+        if let Some(&part_index) = self.parts.get(target) {
+            return Some(FlatLabel::Part {
+                part_index,
+                reference,
+                base_name,
+            });
+        }
+        let performer_index = self
+            .score
+            .performers
+            .iter()
+            .position(|performer| performer.id.as_deref() == Some(target))?;
+        Some(FlatLabel::Performer {
+            performer_index,
+            reference,
+            explicit: true,
+        })
+    }
+}
+
 fn label_components(
     label: Option<&str>,
     reference: Option<&crate::model::layout::LayoutLabelRef>,
     default_part: Option<usize>,
     base_name: bool,
-    part_id_map: &HashMap<String, usize>,
+    targets: &LabelTargets<'_>,
 ) -> Vec<FlatLabel> {
     let mut components = Vec::new();
     if let Some(label) = label {
         components.push(FlatLabel::Literal(label.to_string()));
     }
     if let Some(reference) = reference {
-        let part_index = match reference.target.as_deref() {
-            Some(target) => part_id_map.get(target).copied(),
-            None => default_part,
+        let kind = Some(
+            reference
+                .reference
+                .unwrap_or(crate::raw::LabelRefType::Auto),
+        );
+        let component = match reference.target.as_deref() {
+            Some(target) => targets.target(target, kind, base_name),
+            None => default_part.map(|part_index| targets.part_label(part_index, kind, base_name)),
         };
-        if let Some(part_index) = part_index {
-            components.push(FlatLabel::Part {
-                part_index,
-                reference: Some(
-                    reference
-                        .reference
-                        .unwrap_or(crate::raw::LabelRefType::Auto),
-                ),
-                base_name,
-            });
-        }
+        components.extend(component);
     }
     components
+}
+
+/// Number of players among the staff's sources: a switching performer's
+/// parts count as one player.
+fn player_count(sources: &[FlatSource], score: &Score) -> usize {
+    let mut players = Vec::new();
+    for source in sources {
+        let player = score
+            .switching_performer_index(source.part_index)
+            .map_or(source.part_index, |index| usize::MAX - index);
+        if !players.contains(&player) {
+            players.push(player);
+        }
+    }
+    players.len()
 }
 
 fn staff_labels(
     staff: &crate::model::LayoutStaff,
     part_id_map: &HashMap<String, usize>,
-    display_names: &[PartDisplayInfo],
+    score: &Score,
 ) -> (Vec<FlatLabel>, Vec<u32>) {
+    let flat_sources: Vec<FlatSource> = staff
+        .sources
+        .iter()
+        .filter_map(|source| part_id_map.get(&source.part))
+        .map(|&part_index| FlatSource {
+            part_index,
+            staff_number: None,
+            voice_filter: None,
+            stem_direction: None,
+            visible_part_staves: Vec::new(),
+        })
+        .collect();
+    let performer_parts = super::performer_staff::performer_parts(&flat_sources, score);
+    let targets = LabelTargets {
+        parts: part_id_map,
+        score,
+        performer_parts: &performer_parts,
+    };
     let default_part = staff
         .sources
         .first()
         .and_then(|source| part_id_map.get(&source.part))
         .copied();
-    let source_labels = staff
+    let mut source_labels = staff
         .sources
         .iter()
         .flat_map(|source| {
@@ -347,11 +445,13 @@ fn staff_labels(
                 source.label_ref.as_ref(),
                 part_id_map.get(&source.part).copied(),
                 false,
-                part_id_map,
+                &targets,
             )
         })
         .collect::<Vec<_>>();
+    source_labels.dedup();
     let condensed = staff.is_condensing()
+        && player_count(&flat_sources, score) > 1
         && source_labels.is_empty()
         && staff
             .label_ref
@@ -362,24 +462,21 @@ fn staff_labels(
         staff.label_ref.as_ref(),
         default_part,
         condensed,
-        part_id_map,
+        &targets,
     );
     components.extend(source_labels);
     if components.is_empty() {
         if let Some(part_index) = default_part {
-            components.push(FlatLabel::Part {
-                part_index,
-                reference: None,
-                base_name: condensed,
-            });
+            components.push(targets.part_label(part_index, None, condensed));
         }
     }
     let numbers = if condensed {
+        let names = super::super::page::resolve_part_display_names(&score.parts);
         staff
             .sources
             .iter()
             .filter_map(|source| part_id_map.get(&source.part))
-            .filter_map(|&index| display_names[index].number.map(|number| number as u32))
+            .filter_map(|&index| names[index].number.map(|number| number as u32))
             .collect()
     } else {
         Vec::new()

@@ -116,6 +116,18 @@ export const publishedExamples: readonly PublishedExample[] = [
   },
   { id: "organ-layout", title: "Organ layout", filename: "organ-layout.mnx", group: "Structure and layouts" },
   { id: "system-layouts", title: "System layouts", filename: "system-layouts.mnx", group: "Structure and layouts" },
+  {
+    id: "instrument-doubling",
+    title: "Instrument doubling",
+    filename: "instrument-doubling.mnx",
+    group: "Structure and layouts",
+  },
+  {
+    id: "multi-percussion",
+    title: "Multi-percussion",
+    filename: "multi-percussion.mnx",
+    group: "Structure and layouts",
+  },
 
   { id: "articulations", title: "Articulations", filename: "articulations.mnx", group: "Expression and text" },
   { id: "dynamic-accents", title: "Dynamic accents", filename: "dynamic-accents.mnx", group: "Expression and text" },

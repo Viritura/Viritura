@@ -26,8 +26,7 @@ export interface RenderedAudio {
 }
 
 function renderEvent(event: MidiEvent, samplers: ReadonlyMap<number | string, ISampler>): void {
-  const sampler = samplers.get(samplerRoutingKey(event));
-  const target = event.playbackInstrumentKey === undefined ? (sampler ?? samplers.get(event.partIndex)) : sampler;
+  const target = samplers.get(samplerRoutingKey(event)) ?? samplers.get(event.partIndex);
   if (!target) throw new Error(`No sound is available for playback part ${event.partIndex + 1}.`);
   dispatchSamplerEvent(target, event);
 }
@@ -62,10 +61,9 @@ function createRenderTimeline(
   warnings: Set<string>,
   accompanimentSeed?: string,
 ) {
-  const { partPrograms, instrumentPrograms } = resolvePlaybackPrograms(parts);
+  const partPrograms = resolvePlaybackPrograms(parts);
   return generateTimeline(score, {
     partPrograms,
-    instrumentPrograms,
     includeGlobalChords: true,
     accompanimentSeed,
     onDiagnostic: (diagnostic) => {

@@ -116,6 +116,90 @@ describe("adaptHiddenStaves", () => {
     expect(diagnostics).toEqual([]);
   });
 
+  describe("a player who changes instruments", () => {
+    const shared: Json = {
+      type: "staff",
+      sources: ["P1", "P2"].map((part) => ({ part, staff: 1, labelRef: { ref: "name" } })),
+    };
+    const music = { P1: [true, false, false], P2: [false, true, false], P3: [true, true, true] };
+
+    function doubling(systems: Record<string, unknown[]>, parts: Record<string, boolean[]> = music): Json {
+      const source = document(systems, parts);
+      (source["layouts"] as Json[])[0]!["content"] = [shared, staff("P3")];
+      source["performers"] = [{ parts: ["P1", "P2"] }];
+      return source;
+    }
+
+    it("does not mistake the instruments not in use for hidden staves", () => {
+      const systems = {
+        s1: [staff("P1"), staff("P3")],
+        s2: [staff("P2"), staff("P3")],
+        s3: [staff("P2"), staff("P3")],
+      };
+      const { document: doc, diagnostics } = adapt(doubling(systems));
+
+      expect(diagnostics).toEqual([]);
+      expect(scoreExtension(doc)).toBeUndefined();
+      for (const [id, content] of Object.entries(systems)) expect(layout(doc, id)).toEqual(content);
+    });
+
+    it("hides all of the player's instruments together where the staff is hidden and empty", () => {
+      const { document: doc, diagnostics } = adapt(
+        doubling({
+          s1: [staff("P1"), staff("P3")],
+          s2: [staff("P2"), staff("P3")],
+          s3: [staff("P3")],
+        }),
+      );
+
+      expect(scoreExtension(doc)).toEqual({ autoHideEmptyParts: ["P1", "P2"] });
+      expect(layout(doc, "s2")).toEqual([staff("P2"), staff("P3")]);
+      expect(layout(doc, "s3")).toEqual([shared, staff("P3")]);
+      expect(diagnostics.map((diagnostic) => diagnostic.message)).toEqual([
+        expect.stringContaining("Part P1, Part P2"),
+      ]);
+    });
+
+    it("still hides another instrument's empty staff", () => {
+      const { document: doc } = adapt(
+        doubling(
+          { s1: [staff("P1"), staff("P3")], s2: [staff("P2")], s3: [staff("P2"), staff("P3")] },
+          { ...music, P3: [true, false, true] },
+        ),
+      );
+
+      expect(scoreExtension(doc)).toEqual({
+        autoHideEmptyParts: ["P3"],
+      });
+      expect(layout(doc, "s2")).toEqual([staff("P2"), staff("P3")]);
+    });
+
+    it("reports a hidden staff when either instrument has music there", () => {
+      const { document: doc, diagnostics } = adapt(
+        doubling({ s1: [staff("P1"), staff("P3")], s2: [staff("P3")], s3: [staff("P2"), staff("P3")] }),
+      );
+
+      expect(scoreExtension(doc)).toBeUndefined();
+      expect(diagnostics.map((diagnostic) => diagnostic.message)).toEqual([
+        expect.stringContaining("hid staves that contain music"),
+      ]);
+    });
+
+    it("treats a performer's separate staves separately", () => {
+      const source = document(
+        {
+          s1: [group("name", "P1", "P2"), staff("P3")],
+          s2: [group("name", "P1"), staff("P3")],
+          s3: [group("name", "P1"), staff("P3")],
+        },
+        { P1: [true, true, true], P2: [true, false, false], P3: [true, true, true] },
+      );
+      source["performers"] = [{ parts: ["P1", "P2"] }];
+
+      expect(scoreExtension(adapt(source).document)).toEqual({ autoHideEmptyParts: ["P2"] });
+    });
+  });
+
   it("keeps Finale's staff lists where a marking continues into a hidden rest system", () => {
     const full = [group("name", "P1", "P2"), staff("P3")];
     const hidden = [group("shortName", "P1"), staff("P3", "shortName")];

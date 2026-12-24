@@ -87,7 +87,7 @@ export function InstrumentNameDisplayControl({ document, scoreIndex, onChange }:
           Use house style
         </Button>
       )}
-      <p style={HELP_STYLE}>Edit full and short label text in Setup → Instruments.</p>
+      <p style={HELP_STYLE}>Edit full and short label text in Setup → Performers.</p>
     </div>
   );
 }

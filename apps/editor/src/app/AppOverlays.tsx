@@ -12,7 +12,7 @@ import { CalibrationDialog } from "../components/CalibrationDialog";
 import { HelpDialog } from "../components/HelpDialog";
 import { getTransposeSelectionInfo, TransposeDialog } from "../components/TransposeDialog";
 import { OrchestralStaffSplitDialog } from "../orchestralStaffSplit";
-import { BarInstrumentChangeDialogs } from "../instrumentChanges";
+import { BarInstrumentDialogs } from "../instrumentChanges";
 import { HarpPedalPopover } from "../harpPedals";
 import { DrumKitDialogHost } from "../components/DrumKitDialog";
 import { StringTuningDialogHost } from "../components/StringTuningDialog";
@@ -365,7 +365,7 @@ export function AppOverlays(props: AppOverlaysProps) {
       />
 
       <OrchestralStaffSplitOverlay open={dialogs.orchestralStaffSplit} store={store} updateScore={updateScore} />
-      <BarInstrumentChangeDialogs store={store} selection={selection} updateScore={updateScore} />
+      <BarInstrumentDialogs store={store} selection={selection} updateScore={updateScore} />
 
       <DrumKitDialogHost open={dialogs.drumKit} onClose={() => closeDialog("drumKit")} />
       <StringTuningDialogHost open={dialogs.stringTuning} onClose={() => closeDialog("stringTuning")} />
