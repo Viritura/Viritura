@@ -510,6 +510,11 @@ export function IssuesPanel(props: IssuesPanelProps) {
   const [view, setView] = useState<IssuesView>("findings");
   const [seenFocus, setSeenFocus] = useState(props.focus);
   const { config, state } = props;
+  // Keep the last report's rules while a level change re-checks, so the list doesn't empty and refill.
+  const [lastReport, setLastReport] = useState(state.kind === "report" ? state : undefined);
+  if (state.kind === "report" && state !== lastReport) setLastReport(state);
+  if (state.kind === "idle" && lastReport) setLastReport(undefined);
+  const rulesSource = state.kind === "report" ? state : state.kind === "pending" ? lastReport : undefined;
   // Choosing a score marker shows its finding, even from the Rules view.
   if (props.focus !== seenFocus) {
     setSeenFocus(props.focus);
@@ -530,11 +535,7 @@ export function IssuesPanel(props: IssuesPanelProps) {
         variant="panel"
       >
         {view === "rules" ? (
-          <RulesPanel
-            config={config}
-            report={state.kind === "report" ? state.report : undefined}
-            catalog={state.kind === "report" ? state.rules : undefined}
-          />
+          <RulesPanel config={config} report={rulesSource?.report} catalog={rulesSource?.rules} />
         ) : (
           <FindingsView {...props} />
         )}

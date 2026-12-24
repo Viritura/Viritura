@@ -292,40 +292,38 @@ it("offers the Lint rules tab without a project folder, listing reported rules r
 });
 
 it("explains rules from Scorelint's catalog: description, fixability, inherited level and part overrides", () => {
-  render(
-    <Panel
-      score={null}
-      issues={[]}
-      onReveal={() => undefined}
-      state={{
-        kind: "report",
-        revision: 1,
-        wire: {},
-        proposals: { kind: "unavailable" },
-        report: { schemaVersion: 2, sourceFormat: "mnx", findings: [], coverage: [], limitations: [] },
-        rules: [
-          {
-            id: "rhythm/beam-boundary",
-            description: "Flags beams that cross a strong beat.",
-            defaultLevel: "off",
-            level: "info",
-            levelSource: "preset",
-            preset: "scorelint:default",
-            fixable: true,
-            partOverrides: [{ partId: "P3", level: "off" }],
-          },
-        ],
-      }}
-      config={{
-        state: { kind: "ready", config: parseProjectConfig(null) },
-        hasFolder: true,
-        saving: false,
-        changeLevel: vi.fn(async () => {}),
-        reload: vi.fn(),
-      }}
-    />,
-    { wrapper: TooltipPrimitives.Provider },
-  );
+  const props: ComponentProps<typeof Panel> = {
+    score: null,
+    issues: [],
+    onReveal: () => undefined,
+    state: {
+      kind: "report",
+      revision: 1,
+      wire: {},
+      proposals: { kind: "unavailable" },
+      report: { schemaVersion: 2, sourceFormat: "mnx", findings: [], coverage: [], limitations: [] },
+      rules: [
+        {
+          id: "rhythm/beam-boundary",
+          description: "Flags beams that cross a strong beat.",
+          defaultLevel: "off",
+          level: "info",
+          levelSource: "preset",
+          preset: "scorelint:default",
+          fixable: true,
+          partOverrides: [{ partId: "P3", level: "off" }],
+        },
+      ],
+    },
+    config: {
+      state: { kind: "ready", config: parseProjectConfig(null) },
+      hasFolder: true,
+      saving: false,
+      changeLevel: vi.fn(async () => {}),
+      reload: vi.fn(),
+    },
+  };
+  const { rerender } = render(<Panel {...props} />, { wrapper: TooltipPrimitives.Provider });
   fireEvent.click(screen.getByRole("tab", { name: "Lint rules" }));
   const rules = within(screen.getByRole("list", { name: "Lint rules" }));
   expect(rules.getByText("Flags beams that cross a strong beat.")).toBeTruthy();
@@ -334,6 +332,9 @@ it("explains rules from Scorelint's catalog: description, fixability, inherited 
   expect(rules.queryByRole("img", { name: "Set in scorelint.json" })).toBeNull();
   expect(rules.getByText("1 part override")).toBeTruthy();
   expect(screen.getByText("No scorelint.json")).toBeTruthy();
+  // A level change re-checks the score; the list keeps the catalog meanwhile.
+  rerender(<Panel {...props} state={{ kind: "pending" }} />);
+  expect(screen.getByText("Flags beams that cross a strong beat.")).toBeTruthy();
 });
 
 it("shows a row's severity only when it differs from its group's", () => {
