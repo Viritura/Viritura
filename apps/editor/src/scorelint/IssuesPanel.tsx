@@ -69,7 +69,6 @@ interface IssuesPanelProps {
 type IssuesView = "findings" | "rules";
 const FINDINGS_TAB: TabDef = { id: "findings", label: "Findings", icon: <ListChecks size={13} /> };
 const RULES_TAB: TabDef = { id: "rules", label: "Lint rules", icon: <SlidersHorizontal size={13} /> };
-const BADGE_VARIANT = { error: "error", warning: "warning", info: "muted" } as const;
 
 const GROUP_OPTIONS: ButtonGroupOption<GroupBy>[] = [
   { value: "rule", label: "Rule", tooltip: "Group by rule" },
@@ -112,13 +111,12 @@ function worstSeverity(issues: readonly ScoreIssue[]): Severity | undefined {
   );
 }
 
-/** Findings tab badge: the shown count, or "shown/total" when filtered, tinted by the worst shown severity. */
+/** Findings tab badge: the shown count, or "shown/total" when filtered. */
 function FindingsBadge({ issues, severities }: { issues: readonly ScoreIssue[]; severities: ReadonlySet<Severity> }) {
   const shown = issues.filter((issue) => severities.has(issue.finding.severity));
-  const worst = worstSeverity(shown);
   const filtered = shown.length !== issues.length;
   return (
-    <Badge variant={worst ? BADGE_VARIANT[worst] : "muted"} className={styles.tabBadge}>
+    <Badge variant="muted" className={styles.tabBadge}>
       {filtered ? `${shown.length}/${issues.length}` : issues.length}
     </Badge>
   );

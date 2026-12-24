@@ -51,8 +51,12 @@ it("keeps rule level controls in the Lint rules tab, not on findings", () => {
   fireEvent.click(screen.getByRole("tab", { name: "Lint rules" }));
   const rules = within(screen.getByRole("list", { name: "Lint rules" }));
   // A fully checked rule at its default level needs no explanation.
-  expect(within(rules.getByText("rhythm/tie-pitch").parentElement!).queryByText(/·|scorelint\.json/)).toBeNull();
-  expect(rules.getByText("scorelint.json")).toBeTruthy();
+  expect(
+    within(rules.getByText("rhythm/tie-pitch").closest("li")!).queryByRole("img", { name: "Set in scorelint.json" }),
+  ).toBeNull();
+  expect(
+    within(rules.getByText("pitch/range").closest("li")!).getByRole("img", { name: "Set in scorelint.json" }),
+  ).toBeTruthy();
   expect(rules.getByRole("combobox", { name: "Level for pitch/range" }).textContent).toBe("Off");
   fireEvent.click(screen.getByRole("button", { name: "Reload scorelint.json" }));
   expect(reload).toHaveBeenCalledOnce();
@@ -326,7 +330,8 @@ it("explains rules from Scorelint's catalog: description, fixability, inherited 
   const rules = within(screen.getByRole("list", { name: "Lint rules" }));
   expect(rules.getByText("Flags beams that cross a strong beat.")).toBeTruthy();
   expect(rules.getByRole("img", { name: "Fixable" })).toBeTruthy();
-  expect(rules.getByRole("combobox", { name: "Level for rhythm/beam-boundary" }).textContent).toBe("Default (Info)");
+  expect(rules.getByRole("combobox", { name: "Level for rhythm/beam-boundary" }).textContent).toBe("Info");
+  expect(rules.queryByRole("img", { name: "Set in scorelint.json" })).toBeNull();
   expect(rules.getByText("1 part override")).toBeTruthy();
   expect(screen.getByText("No scorelint.json")).toBeTruthy();
 });

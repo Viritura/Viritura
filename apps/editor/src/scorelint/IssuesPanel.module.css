@@ -64,9 +64,19 @@
 }
 
 .ruleLevel {
+  align-items: center;
   color: var(--text-muted);
+  display: flex;
   flex: none;
   font-size: var(--type-eyebrow-size);
+  gap: var(--space-1);
+}
+
+.overrideDot {
+  background: var(--accent);
+  border-radius: 50%;
+  height: 6px;
+  width: 6px;
 }
 
 .rulesFooter {

@@ -17,13 +17,16 @@ import type { ProjectConfigControls } from "./useProjectConfig";
 import styles from "./IssuesPanel.module.css";
 
 const LEVEL_LABEL: Record<RuleLevel, string> = { default: "Default", off: "Off", ...SEVERITY_LABEL };
+const LEVELS = [...SEVERITIES, "off"] as const;
 
-/** "Default (Info)" when the inherited level is known, so the dropdown says what Default means. */
-function levelOptions(inherited: RuleInfo["level"] | undefined) {
-  return (["default", ...SEVERITIES, "off"] as const).map((value) => ({
-    value,
-    label: value === "default" && inherited ? `Default (${LEVEL_LABEL[inherited]})` : LEVEL_LABEL[value],
-  }));
+/**
+ * The effective level, plus "Reset to default" only when scorelint.json overrides the rule.
+ * Without a rule catalog the inherited level is unknown, so it falls back to a plain "Default".
+ */
+function levelOptions(overridden: boolean, known: boolean) {
+  const levels = LEVELS.map((value) => ({ value, label: LEVEL_LABEL[value] }));
+  if (overridden) return [...levels, { value: "default", label: "Reset to default" }];
+  return known ? levels : [{ value: "default", label: LEVEL_LABEL.default }, ...levels];
 }
 
 interface RuleCoverage {
@@ -36,7 +39,7 @@ interface MetaItem {
   title?: string;
 }
 
-/** Why a rule has its level and status: the project file, part overrides and anything short of a full check. */
+/** Part overrides and anything short of a full check. The project-level override is the row's dot. */
 function ruleMeta(
   ruleId: string,
   settings: ProjectConfig,
@@ -45,7 +48,6 @@ function ruleMeta(
 ): MetaItem[] {
   const items: MetaItem[] = [];
   const projectLevel = projectRuleLevel(settings, ruleId);
-  if (info ? info.levelSource === "config" : projectLevel !== "default") items.push({ text: "scorelint.json" });
   const parts = info
     ? info.partOverrides.map(({ partId, level }) => `${partId}: ${LEVEL_LABEL[level]}`)
     : partOverrides(settings, ruleId);
@@ -64,6 +66,11 @@ function ruleMeta(
   return items;
 }
 
+function isOverridden(settings: ProjectConfig, ruleId: string, info: RuleInfo | undefined, ready: boolean): boolean {
+  // The saved file is fresher than the catalog, which only updates after the next check.
+  return ready || !info ? projectRuleLevel(settings, ruleId) !== "default" : info.levelSource === "config";
+}
+
 function RuleLevelControl({
   ruleId,
   config,
@@ -74,22 +81,36 @@ function RuleLevelControl({
   info?: RuleInfo;
 }) {
   const settings = config?.state.kind === "ready" ? config.state.config : DEFAULT_CONFIG;
-  const level = projectRuleLevel(settings, ruleId);
-  const inherited = info && info.levelSource !== "config" ? info.level : undefined;
+  const projectLevel = projectRuleLevel(settings, ruleId);
+  const overridden = isOverridden(settings, ruleId, info, config?.state.kind === "ready");
+  const level = projectLevel !== "default" ? projectLevel : (info?.level ?? projectLevel);
+  const dot = overridden && (
+    <Tooltip content="Set in scorelint.json">
+      <span className={styles.overrideDot} role="img" aria-label="Set in scorelint.json" />
+    </Tooltip>
+  );
   if (!config?.hasFolder || config.state.kind !== "ready") {
-    return <span className={styles.ruleLevel}>{LEVEL_LABEL[info?.level ?? level]}</span>;
+    return (
+      <span className={styles.ruleLevel}>
+        {dot}
+        {LEVEL_LABEL[level]}
+      </span>
+    );
   }
   return (
-    <Select
-      aria-label={`Level for ${ruleId}`}
-      value={level}
-      options={levelOptions(inherited)}
-      disabled={config.saving}
-      fullWidth={false}
-      onValueChange={(value) => {
-        if (isRuleLevel(value) && value !== level) void config.changeLevel(ruleId, value);
-      }}
-    />
+    <span className={styles.ruleLevel}>
+      {dot}
+      <Select
+        aria-label={`Level for ${ruleId}`}
+        value={level}
+        options={levelOptions(overridden, info !== undefined)}
+        disabled={config.saving}
+        fullWidth={false}
+        onValueChange={(value) => {
+          if (isRuleLevel(value) && value !== level) void config.changeLevel(ruleId, value);
+        }}
+      />
+    </span>
   );
 }
 
