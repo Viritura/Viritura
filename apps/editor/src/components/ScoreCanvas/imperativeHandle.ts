@@ -5,6 +5,9 @@ import { measureProjection } from "./viewportMeasure";
 import { resolveScorePageSetup } from "@viritura/core";
 import type { PageSetup, Score } from "@viritura/core";
 import type { WriteViewMode as ViewMode } from "@viritura/ui";
+import type { IssueAnchor } from "../../scorelint";
+import type { MeasureSelectionPoint } from "../../store/selectionStore";
+import { scorelintGeometry, selectionPoint } from "./scorelintMarkers";
 
 interface ImperativeHandleArgs {
   setZoom: (z: number) => void;
@@ -21,6 +24,8 @@ interface ImperativeHandleArgs {
   docScoreRef: { current: Score | null };
   viewMode: ViewMode;
   readerResponsive?: boolean;
+  /** Screen-pixel insets covered by floating chrome, such as bottom-docked panels. */
+  safeArea?: { left?: number; right?: number; top?: number; bottom?: number };
 }
 
 export interface ScoreCanvasHandle {
@@ -40,6 +45,8 @@ export interface ScoreCanvasHandle {
   /** Scroll position that centers a page's Responsive frame, or null outside frame-centered modes. */
   getPageScroll: (index: number) => { x: number; y: number } | null;
   scrollToMeasure: (measureIndex: number) => void;
+  /** Locates a finding's notation for selection, scrolling it into view unless `scroll` is false. */
+  revealIssue: (anchor: IssueAnchor, options?: { scroll?: boolean }) => MeasureSelectionPoint | null;
   getCurrentPageIndex: () => number;
   fitPage: () => void;
   fitWidth: () => void;
@@ -62,6 +69,7 @@ export function buildScoreCanvasHandle(args: ImperativeHandleArgs): ScoreCanvasH
     docScoreRef,
     viewMode,
     readerResponsive,
+    safeArea,
   } = args;
   const frameCentered =
     viewMode !== "reader-scroll" && (readerResponsive || viewMode === "reader-spread" || viewMode === "reader-page");
@@ -97,6 +105,30 @@ export function buildScoreCanvasHandle(args: ImperativeHandleArgs): ScoreCanvasH
     getPageScroll: pageScroll,
     scrollToMeasure: (measureIndex: number) =>
       scrollToMeasure(measureIndex, displayListRef, containerRef, viewport, viewMode, setScroll),
+    revealIssue: (anchor, { scroll = true } = {}) => {
+      const dl = displayListRef.current;
+      const score = docScoreRef.current;
+      const geometry = dl && score && scorelintGeometry(dl, score, selectedScoreIndex, anchor);
+      if (!dl || !geometry) return null;
+      const { bounds, bbox } = geometry;
+      if (!scroll) return selectionPoint(dl, bounds, anchor.partIndex);
+      const area = bbox ?? bounds;
+      const y = area.y + area.height / 2;
+      const { dx, dy } = measureProjection(dl, viewMode)(y, bounds.systemIndex);
+      const container = containerRef.current;
+      // Center in the part of the canvas not covered by docked panels, so the
+      // jumped-to passage is never hidden behind the Issues panel.
+      const { left = 0, right = 0, top = 0, bottom = 0 } = safeArea ?? {};
+      const visibleWidth = Math.max(0, (container?.clientWidth ?? 0) - left - right) / viewport.zoom;
+      const visibleHeight = Math.max(0, (container?.clientHeight ?? 0) - top - bottom) / viewport.zoom;
+      const centered = centeredScrollPosition(
+        { x: area.x + area.width / 2 + dx, y: y + dy },
+        visibleWidth,
+        visibleHeight,
+      );
+      setScroll(Math.max(0, centered.x - left / viewport.zoom), Math.max(0, centered.y - top / viewport.zoom));
+      return selectionPoint(dl, bounds, anchor.partIndex);
+    },
     getCurrentPageIndex: () => currentPageIndex(displayListRef, containerRef, viewport, viewMode),
     fitPage: () =>
       fitScoreView({

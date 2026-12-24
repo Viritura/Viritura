@@ -137,7 +137,11 @@ export function WorkspaceShell({
     const side = docking?.panelSides[id] ?? panel.props.side;
     const verticalSize =
       side === "bottom"
-        ? bottomPanelSize(bottomHeights.get(id), workspaceHeight, bottomRail ? "bottom" : undefined)
+        ? bottomPanelSize(
+            bottomHeights.get(id) ?? panel.props.defaultBottomHeight,
+            workspaceHeight,
+            bottomRail ? "bottom" : undefined,
+          )
         : null;
     return { id, panel, side, width: panel.props.width, height: verticalSize?.size, verticalSize };
   });

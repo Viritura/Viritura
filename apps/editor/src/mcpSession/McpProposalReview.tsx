@@ -1,13 +1,11 @@
 import { useCallback } from "react";
 import { toast } from "sonner";
-import { DiffPreviewModal } from "../components/DiffPreviewModal";
+import { ScoreReviewDialog } from "../components/scoreComparison";
 import { useDocumentStoreApi } from "../store/DocumentContext";
 import { useMcpSessionStore } from "./sessionStore";
-import { McpDocumentReviewDialog } from "./McpDocumentReviewDialog";
-import { McpPatchReviewDialog } from "./McpPatchReviewDialog";
 import { acceptMcpProposal } from "./proposalAcceptance";
 
-/** Displays the oldest pending MCP patch proposal and commits it only after approval. */
+/** Displays the oldest pending MCP proposal and commits it only after approval. */
 export function McpProposalReview() {
   const documentStore = useDocumentStoreApi();
   const proposals = useMcpSessionStore((state) => state.proposals);
@@ -30,27 +28,18 @@ export function McpProposalReview() {
   }, [documentStore, proposal]);
 
   if (!proposal) return null;
-  if (proposal.document) {
-    return <McpDocumentReviewDialog proposal={proposal} onAccept={accept} onReject={reject} />;
-  }
-  if (proposal.proposedMnx === null) {
-    return <McpPatchReviewDialog proposal={proposal} onAccept={accept} onReject={reject} />;
-  }
+  const metrics = proposal.document?.diff.metrics
+    .filter((metric) => metric.delta !== 0)
+    .map((metric) => `${metric.label}: ${metric.before} to ${metric.after}.`);
   return (
-    <DiffPreviewModal
-      originalMnx={prettyJson(proposal.originalMnx)}
-      proposedMnx={proposal.proposedMnx}
+    <ScoreReviewDialog
+      key={proposal.id}
+      title={proposal.document ? "Review whole-score proposal" : "Review proposed score changes"}
+      summary={proposal.summary}
+      change={proposal.comparison}
+      changeDetails={metrics}
       onAccept={accept}
       onReject={reject}
-      dismissOnOutsideClick={false}
     />
   );
-}
-
-function prettyJson(json: string): string {
-  try {
-    return JSON.stringify(JSON.parse(json), null, 2);
-  } catch {
-    return json;
-  }
 }

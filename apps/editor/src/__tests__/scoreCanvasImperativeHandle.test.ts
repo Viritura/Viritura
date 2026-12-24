@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import type { Score } from "@viritura/core";
 import type { DisplayList, MeasureBounds } from "@viritura/renderer";
 
 import {
@@ -350,5 +351,37 @@ describe("measuresInViewport", () => {
     expect(
       measuresInViewport({ commands: [], width: 0, height: 0 }, { x: 0, y: 0, width: 1, height: 1 }, "page"),
     ).toBeNull();
+  });
+});
+
+describe("issue reveal", () => {
+  function reveal(safeArea: { top?: number; bottom?: number }) {
+    const container = document.createElement("div");
+    Object.defineProperties(container, { clientWidth: { value: 800 }, clientHeight: { value: 600 } });
+    const setScroll = vi.fn();
+    const handle = buildScoreCanvasHandle({
+      setZoom: () => {},
+      setScroll,
+      restoreViewport: () => {},
+      resetViewport: () => {},
+      scoreDefinitions: [],
+      selectedScoreIndex: 0,
+      viewport: { zoom: 0.5, scrollX: 0, scrollY: 0 },
+      displayListRef: { current: displayList },
+      spatialIndexRef: { current: null },
+      canvasRef: { current: null },
+      containerRef: { current: container },
+      docScoreRef: { current: { parts: [] } as unknown as Score },
+      viewMode: "page",
+      safeArea,
+    });
+    expect(handle.revealIssue({ measureIndex: 124 })).not.toBeNull();
+    return setScroll.mock.calls[0]! as [number, number];
+  }
+
+  it("centers the passage in the area left uncovered by a bottom-docked panel", () => {
+    const [, open] = reveal({ top: 12, bottom: 312 });
+    const [, closed] = reveal({ top: 12, bottom: 12 });
+    expect((open - closed) * 0.5).toBeCloseTo(150);
   });
 });

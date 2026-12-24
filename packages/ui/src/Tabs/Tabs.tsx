@@ -9,6 +9,8 @@ export interface TabDef {
   label: string;
   /** Optional icon element */
   icon?: ReactNode;
+  /** Optional trailing badge, such as a count. */
+  badge?: ReactNode;
 }
 
 export interface TabsProps {
@@ -97,6 +99,7 @@ export function Tabs({
           >
             {tab.icon && <span className={styles.tabIcon}>{tab.icon}</span>}
             <span className={styles.tabLabel}>{tab.label}</span>
+            {tab.badge}
           </button>
         ))}
       </div>

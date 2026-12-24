@@ -223,6 +223,9 @@ importers:
       '@viritura/score-viewer-react':
         specifier: workspace:*
         version: link:../../packages/score-viewer-react
+      '@viritura/scorelint-wasm':
+        specifier: 0.2.2
+        version: 0.2.2
       '@viritura/sound-profiles':
         specifier: workspace:*
         version: link:../../packages/sound-profiles
@@ -4911,6 +4914,9 @@ packages:
 
   '@viritura/score-viewer@0.1.1':
     resolution: {integrity: sha512-io4qTBWZ232pw+tDpXJR4/C287uEcuWpoInLB4g+8nsObYeFICp0NljQRmRr6Wc029EWFUBGtWBLoOWfkFY2Jw==}
+
+  '@viritura/scorelint-wasm@0.2.2':
+    resolution: {integrity: sha512-xj6GWOu3Ih+bLHDr4Z4CC/YfodkRzSiTTQfYsPhoXs+S7bEaW2f6Ds/Mia2dfJ/imFYQeLLBDztSGVR34Y5a9g==}
 
   '@vitejs/plugin-react-swc@4.3.3':
     resolution: {integrity: sha512-bti8ZAcvz4Lh6/e4Uk2k3aa1TiUXbbMsahuqOHvd3MveFTkKDZOA6wQVkpj7J/+tepX/wGfe+lsGh/t24HTXMQ==}
@@ -12192,6 +12198,8 @@ snapshots:
   '@viritura/score-viewer@0.1.1':
     dependencies:
       '@viritura/score-engine': 0.2.8
+
+  '@viritura/scorelint-wasm@0.2.2': {}
 
   '@vitejs/plugin-react-swc@4.3.3(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))':
     dependencies:

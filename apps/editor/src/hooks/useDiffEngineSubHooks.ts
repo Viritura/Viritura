@@ -13,8 +13,16 @@ import {
 import type { DiffNode } from "../diff/semanticDiff";
 import type { MeasureDiffResult } from "../diff/measureDiff";
 import type { MeasureBounds } from "../diff/measureBounds";
+import type { NotationDiff } from "../diff/elementDiff";
+import { paintNotationInk } from "../diff/notationInk";
 import { findNodeByMeasure } from "../components/diffTreeFind";
-import { type FocusRect, repaintCanvas, paintDiffOverlays, paintFocusIndicator } from "./useDiffEngineHelpers";
+import {
+  type FocusRect,
+  repaintCanvas,
+  paintContextWash,
+  paintDiffOverlays,
+  paintFocusIndicator,
+} from "./useDiffEngineHelpers";
 
 interface CanvasRepaintArgs {
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
@@ -22,7 +30,9 @@ interface CanvasRepaintArgs {
   dl: DisplayList | null;
   side: "original" | "modified";
   bounds: MeasureBounds[];
-  measureRects: Map<number, FocusRect>;
+  notationDiff: NotationDiff | undefined;
+  /** Measures shown only for context, washed toward the paper colour. */
+  contextMeasures: ReadonlySet<number> | undefined;
   measureDiff: MeasureDiffResult | null;
   focusedMeasure: number | null;
   focusRect: FocusRect | null;
@@ -37,7 +47,8 @@ export function useCanvasRepaint({
   dl,
   side,
   bounds,
-  measureRects,
+  notationDiff,
+  contextMeasures,
   measureDiff,
   focusedMeasure,
   focusRect,
@@ -89,13 +100,20 @@ export function useCanvasRepaint({
         -viewport.scrollX * dpr * viewport.zoom,
         -viewport.scrollY * dpr * viewport.zoom,
       );
+      if (contextMeasures) paintContextWash(ctx, dl, contextMeasures);
       if (measureDiff && bounds.length > 0) {
-        paintDiffOverlays(ctx, bounds, measureDiff, side, focusedMeasure, measureRects);
+        paintDiffOverlays(ctx, bounds, measureDiff, side, focusedMeasure, notationDiff);
       }
-      if (focusedMeasure !== null) {
-        const fr = focusRect ?? measureRects.get(focusedMeasure) ?? null;
-        if (fr) paintFocusIndicator(ctx, fr, side);
+      if (notationDiff) {
+        const xEnd = viewport.scrollX + canvas.width / (dpr * viewport.zoom);
+        const visible = new Set(
+          bounds
+            .filter(({ xStart, xEnd: end }) => end >= viewport.scrollX && xStart <= xEnd)
+            .flatMap(({ measureIndex }) => notationDiff.marks.get(measureIndex) ?? []),
+        );
+        paintNotationInk(ctx, [...visible], side);
       }
+      if (focusedMeasure !== null && focusRect) paintFocusIndicator(ctx, focusRect, side);
       if (isPerfEnabled()) {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         perfRef.current.drawOverlay(ctx, canvas.width, canvas.height);
@@ -169,7 +187,7 @@ export function useCanvasRepaint({
     dl,
     side,
     bounds,
-    measureRects,
+    notationDiff,
     measureDiff,
     focusedMeasure,
     focusRect,

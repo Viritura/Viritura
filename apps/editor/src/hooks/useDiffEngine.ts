@@ -24,6 +24,9 @@ import type { DiffNode } from "../diff/semanticDiff";
 import { computeMeasureDiff, type MeasureDiffResult } from "../diff/measureDiff";
 import { buildLineToMeasureMap, lineToMeasure } from "../diff/lineToMeasure";
 import { computeMeasureBounds } from "../diff/measureBounds";
+import { computeElementDiff } from "../diff/elementDiff";
+import type { ExcerptSpacing } from "../diff/excerptSpacing";
+import type { FitRegion } from "../viewport";
 import { configureMnxJsonDiagnostics, loadMnxSchema } from "../lib/monacoMnxSchema";
 import {
   ATLAS_FONT_SIZE,
@@ -90,6 +93,10 @@ export interface UseDiffEngineOptions {
   useWritten?: boolean;
   /** Whether Monaco source comparison is currently visible. */
   showSource?: boolean;
+  /** Page-mode spacing for excerpts; complete documents use horizon layout. */
+  spacing?: ExcerptSpacing;
+  /** Measures shown only for context on each side, washed toward the paper colour. */
+  contextMeasures?: { original: ReadonlySet<number>; modified: ReadonlySet<number> };
 }
 
 export interface UseDiffEngineResult {
@@ -97,6 +104,8 @@ export interface UseDiffEngineResult {
   originalText: string;
   modifiedText: string;
   wasmReady: boolean;
+  layoutError: string | null;
+  layoutPending: boolean;
   diffTree: DiffNode | null;
   leafCount: number;
   measureDiff: MeasureDiffResult | null;
@@ -122,6 +131,8 @@ export interface UseDiffEngineResult {
 
   // Zoom
   setZoom: (zoom: number) => void;
+  /** Fit a content region's width to the panes; height scrolls. */
+  fitToRegion: (region: FitRegion, minZoom: number, maxZoom: number) => void;
 
   // Refs (consumers attach to DOM)
   leftCanvasRef: React.RefObject<HTMLCanvasElement | null>;
@@ -144,9 +155,11 @@ export function useDiffEngine({
   modifiedJson,
   useWritten,
   showSource = true,
+  spacing,
+  contextMeasures,
 }: UseDiffEngineOptions): UseDiffEngineResult {
-  const [originalText, setOriginalText] = useState(originalJson);
-  const [modifiedText, setModifiedText] = useState(modifiedJson);
+  const originalText = originalJson;
+  const modifiedText = modifiedJson;
   const [viewMode, setViewMode] = useState<"side" | "inline">("side");
   const [diffMode, setDiffMode] = useState<"full" | "snippets">("snippets");
   const [focusedMeasure, setFocusedMeasure] = useState<number | null>(null);
@@ -161,12 +174,6 @@ export function useDiffEngine({
   const rightCanvasRef = useRef<HTMLCanvasElement>(null);
   const leftPerfRef = useRef(new PerfTracker());
   const rightPerfRef = useRef(new PerfTracker());
-
-  // Sync props
-  useEffect(() => {
-    setOriginalText(originalJson);
-    setModifiedText(modifiedJson);
-  }, [originalJson, modifiedJson]);
 
   // Defer the JSON strings for the expensive derived computations (semantic
   // diff, measure diff, layout). The Monaco editor stays bound to the
@@ -190,12 +197,12 @@ export function useDiffEngine({
   );
 
   const parsedDocuments = useMemo(() => {
-    if (oversized || !deferredOriginalText || !deferredModifiedText) return null;
+    if (oversized || (!deferredOriginalText && !deferredModifiedText)) return null;
     try {
       type ParsedDocument = MnxDocument & Parameters<typeof computeMeasureDiff>[0];
       return {
-        original: JSON.parse(deferredOriginalText) as ParsedDocument,
-        modified: JSON.parse(deferredModifiedText) as ParsedDocument,
+        original: JSON.parse(deferredOriginalText || "{}") as ParsedDocument,
+        modified: JSON.parse(deferredModifiedText || "{}") as ParsedDocument,
       };
     } catch {
       return null;
@@ -231,14 +238,25 @@ export function useDiffEngine({
 
   const {
     ready: wasmReady,
-    originalDl,
-    modifiedDl,
+    error: layoutError,
+    pending,
+    originalDl: laidOutOriginal,
+    modifiedDl: laidOutModified,
   } = useDiffLayouts({
     originalText: deferredOriginalText,
     modifiedText: deferredModifiedText,
     useWritten,
     oversized,
+    spacing,
   });
+  const awaitingDeferredText = deferredOriginalText !== originalText || deferredModifiedText !== modifiedText;
+  const layoutPending = pending || awaitingDeferredText;
+  const originalDl = awaitingDeferredText ? null : laidOutOriginal;
+  const modifiedDl = awaitingDeferredText ? null : laidOutModified;
+  const notationDiff = useMemo(() => {
+    if (!diffTree || diffTree.type === "unchanged" || !parsedDocuments || layoutPending) return null;
+    return computeElementDiff(diffTree, parsedDocuments.original, parsedDocuments.modified, originalDl, modifiedDl);
+  }, [diffTree, parsedDocuments, layoutPending, originalDl, modifiedDl]);
 
   // Derived display-list data
   const originalBounds = useMemo(() => (originalDl ? computeMeasureBounds(originalDl) : []), [originalDl]);
@@ -271,6 +289,7 @@ export function useDiffEngine({
     rightContainerRef,
     isDragging: isViewportDragging,
     setZoom,
+    fitToRegion,
     scrollTo,
   } = useSyncedViewport({
     leftContentWidth: originalContentSize.width,
@@ -314,29 +333,17 @@ export function useDiffEngine({
   }, []);
 
   // Measure focus rects
-  const origMeasureRects = useMemo(() => {
-    if (!originalDl || !diffTree || !parsedDocuments) return new Map<number, FocusRect>();
-    return computeAllMeasureRects(
-      diffTree,
-      originalDl,
-      originalBounds,
-      parsedDocuments.original,
-      modifiedDl,
-      "original",
-    );
-  }, [originalDl, modifiedDl, diffTree, originalBounds, parsedDocuments]);
-
-  const modMeasureRects = useMemo(() => {
-    if (!modifiedDl || !diffTree || !parsedDocuments) return new Map<number, FocusRect>();
-    return computeAllMeasureRects(
-      diffTree,
-      modifiedDl,
-      modifiedBounds,
-      parsedDocuments.modified,
-      originalDl,
-      "modified",
-    );
-  }, [originalDl, modifiedDl, diffTree, modifiedBounds, parsedDocuments]);
+  const [origMeasureRects, modMeasureRects] = useMemo(() => {
+    if (!diffTree || !parsedDocuments) return [new Map<number, FocusRect>(), new Map<number, FocusRect>()];
+    return [
+      originalDl
+        ? computeAllMeasureRects(diffTree, originalDl, originalBounds, parsedDocuments.original, modifiedDl, "original")
+        : new Map<number, FocusRect>(),
+      modifiedDl
+        ? computeAllMeasureRects(diffTree, modifiedDl, modifiedBounds, parsedDocuments.modified, originalDl, "modified")
+        : new Map<number, FocusRect>(),
+    ];
+  }, [originalDl, modifiedDl, diffTree, originalBounds, modifiedBounds, parsedDocuments]);
 
   const originalFocusRect = useMemo(() => {
     if (!parsedDocuments) return null;
@@ -368,10 +375,11 @@ export function useDiffEngine({
     dl: originalDl,
     side: "original",
     bounds: originalBounds,
-    measureRects: origMeasureRects,
+    notationDiff: notationDiff?.original,
+    contextMeasures: contextMeasures?.original,
     measureDiff,
     focusedMeasure,
-    focusRect: originalFocusRect,
+    focusRect: originalFocusRect ?? (focusedMeasure === null ? null : (origMeasureRects.get(focusedMeasure) ?? null)),
     viewport,
     perfRef: leftPerfRef,
     glyphAtlasRef,
@@ -382,10 +390,11 @@ export function useDiffEngine({
     dl: modifiedDl,
     side: "modified",
     bounds: modifiedBounds,
-    measureRects: modMeasureRects,
+    notationDiff: notationDiff?.modified,
+    contextMeasures: contextMeasures?.modified,
     measureDiff,
     focusedMeasure,
-    focusRect: modifiedFocusRect,
+    focusRect: modifiedFocusRect ?? (focusedMeasure === null ? null : (modMeasureRects.get(focusedMeasure) ?? null)),
     viewport,
     perfRef: rightPerfRef,
     glyphAtlasRef,
@@ -516,6 +525,8 @@ export function useDiffEngine({
     originalText,
     modifiedText,
     wasmReady,
+    layoutError,
+    layoutPending,
     diffTree,
     leafCount,
     measureDiff,
@@ -534,6 +545,7 @@ export function useDiffEngine({
     splitPercent,
     handleSplitterMouseDown,
     setZoom,
+    fitToRegion,
     leftCanvasRef,
     rightCanvasRef,
     leftContainerRef,

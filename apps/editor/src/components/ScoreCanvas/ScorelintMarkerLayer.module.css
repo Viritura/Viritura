@@ -1,0 +1,60 @@
+.layer {
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  position: absolute;
+  z-index: 5;
+}
+
+/* ── Markers above flagged notation ── */
+
+/* The badge and its Fix action, centred above the highlight. */
+.markerGroup {
+  display: flex;
+  gap: 3px;
+  pointer-events: auto;
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 3px));
+}
+
+.marker {
+  align-items: center;
+  /* Markers sit on the paper, which stays white in every theme. */
+  background: #fff;
+  border: 1.5px solid var(--marker-color);
+  border-radius: 999px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 20%);
+  color: var(--marker-color);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  gap: 2px;
+  height: 18px;
+  line-height: 1;
+  min-width: 18px;
+  padding: 0 2px;
+}
+
+.fix {
+  --marker-color: var(--accent);
+  padding: 0 5px 0 4px;
+}
+
+.marker:hover,
+.marker:focus-visible {
+  box-shadow: 0 2px 8px rgb(0 0 0 / 28%);
+  outline: none;
+  z-index: 2;
+}
+
+.marker:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.marker svg {
+  color: inherit;
+  flex: none;
+}

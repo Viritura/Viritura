@@ -6,7 +6,7 @@ export { ScoreRenderer } from "./ScoreRenderer";
 export { renderScore } from "./renderScore";
 export { paintDisplayList, paintCommand, loadMusicFont } from "./displayListPainter";
 export { hasEraseRect, paintInkCommands, raiseStaffEraseFrames } from "./inkMask";
-export { composeCommandBounds } from "./renderCommandBounds";
+export { composeCommandBounds, renderCommandBounds } from "./renderCommandBounds";
 export type { FontLoadResult, LoadMusicFontOptions } from "./displayListPainter";
 export { markPerformance, measurePerformance } from "./performanceTimeline";
 export {
@@ -41,7 +41,7 @@ export {
   paintSpannerDragPreview,
 } from "./hitTest";
 export { getHitboxDebugKind, HITBOX_DEBUG_STYLES } from "./hitboxDebug";
-export { commandsForElement, commandsForExactElement } from "./selectionHighlight";
+export { commandsForElement, commandsForExactElement, paintElementHighlight } from "./selectionHighlight";
 export type { HitboxDebugBounds, HitboxDebugKind, HitboxDebugOptions } from "./hitboxDebug";
 export { hitTestBeamInk, isBeamElementId, selectionGroupMembers } from "./beamHitTest";
 export type { ElementBBox, ScoreElementType, SpannerHandleHit, SpannerHandleEnd, DragSnapPoint } from "./hitTest";

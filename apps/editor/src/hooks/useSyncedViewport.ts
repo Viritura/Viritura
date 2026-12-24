@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { clampScroll, type ViewportState } from "../viewport";
+import { clampScroll, fitRegionToWidth, type FitRegion, type ViewportState } from "../viewport";
 import { getLifeSizeZoom } from "../zoomScale";
 import { useSyncedReclamp, useSyncedWheel, useSyncedPinch, useSyncedMouseDrag } from "./useSyncedViewportEffects";
 import { zoomViewportAt } from "./viewportGestures";
@@ -18,6 +18,8 @@ interface UseSyncedViewportResult {
   isDragging: boolean;
   resetViewport: () => void;
   setZoom: (zoom: number) => void;
+  /** Fit a region's width to the container; see {@link fitRegionToWidth}. */
+  fitToRegion: (region: FitRegion, minZoom: number, maxZoom: number) => void;
   scrollTo: (scrollX: number, scrollY: number) => void;
 }
 
@@ -101,6 +103,15 @@ export function useSyncedViewport({
     [contentWidth, contentHeight, getContainerSize],
   );
 
+  const fitToRegion = useCallback(
+    (region: FitRegion, minZoom: number, maxZoom: number) => {
+      const { clientWidth, clientHeight } = getContainerSize();
+      if (clientWidth <= 0 || clientHeight <= 0) return;
+      setViewport(fitRegionToWidth(region, clientWidth, clientHeight, minZoom, maxZoom));
+    },
+    [getContainerSize],
+  );
+
   return {
     viewport,
     leftContainerRef,
@@ -108,6 +119,7 @@ export function useSyncedViewport({
     isDragging,
     resetViewport,
     setZoom: setZoomCentered,
+    fitToRegion,
     scrollTo: scrollToPosition,
   };
 }

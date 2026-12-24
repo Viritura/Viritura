@@ -129,6 +129,7 @@ import { useViewStateStore } from "../../store/viewStateStore";
 import { registerJumpToMeasure, useRemoteCollaboratorCursors } from "../../live";
 import { useViewportMeasureReport } from "./useViewportMeasureReport";
 import { CollaboratorCursorBadges } from "./CollaboratorCursorBadges";
+import { ScorelintMarkerLayer } from "./ScorelintMarkerLayer";
 import { produce } from "../../score/scoreClone";
 import { reanchoredSlurElementId, reanchorSlurInScore } from "../../score/ScoreMutations";
 
@@ -151,6 +152,9 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       onLayoutsChange,
       onPageCountChange,
       onPrintOverflowChange,
+      scorelintMarkers,
+      onScorelintMarkerSelect,
+      onScorelintMarkerFix,
       viewMode = "horizon",
       initialZoom,
       printPreview = false,
@@ -559,6 +563,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           docScoreRef,
           viewMode,
           readerResponsive: readerView?.responsive,
+          safeArea: { top: safeArea?.top, bottom: safeArea?.bottom, left: safeArea?.left, right: safeArea?.right },
         }),
       [
         setZoom,
@@ -572,6 +577,10 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         docScoreRef,
         viewMode,
         readerView?.responsive,
+        safeArea?.top,
+        safeArea?.bottom,
+        safeArea?.left,
+        safeArea?.right,
       ],
     );
 
@@ -1346,6 +1355,8 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           textExpressionDrag: textExpressionDragRef.current,
           spannerDrag: spannerDragRef.current,
           remoteCursors,
+          scorelintMarkers,
+          selectedScoreIndex,
           stickyClefCache: stickyClefCacheRef.current,
         });
       },
@@ -1362,6 +1373,8 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         partIdByIndexRef,
         safeArea?.left,
         remoteCursors,
+        scorelintMarkers,
+        selectedScoreIndex,
       ],
     );
 
@@ -1390,7 +1403,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         repaint();
       }
       return cancelRepaint;
-    }, [loading, repaint, selectedIds, cancelRepaint]);
+    }, [loading, repaint, selectedIds, cancelRepaint, scorelintMarkers]);
 
     // Repaint when theme changes so workspace background and tile cache refresh
     const theme = useThemeStore((s) => s.theme);
@@ -1675,6 +1688,19 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           <span id={selectionStatusId} aria-live="polite" style={SCREEN_READER_ONLY_STYLE}>
             {selectionStatus}
           </span>
+          {!printPreview && interactionMode !== "click" && onScorelintMarkerSelect && scorelintMarkers?.length ? (
+            <ScorelintMarkerLayer
+              displayList={displayListRef.current}
+              displayListVersion={displayListVersion}
+              score={docScore}
+              selectedScoreIndex={selectedScoreIndex}
+              markers={scorelintMarkers}
+              viewMode={viewMode}
+              viewport={viewport}
+              onSelect={onScorelintMarkerSelect}
+              onFix={onScorelintMarkerFix}
+            />
+          ) : null}
           {!printPreview && interactionMode !== "click" && remoteCursors.length > 0 && (
             <CollaboratorCursorBadges
               displayList={displayListRef.current}
