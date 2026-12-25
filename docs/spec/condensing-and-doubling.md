@@ -508,9 +508,15 @@ Markings that span segments (slurs, hairpins, text expressions) are compared
 over their full extent. A spanning marking that conflicts between players makes
 every single-voice mode infeasible in each segment it touches.
 
-Crossing tolerance is a house-style option. The default is none: a
-lower-numbered player sounding below a higher-numbered player makes Shared stem
-infeasible, which matches the current engine.
+A crossing (a lower-numbered player sounding below a higher-numbered player)
+makes Shared stem infeasible, which matches the current engine: a chord reads
+from the top down as players 1, 2, so a crossed chord names the wrong player.
+The only way to show a crossing on one stem is a **voice-order label**, the
+player numbers stacked in pitch order (`2.` above `1.`) over the crossed note.
+It is strongly discouraged; the house-style option **Crossing tolerance**
+permits it at high cost. Stemless notes (whole notes and longer) are the
+exception: split stems cannot show who plays which notehead, so a crossing
+of stemless notes always takes a voice-order label, in any mode.
 
 A brief unison inside a split-stems passage stays Split stems; the shared pitch is
 engraved as one notehead with two stems. Whether a longer unison collapses to a
@@ -535,6 +541,12 @@ The total cost of a partition is the sum of:
   joining them is always cheaper.
 - **Label cost.** Each label a passage prints at its start (`a 2`, `1.`, `+2`,
   `Div.`), which depends on the previous passage's mode and the label style.
+  Labels close together compound: each further label in the same phrase
+  (the stretch between very-low-cost breakpoints) costs more than the last.
+  One divergence inside a unison costs two labels (the chord and the `a 2`
+  that restates the unison after it) and stays a unison; several divergences
+  in one phrase cost more than split stems for the whole phrase, so the phrase
+  goes to split stems. See [Passing chords](#passing-chords).
 - **Rest visibility.** A split-stems passage shows a resting player's rests; a Solo
   passage hides them and prints a player label. Solo is infeasible for a rest
   shorter than the house-style minimum hidden rest length.
@@ -622,6 +634,13 @@ measure-to-measure comparison:
   mode begins, including mid-measure, and is placed above the staff.
 - Restating a continuing label at a system start, after rests, or at a page
   turn is a [house-style option](#house-style-options).
+- Returning to Unison after any divergence restates `a 2`, whether the
+  players diverged by pitch (a chord) or by rhythm (split stems). Without it
+  the reader cannot tell whether the line is still shared. This is a fixed
+  rule, not a house-style option.
+- A crossing that the chosen mode cannot show by stem direction takes a
+  [voice-order label](#feasible-modes-per-segment): the player numbers
+  stacked in pitch order above the crossed note.
 - An all-rest stretch inside a passage does not end it. After a rest at least
   as long as the house-style restatement threshold (default one measure), the
   label is restated at the next entry.
@@ -660,8 +679,10 @@ these defaults:
 | Restate at page turn          | On, off                                               | Off                |
 | Single-stem unison            | Always, only at low-cost breakpoints, never           | Always             |
 | Shared-stem chords            | Allowed, never                                        | Allowed            |
-| Restate after a divergence    | Off, on                                               | Off                |
-| Crossing tolerance            | None, a step, any                                     | None               |
+| Crossing tolerance            | None, voice-order label                               | None               |
+| Voice-order label placement   | Stacked above, split above and below the staff        | Stacked above      |
+| Player label wording          | Numbers, performer names                              | Auto by instrument |
+| Octave doublers on one staff  | Never, string basses, any octave pair                 | Never              |
 | Unison inside chords          | Two stems (split stems), single stem                  | Two stems          |
 | Hide rests of a silent player | Off, from a minimum length                            | From one measure   |
 | Switch stability              | Low, normal, high (scales breakpoint and label costs) | Normal             |
@@ -671,17 +692,63 @@ these defaults:
 | Staff-count stability         | Low, normal, high                                     | Normal             |
 
 Instrument detection for the string idiom uses the instrument catalog
-identity rather than matching part names. Options that change feasibility
+identity rather than matching part names. **Player label wording** defaults to
+performer names for voices (`Mabel`, `Both`) and to numbers for instruments.
+Options that change feasibility
 (crossing, unison inside chords, shared-stem chords, hidden-rest length,
-maximum players per stem, separate staves)
+maximum players per stem, separate staves, octave doublers)
 change which modes or groupings the solver may choose; switch stability scales
-its costs; wording, clef, and restatement options affect
-presentation only.
+its costs; wording, clef, label placement, and restatement options affect
+presentation only. Splitting voice-order labels above and below the staff
+needs below-staff labels and a rule for three or more voices
+([§11](#below-staff-and-voice-order-labels)).
+
+### Doublings
+
+A performer's [instrument changes](#1-doubling) take part in condensing:
+
+- **A switch is a required breakpoint.** The engine already starts a new
+  passage there. A switch always falls in the player's rests, so it is also a
+  very-low-cost place for the other players to change mode.
+- **Groupings can change at a switch.** Transposition compatibility is
+  checked for the instrument active in each passage, so the same player can
+  share a staff, need a separate staff after a switch, and rejoin later.
+  [Staff-count stability](#splitting-onto-separate-staves) does not resist a
+  split forced by a switch.
+- **Condensing and instrument-change labels combine.** On a condensed staff
+  the change warning and entry label name the player: `2. to Flgh.`, then
+  `2. Flgh.` at the entry. The texts come from the performer's change-label
+  templates. A warning that falls inside the other player's solo goes above
+  the staff with the player number.
+- **One performer playing two parts at once** (a performer with no
+  instrument changes) keeps the parts as independent voices; they are never
+  merged as a unison or a solo.
+
+### Octave doublers
+
+Instruments an octave apart (piccolo and flute, contrabassoon and bassoon,
+double bass and cello) are written in the same octave when they double, so in
+written pitch their lines coincide. When the house-style option **Octave
+doublers on one staff** allows a pair, it may share a staff even though the
+transpositions differ, because they differ only by octaves. Any other
+transposition difference still forces separate staves.
+
+- Labels name the instruments, never `a 2`: `Picc. + Fl.`, `Vc. + Cb.`,
+  `2. + Cbsn.`. `a 2` would say the same instrument plays the same pitch.
+  When one of the pair rests, the other is named (`Vc.`).
+- A doubler can share one voice of a multi-player staff: two bassoons in
+  split stems with the contrabassoon doubling Bassoon 2's voice.
+- Defaults follow common practice. Cellos and basses sharing a staff is
+  common in older orchestral scores; flute and piccolo in written unison
+  appears in band scores but rarely in orchestral ones; a contrabassoon shares
+  a bassoon staff only occasionally. The option is off by default, and score
+  templates may enable it (string basses for a classical orchestra, any
+  octave pair for a band).
 
 Universal rules are not options: source parts are never changed by
 condensing, ties and durations are preserved through every switch, markings
-merge only when meaning and scope match, and incompatible transpositions
-never share a stem.
+merge only when meaning and scope match, and transpositions that differ by more
+than octaves never share a stem.
 
 ### Worked examples
 
@@ -752,10 +819,26 @@ other beats also allow Shared stem. Shared stem, Split stems, Shared stem would 
 two high-cost breakpoints at weak beam breaks inside one measure, which costs
 more than Split stems for three extra beats.
 
-**Alternative** (Crossing tolerance: any): chords throughout. On beat 3 the
-chord C5+E5 reads as Flute 1 on E5, but Flute 1 plays C5. Editions that accept
-this rely on the parts to resolve who plays what; with the default tolerance,
-the crossing makes Shared stem infeasible there.
+**Wrong:** chords throughout. On beat 3 the chord C5+E5 reads as Flute 1 on
+E5, but Flute 1 plays C5. A chord can show a crossing only with a
+voice-order label (`2.` stacked above `1.`), which the default Crossing
+tolerance does not allow for stemmed notes; see
+[Crossed whole notes](#crossed-whole-notes) for where it is required.
+
+#### Crossed whole notes
+
+![2. above 1. over a crossed whole-note chord](../../mnx/fixtures/condensing/crossing-whole-notes.svg)
+
+Flute 1 and Flute 2 swap pitches in whole notes. Whole notes have no stems,
+so split stems would look the same as the chord; only a label can show who
+plays which note. The crossed bar takes the voice-order label `2.` above `1.`
+over the chord. The first bar is not crossed and needs none.
+
+**Wrong:** the crossed chord without a label, which reads as Flute 1 on E5.
+
+A house style may instead print `2.` above the staff and `1.` below it. That
+needs below-staff labels and a rule for three or more voices, which are
+[not yet specified](#below-staff-and-voice-order-labels).
 
 #### Short figure
 
@@ -770,8 +853,8 @@ stems.
 
 **Alternative** (Switch stability: low): `a 2`, chord, `a 2` restated at the
 next bar. It states the texture of every hit exactly, at the cost of three
-label changes inside one short figure. See also [Passing chord](#passing-chord),
-which pulls the other way.
+label changes inside one short figure. [Passing chord](#passing-chord) shows
+the opposite outcome: one divergence in a longer unison keeps `a 2`.
 
 #### Cadence split
 
@@ -826,6 +909,109 @@ part keeps its bass clef.
 today). A clef difference never selects a mode; the clef option only chooses
 which clef the staff shows.
 
+#### Double stop and divisi
+
+![A double stop, then div. and unis.](../../mnx/fixtures/condensing/double-stop-divisi.svg)
+
+Two desks of first violins on one staff. In bar 1 both desks play the same
+double stop, so the chord is played by every player: Unison, no label. In bar
+2 the desks divide into two lines in the same rhythm: Shared stem, which the
+string idiom labels `div.`; the half note rejoins as `unis.`.
+
+**Wrong:** `div.` on the double stop. A chord that every player plays is not
+a division; the label follows the players, not the number of noteheads.
+
+#### Three players
+
+![a 3, then 1.2 and 3. on split stems](../../mnx/fixtures/condensing/three-players.svg)
+
+Three flutes enter in unison (`a 3`) and play three-note chords. In bar 2
+Flutes 1 and 2 play one line in unison and Flute 3 another. Split stems with
+`1.2` on the upper voice and `3.` on the lower name the players of each line.
+
+**Wrong:** two-note chords. With three players on two noteheads, the reader
+cannot tell which note Flute 2 plays. A two-note chord on a three-player
+staff always needs labels or split stems.
+
+The lower voice's `3.` is printed below the staff, which needs
+[below-staff labels](#below-staff-and-voice-order-labels).
+
+#### Vocal duet
+
+![Mabel, Edith, Both](../../mnx/fixtures/condensing/vocal-duet.svg)
+
+Two singers share a staff and trade a line: Mabel sings, Edith answers before
+Mabel's last note ends, and both sing the final note. Voices are labeled by
+performer name (the default **Player label wording** for voices), and each
+voice keeps its own lyrics. The overlap uses split stems, as in
+[Overlapping handoff](#overlapping-handoff); the final note is a chord labeled
+`Both`.
+
+**Wrong:** the same notes with no names. The reader cannot tell who sings
+which line, and the lyric line below the staff mixes both singers' words.
+
+#### Doubling on a shared staff
+
+![2. to Flgh., then 2. Flgh.](../../mnx/fixtures/condensing/doubling-shared.svg)
+
+Trumpet 2 switches to flugelhorn, which is also in B♭, so the player stays on
+the condensed trumpet staff. The switch falls in Trumpet 2's rest, where
+Trumpet 1 continues as `1.`. The change warning names the player
+(`2. to Flgh.`), and the entry label names both the player and the instrument
+(`2. Flgh.`). See [Doublings](#doublings).
+
+**Wrong:** `To Flgh.` and `Flgh.` without the player number, which reads as
+both trumpeters changing.
+
+#### Doubling that joins a group
+
+![Oboes 1.2 with a separate English horn, then a 3](../../mnx/fixtures/condensing/doubling-joins-group.svg)
+
+The third oboist starts on English horn, which is in F and cannot share a stem
+with the oboes while both sound. The first system shows Oboes 1.2 with the
+English horn on its own staff. At the switch to oboe, the player joins the
+group: the second system has one staff, `Oboes 1.2.3`, and the next entry is
+`a 3`. The spec image shows both target staves in one system; the acceptance
+test engraves the target as two systems.
+
+**Wrong:** the English horn's written notes on the oboe staff. Its written
+pitches sound a fifth lower than the oboes', so the chord misstates the
+harmony.
+
+#### Octave doublers: flute and piccolo
+
+![Picc. + Fl. in written unison](../../mnx/fixtures/condensing/flute-piccolo.svg)
+
+A band score with **Octave doublers on one staff** enabled. The piccolo sounds
+an octave higher but is written in the same octave, so the written unison is
+one line labeled `Picc. + Fl.`. In bar 2 the lines diverge into chords.
+See [Octave doublers](#octave-doublers).
+
+**Wrong:** `a 2`, which says two of the same instrument play one pitch.
+
+#### Octave doublers: bassoons and contrabassoon
+
+![Bassoon 1 above, 2. + Cbsn. below](../../mnx/fixtures/condensing/bassoons-contrabassoon.svg)
+
+The contrabassoon doubles Bassoon 2 an octave below and shares its voice,
+labeled `2. + Cbsn.`; Bassoon 1 has the upper voice. When the contrabassoon
+rests in bar 2, the lower voice is labeled `2.` alone. These labels are below
+the staff, which needs [below-staff labels](#below-staff-and-voice-order-labels).
+
+**Wrong:** no labels, which hides that a third instrument doubles the lower
+line and when it stops.
+
+#### Octave doublers: cellos and basses
+
+![Vc. + Cb. on one staff](../../mnx/fixtures/condensing/cellos-basses.svg)
+
+A classical orchestral score where cellos and basses share the bass line.
+While both play, the shared staff name says so and no label is needed. When
+the basses rest, the line is labeled `Vc.`; when they return, `Vc. + Cb.`.
+
+**Wrong:** `1.` and `a 2`. Cellos and basses are sections of different
+instruments, not numbered players.
+
 ### Judgment calls (Decisions needed)
 
 These examples have more than one defensible answer. Each states a provisional
@@ -834,33 +1020,47 @@ only once each decision is confirmed.
 
 #### Passing chord
 
-![a 2 with one chord, no restatement](../../mnx/fixtures/condensing/passing-chord.svg)
+![a 2, chord, a 2](../../mnx/fixtures/condensing/passing-chord.svg)
 
 A unison line in which Flute 2 takes a lower note for one beat, in the same
-rhythm. **Intended:** one `a 2` passage that shows the divergent beat as a
-chord, with no restatement afterward; under `a 2`, a chord already says both
-players are playing. **Alternative** (Restate after a divergence: on):
-restating `a 2` on the next beat.
+rhythm. **Intended:** `a 2`, the chord, then `a 2` restated on the next beat.
+The restatement is [required](#labels-from-the-chosen-path): without it the
+reader cannot tell whether the line after the chord is still shared.
+**Wrong:** the chord with no restatement, which leaves the unison unclear.
 
-_Decision needed._ This requires a new kind of passage: Unison that may contain
-Shared-stem segments without a breakpoint. It conflicts with
-[Short figure](#short-figure), which chooses split stems over `a 2`, chord,
-`a 2`. One consistent rule: a Unison passage may contain chords where the
-players share a rhythm, and only rhythmic divergence ends it. Under that rule
-Short figure would also become `a 2` with one chord.
+One divergence costs one extra label, which is cheaper than split stems for
+the whole line. [Passing chords](#passing-chords) shows where that stops
+being true.
+
+#### Passing chords
+
+![Split stems for a line with several divergences](../../mnx/fixtures/condensing/passing-chords.svg)
+
+The same texture with a divergence on almost every other beat. **Intended:**
+split stems for the whole phrase, with matching notes on one notehead with two
+stems. **Alternative** (Switch stability: low): `a 2` restated after each
+chord. It is correct, but three `a 2` labels in six notes crowd the line.
+
+_Decision needed._ How label cost compounds within a phrase, so that one
+divergence keeps `a 2` and several turn the phrase to split stems. The
+[label cost](#choosing-breakpoints-and-passages) proposes that each further
+label in a phrase costs more than the last; the rate needs tuning against
+this pair of examples, [Rhythmic blip](#rhythmic-blip), and
+[Rhythm flips](#rhythm-flips).
 
 #### Rhythmic blip
 
-![a 2 with split stems for one beat](../../mnx/fixtures/condensing/rhythmic-blip.svg)
+![a 2, split stems for one beat, a 2](../../mnx/fixtures/condensing/rhythmic-blip.svg)
 
-A unison line in which Flute 1 divides one quarter into two eighths. **Intended:**
-`a 2` throughout, with split stems for that beat only and no restatement.
-**Alternative** (Switch stability: high): split stems for both bars, which
-doubles every stem to show one beat of difference.
+A unison line in which Flute 1 divides one quarter into two eighths.
+**Intended:** `a 2`, split stems for that beat, then `a 2` restated on beat 4
+where the players rejoin. **Wrong:** no restatement after the split, which
+leaves the reader unsure whether beat 4 is shared.
 
-_Decision needed._ Whether returning to one stem after a split needs `a 2`
-again. This example says no when the split is shorter than a beat group and
-both voices start and end on the same pitches; some house styles restate.
+This follows the same rule as [Passing chord](#passing-chord), with a rhythmic
+divergence instead of a pitch divergence. With several such divergences in
+one phrase, the phrase goes to split stems, as in
+[Passing chords](#passing-chords).
 
 #### Overlapping handoff
 
@@ -881,11 +1081,12 @@ its voice) or where it becomes the only player (shown here).
 The players match on beats 1 and 3 and differ in rhythm on beats 2 and 4, then
 rejoin in bar 2. **Intended:** split stems for bar 1, `a 2` at bar 2.
 **Alternative** (Switch stability: low): `a 2` restated on every matching
-beat, as in Short figure's alternative.
+beat. Each restatement is correct, but the repeated `a 2` is the label
+density the solver must avoid.
 
-This is the rhythmic counterpart of [Short figure](#short-figure) and follows
-from the costs as written: four breakpoints and three labels in one bar cost
-more than split stems for four beats.
+This is the rhythmic counterpart of [Passing chords](#passing-chords) and
+follows from the compounding label cost: four breakpoints and three labels in
+one bar cost more than split stems for four beats.
 
 #### Solo gap
 
@@ -899,10 +1100,27 @@ _Decision needed._ Whether a one-bar gap is worth two label changes. The
 default one-measure minimum for hiding rests says yes; a house style that
 prefers fewer labels might show the rest instead.
 
-Not yet illustrated: automatic splits onto separate staves (they need a
-multi-system example), three or more players, the string-section idiom, and
-the house-style options no Alternative staff covers yet (wording, restatement
-at system starts and page turns, and the clef override).
+#### Soloist joins the chorus
+
+![Edith with Altos, then Edith with Sopranos](../../mnx/fixtures/condensing/soloist-joins-chorus.svg)
+
+A soloist sings with the chorus, first doubling the altos and then the
+sopranos, as in the Act I finale of _The Pirates of Penzance_. Her part
+doubles a section's line, so it adds no notes; only a label shows which line
+she sings. **Intended:** `Edith with Altos` below the staff, then
+`Edith with Sopranos` above it at the change. **Wrong:** no labels, which
+loses where the soloist is.
+
+_Decision needed._ The wording, and whether the label follows the voice
+(below for the lower line, which needs
+[below-staff labels](#below-staff-and-voice-order-labels)) or always goes
+above. A soloist with an independent line keeps a voice of her own, as in
+[Vocal duet](#vocal-duet).
+
+Not yet illustrated: automatic splits onto separate staves on their own
+(Doubling that joins a group shows one forced by a switch), and the
+house-style options no Alternative staff covers yet (wording, restatement at
+system starts and page turns, and the clef override).
 
 ### Editing and routing
 
@@ -1066,7 +1284,8 @@ and staff changes. Labels use the staff's player order, so missing measures and
 inactive doubling parts do not shift player numbers. The first applicable
 condensing-mode override in player order wins; an inactive doubling part cannot
 override its player's active part. String-section idiom is still chosen by
-matching part names.
+matching part names, octave doublers never share a staff, labels never combine
+with instrument-change labels, and `a 2` is not restated after a divergence.
 
 Before implementing this, replace the provisional whole-measure override shape
 described below so manual and automatic transitions use the same positional
@@ -1114,6 +1333,17 @@ scope.
 The new shape is planned, not a supported extension yet. Migration must preserve
 existing whole-measure overrides and their behavior when older documents are
 opened. Add round-trip and old-document migration tests before switching writes.
+
+### Below-staff and voice-order labels
+
+Condensing labels are placed above the staff today. Several targets need
+labels below it: the lower voice's player label with three players, an
+octave doubler sharing the lower voice, a soloist doubling a lower section,
+and the split voice-order style (`2.` above the staff, `1.` below). Specify
+below-staff placement, collision with lyrics and dynamics, and how
+voice-order labels stack with three or more voices before implementing the
+split style. The stacked voice-order label above the staff needs only the
+existing above-staff placement.
 
 ### Mid-system staff-count changes
 

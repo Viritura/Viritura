@@ -318,6 +318,20 @@
                 ]
               },
               "placement": "above"
+            },
+            {
+              "text": [
+                {
+                  "text": "a 2"
+                }
+              ],
+              "position": {
+                "fraction": [
+                  3,
+                  4
+                ]
+              },
+              "placement": "above"
             }
           ],
           "sequences": [
@@ -490,7 +504,7 @@
       ]
     },
     {
-      "id": "alternative",
+      "id": "wrong",
       "name": "Flutes 1.2",
       "measures": [
         {
@@ -500,6 +514,22 @@
                 "sign": "G",
                 "staffPosition": -2
               }
+            }
+          ],
+          "text": [
+            {
+              "text": [
+                {
+                  "text": "a 2"
+                }
+              ],
+              "position": {
+                "fraction": [
+                  0,
+                  4
+                ]
+              },
+              "placement": "above"
             }
           ],
           "sequences": [
@@ -519,7 +549,7 @@
                       }
                     }
                   ],
-                  "stemDirection": "up"
+                  "stemDirection": "down"
                 },
                 {
                   "type": "event",
@@ -534,7 +564,7 @@
                       }
                     }
                   ],
-                  "stemDirection": "up"
+                  "stemDirection": "down"
                 },
                 {
                   "type": "event",
@@ -579,7 +609,7 @@
                       }
                     }
                   ],
-                  "stemDirection": "up"
+                  "stemDirection": "down"
                 }
               ]
             },
@@ -587,34 +617,11 @@
               "voice": "2",
               "content": [
                 {
-                  "type": "event",
-                  "duration": {
-                    "base": "quarter"
-                  },
-                  "notes": [
-                    {
-                      "pitch": {
-                        "step": "C",
-                        "octave": 5
-                      }
-                    }
-                  ],
-                  "stemDirection": "down"
-                },
-                {
-                  "type": "event",
-                  "duration": {
-                    "base": "quarter"
-                  },
-                  "notes": [
-                    {
-                      "pitch": {
-                        "step": "D",
-                        "octave": 5
-                      }
-                    }
-                  ],
-                  "stemDirection": "down"
+                  "type": "space",
+                  "duration": [
+                    1,
+                    2
+                  ]
                 },
                 {
                   "type": "event",
@@ -632,19 +639,11 @@
                   "stemDirection": "down"
                 },
                 {
-                  "type": "event",
-                  "duration": {
-                    "base": "quarter"
-                  },
-                  "notes": [
-                    {
-                      "pitch": {
-                        "step": "G",
-                        "octave": 5
-                      }
-                    }
-                  ],
-                  "stemDirection": "down"
+                  "type": "space",
+                  "duration": [
+                    1,
+                    4
+                  ]
                 }
               ]
             }
@@ -653,7 +652,6 @@
         {
           "sequences": [
             {
-              "voice": "1",
               "content": [
                 {
                   "type": "event",
@@ -667,8 +665,7 @@
                         "octave": 5
                       }
                     }
-                  ],
-                  "stemDirection": "up"
+                  ]
                 },
                 {
                   "type": "event",
@@ -682,8 +679,7 @@
                         "octave": 5
                       }
                     }
-                  ],
-                  "stemDirection": "up"
+                  ]
                 },
                 {
                   "type": "event",
@@ -697,58 +693,7 @@
                         "octave": 5
                       }
                     }
-                  ],
-                  "stemDirection": "up"
-                }
-              ]
-            },
-            {
-              "voice": "2",
-              "content": [
-                {
-                  "type": "event",
-                  "duration": {
-                    "base": "quarter"
-                  },
-                  "notes": [
-                    {
-                      "pitch": {
-                        "step": "A",
-                        "octave": 5
-                      }
-                    }
-                  ],
-                  "stemDirection": "down"
-                },
-                {
-                  "type": "event",
-                  "duration": {
-                    "base": "quarter"
-                  },
-                  "notes": [
-                    {
-                      "pitch": {
-                        "step": "G",
-                        "octave": 5
-                      }
-                    }
-                  ],
-                  "stemDirection": "down"
-                },
-                {
-                  "type": "event",
-                  "duration": {
-                    "base": "half"
-                  },
-                  "notes": [
-                    {
-                      "pitch": {
-                        "step": "F",
-                        "octave": 5
-                      }
-                    }
-                  ],
-                  "stemDirection": "down"
+                  ]
                 }
               ]
             }
@@ -772,10 +717,10 @@
         },
         {
           "type": "staff",
-          "label": "Alternative",
+          "label": "Wrong",
           "sources": [
             {
-              "part": "alternative"
+              "part": "wrong"
             }
           ]
         },

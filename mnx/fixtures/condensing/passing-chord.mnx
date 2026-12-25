@@ -304,6 +304,20 @@
                 ]
               },
               "placement": "above"
+            },
+            {
+              "text": [
+                {
+                  "text": "a 2"
+                }
+              ],
+              "position": {
+                "fraction": [
+                  3,
+                  4
+                ]
+              },
+              "placement": "above"
             }
           ],
           "sequences": [
@@ -428,7 +442,7 @@
       ]
     },
     {
-      "id": "alternative",
+      "id": "wrong",
       "name": "Flutes 1.2",
       "measures": [
         {
@@ -450,20 +464,6 @@
               "position": {
                 "fraction": [
                   0,
-                  4
-                ]
-              },
-              "placement": "above"
-            },
-            {
-              "text": [
-                {
-                  "text": "a 2"
-                }
-              ],
-              "position": {
-                "fraction": [
-                  3,
                   4
                 ]
               },
@@ -607,10 +607,10 @@
         },
         {
           "type": "staff",
-          "label": "Alternative",
+          "label": "Wrong",
           "sources": [
             {
-              "part": "alternative"
+              "part": "wrong"
             }
           ]
         },

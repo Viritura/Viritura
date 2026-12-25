@@ -16,7 +16,7 @@ use crate::parse::parse_mnx;
 use crate::render::*;
 use serde_json::{json, Value};
 
-const EXAMPLES: [(&str, &str); 14] = [
+const EXAMPLES: [(&str, &str); 25] = [
     (
         "unison",
         include_str!("../../../../../mnx/fixtures/condensing/unison.mnx"),
@@ -73,6 +73,50 @@ const EXAMPLES: [(&str, &str); 14] = [
         "solo-gap",
         include_str!("../../../../../mnx/fixtures/condensing/solo-gap.mnx"),
     ),
+    (
+        "doubling-shared",
+        include_str!("../../../../../mnx/fixtures/condensing/doubling-shared.mnx"),
+    ),
+    (
+        "doubling-joins-group",
+        include_str!("../../../../../mnx/fixtures/condensing/doubling-joins-group.mnx"),
+    ),
+    (
+        "double-stop-divisi",
+        include_str!("../../../../../mnx/fixtures/condensing/double-stop-divisi.mnx"),
+    ),
+    (
+        "three-players",
+        include_str!("../../../../../mnx/fixtures/condensing/three-players.mnx"),
+    ),
+    (
+        "vocal-duet",
+        include_str!("../../../../../mnx/fixtures/condensing/vocal-duet.mnx"),
+    ),
+    (
+        "soloist-joins-chorus",
+        include_str!("../../../../../mnx/fixtures/condensing/soloist-joins-chorus.mnx"),
+    ),
+    (
+        "flute-piccolo",
+        include_str!("../../../../../mnx/fixtures/condensing/flute-piccolo.mnx"),
+    ),
+    (
+        "bassoons-contrabassoon",
+        include_str!("../../../../../mnx/fixtures/condensing/bassoons-contrabassoon.mnx"),
+    ),
+    (
+        "cellos-basses",
+        include_str!("../../../../../mnx/fixtures/condensing/cellos-basses.mnx"),
+    ),
+    (
+        "passing-chords",
+        include_str!("../../../../../mnx/fixtures/condensing/passing-chords.mnx"),
+    ),
+    (
+        "crossing-whole-notes",
+        include_str!("../../../../../mnx/fixtures/condensing/crossing-whole-notes.mnx"),
+    ),
 ];
 
 /// Examples whose engine output already matches the hand-written target.
@@ -85,7 +129,6 @@ const MATCHING: &[&str] = &[
     "crossing",
     "brief-rest",
     "solo-entry",
-    "passing-chord",
     "overlapping-handoff",
     "rhythm-flips",
     "solo-gap",
@@ -111,7 +154,8 @@ fn config() -> LayoutConfig {
 }
 
 /// The fixture with a single score: the hand-written target staff alone, or
-/// the players condensed by the engine.
+/// the players condensed by the engine. A fixture whose target changes staff
+/// count between systems authors its own `Target` score.
 fn view(fixture: &str, target: bool) -> Value {
     let mut document: Value = serde_json::from_str(fixture).unwrap();
     let scores = document["scores"].as_array().unwrap();
@@ -120,7 +164,13 @@ fn view(fixture: &str, target: bool) -> Value {
         .find(|score| score["layout"] == "condensed")
         .unwrap()
         .clone();
-    if target {
+    let authored_target = scores
+        .iter()
+        .find(|score| score["name"] == "Target")
+        .cloned();
+    if let (true, Some(score)) = (target, authored_target) {
+        document["scores"] = json!([score]);
+    } else if target {
         let label = document["layouts"]
             .as_array()
             .unwrap()
