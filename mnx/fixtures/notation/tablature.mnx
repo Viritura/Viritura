@@ -10,7 +10,10 @@
   },
   "parts": [
     {
-      "transposition": {"interval": {"halfSteps": 12, "staffDistance": 7}},
+      "transposition": {
+        "interval": {"halfSteps": 12, "staffDistance": 7},
+        "prefersWrittenPitches": true
+      },
       "measures": [
         {
           "_x": {
