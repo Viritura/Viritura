@@ -10,6 +10,10 @@
   },
   "parts": [
     {
+      "transposition": {
+        "interval": {"halfSteps": 12, "staffDistance": 7},
+        "prefersWrittenPitches": true
+      },
       "measures": [
         {
           "_x": {
@@ -18,7 +22,7 @@
             }
           },
           "clefs": [
-            {"clef": {"sign": "G", "staffPosition": -2, "octave": -1}}
+            {"clef": {"sign": "G", "staffPosition": -2}}
           ],
           "stringConfigs": [
             {

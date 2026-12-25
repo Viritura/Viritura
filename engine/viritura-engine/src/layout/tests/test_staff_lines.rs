@@ -678,7 +678,7 @@ fn tablature_tab_display_replaces_notation_with_rhythm_below() {
     .unwrap();
     let tab = layout_staff_tablature_display(&doc, Some("tab"));
     let both = layout_staff_tablature_display(&doc, Some("both"));
-    let g_clef = [crate::render::smufl::smufl::G_CLEF_8VB];
+    let g_clef = [crate::render::smufl::smufl::G_CLEF];
 
     assert!(tab_clef_count(&tab) > 0);
     assert_eq!(
@@ -1338,7 +1338,7 @@ fn tablature_fixture_has_six_strings_aligned_frets_and_no_tab_noteheads() {
     assert!(
         (first_note.bbox.y + first_note.bbox.height * 0.5 - staff_y - 5.0 * config.sp).abs()
             < 0.001,
-        "concert C3 must occupy written C4 under the octave-down treble clef"
+        "concert C3 must occupy written C4 under the part transposition"
     );
     let crate::model::SequenceContent::Event(first_event) =
         &score.parts[0].measures[0].sequences[0].content[0]
