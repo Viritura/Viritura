@@ -56,7 +56,10 @@ describe("actionable MNX validation diagnostics", () => {
   it("accepts in-bounds, adjacent multimeasure rests, including in separate scores", () => {
     const document = scoreWithMultimeasureRests(
       ["m1", "m2", "m3"],
-      [{ start: "m1", duration: 2 }, { start: "m3", duration: 1 }],
+      [
+        { start: "m1", duration: 2 },
+        { start: "m3", duration: 1 },
+      ],
       [[{ start: "m1", duration: 2 }]],
     );
     expect(validateRawScore(document).ok).toBe(true);
@@ -81,9 +84,18 @@ describe("actionable MNX validation diagnostics", () => {
   });
 
   it.each([
-    [{ start: "m1", duration: 2 }, { start: "m2", duration: 2 }],
-    [{ start: "m2", duration: 2 }, { start: "m1", duration: 2 }],
-    [{ start: "m1", duration: 2 }, { start: "m1", duration: 1 }],
+    [
+      { start: "m1", duration: 2 },
+      { start: "m2", duration: 2 },
+    ],
+    [
+      { start: "m2", duration: 2 },
+      { start: "m1", duration: 2 },
+    ],
+    [
+      { start: "m1", duration: 2 },
+      { start: "m1", duration: 1 },
+    ],
   ])("rejects overlapping multimeasure rests", (first, second) => {
     const errors = errorsFor(scoreWithMultimeasureRests(["m1", "m2", "m3"], [first, second]));
     expect(errors).toContainEqual({
@@ -96,7 +108,10 @@ describe("actionable MNX validation diagnostics", () => {
   it("rejects an invalid multimeasure rest before parsing a score", () => {
     const document = scoreWithMultimeasureRests(
       ["m1", "m2"],
-      [{ start: "m1", duration: 2 }, { start: "m2", duration: 1 }],
+      [
+        { start: "m1", duration: 2 },
+        { start: "m2", duration: 1 },
+      ],
     );
     expect(() => parseMnx(document)).toThrow(/overlaps multimeasure rest/);
   });

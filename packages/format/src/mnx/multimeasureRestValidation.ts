@@ -16,9 +16,7 @@ interface IndexedMultimeasureRest {
 export function validateMultimeasureRests(score: RawScore): MultimeasureRestValidationError[] {
   const errors: MultimeasureRestValidationError[] = [];
   const measureIndices = new Map(
-    score.global.measures.flatMap((measure, index) =>
-      measure.id === undefined ? [] : [[measure.id, index] as const],
-    ),
+    score.global.measures.flatMap((measure, index) => (measure.id === undefined ? [] : [[measure.id, index] as const])),
   );
 
   score.scores?.forEach((definition, scoreIndex) => {
@@ -44,9 +42,7 @@ export function validateMultimeasureRests(score: RawScore): MultimeasureRestVali
       }
 
       const overlappingRange = previousRanges.find((previous) =>
-        previous.start <= start
-          ? previous.duration > start - previous.start
-          : rest.duration > previous.start - start,
+        previous.start <= start ? previous.duration > start - previous.start : rest.duration > previous.start - start,
       );
       if (overlappingRange) {
         errors.push({
