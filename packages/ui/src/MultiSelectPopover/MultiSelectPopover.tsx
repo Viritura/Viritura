@@ -22,6 +22,8 @@ export interface MultiSelectPopoverProps {
   readonly onValueChange: (value: string[]) => void;
   readonly ariaLabel: string;
   readonly placeholder?: string;
+  /** Trigger text; overrides the default first-selected label with a "+N" count. */
+  readonly summary?: string;
   readonly disabled?: boolean;
 }
 
@@ -31,6 +33,7 @@ export function MultiSelectPopover({
   onValueChange,
   ariaLabel,
   placeholder = "Choose options",
+  summary,
   disabled = false,
 }: MultiSelectPopoverProps) {
   const portal = useContext(PortalContainer);
@@ -61,8 +64,10 @@ export function MultiSelectPopover({
           fullWidth
         >
           <span className={styles.summary}>
-            <span className={styles.summaryLabel}>{selected[0]?.label ?? placeholder}</span>
-            {selected.length > 1 && <span className={styles.summaryCount}>{` (+${selected.length - 1})`}</span>}
+            <span className={styles.summaryLabel}>{summary ?? selected[0]?.label ?? placeholder}</span>
+            {summary === undefined && selected.length > 1 && (
+              <span className={styles.summaryCount}>{` (+${selected.length - 1})`}</span>
+            )}
           </span>
         </SelectTrigger>
       </Popover.Trigger>

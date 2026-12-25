@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import Ajv2020 from "ajv/dist/2020";
 import standaloneCode from "ajv/dist/standalone";
 import addFormats from "ajv-formats";
+import { writeFileIfChanged } from "./schemaTypeCodegen";
 
 interface JsonSchema {
   $id: string;
@@ -99,5 +100,5 @@ const banner = [
   `export const MNX_SCHEMA_VERSION = ${mnxSchemaVersion};`,
   "",
 ].join("\n");
-writeFileSync(outputPath, banner + esmGenerated);
+writeFileIfChanged(outputPath, banner + esmGenerated);
 console.log(`Wrote ${outputPath}`);

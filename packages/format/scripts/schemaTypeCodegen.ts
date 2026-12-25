@@ -5,7 +5,7 @@
  * PascalCase aliases for every schema key. Each generator owns its banner,
  * wrapper title, root schema handling, and any side outputs.
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type openapiTS from "openapi-typescript";
 import type { astToString } from "openapi-typescript";
@@ -85,8 +85,18 @@ export async function writeSchemaTypes(
   const final = [...output.banner, ""].join("\n") + ts + aliasSection;
 
   mkdirSync(dirname(output.outPath), { recursive: true });
-  writeFileSync(output.outPath, final);
+  writeFileIfChanged(output.outPath, final);
   console.log(`Wrote ${output.outPath} (${final.split("\n").length} lines, ${schemaKeys.length} schemas)`);
+}
+
+/**
+ * Skips identical writes: `pnpm lint` regenerates these files to check them, and rewriting
+ * unchanged sources makes running dev servers hot-reload most of the app.
+ */
+export function writeFileIfChanged(path: string, content: string | Buffer): void {
+  const next = typeof content === "string" ? Buffer.from(content) : content;
+  if (existsSync(path) && readFileSync(path).equals(next)) return;
+  writeFileSync(path, next);
 }
 
 function toPascalCase(s: string): string {

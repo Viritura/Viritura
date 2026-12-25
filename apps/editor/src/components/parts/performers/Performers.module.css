@@ -1,12 +1,29 @@
-/* Performers tab: one type scale for the list and its drill-in pages.
-   Page title uses the heading style, section labels the eyebrow style,
-   values the body style and helper text the small muted style. */
-
 .root {
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
+}
+
+.roster {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.details {
+  border-inline-start: 2px solid rgba(var(--accent-rgb, 33, 94, 78), 0.4);
+  border-bottom: 1px solid var(--border-hairline);
+  margin-inline-start: var(--space-2);
+}
+
+.details > .page {
+  padding: var(--space-3) var(--space-2) var(--space-3) var(--space-3);
+}
+
+[data-expanded="true"] > .row {
+  border-bottom-color: transparent;
 }
 
 .empty {
@@ -31,54 +48,22 @@
   min-width: 0;
 }
 
-.rowText {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
 .rowName {
-  font-size: var(--type-body-size);
-  font-weight: var(--type-control-weight);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.rowDetail {
-  color: var(--text-muted);
   font-size: var(--type-small-size);
+  font-weight: var(--type-body-weight);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.rowMenu {
-  flex-shrink: 0;
-  margin-right: var(--space-1);
 }
 
 .chevron {
   color: var(--text-muted);
   flex-shrink: 0;
+  transition: transform var(--motion-fast) var(--ease-standard);
 }
 
-.pageHeader {
-  align-items: center;
-  border-bottom: 1px solid var(--border-hairline);
-  display: flex;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-2);
-}
-
-.pageTitle {
-  font-size: var(--type-heading-size);
-  font-weight: var(--type-heading-weight);
-  line-height: var(--type-heading-lh);
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.chevronOpen {
+  transform: rotate(90deg);
 }
 
 .page {
@@ -115,8 +100,8 @@
   margin: 0;
 }
 
-.value {
-  font-size: var(--type-body-size);
+.helper code {
+  font-family: var(--font-mono);
 }
 
 .instrumentList {

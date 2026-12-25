@@ -1,0 +1,367 @@
+.panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  font-size: var(--type-small-size);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.message {
+  color: var(--text-muted);
+  margin: 0;
+  padding: var(--space-3);
+}
+
+/* ── Toolbar ── */
+
+.filters {
+  align-items: center;
+  border-bottom: 1px solid var(--border-hairline);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+
+.severityFilter {
+  flex: 0 1 11rem;
+  min-width: 0;
+}
+
+.toggleAll {
+  margin-left: auto;
+}
+
+.rules {
+  flex: 1 1 0;
+  list-style: none;
+  margin: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 0;
+}
+
+.rule {
+  align-items: center;
+  border-bottom: 1px solid var(--border-hairline);
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+}
+
+.ruleText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ruleDescription,
+.ruleMeta {
+  color: var(--text-muted);
+  font-size: var(--type-eyebrow-size);
+}
+
+.ruleLevel {
+  align-items: center;
+  color: var(--text-muted);
+  display: flex;
+  flex: none;
+  font-size: var(--type-eyebrow-size);
+  gap: var(--space-1);
+}
+
+.overrideDot {
+  background: var(--accent);
+  border-radius: 50%;
+  height: 6px;
+  width: 6px;
+}
+
+.rulesFooter {
+  align-items: center;
+  border-top: 1px solid var(--border-hairline);
+  color: var(--text-muted);
+  display: flex;
+  flex: none;
+  font-size: var(--type-eyebrow-size);
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+}
+
+.rulesFile {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Findings tab count, proposal status and coverage ── */
+
+.tabBadge {
+  font-variant-numeric: tabular-nums;
+  margin-left: 2px;
+  padding: 0 var(--space-1);
+}
+
+.proposals {
+  color: var(--text-muted);
+  font-size: var(--type-eyebrow-size);
+  margin: 0;
+  padding: var(--space-2) var(--space-3) 0;
+}
+
+/* Panel footer: sits at the bottom and grows upward when expanded. */
+.coverage {
+  border-top: 1px solid var(--border-hairline);
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  margin-top: auto;
+  padding: var(--space-1) var(--space-2);
+}
+
+.coverageToggle {
+  color: var(--text-muted);
+  flex: none;
+}
+
+.coverageIcon {
+  color: var(--warning);
+  flex: none;
+  margin-left: 2px;
+}
+
+.chevron {
+  flex: none;
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.chevron[data-open] {
+  transform: rotate(90deg);
+}
+
+.coverageList {
+  font-size: var(--type-eyebrow-size);
+  max-height: 14rem;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 var(--space-2) var(--space-2) var(--space-5);
+}
+
+.coverageList p {
+  margin: 0 0 var(--space-1);
+}
+
+.coverageSection h4 {
+  align-items: center;
+  display: flex;
+  font-size: inherit;
+  font-weight: var(--type-control-weight);
+  gap: var(--space-1);
+  margin: var(--space-2) 0 var(--space-1);
+}
+
+.coverageSection[data-status="notChecked"] h4 {
+  color: var(--error);
+}
+
+.coverageSection[data-status="partial"] h4 {
+  color: var(--warning);
+}
+
+.coverageSection[data-status="notApplicable"] h4 {
+  color: var(--text-muted);
+}
+
+.coverageSection ul {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.coverageSection li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+}
+
+/* ── Findings ── */
+
+.list {
+  flex: 1 0 0;
+  /* Keep a few findings visible when coverage is expanded in a short dock. */
+  min-height: 6rem;
+}
+
+.groupHeader {
+  align-items: center;
+  display: flex;
+  padding-right: var(--space-2);
+}
+
+.groupToggle {
+  flex: 1;
+  font-weight: var(--type-control-weight);
+  min-width: 0;
+}
+
+.groupMessage {
+  align-items: baseline;
+  color: var(--text-muted);
+  display: flex;
+  gap: var(--space-2);
+  justify-content: space-between;
+  margin: 0;
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-6);
+}
+
+.row {
+  padding-left: var(--space-6);
+}
+
+.rowText {
+  align-items: baseline;
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.rowMeasure {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--type-control-weight);
+  min-width: 4.5ch;
+}
+
+.rowContext {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowMessage {
+  color: var(--text-muted);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fixMark {
+  color: var(--accent);
+  margin-left: var(--space-1);
+}
+
+.fixAll {
+  gap: var(--space-1);
+  margin-left: var(--space-1);
+  white-space: nowrap;
+}
+
+.count {
+  background: var(--border-hairline);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-size: var(--type-eyebrow-size);
+  font-variant-numeric: tabular-nums;
+  padding: 0 var(--space-2);
+}
+
+.ruleId {
+  font-family: var(--font-mono);
+  font-size: var(--type-eyebrow-size);
+  font-weight: var(--type-control-weight);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+/* ── Inline detail ── */
+
+.detail {
+  border-left: 2px solid rgba(var(--accent-rgb), 0.4);
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-1) var(--space-2) var(--space-2) var(--space-5);
+  padding: var(--space-1) var(--space-3);
+}
+
+.detail p {
+  margin: 0;
+}
+
+.notes h4 {
+  color: var(--text-muted);
+  font-size: var(--type-eyebrow-size);
+  font-weight: var(--type-control-weight);
+  margin: var(--space-1) 0 0;
+}
+
+.notes ul {
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+.fix {
+  align-items: center;
+  background: rgba(var(--accent-rgb), 0.08);
+  border-radius: var(--radius-md);
+  color: var(--accent);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
+}
+
+.fix span {
+  color: var(--text);
+  flex: 1;
+  min-width: 12ch;
+}
+
+/* ── Severity colours ── */
+
+.severityIcon {
+  flex: none;
+}
+
+.severityIcon[data-severity="error"] {
+  color: var(--error);
+}
+
+.severityIcon[data-severity="warning"] {
+  color: var(--warning);
+}
+
+.severityIcon[data-severity="info"] {
+  color: var(--accent);
+}
+
+/* Keeps rows aligned when the group header already carries their severity. */
+.rowIconSpace {
+  flex: none;
+  width: 12px;
+}
+
+/* ── Status bar toggle ── */
+
+.status {
+  font-variant-numeric: tabular-nums;
+  gap: var(--space-1);
+}
+
+.selectionFix {
+  margin: var(--space-2) var(--space-3) 0;
+}

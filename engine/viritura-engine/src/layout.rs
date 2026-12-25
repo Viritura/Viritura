@@ -71,7 +71,8 @@ mod tests;
 
 pub use config::{LayoutConfig, StaffCutaway};
 pub use note_preview::{compute_note_preview, NotePreviewAccidental, NotePreviewInput};
-pub use orchestration::layout_score;
+pub(crate) use orchestration::layout_svg_excerpt;
+pub use orchestration::{layout_score, layout_score_cached};
 pub use page::{compute_page_breaks, page_overflows, validate_page_fit};
 pub use render_signatures::{
     compute_key_signature_positions, compute_key_signature_positions_for_clef,
@@ -109,34 +110,13 @@ use pedals::*;
 use render_barlines::*;
 use render_geometry::*;
 
-/// Clone `config` with the document's `_x.viritura` layout overrides merged over
-/// the defaults, or `None` when the document has no overrides (so the common
-/// case avoids a `LayoutConfig` clone). Currently merges `textStyles` and
-/// `placement`.
-pub fn layout_score_cached(
-    score: &Score,
-    part_index: usize,
-    config: &LayoutConfig,
-    cache: Option<&mut cache::LayoutCache>,
-) -> DisplayList {
-    let merged_config = config_with_document_overrides(score, config, LayoutContext::Score);
-    crate::drawing_recorder::layout(score, || {
-        let _lyric_presence = lyric_extenders::LyricPresenceScope::enter(score);
-        layout_score_with_config_cached(
-            score,
-            part_index,
-            merged_config.as_ref().unwrap_or(config),
-            cache,
-        )
-    })
-}
-
 #[allow(clippy::too_many_lines)] // single-part cached layout pipeline; staged passes share orchestration state
 fn layout_score_with_config_cached(
     score: &Score,
     part_index: usize,
     config: &LayoutConfig,
     mut cache: Option<&mut cache::LayoutCache>,
+    tag_staff_lines: bool,
 ) -> DisplayList {
     // P1: consume any patch-side dirty range so the cache invariant
     // "after any cached layout pass `pending_dirty_range` is `None`" holds for
@@ -393,6 +373,7 @@ fn layout_score_with_config_cached(
     };
 
     let mut dl = DisplayList::new(total_width, total_height);
+    dl.tag_staff_lines = tag_staff_lines;
     dl.set_parts(score, [part_index]);
     dl.extend_page_furniture(page::render_first_page_copyright(
         score.metadata(),

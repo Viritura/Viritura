@@ -85,19 +85,19 @@ page through all located violations.
 
 ### Reviewable proposals
 
-| Tool                                    | Purpose                                                                                   |
-| --------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `preview.propose_patches`               | Validate up to 256 typed score patches per call (4096 per batch) and open the patch diff. |
-| `preview.propose_mnx`                   | Validate and review a complete replacement MNX document.                                  |
-| `preview.propose_chord_notes`           | Add pitches to existing events through generated typed patches.                           |
-| `preview.change_instrument`             | Safely migrate a part to a catalog instrument through a document proposal.                |
-| `preview.apply_harp_pedal_solution`     | Apply one calculated harp pedal solution through a document proposal.                     |
-| `preview.reset_stem_directions`         | Remove explicit stem directions and review the resulting document.                        |
-| `preview.split_orchestral_staves`       | Split supported combined orchestral parts and create a condensed score.                   |
-| `preview.normalize_tritsch_instruments` | Normalize the known Tritsch score's identities, voices, stems, and playback sources.      |
-| `preview.get_status`                    | Observe whether a proposal is pending, accepted, rejected, or stale.                      |
-| `preview.get_batch`                     | Inspect an open patch batch and its revision.                                             |
-| `preview.cancel_batch`                  | Discard an open patch batch without creating a proposal.                                  |
+| Tool                                    | Purpose                                                                                      |
+| --------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `preview.propose_patches`               | Validate up to 256 typed score patches per call (4096 per batch) and open the notation diff. |
+| `preview.propose_mnx`                   | Validate and review a complete replacement MNX document.                                     |
+| `preview.propose_chord_notes`           | Add pitches to existing events through generated typed patches.                              |
+| `preview.change_instrument`             | Safely migrate a part to a catalog instrument through a document proposal.                   |
+| `preview.apply_harp_pedal_solution`     | Apply one calculated harp pedal solution through a document proposal.                        |
+| `preview.reset_stem_directions`         | Remove explicit stem directions and review the resulting document.                           |
+| `preview.split_orchestral_staves`       | Split supported combined orchestral parts and create a condensed score.                      |
+| `preview.normalize_tritsch_instruments` | Normalize the known Tritsch score's identities, voices, stems, and playback sources.         |
+| `preview.get_status`                    | Observe whether a proposal is pending, accepted, rejected, or stale.                         |
+| `preview.get_batch`                     | Inspect an open patch batch and its revision.                                                |
+| `preview.cancel_batch`                  | Discard an open patch batch without creating a proposal.                                     |
 
 `preview.change_instrument` uses the editor's instrument-migration checks.
 Changes that could discard staff music or convert authored pitched music to
@@ -183,6 +183,8 @@ current score and proposes the chosen `kind` exactly as the editor's calculator
 does: it replaces every calculated setting in the part, keeps manual settings,
 and applies the respellings. To apply a modified plan instead, combine
 `setHarpPedalSetting` and `removeHarpPedalSetting` with `setNotePitch` patches.
+Patch and whole-document proposals use the same synchronized Before and After notation panes as Review mode. Changed notation is highlighted the way the editor shows a selection: each changed element is re-inked and wrapped in a halo, red for what the change removes (Before) and green for what it adds (After). This covers noteheads, rests, accidentals, ties, markings, and the beam connections and boundary stems at a beam break or join. The halo changes the ink's weight, so a change does not rely on colour alone. If the comparison cannot match a change to rendered notation, only the affected measure falls back: its own notation is haloed (in the changed part, or every part for a score-wide change) inside a dashed measure outline. Each excerpt shows the changed measures plus one dimmed measure of context on each side; nearby changes share an excerpt, and the excerpt controls move between distant ones. The excerpt opens zoomed to fit the width of its framed measures, never below a readable size and never shrunk to fit a tall system's height; tall systems scroll vertically. It is side by side when both halves stay readable and stacked (Before above After at the same scale) otherwise, with a toggle to switch. In scores with four or more parts, an excerpt whose changes stay within some parts shows only those parts; select **Show all staves** to see the full system. Excerpts omit the title, credits and copyright that the full score prints around its first page. Excerpts show the written parts on a single line, spaced with the widths those measures receive in the score's justified page layout. When an excerpt spans systems with different justification, the line uses their combined width. Both panes use the same page settings so measures stay aligned. The dialog follows the shared dialog layout: the title and close button sit in the header, the proposal summary, the changed-measure count with the current excerpt's measure ranges, and any structural changes that notation alone cannot show open the body, and a single-row toolbar above the excerpt holds the view controls: excerpt navigation, **Show all staves**, the arrangement toggle, and the zoom slider with its percent menu (Reset to 100% or Fit view). Reject and Accept sit in the footer; a caller can disable Accept with a reason shown beside it.
+
 Accepted patch proposals enter the editor's normal `commitPatches()` path and therefore retain validation, undo grouping, and Yjs collaboration behavior. Whole-document proposals use `commitDocument()`. Both manual and automatic acceptance check the preconditions described below. Proposal tools return `pending` for manual review or `accepted` after successful auto-accept; `preview.get_status` exposes the recorded outcome. Commit failures mark the proposal stale and return an MCP error rather than reporting acceptance.
 
 ### Patch input and rhythm safety

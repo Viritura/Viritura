@@ -1,12 +1,10 @@
 /**
  * Storybook stories for players who play several instruments (MNX performers).
  *
- * The Performers tab lists each player on one line with the instruments they
- * hold as secondary text, including single-instrument players. Clicking a
- * player opens its page, and an instrument opens the instrument page. The
- * Scores tab
- * shows a doubling as one staff whose sources belong to one player, and part
- * scores for such a player carry every instrument on the shared staff.
+ * The Performers tab lists one name per player. Each player's settings expand
+ * below their row, and each instrument's settings expand inside that list.
+ * The Scores tab shows a doubling as one staff whose sources belong to one
+ * player, and part scores carry every instrument on the shared staff.
  *
  * Every story runs against a real document store with the app's score-list
  * actions, so adding or removing an instrument for a player edits the
@@ -28,11 +26,6 @@ import { buildBlankScore, DEFAULT_NEW_SCORE_SETTINGS } from "../../score/ScoreBu
 import { createPlayer } from "../../score/InstrumentCatalog";
 import { addDoublingInstrument } from "../../score/instrumentMutations";
 import { useScoreListActions } from "../../app/useScoreListActions";
-import { buildPerformerRows } from "../../components/parts/performers/performerRows";
-import { PerformerPage } from "../../components/parts/performers/PerformerPage";
-import { InstrumentPage } from "../../components/parts/performers/InstrumentPage";
-import { PageHeader } from "../../components/parts/performers/PageHeader";
-import { renamePerformer, setPerformerChangeLabels } from "../../score/performerRoster";
 
 const FRAME_STYLE: CSSProperties = {
   width: 360,
@@ -197,7 +190,7 @@ const meta: Meta<typeof PlayersStory> = {
 export default meta;
 type Story = StoryObj<typeof PlayersStory>;
 
-/** Flute 2 doubles piccolo: one player line listing both instruments. Click it to open the performer page. */
+/** Flute 2 doubles piccolo: one player line listing both instruments. Click it to expand the player's details. */
 export const DoublingPlayer: Story = {
   render: () => <PlayersStory ensemble="doubling" />,
 };
@@ -212,7 +205,7 @@ export const MultiPercussionPlayer: Story = {
   render: () => <PlayersStory ensemble="percussion" />,
 };
 
-/** Single-instrument players are rows too, and open the same performer page. */
+/** Single-instrument players are rows too, with their own expandable settings. */
 export const SingleInstrumentPlayers: Story = {
   render: () => <PlayersStory ensemble="plain" />,
 };
@@ -226,96 +219,33 @@ export const ScoresTabDoubling: Story = {
   render: () => <PlayersStory ensemble="doubling" view="scores" />,
 };
 
-/** One drill-in page of the Performers tab, for the player holding `partId`. */
-function PageHarness({
-  ensemble,
-  partId,
-  page,
-}: {
-  readonly ensemble: Ensemble;
-  readonly partId: (score: Score) => string;
-  readonly page: "performer" | "instrument";
-}) {
-  const { loadScore } = useDocumentActions();
-  const store = useDocumentStoreApi();
-  const score = useDocumentStore((s) => s.score);
-  const updateScore = useDocumentStore((s) => s.updateScore);
-  const [selectedScoreIndex, setSelectedScoreIndex] = useState(0);
-  const [, setExpandedCondensingStaves] = useState<Set<string>>(new Set());
-  const actions = useScoreListActions({
-    store,
-    updateScore,
-    selectedScoreIndex,
-    setSelectedScoreIndex,
-    setExpandedCondensingStaves,
-  });
-  useEffect(() => loadScore(seedScore(ensemble)), [ensemble, loadScore]);
-  if (!score) return null;
-  const id = partId(score);
-  const row = buildPerformerRows(score).find((candidate) => candidate.partIds.includes(id));
-  const part = score.parts.find((candidate) => candidate.id === id);
-  if (!row || !part) return null;
-  const performerIndex = row.performerIndex;
-  return (
-    <div style={FRAME_STYLE}>
-      <PageHeader title={page === "performer" ? row.name : part.name} backLabel="Back" onBack={() => {}} />
-      {page === "performer" ? (
-        <PerformerPage
-          row={row}
-          score={score}
-          houseStyle={score.instrumentChangeStyle}
-          instrumentName={(instrument) => instrument.name}
-          onRename={
-            performerIndex === undefined
-              ? undefined
-              : (updates) => updateScore(renamePerformer(score, performerIndex, updates))
-          }
-          onSetChangeLabels={
-            performerIndex === undefined
-              ? undefined
-              : (updates) => updateScore(setPerformerChangeLabels(score, performerIndex, updates))
-          }
-          onOpenInstrument={() => {}}
-          onOpenInstrumentMenu={() => undefined}
-          onAddInstrument={() => {}}
-        />
-      ) : (
-        <InstrumentPage
-          part={part}
-          switches={row.switches}
-          kitRows={null}
-          onUpdate={actions.handlePartUpdate}
-          onChangeInstrument={() => {}}
-        />
-      )}
-    </div>
-  );
+function expandPlayer(performer: string, instrument?: string): NonNullable<Story["play"]> {
+  return async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: performer }));
+    if (instrument) await userEvent.click(await canvas.findByRole("button", { name: instrument }));
+  };
 }
 
-function PageStory(props: Parameters<typeof PageHarness>[0]) {
-  return (
-    <DocumentProvider>
-      <PageHarness {...props} />
-    </DocumentProvider>
-  );
-}
-
-/** The Flute 2 / Piccolo performer page: names, instruments with transposition summaries, change labels. */
+/** Flute 2 / Piccolo expanded: names, the instrument list, and instrument-change settings. */
 export const DoublingPerformerPage: Story = {
-  render: () => <PageStory ensemble="doubling" page="performer" partId={(score) => score.parts[1]!.id!} />,
+  args: { ensemble: "doubling" },
+  play: expandPlayer("Flute 2 / Piccolo"),
 };
 
-/** The Piccolo instrument page: type, names, "Transposition and tuning" (click Edit) and "More". */
+/** The Piccolo settings expanded inside its player's instrument list. */
 export const PiccoloInstrumentPage: Story = {
-  render: () => <PageStory ensemble="doubling" page="instrument" partId={(score) => score.parts.at(-1)!.id!} />,
+  args: { ensemble: "doubling" },
+  play: expandPlayer("Flute 2 / Piccolo", "Piccolo"),
 };
 
 /** A percussionist who plays snare and bass drum together: a read-only note replaces change labels. */
 export const PercussionPerformerPage: Story = {
-  render: () => <PageStory ensemble="percussion" page="performer" partId={(score) => score.parts[0]!.id!} />,
+  args: { ensemble: "percussion" },
+  play: expandPlayer("Percussion 1"),
 };
 
-/** A single-instrument player's page: the name comes from the instrument. */
+/** A single-instrument player's settings, without separate performer name fields. */
 export const SingleInstrumentPerformerPage: Story = {
-  render: () => <PageStory ensemble="plain" page="performer" partId={(score) => score.parts[1]!.id!} />,
+  args: { ensemble: "plain" },
+  play: expandPlayer("Oboe"),
 };

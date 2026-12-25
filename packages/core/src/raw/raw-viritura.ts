@@ -657,6 +657,15 @@ export interface components {
             showChangeLabel?: boolean;
             /** @description Show (true) or hide (false) the advance reminder before each of this performer's instrument changes; absent follows the root instrumentChangeStyle.showAdvanceReminder. */
             showAdvanceReminder?: boolean;
+            /**
+             * @description Use the incoming instrument's long or short name for entry labels, overriding saved performer templates and part text. A per-change entry text override takes precedence.
+             * @enum {string}
+             */
+            changeLabelName?: "long" | "short";
+            /** @description Legacy entry label template used when changeLabelName is absent. {instrument} inserts the incoming instrument's full name. */
+            changeLabelTemplate?: string;
+            /** @description Advance reminder before each of this performer's instrument changes. {instrument} inserts the incoming instrument's abbreviated name. */
+            changeReminderTemplate?: string;
         };
         /** @description Viritura extensions on a standard MNX system-layout object. */
         "system-layout-extensions": {

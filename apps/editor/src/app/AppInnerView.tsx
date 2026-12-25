@@ -1,5 +1,15 @@
-import type { ComponentProps, CSSProperties, RefObject } from "react";
+import {
+  cloneElement,
+  isValidElement,
+  type ComponentProps,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { Panel } from "@viritura/ui";
 import { ToolbarPortal } from "../components/AppShell";
+import { withSelectionFixItem } from "../components/selectionContextMenuItems";
+import { FixReviewDialog, IssuesPanel, IssuesStatus, useIssuesWorkspace } from "../scorelint";
 import type { WorkspaceMode } from "./workspaceMode";
 import { AppBanners } from "./AppBanners";
 import { AppWorkspace } from "./AppWorkspace";
@@ -16,6 +26,11 @@ const APP_ROOT_STYLE: CSSProperties = {
   background: "var(--bg)",
   color: "var(--text)",
 };
+
+/** Adds an item to the left slot of the mode's Write or Preview status bar. */
+function withStatusItem(statusBar: ReactNode, item: ReactNode): ReactNode {
+  return isValidElement<{ left?: ReactNode }>(statusBar) ? cloneElement(statusBar, { left: item }) : statusBar;
+}
 
 type AppBannersProps = ComponentProps<typeof AppBanners>;
 type AppWorkspaceProps = Omit<ComponentProps<typeof AppWorkspace>, "keyboardActive">;
@@ -50,6 +65,8 @@ export function AppInnerView({
   workspace,
   overlays,
 }: AppInnerViewProps) {
+  const issuesAvailable = mode.kind === "write" || mode.kind === "engrave";
+  const issues = useIssuesWorkspace(issuesAvailable, workspace.canvasRef);
   return (
     <div
       ref={dropRef}
@@ -63,7 +80,79 @@ export function AppInnerView({
       {isActiveView && mode.toolbar && <ToolbarPortal>{mode.toolbar}</ToolbarPortal>}
 
       <AppBanners {...banners} />
-      <AppWorkspace {...workspace} keyboardActive={isActiveView ?? true} />
+      <AppWorkspace
+        {...workspace}
+        keyboardActive={isActiveView ?? true}
+        mode={
+          issuesAvailable
+            ? {
+                ...mode,
+                onTogglePanels: () => issues.togglePanels(mode),
+                statusBar: withStatusItem(
+                  mode.statusBar,
+                  <IssuesStatus
+                    issues={issues.issues}
+                    checked={issues.state.kind === "report"}
+                    open={issues.open}
+                    onToggle={() => issues.setOpen(!issues.open)}
+                  />,
+                ),
+                canvasProps: {
+                  ...mode.canvasProps,
+                  scorelintMarkers: issues.markers,
+                  onScorelintMarkerSelect: issues.selectMarker,
+                  onScorelintMarkerFix: issues.fixMarker,
+                  buildSelectionMenuItems: mode.canvasProps.buildSelectionMenuItems
+                    ? (context) =>
+                        withSelectionFixItem(
+                          mode.canvasProps.buildSelectionMenuItems?.(context) ?? [],
+                          issues.selectionFixCommand(),
+                        )
+                    : undefined,
+                },
+                panels: issues.open
+                  ? [
+                      ...mode.panels,
+                      <Panel
+                        key="scorelint-issues"
+                        dockLabel="Issues panel"
+                        side="right"
+                        width={issues.panel.width}
+                        onResize={issues.panel.setWidth}
+                        min={280}
+                        max={640}
+                        defaultBottomHeight={360}
+                      >
+                        <IssuesPanel
+                          key={issues.documentGeneration}
+                          state={issues.state}
+                          score={issues.score}
+                          issues={issues.issues}
+                          severities={issues.severities}
+                          onSeveritiesChange={issues.setSeverities}
+                          highlight={issues.highlight}
+                          onHighlightChange={issues.setHighlight}
+                          focus={issues.focus}
+                          onReveal={issues.reveal}
+                          onPreviewFixes={issues.fixes.preview}
+                          config={issues.config}
+                          selectionFixes={issues.selectionFixes}
+                        />
+                      </Panel>,
+                    ]
+                  : mode.panels,
+              }
+            : mode
+        }
+      />
+      {issuesAvailable && (
+        <FixReviewDialog
+          review={issues.fixes.review}
+          stale={issues.fixes.stale}
+          onAccept={issues.fixes.accept}
+          onReject={issues.fixes.reject}
+        />
+      )}
       <AppOverlays {...overlays} />
     </div>
   );

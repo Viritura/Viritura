@@ -463,7 +463,7 @@ function serializePositionedTextContent(chunks: TextExpression["text"]): Obj[] {
 // Beams
 // ═══════════════════════════════════════════
 
-function serializeBeam(beam: Beam): Obj {
+export function serializeBeam(beam: Beam): Obj {
   const obj: Obj = {};
   if (beam.beams && beam.beams.length > 0) {
     obj["beams"] = beam.beams.map(serializeBeam);

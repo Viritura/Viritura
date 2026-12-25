@@ -15,7 +15,9 @@ use viritura_engine::model::{ClefSign, PartMeasure, Score, SequenceContent};
 use viritura_engine::parse::parse_mnx;
 use viritura_engine::promote::{promote_global_measure_json, promote_part_measure_json};
 use viritura_engine::reconcile::{reconcile_score, reconcile_score_range};
-use viritura_engine::render::svg::{display_list_to_svg_pages, SvgExportConfig};
+use viritura_engine::render::svg::{
+    display_list_to_svg_pages, display_score_as_svg_excerpt, SvgExcerptOptions, SvgExportConfig,
+};
 use viritura_engine::render::DisplayList;
 use wasm_bindgen::prelude::*;
 
@@ -1431,6 +1433,23 @@ pub fn export_svg(
         .collect();
 
     serde_json::to_string(&json_pages)
+        .map_err(|e| JsValue::from_str(&format!("Serialization error: {e}")))
+}
+
+/// Engrave a single-staff MNX excerpt as a transparent, staff-space SVG.
+#[wasm_bindgen]
+pub fn export_svg_excerpt(
+    mnx_json: &str,
+    bravura_data: &[u8],
+    text_data: &[u8],
+    options_json: &str,
+) -> Result<String, JsValue> {
+    let score = parse_reconciled_score(mnx_json)?;
+    let options: SvgExcerptOptions = serde_json::from_str(options_json)
+        .map_err(|e| JsValue::from_str(&format!("SVG excerpt options: {e}")))?;
+    let excerpt = display_score_as_svg_excerpt(&score, bravura_data, text_data, &options)
+        .map_err(|e| JsValue::from_str(&e))?;
+    serde_json::to_string(&excerpt)
         .map_err(|e| JsValue::from_str(&format!("Serialization error: {e}")))
 }
 

@@ -52,6 +52,8 @@ export interface PanelProps {
   dockLabel?: string;
   /** Panel width in pixels. */
   width: number;
+  /** Initial height when bottom-docked, clamped to the available workspace. */
+  defaultBottomHeight?: number;
   /** Resize callback. When provided, an edge drag handle is rendered. */
   onResize?: (width: number) => void;
   /** Minimum width when resizing. Defaults to 200. */

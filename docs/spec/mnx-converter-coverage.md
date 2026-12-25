@@ -34,9 +34,9 @@ editor-integration gaps.
   Mixed ordinary/explicit lyric intent does not switch off inference globally.
   Structural-edit reference lifecycle and staff-local timing remain under
   integration review; schema acceptance alone does not establish those paths.
-- The pinned Denigma producer (`bce9255f`) emits document version `65` and
+- The pinned Denigma producer (`308bc258`) emits document version `67` and
   gap-report schema v8. Its eleven acceptance scores validate against MNX
-  schema 66, including native noteheads, positioned text, text formatting,
+  schema 67, including native noteheads, positioned text, text formatting,
   tablature, clefs, staff state, and articulation gaps. Unsupported gap types
   remain explicit unhandled import diagnostics; unsupported MNX output fails
   acceptance rather than being adapted from an old draft.

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type React from "react";
 import type { DisplayList } from "@viritura/renderer";
+import { recordRenderedStaffSources } from "../renderedStaffSources";
 
 import {
   handleCanvasClickImpl,
@@ -98,6 +99,30 @@ function pointerEvent(
 }
 
 describe("ScoreCanvas pointer behavior", () => {
+  it("reports all rendered sources for a plain staff click, but not a modifier click or an unresolved staff", () => {
+    const { ctx } = context();
+    ctx.onStaffSelect = vi.fn();
+    const display = ctx.displayListRef.current!;
+    const bound = display.measureBounds![0]!;
+    bound.sourcePartIndices = [0, 1];
+    const score = {
+      mnx: { version: 1 as const },
+      global: { measures: [] },
+      parts: [
+        { id: "fl", name: "Flute", measures: [] },
+        { id: "ob", name: "Oboe", measures: [] },
+      ],
+    };
+    recordRenderedStaffSources(display, score);
+    const click = { clientX: 180, clientY: 125 } as React.MouseEvent<HTMLCanvasElement>;
+    handleCanvasClickImpl(click, ctx);
+    expect(ctx.onStaffSelect).toHaveBeenCalledWith(["fl", "ob"]);
+    handleCanvasClickImpl({ ...click, ctrlKey: true }, ctx);
+    bound.sourcePartIndices = [0, 99];
+    recordRenderedStaffSources(display, score);
+    handleCanvasClickImpl(click, ctx);
+    expect(ctx.onStaffSelect).toHaveBeenCalledTimes(1);
+  });
   it.each([
     { isMulti: false, radius: 16 },
     { isMulti: true, radius: 26 },

@@ -17,6 +17,7 @@ export { serializeMnx } from "./mnx";
 export {
   serializeEvent,
   serializeSequenceContent,
+  serializeBeam,
   serializeArpeggio,
   serializeNonArpeggio,
   serializeDynamicGroup,

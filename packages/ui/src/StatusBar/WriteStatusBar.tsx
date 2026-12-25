@@ -6,6 +6,7 @@
  * cursor/hover debug) — those would be unreliable to read at a glance.
  * It holds only the active controls that the user reaches for:
  *
+ *   - left:   host-supplied status items (for example the Issues toggle)
  *   - center: transient beat-count warning + repair/dismiss actions
  *   - right:  concert/written toggle, view-mode select, reader settings, zoom/reset/fit controls
  *
@@ -25,7 +26,7 @@ import styles from "./WriteStatusBar.module.css";
 
 export type ViewMode = "page" | "spread" | "spread-h" | "horizon" | "reader-page" | "reader-spread" | "reader-scroll";
 
-export interface WriteStatusBarProps extends Pick<StatusBarProps, "className" | "ariaLabel"> {
+export interface WriteStatusBarProps extends Pick<StatusBarProps, "className" | "ariaLabel" | "left"> {
   /** Current zoom level (1.0 = 100%) */
   zoom: number;
   /** Pre-formatted zoom label, e.g. "100%". Caller owns formatting so the
@@ -120,6 +121,7 @@ export function WriteStatusBar({
   onConcertPitchToggle,
   className,
   ariaLabel,
+  left,
 }: WriteStatusBarProps) {
   const right = (
     <>
@@ -167,5 +169,13 @@ export function WriteStatusBar({
 
   const center = renderCenter(beatCountIssueCount, onRepairMeasures, onDismissBeatCountWarnings);
 
-  return <StatusBarShell {...(center ? { center } : {})} right={right} className={className} ariaLabel={ariaLabel} />;
+  return (
+    <StatusBarShell
+      left={left}
+      {...(center ? { center } : {})}
+      right={right}
+      className={className}
+      ariaLabel={ariaLabel}
+    />
+  );
 }

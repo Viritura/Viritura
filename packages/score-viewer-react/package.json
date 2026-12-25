@@ -45,7 +45,7 @@
   "dependencies": {
     "@viritura/score-engine": "workspace:^",
     "@viritura/score-viewer": "workspace:^",
-    "lucide-react": "^1.92.0"
+    "lucide-react": "^1.95.0"
   },
   "devDependencies": {
     "@types/react": "^19.3.4",

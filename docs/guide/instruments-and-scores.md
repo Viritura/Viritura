@@ -37,9 +37,28 @@ and have different page setups.
 
 ## The Setup panel
 
-In Setup, **Instruments** lets you add and configure instruments. A player
+In Setup, **Performers** lets you add and configure instruments. A player
 who doubles on several instruments, such as flute and piccolo, appears as one
-entry with each instrument listed beneath it. **Scores**
+entry. Click a player to expand their instrument list and any instrument-change
+settings below the entry. Click an instrument to expand its own settings within the
+player, or click either row again to collapse it. For a player with one
+instrument, edit the name in the instrument's settings.
+
+For a player who switches instruments, **Change warning** controls the marking
+before the switch. Use `{instrument}` in **Warning text** to insert the incoming
+instrument's short name, as in `To {instrument}`. **Entry label** controls the
+marking at the switch. Choose **Long name** or **Short name** for that label.
+
+To reorder players, drag them or right-click a player and choose **Move up**
+or **Move down**. **Remove player** is in the same menu and at the bottom of
+an expanded player. To reorder a player's instruments, right-click an
+instrument and choose **Move up** or **Move down**.
+Moving an instrument within a player changes only the list in Setup for the
+open document, not the score or the order of instrument changes. Click a staff
+in the score to expand its player while the Performers tab is active. If several
+players share the staff, the panel leaves the current player open.
+
+**Scores**
 controls which staves appear in scores and parts, as well as their order and
 grouping. **Project** holds the project details.
 
@@ -69,8 +88,8 @@ single undoable edit.
 ## Replace an instrument
 
 In **Setup → Performers**, open the player, then open the instrument and
-choose **Replace** next to **Instrument**. The instrument's right-click menu on
-the player's page offers **Replace instrument** too. This changes the
+choose **Replace** next to **Instrument**. The instrument's right-click menu
+offers **Replace instrument** too. This changes the
 instrument for the whole piece; to have the player pick up another instrument
 partway through, see
 [Instrument changes](/docs/notation-and-editing#instrument-changes). Compatible
@@ -259,8 +278,8 @@ Euphonium uses concert-pitch notation by default; a B-flat-transposing
 euphonium is labeled "Euphonium in B-flat". Octave differences alone do not
 change the key. Other instruments name their key only when they transpose.
 
-To override this for one instrument, open it in **Setup → Performers**, expand
-**More**, and set **Key in name** to **Show** or **Hide**. **Automatic** restores the
+To override this for one instrument, expand its settings in **Setup → Performers**
+and set **Key in name** to **Show** or **Hide**. **Automatic** restores the
 convention. This setting changes only the displayed name, not the
 transposition.
 

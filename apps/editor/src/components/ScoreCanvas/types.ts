@@ -131,6 +131,11 @@ export interface EngraveClickModifiers {
 }
 
 export interface ScoreCanvasProps {
+  scorelintMarkers?: readonly import("../../scorelint").IssueMarker[];
+  /** Selects a finding from its score marker; `scroll` is true when it may be off screen. */
+  onScorelintMarkerSelect?: (marker: import("../../scorelint").IssueMarker, options: { scroll: boolean }) => void;
+  /** Opens the fix review for a fixable marker's finding. */
+  onScorelintMarkerFix?: (marker: import("../../scorelint").IssueMarker) => void;
   partIndex?: number;
   /** Render a source part independently of authored score layouts (written pitch by default). */
   sourcePartIndex?: number;
@@ -140,6 +145,8 @@ export interface ScoreCanvasProps {
   selectedScoreIndex?: number;
   /** Part IDs selected in the panel — when 2+, renders only those parts */
   selectedPartIds?: string[];
+  /** Reports a plain click on a rendered staff, with all of its source instruments. */
+  onStaffSelect?: (partIds: readonly string[]) => void;
   /** Set of staff path keys that are expanded to show source staves on canvas */
   /** Path keys of condensed staves the user has expanded on the canvas. */
   expandedCondensingStaves?: Set<string>;

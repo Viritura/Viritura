@@ -397,10 +397,17 @@ fn performer_and_instrument_label_settings_apply_to_every_change() {
     assert_eq!(tagged_text(&display, ENTRY), Some("Take Fl."));
     assert_eq!(tagged_text(&display, REMINDER), Some("Muta in Fl."));
 
+    value["performers"][0]["_x"] = json!({"viritura":{
+        "changeLabelTemplate": "Switch to {instrument}", "changeReminderTemplate": "Prepare {instrument}"
+    }});
+    let display = layout_with_mnx_scores(&parse(&value), &LayoutConfig::default(), 0);
+    assert_eq!(tagged_text(&display, ENTRY), Some("Switch to Flute"));
+    assert_eq!(tagged_text(&display, REMINDER), Some("Prepare Fl."));
+
     // The performer's setting outranks the house style; one change's override outranks both.
     value["_x"] = json!({"viritura":{"instrumentChangeStyle":{"showChangeLabel": false}}});
     value["performers"][0]["_x"] = json!({"viritura":{
-        "showChangeLabel": true, "showAdvanceReminder": false
+        "showChangeLabel": true, "showAdvanceReminder": false, "changeReminderTemplate": "Prepare {instrument}"
     }});
     let display = layout_with_mnx_scores(&parse(&value), &LayoutConfig::default(), 0);
     assert_eq!(tagged_text(&display, ENTRY), Some("Take Fl."));
@@ -415,6 +422,37 @@ fn performer_and_instrument_label_settings_apply_to_every_change() {
     let display = layout_with_mnx_scores(&parse(&value), &LayoutConfig::default(), 0);
     assert_eq!(tagged_text(&display, ENTRY), None);
     assert_eq!(tagged_text(&display, REMINDER), Some("To flute"));
+}
+
+#[test]
+fn entry_label_name_overrides_saved_text_but_not_the_warning_or_one_change_override() {
+    let mut value = document();
+    value["parts"][1]["_x"]["viritura"]["changeLabelText"] = json!("Take Fl.");
+    value["performers"][0]["_x"] = json!({"viritura":{
+        "changeLabelTemplate": "Switch to {instrument}", "changeReminderTemplate": "Prepare {instrument}"
+    }});
+    let config = LayoutConfig::default();
+    let mut cache = crate::layout::cache::LayoutCache::new();
+    for (name, expected) in [("short", "Fl."), ("long", "Flute")] {
+        value["performers"][0]["_x"]["viritura"]["changeLabelName"] = json!(name);
+        let display = crate::layout::layout_with_mnx_scores_cached(
+            &parse(&value),
+            &config,
+            0,
+            Some(&mut cache),
+        );
+        assert_eq!(tagged_text(&display, ENTRY), Some(expected));
+        assert_eq!(tagged_text(&display, REMINDER), Some("Prepare Fl."));
+    }
+
+    set_override(
+        &mut value,
+        1,
+        1,
+        json!([{"slot":"entry","text":"Fl. solo"}]),
+    );
+    let display = layout_with_mnx_scores(&parse(&value), &config, 0);
+    assert_eq!(tagged_text(&display, ENTRY), Some("Fl. solo"));
 }
 
 #[test]

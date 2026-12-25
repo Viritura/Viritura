@@ -45,6 +45,7 @@ import * as Y from "yjs";
 import type { EventLocator, MeasurePath, Score, ScorePatch, SequencePath } from "@viritura/core";
 import {
   serializeArpeggio,
+  serializeBeam,
   serializeDynamicGroup,
   serializeEvent,
   serializeNonArpeggio,
@@ -140,6 +141,15 @@ function applyOnePatch(patch: ScorePatch, newScore: Score, root: Y.Map<unknown>)
       else sequenceMap.set("fullMeasure", toYValue(sequence.fullMeasure));
       return;
     }
+    case "setPartMeasureField": {
+      // Beams are bounded measure data, so they project like other measure
+      // arrays. Clefs and staff configs still need a full resync.
+      if (patch.update.field !== "beams") {
+        throw new PatchTargetNotInYDoc(`Structural ScorePatch kind requires full resync: ${patch.kind}`);
+      }
+      syncMeasureBeams(root, patch.measurePath, newScore);
+      return;
+    }
     // ── Structural / global patches: no bounded sub-tree projection ─────
     //
     // Global-measure, whole-part, and score-level edits (adding measures or
@@ -151,7 +161,6 @@ function applyOnePatch(patch: ScorePatch, newScore: Score, root: Y.Map<unknown>)
     case "setGlobalMeasureField":
     case "insertMeasures":
     case "removeMeasures":
-    case "setPartMeasureField":
     case "setHarpPedalSetting":
     case "removeHarpPedalSetting":
     case "addMeasureExpression":
@@ -255,6 +264,20 @@ function syncMeasureArrayKey(
 }
 
 // ─── Y.Doc path resolvers ────────────────────────────────────────────────
+
+/** Mirror the serializer, which writes `beams` whenever it is defined, even when empty. */
+function syncMeasureBeams(root: Y.Map<unknown>, measurePath: MeasurePath, newScore: Score): void {
+  const measureMap = resolveMeasureYMap(root, measurePath);
+  const beams = newScore.parts.find((p) => p.id === measurePath.partId)?.measures[measurePath.measureIndex]?.beams;
+  const existing = measureMap.get("beams");
+  if (beams === undefined) {
+    if (existing !== undefined) measureMap.delete("beams");
+    return;
+  }
+  const wire = beams.map(serializeBeam);
+  if (existing instanceof Y.Array) syncYArray(existing, wire);
+  else measureMap.set("beams", toYValue(wire));
+}
 
 /**
  * Walk `root.parts` (a `Y.Array<Y.Map>`) and return the part Y.Map whose

@@ -31,7 +31,6 @@ interface DenigmaModule {
     includeTempo: number,
     allFontsAvailable: number,
     useFinaleRestPosition: number,
-    splitInstruments: number,
     indentSpaces: number,
     cueLayer: number,
     pitchDisplayMode: number,
@@ -295,7 +294,6 @@ function readEnigmaXml(
     0,
     0,
     0,
-    0,
     -1,
     0,
     0,
@@ -344,7 +342,6 @@ export async function convertWithDenigma(
       options.includeTempoTool ? 1 : 0,
       0,
       0,
-      options.splitInstruments ? 1 : 0,
       options.indentSpaces ?? -1,
       options.cueLayer ?? 0,
       0, // pitchDisplayMode: source display (ignored for MNX)

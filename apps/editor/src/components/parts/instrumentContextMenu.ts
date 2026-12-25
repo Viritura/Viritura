@@ -13,6 +13,7 @@ export interface InstrumentContextMenuArgs {
   hasStringTuning?: boolean;
   onRemoveStringTuning?: (partId: string) => void;
   onRemove?: (partId: string) => void;
+  moveItems?: readonly MenuItemDef[];
   /** Add another instrument played by this part's player (a doubling). */
   onAddDoubling?: (partId: string) => void;
 }
@@ -49,6 +50,7 @@ export function buildInstrumentContextMenuItems({
   hasStringTuning,
   onRemoveStringTuning,
   onRemove,
+  moveItems,
   onAddDoubling,
 }: InstrumentContextMenuArgs): MenuItemDef[] {
   const items: MenuItemDef[] = [
@@ -78,6 +80,7 @@ export function buildInstrumentContextMenuItems({
       action: () => onRemoveStringTuning(partId),
     });
   }
+  if (moveItems?.length) items.push({ separator: true }, ...moveItems);
   if (canRemove && onRemove) {
     items.push(
       { separator: true },
@@ -92,13 +95,24 @@ export function buildInstrumentContextMenuItems({
 
 export interface PlayerContextMenuArgs {
   onAddInstrument: () => void;
-  /** Remove the player and every instrument it plays; omitted when it plays every part in the score. */
   onRemovePlayer?: () => void;
+  removeDisabledReason?: string;
+  moveItems?: readonly MenuItemDef[];
 }
 
-export function buildPlayerContextMenuItems({ onAddInstrument, onRemovePlayer }: PlayerContextMenuArgs): MenuItemDef[] {
+export function buildPlayerContextMenuItems({
+  onAddInstrument,
+  onRemovePlayer,
+  removeDisabledReason,
+  moveItems,
+}: PlayerContextMenuArgs): MenuItemDef[] {
   const items: MenuItemDef[] = [{ label: "Add instrument for this player", action: onAddInstrument }];
-  if (onRemovePlayer) items.push({ separator: true }, { label: "Remove player", action: onRemovePlayer });
+  if (moveItems?.length) items.push({ separator: true }, ...moveItems);
+  if (removeDisabledReason) {
+    items.push({ separator: true }, { label: `Remove player (${removeDisabledReason})`, disabled: true });
+  } else if (onRemovePlayer) {
+    items.push({ separator: true }, { label: "Remove player", action: onRemovePlayer });
+  }
   return items;
 }
 

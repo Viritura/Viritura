@@ -33,6 +33,7 @@ import type {
   NoteMarkings,
 } from "../model/event";
 import type {
+  Beam,
   DynamicGroup,
   Ending,
   GlobalMeasure,
@@ -359,7 +360,8 @@ export interface RemoveMeasuresPatch {
  */
 export type PartMeasureField =
   | { field: "clefs"; value: PositionedClef[] | undefined }
-  | { field: "staffConfigs"; value: PositionedStaffConfig[] | undefined };
+  | { field: "staffConfigs"; value: PositionedStaffConfig[] | undefined }
+  | { field: "beams"; value: Beam[] | undefined };
 
 export interface SetPartMeasureFieldPatch {
   kind: "setPartMeasureField";

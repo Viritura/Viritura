@@ -18,6 +18,39 @@ measure. `Alt+Left` and `Alt+Right` cycle through annotations attached to the
 current event. Hold `Shift` with an arrow to extend the selection by event or
 staff.
 
+## Review score issues
+
+Open **Issues** from the toolbar in **Write** or **Engrave**. The panel lists
+Scorelint findings one per line, with a severity icon, a short message, and a
+compact location such as "m.145 · Bar. Sax.". A wrench marks findings that have
+a proposed fix. Findings are grouped by rule by default; use the toolbar to
+group them by instrument or severity instead, show only one severity, filter by
+measure, or keep only findings in the current selection. Collapse any group, or
+all of them at once. Choose a finding to open its details underneath it, read
+why it was flagged, and jump to the marked note or measure when that location
+is available. If a location can't be matched reliably or is hidden in the
+current layout, the finding stays in the panel.
+
+The **Coverage** line under the finding count summarizes which rules ran fully,
+which checked only part of the score, and which did not run. Open it to see the
+rules in each group and why; when the same limitation applies to several
+instruments, it is listed once with a count. External plug-ins and native-only
+checks are not checked. An empty list means the checks that ran reported no
+findings, not that every potential issue was checked.
+
+Scorelint runs on your device, including in the browser, and checks unsaved and
+collaborative edits as they arrive. It doesn't share your findings with
+collaborators, and it never changes the score on its own.
+
+Some findings come with a proposed fix. Choose the finding and select
+**Preview fix** in its details, or select **Fix all** in a rule's heading to
+review every proposed
+fix for that rule at once. The review shows the affected measures before and
+after the change. Select **Accept** to apply it as a single edit that one
+**Undo** reverses, or **Reject** to leave the score as it is. If the score
+changes while a review is open, the fix can't be accepted; Scorelint checks the
+score again so you can preview the updated fix.
+
 ## Apply common edits
 
 In **Write**, right-click a selection for its editing commands. Right-clicking
@@ -409,18 +442,17 @@ instrument in another key, such as a horn changing crook. The change lasts
 until the next instrument change. Sounding pitches are preserved, so written
 notes respell for the new transposition.
 
-Labels are set up once per player rather than at each change. In
-**Setup → Performers**, open the player to see where each change happens
-(click one to show that bar in the score), to choose whether the label at each
-change and the advance reminder appear, and open an instrument to set the text
-used whenever the player switches to it. Automatic labels do not add the key
-when switching instruments, but show it when changing the same instrument's
-tuning. The house style supplies the defaults; see
+In **Setup → Performers**, open the player to set up markings for all their
+instrument changes. **Change warning** appears before the switch and uses the
+text you enter, such as `To {instrument}`. **Entry label** appears at the
+switch and can use the incoming instrument's long or short name. The generated
+name includes the key when the player changes tuning on the same instrument.
+The house style supplies the visibility defaults; see
 [Engraving & Layout](/docs/engraving-and-layout).
 
 To remove an instrument change, click its label in the score and press
-**Delete**; the player returns to the previous instrument. Deleting an advance
-reminder (such as "To Flute") hides only that reminder and keeps the change.
+**Delete**; the player returns to the previous instrument. Deleting a change
+warning (such as "To Fl.") hides only the warning and keeps the change.
 
 ## Inspector
 

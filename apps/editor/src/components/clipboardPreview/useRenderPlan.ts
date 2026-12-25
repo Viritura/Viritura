@@ -3,7 +3,8 @@ import type { Score } from "@viritura/core";
 import { parseMnx } from "@viritura/format";
 import type { ClipboardFragment } from "../../clipboard/ClipboardFragment";
 import type { ClipboardSourceRef } from "../../store/clipboardHistoryStore";
-import { partHasNotes, filterSilentParts, sliceSnapshot, splitForElision } from "./sliceSnapshot";
+import { sliceSnapshot } from "../../score/excerpt";
+import { partHasNotes, filterSilentParts, splitForElision } from "./sliceSnapshot";
 
 export type RenderPlan =
   | { mode: "snippet"; staves: number; hiddenStaves: number }

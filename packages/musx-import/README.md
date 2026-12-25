@@ -75,7 +75,7 @@ semantics, multiple rehearsal marks in one measure, separate displayed/playback
 metronome values, note-specific chord endpoints, custom/dashed/invisible lines,
 and tab slides remain explicit partial or unhandled outcomes.
 
-The pinned producer emits MNX document version 65 and gap-report schema 8.
+The pinned producer emits MNX document version 67 and gap-report schema 8.
 Viritura accepts gap-report schema versions 4 through 8 and validates the MNX
 result against its current schema independently. New articulation, tablature,
 clef, and staff-state gap types remain unhandled unless an adapter is listed
@@ -112,7 +112,7 @@ different harmony is reported through import diagnostics.
 
 The pinned Denigma revision classifies both chord roots and slash basses as
 **written** pitches (`KeyContext::Written` in
-[`mnx_chords.cpp`](https://github.com/openmusx/denigma/blob/bce9255f18fadfa29f4ba7870870ab0f04ec4234/src/formats/mnx/mnx_chords.cpp)).
+[`mnx_chords.cpp`](https://github.com/openmusx/denigma/blob/308bc2580f163f172ffd9b6358f092dba9cd4e6c/src/formats/mnx/mnx_chords.cpp)).
 The adapter negates the **source** MNX part's sounding-to-written
 `transposition.interval` to store concert harmony, preserving diatonic spelling.
 Absent transposition means unison; `prefersWrittenPitches` does not change this
@@ -146,6 +146,10 @@ are omitted only from whole systems where they are empty is opted into
 score layout (keeping each system's label style), and `autoHideEmptyStaves`
 records `keepVisible` or `firstSystem: "show"` for systems where Finale
 showed it empty. Emptiness is judged more strictly than the engine's, including fermatas on rests and markings that continue from earlier measures, so restored staves hide again on those systems unless every staff on the system is empty.
+
+The parts of a performer that share a staff of the score layout count as one
+instrument here, since each system lists only the part in use. They are opted in
+together, and only where all of them are empty.
 
 Instruments hidden while they contain music, partially omitted, or in reordered
 or shared system layouts keep Finale's explicit staff lists, reported as info.

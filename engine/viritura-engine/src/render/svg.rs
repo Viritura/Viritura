@@ -9,7 +9,9 @@ use crate::render::text_fonts;
 use crate::render::{DisplayList, PageLayout, RenderCommand, TextAlign, TextBaseline};
 use std::fmt::Write;
 
+mod excerpt;
 mod text;
+pub use excerpt::{display_score_as_svg_excerpt, SvgExcerpt, SvgExcerptOptions};
 use text::{text_advance_mm, text_to_path};
 
 // ─── Public types ──────────────────────────────────────────────────

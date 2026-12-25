@@ -206,6 +206,22 @@ describe("applyScorePatchesToYDoc — parity with syncJsonToYDoc", () => {
     ]);
   });
 
+  it.each([
+    ["set", (ids: string[]) => [{ events: ids.slice(0, 1) }, { events: ids.slice(1, 2) }]],
+    ["empty", () => []],
+    ["clear", () => undefined],
+  ] as const)("setPartMeasureField beams (%s)", (_name, beams) => {
+    const sequence = score.parts.find((p) => p.id === partId)!.measures[measureIndex]!.sequences[voice]!;
+    const ids = sequence.content.flatMap((c) => (c.type === "event" && c.id ? [c.id] : []));
+    const seeded = applyPatchesToScore(score, [
+      patch.setPartMeasureField({ partId, measureIndex }, { field: "beams", value: [{ events: ids.slice(0, 2) }] }),
+    ]);
+    const seededBase = projectBase(JSON.parse(JSON.stringify(serializeMnx(seeded))) as Record<string, unknown>);
+    assertParity(seededBase, seeded, [
+      patch.setPartMeasureField({ partId, measureIndex }, { field: "beams", value: beams(ids) }),
+    ]);
+  });
+
   it("spliceSequenceContent (delete one event)", () => {
     // Pick the first two events as range bounds [from..to).
     const sequence = score.parts.find((p) => p.id === partId)!.measures[measureIndex]!.sequences[voice]!;

@@ -13,6 +13,7 @@
  * This lets engrave/review surfaces (zoom + concert) and publish surfaces
  * (zoom + view mode) share one composition.
  */
+import type { ReactNode } from "react";
 import { StatusBar } from "./StatusBar";
 import { StatusPitchToggle } from "./StatusPitchToggle";
 import { StatusSelect } from "./StatusSelect";
@@ -44,6 +45,8 @@ export interface PreviewStatusBarProps {
   /** Optional concert/written toggle; omit to hide. */
   onConcertPitchToggle?: (useWritten: boolean) => void;
 
+  /** Host-supplied status items on the left (for example the Issues toggle). */
+  left?: ReactNode;
   /** data-testid forwarded to the root element. */
   testId?: string;
 }
@@ -59,11 +62,13 @@ export function PreviewStatusBar({
   onViewModeChange,
   useWritten,
   onConcertPitchToggle,
+  left,
   testId,
 }: PreviewStatusBarProps) {
   return (
     <StatusBar
       testId={testId}
+      left={left}
       right={
         <>
           {onConcertPitchToggle && <StatusPitchToggle useWritten={useWritten} onChange={onConcertPitchToggle} />}
