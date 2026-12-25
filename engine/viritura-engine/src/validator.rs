@@ -523,6 +523,19 @@ pub fn is_raw_score(value: &Value) -> bool {
         && extensions::extension_errors(value).is_empty()
 }
 
+/// Validate score-level multimeasure-rest references, bounds, and overlaps.
+///
+/// This focused check can be used by consumers that accept MNX extensions
+/// outside the schema but still need safe multimeasure-rest ranges.
+pub fn validate_multimeasure_rest_ranges(value: &Value) -> Result<(), RawScoreValidationFailure> {
+    let errors = multimeasure_rests::errors(value);
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(RawScoreValidationFailure { errors })
+    }
+}
+
 /// Validate `value` against the MNX schema and semantic constraints, returning
 /// the parsed `RawScore` on success or a `RawScoreValidationFailure` carrying
 /// every validation error on failure.

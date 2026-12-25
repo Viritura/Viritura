@@ -146,7 +146,7 @@ describe("useDefaultScoreLoader", () => {
 
     await waitFor(() => {
       expect(setFileError).toHaveBeenCalledWith(
-        expect.stringContaining('Could not open "legacy-score.mnx".\nMNX schema validation failed'),
+        expect.stringContaining('Could not open "legacy-score.mnx".\nMNX validation failed'),
       );
     });
     expect(setFileError).toHaveBeenCalledWith(expect.stringContaining("/parts/0/measures/0/sequences/0/content/0"));
