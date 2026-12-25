@@ -12,7 +12,9 @@ use viritura_engine::layout::{
     layout_with_mnx_scores_cached, LayoutConfig, NotePreviewInput, SlurPreviewInput,
 };
 use viritura_engine::model::{ClefSign, PartMeasure, Score, SequenceContent};
+#[cfg(test)]
 use viritura_engine::parse::parse_mnx;
+use viritura_engine::parse::parse_mnx_strict;
 use viritura_engine::promote::{promote_global_measure_json, promote_part_measure_json};
 use viritura_engine::reconcile::{reconcile_score, reconcile_score_range};
 use viritura_engine::render::svg::{
@@ -1165,10 +1167,10 @@ fn record_page_fit(display_list: &mut DisplayList, config: &LayoutConfig) {
     display_list.page_overflows = viritura_engine::layout::page_overflows(display_list, config);
 }
 
-/// Parse MNX JSON into a reconciled score ready for layout.
+/// Strictly validate and parse MNX JSON into a reconciled score ready for layout.
 fn parse_reconciled_score(mnx_json: &str) -> Result<Score, JsValue> {
-    let mut score =
-        parse_mnx(mnx_json).map_err(|e| JsValue::from_str(&format!("MNX parse error: {}", e)))?;
+    let mut score = parse_mnx_strict(mnx_json)
+        .map_err(|e| JsValue::from_str(&format!("MNX parse error: {}", e)))?;
     reconcile_score(&mut score);
     Ok(score)
 }
@@ -1271,8 +1273,8 @@ pub fn compute_layout_binary(
 /// Parse an MNX JSON string and return score metadata as JSON.
 #[wasm_bindgen]
 pub fn get_score_info(mnx_json: &str) -> Result<String, JsValue> {
-    let score =
-        parse_mnx(mnx_json).map_err(|e| JsValue::from_str(&format!("MNX parse error: {}", e)))?;
+    let score = parse_mnx_strict(mnx_json)
+        .map_err(|e| JsValue::from_str(&format!("MNX parse error: {}", e)))?;
 
     let info = serde_json::json!({
         "partCount": score.parts.len(),

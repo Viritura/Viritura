@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import { PanelHeader } from "@viritura/ui";
 import { MnxEditor } from "@viritura/monaco-react";
 import { useDocument, useDocumentActions } from "../store/DocumentContext";
-import { parseMnxWithDiagnostics } from "@viritura/format";
+import { parseMnx } from "@viritura/format";
 import { useThemeStore } from "../store/themeStore";
 
 const MNX_SOURCE_PANEL_ROOT_STYLE: CSSProperties = {
@@ -75,7 +75,7 @@ export function MnxSourcePanel({ onClose }: MnxSourcePanelProps) {
       debounceRef.current = setTimeout(() => {
         try {
           const parsed = JSON.parse(text);
-          const score = parseMnxWithDiagnostics(parsed).score;
+          const score = parseMnx(parsed);
           suppressSyncRef.current = true;
           updateScore(score);
           setError(null);

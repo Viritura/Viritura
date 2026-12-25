@@ -2,7 +2,8 @@
 //!
 //! Rust mirror of `packages/format/src/mnx/validator.ts`. Compiles the MNX
 //! JSON Schema once (lazily) and exposes guard / validate / assert helpers
-//! that narrow `serde_json::Value` to a schema-conformant `RawScore`.
+//! that narrow `serde_json::Value` to a schema- and semantically conformant
+//! `RawScore`.
 //!
 //! The schema source is `src/mnx-schema.json`, copied next to `raw.rs` by
 //! `viritura-codegen` so the engine is self-contained at compile time
@@ -20,6 +21,7 @@
 mod extensions;
 mod labels;
 mod lyrics;
+mod multimeasure_rests;
 mod performers;
 pub(crate) mod staff_changes;
 pub(crate) use extensions::{
@@ -56,7 +58,7 @@ pub struct RawScoreValidationError {
     pub pointer: String,
     /// Human-readable description of what went wrong.
     pub message: String,
-    /// The schema keyword that triggered the error (e.g. "required", "enum").
+    /// The schema or semantic keyword that triggered the error.
     pub keyword: String,
 }
 
@@ -74,14 +76,14 @@ impl fmt::Display for RawScoreValidationError {
 /// Result of a non-throwing validation check.
 #[derive(Debug, Clone)]
 pub enum RawScoreValidationResult {
-    /// The value matches the MNX schema.
+    /// The value matches the MNX schema and semantic constraints.
     Ok,
     /// The value failed validation; one error per offending field.
     Err(Vec<RawScoreValidationError>),
 }
 
 /// Thrown by `assert_raw_score` when validation fails. Carries every error
-/// the schema reported (not just the first), so callers can render a full
+/// validation reported (not just the first), so callers can render a full
 /// problem report.
 #[derive(Debug, Clone)]
 pub struct RawScoreValidationFailure {
@@ -93,7 +95,7 @@ impl fmt::Display for RawScoreValidationFailure {
         // Match the TS formatter: show the count plus the first 8 errors.
         writeln!(
             f,
-            "MNX schema validation failed ({} error{}):",
+            "MNX validation failed ({} error{}):",
             self.errors.len(),
             if self.errors.len() == 1 { "" } else { "s" }
         )?;
@@ -470,8 +472,8 @@ fn semantic_staff_meter_errors(value: &Value) -> Vec<RawScoreValidationError> {
     errors
 }
 
-/// Validate a JSON value against the MNX schema, returning a structured
-/// result. Does not throw.
+/// Validate a JSON value against the MNX schema and semantic constraints,
+/// returning a structured result. Does not throw.
 #[must_use]
 pub fn validate_raw_score(value: &Value) -> RawScoreValidationResult {
     if let Err(error) = staff_changes::reject_legacy(value) {
@@ -490,6 +492,7 @@ pub fn validate_raw_score(value: &Value) -> RawScoreValidationResult {
     errors.extend(semantic_dynamic_errors(value));
     errors.extend(semantic_kit_errors(value));
     errors.extend(semantic_beat_structure_errors(value));
+    errors.extend(multimeasure_rests::errors(value));
     errors.extend(semantic_staff_meter_errors(value));
     errors.extend(labels::errors(value));
     errors.extend(performers::errors(value));
@@ -502,7 +505,7 @@ pub fn validate_raw_score(value: &Value) -> RawScoreValidationResult {
     }
 }
 
-/// Cheap boolean check: does `value` conform to the MNX schema?
+/// Cheap boolean check: does `value` conform to the MNX schema and semantic constraints?
 ///
 /// Use this when you only care about pass/fail and don't need error details.
 #[must_use]
@@ -512,6 +515,7 @@ pub fn is_raw_score(value: &Value) -> bool {
         && semantic_dynamic_errors(value).is_empty()
         && semantic_kit_errors(value).is_empty()
         && semantic_beat_structure_errors(value).is_empty()
+        && multimeasure_rests::errors(value).is_empty()
         && semantic_staff_meter_errors(value).is_empty()
         && labels::errors(value).is_empty()
         && performers::errors(value).is_empty()
@@ -519,9 +523,9 @@ pub fn is_raw_score(value: &Value) -> bool {
         && extensions::extension_errors(value).is_empty()
 }
 
-/// Validate `value` against the MNX schema, returning the parsed `RawScore`
-/// on success or a `RawScoreValidationFailure` carrying every schema error
-/// on failure.
+/// Validate `value` against the MNX schema and semantic constraints, returning
+/// the parsed `RawScore` on success or a `RawScoreValidationFailure` carrying
+/// every validation error on failure.
 ///
 /// This is the strict entry point — equivalent to TS `assertRawScore` +
 /// the implicit narrowing that follows it. Once `promote(raw)` exists, it
@@ -529,8 +533,8 @@ pub fn is_raw_score(value: &Value) -> bool {
 ///
 /// # Errors
 ///
-/// Returns `RawScoreValidationFailure` when the value does not match the
-/// MNX schema. The failure carries every error reported (not just the first).
+/// Returns `RawScoreValidationFailure` when the value fails schema or semantic
+/// validation. The failure carries every error reported (not just the first).
 pub fn assert_raw_score(value: &Value) -> Result<RawScore, RawScoreValidationFailure> {
     if let RawScoreValidationResult::Err(errors) = validate_raw_score(value) {
         return Err(RawScoreValidationFailure { errors });
@@ -592,6 +596,92 @@ mod tests {
             !err.errors.is_empty(),
             "expected at least one validation error"
         );
+    }
+
+    #[test]
+    fn accepts_in_bounds_adjacent_multimeasure_rests_in_separate_scores() {
+        let value = serde_json::json!({
+            "mnx": { "version": 1 },
+            "global": { "measures": [{"id": "m1"}, {"id": "m2"}, {"id": "m3"}] },
+            "parts": [],
+            "scores": [
+                {
+                    "name": "Full score",
+                    "multimeasureRests": [
+                        {"start": "m1", "duration": 2.0},
+                        {"start": "m3", "duration": 1}
+                    ]
+                },
+                {
+                    "name": "Part",
+                    "multimeasureRests": [{"start": "m1", "duration": 2}]
+                }
+            ]
+        });
+        assert!(is_raw_score(&value));
+    }
+
+    #[test]
+    fn rejects_multimeasure_rest_start_that_is_not_a_global_measure() {
+        let value = serde_json::json!({
+            "mnx": { "version": 1 },
+            "global": { "measures": [{"id": "m1"}] },
+            "parts": [],
+            "scores": [{
+                "name": "Full score",
+                "multimeasureRests": [{"start": "missing", "duration": 1}]
+            }]
+        });
+        let RawScoreValidationResult::Err(errors) = validate_raw_score(&value) else {
+            panic!("unknown MMR start must fail validation");
+        };
+        assert!(errors.iter().any(|error| {
+            error.pointer == "/scores/0/multimeasureRests/0/start" && error.keyword == "reference"
+        }));
+    }
+
+    #[test]
+    fn rejects_multimeasure_rest_that_extends_past_global_measures() {
+        let value = serde_json::json!({
+            "mnx": { "version": 1 },
+            "global": { "measures": [{"id": "m1"}, {"id": "m2"}] },
+            "parts": [],
+            "scores": [{
+                "name": "Full score",
+                "multimeasureRests": [{"start": "m2", "duration": 2}]
+            }]
+        });
+        let RawScoreValidationResult::Err(errors) = validate_raw_score(&value) else {
+            panic!("overlong MMR must fail validation");
+        };
+        assert!(errors.iter().any(|error| {
+            error.pointer == "/scores/0/multimeasureRests/0/duration" && error.keyword == "range"
+        }));
+    }
+
+    #[test]
+    fn rejects_overlapping_multimeasure_rests_in_one_score() {
+        let value = serde_json::json!({
+            "mnx": { "version": 1 },
+            "global": { "measures": [{"id": "m1"}, {"id": "m2"}, {"id": "m3"}] },
+            "parts": [],
+            "scores": [{
+                "name": "Full score",
+                "multimeasureRests": [
+                    {"start": "m1", "duration": 2},
+                    {"start": "m2", "duration": 2}
+                ]
+            }]
+        });
+        let RawScoreValidationResult::Err(errors) = validate_raw_score(&value) else {
+            panic!("overlapping MMRs must fail validation");
+        };
+        assert!(errors.iter().any(|error| {
+            error.pointer == "/scores/0/multimeasureRests/1"
+                && error.keyword == "overlap"
+                && error.message.contains("index 0")
+        }));
+        assert!(crate::parse::parse_mnx_strict_value(&value).is_err());
     }
 
     #[test]
