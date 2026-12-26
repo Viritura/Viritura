@@ -9,11 +9,18 @@ const policy =
 
 describe("generated website CSP", () => {
   it("removes WASM and runtime style allowances from ordinary pages", () => {
-    const result = scopeContentSecurityPolicy(policy, "index.html");
+    const result = scopeContentSecurityPolicy(policy, "about/index.html");
     expect(result).not.toContain("'wasm-unsafe-eval'");
     expect(result).toContain("style-src-elem 'self'");
     expect(result).toContain("style-src-attr 'unsafe-inline'");
     expect(result).toContain("'sha256-example='");
+  });
+
+  it("allows WASM for the homepage demos without allowing JavaScript eval or inline style elements", () => {
+    const result = scopeContentSecurityPolicy(policy, "index.html");
+    expect(result).toContain("script-src 'self' 'wasm-unsafe-eval' 'sha256-example='");
+    expect(result).not.toContain("'unsafe-eval'");
+    expect(result).not.toContain("style-src-elem 'self' 'unsafe-inline'");
   });
 
   it("retains WASM and Monaco runtime styles on the converter", () => {

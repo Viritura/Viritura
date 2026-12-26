@@ -3,8 +3,13 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { relative, resolve } from "node:path";
 
-/** App routes whose WASM use is not marked in their HTML. */
-const wasmAppRoutes = new Set(["mnx/index.html", "mnx/converter/index.html", "mnx/playground/index.html"]);
+/** Routes whose WASM use is not marked in their HTML, including the homepage score demos. */
+const wasmAppRoutes = new Set([
+  "index.html",
+  "mnx/index.html",
+  "mnx/converter/index.html",
+  "mnx/playground/index.html",
+]);
 const monacoRoutes = new Set(["mnx/converter/index.html", "mnx/playground/index.html"]);
 
 /**
