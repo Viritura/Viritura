@@ -21,6 +21,7 @@ import { validateHarpPedals } from "./harpPedalValidation";
 import { validateLyricLines } from "./lyricValidation";
 import { legacyLayoutChangeErrors, validateLabelReferences, validateStaffChanges } from "./layoutValidation";
 import { validateClickGroupings } from "./clickGroupingValidation";
+import { validateMultimeasureRests } from "./multimeasureRestValidation";
 import {
   mnxDocument,
   rootExtensions,
@@ -107,13 +108,13 @@ const extensionValidators: Record<ExtensionDefinition, StandaloneValidateFunctio
   "text-chunk-extensions": textChunkExtensions,
 };
 
-/** A single schema-validation failure, normalised for caller consumption. */
+/** A single schema or semantic validation failure, normalised for caller consumption. */
 export interface RawScoreValidationError {
   /** JSON pointer to the offending location (e.g. `/parts/0/measures/2`). */
   pointer: string;
-  /** Human-readable Ajv message (e.g. `must have required property 'mnx'`). */
+  /** Human-readable schema or semantic validation message. */
   message: string;
-  /** Ajv keyword that failed (e.g. `required`, `enum`, `type`). */
+  /** Schema or semantic keyword that failed (e.g. `required`, `reference`, `range`). */
   keyword: string;
 }
 
@@ -122,8 +123,8 @@ export type RawScoreValidationResult =
   { ok: true; value: RawScore } | { ok: false; errors: readonly RawScoreValidationError[] };
 
 /**
- * Validate `json` against the MNX JSON Schema and return either the
- * (now-typed) value or a structured error list.
+ * Validate `json` against the MNX JSON Schema and semantic constraints, then
+ * return either the (now-typed) value or a structured error list.
  */
 export function validateRawScore(json: unknown): RawScoreValidationResult {
   const legacyErrors = legacyLayoutChangeErrors(json);
@@ -147,6 +148,7 @@ export function validateRawScore(json: unknown): RawScoreValidationResult {
       ...validateStaffChanges(value),
       ...validateBeatStructures(value),
       ...validateClickGroupings(value),
+      ...validateMultimeasureRests(value),
       ...validateTupletSpans(json),
       ...validateTupletDurations(json),
     ];
@@ -602,10 +604,10 @@ function validateBeatStructures(score: RawScore): RawScoreValidationError[] {
 
 /**
  * Runtime type guard: returns true iff `json` validates against the MNX
- * schema. Use this when you need a `json is RawScore` narrowing in a
- * conditional (e.g. branching on user-supplied input). For most parser
- * paths prefer {@link assertRawScore} or {@link validateRawScore}, which
- * surface the failure details.
+ * schema and semantic constraints. Use this when you need a `json is RawScore`
+ * narrowing in a conditional (e.g. branching on user-supplied input). For most
+ * parser paths prefer {@link assertRawScore} or {@link validateRawScore},
+ * which surface the failure details.
  */
 export function isRawScore(json: unknown): json is RawScore {
   return validateRawScore(json).ok;
@@ -613,7 +615,7 @@ export function isRawScore(json: unknown): json is RawScore {
 
 /**
  * Runtime assertion: throws a {@link RawScoreValidationFailure} if
- * `json` does not validate against the MNX schema. On success, narrows
+ * `json` does not validate against the MNX schema and semantic constraints. On success, narrows
  * `json` to {@link RawScore}.
  */
 export function assertRawScore(json: unknown): asserts json is RawScore {
@@ -754,7 +756,7 @@ function validateKitReferences(score: RawScore): RawScoreValidationError[] {
 }
 
 function formatErrorSummary(errors: readonly RawScoreValidationError[]): string {
-  const head = `MNX schema validation failed (${errors.length} ${errors.length === 1 ? "error" : "errors"})`;
+  const head = `MNX validation failed (${errors.length} ${errors.length === 1 ? "error" : "errors"})`;
   const lines = errors.slice(0, 8).map((e) => `  ${e.pointer}: ${e.message}`);
   const tail = errors.length > 8 ? `\n  ... and ${errors.length - 8} more` : "";
   return `${head}:\n${lines.join("\n")}${tail}`;

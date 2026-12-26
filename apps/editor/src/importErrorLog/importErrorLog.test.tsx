@@ -66,7 +66,7 @@ describe("import error log", () => {
   });
 
   it("lists validation errors when the file could not be opened", () => {
-    const failure = Object.assign(new Error("MNX schema validation failed"), {
+    const failure = Object.assign(new Error("MNX validation failed"), {
       errors: [{ pointer: "", keyword: "required", message: "must have required property 'mnx'" }],
     });
     const log = buildImportErrorLog({ filename: "broken.mnx", mnxJson: "{}", recovered: [], failure });

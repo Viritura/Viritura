@@ -84,8 +84,8 @@ pub fn parse_mnx_bytes(bytes: &[u8]) -> Result<Score, ParseMnxError> {
 /// Distinguishes the failure modes so callers can present meaningful
 /// diagnostics:
 ///
-/// - [`ParseMnxStrictError::Validation`] — the JSON does not conform to
-///   the MNX schema. Carries every validation error.
+/// - [`ParseMnxStrictError::Validation`] — the JSON fails MNX schema or
+///   semantic validation. Carries every validation error.
 /// - [`ParseMnxStrictError::Deserialize`] — the JSON validated against
 ///   the schema but serde couldn't decode it into [`crate::raw::Root`].
 /// - [`ParseMnxStrictError::Promote`] — raw types decoded successfully
@@ -140,8 +140,8 @@ impl From<PromoteError> for ParseMnxStrictError {
     }
 }
 
-/// Strict parse: validate against the MNX schema, then deserialise into
-/// [`Score`].
+/// Strict parse: validate against the MNX schema and semantic constraints,
+/// then deserialise into [`Score`].
 ///
 /// Rust mirror of TypeScript `promoteUnknown` — the explicit
 /// "validate → narrow → promote" pipeline. Use this on document boundaries

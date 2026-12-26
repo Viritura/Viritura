@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseMnx } from "../mnx/parser";
 import { validateRawScore } from "../mnx/validator";
 
 const eventPointer = "/parts/0/measures/0/sequences/0/content/0";
@@ -12,6 +13,22 @@ function scoreWith(content: unknown[], partExtensions?: unknown) {
         ...(partExtensions === undefined ? {} : { _x: partExtensions }),
         measures: [{ sequences: [{ content }] }],
       },
+    ],
+  };
+}
+
+function scoreWithMultimeasureRests(
+  measureIds: string[],
+  ranges: { start: string; duration: number }[],
+  otherScores: { start: string; duration: number }[][] = [],
+) {
+  return {
+    mnx: { version: 1 },
+    global: { measures: measureIds.map((id) => ({ id })) },
+    parts: [],
+    scores: [
+      { name: "Full score", multimeasureRests: ranges },
+      ...otherScores.map((multimeasureRests, index) => ({ name: `Part ${index + 1}`, multimeasureRests })),
     ],
   };
 }
@@ -35,7 +52,70 @@ function errorsFor(document: unknown) {
   return result.errors;
 }
 
-describe("actionable MNX schema diagnostics", () => {
+describe("actionable MNX validation diagnostics", () => {
+  it("accepts in-bounds, adjacent multimeasure rests, including in separate scores", () => {
+    const document = scoreWithMultimeasureRests(
+      ["m1", "m2", "m3"],
+      [
+        { start: "m1", duration: 2 },
+        { start: "m3", duration: 1 },
+      ],
+      [[{ start: "m1", duration: 2 }]],
+    );
+    expect(validateRawScore(document).ok).toBe(true);
+  });
+
+  it("rejects a multimeasure rest whose start is not a global measure", () => {
+    const errors = errorsFor(scoreWithMultimeasureRests(["m1"], [{ start: "missing", duration: 1 }]));
+    expect(errors).toContainEqual({
+      pointer: "/scores/0/multimeasureRests/0/start",
+      message: "must reference a global measure ('missing' was not found)",
+      keyword: "reference",
+    });
+  });
+
+  it("rejects a multimeasure rest that extends past the last global measure", () => {
+    const errors = errorsFor(scoreWithMultimeasureRests(["m1", "m2"], [{ start: "m2", duration: 2 }]));
+    expect(errors).toContainEqual({
+      pointer: "/scores/0/multimeasureRests/0/duration",
+      message: "must not extend past the last global measure",
+      keyword: "range",
+    });
+  });
+
+  it.each([
+    [
+      { start: "m1", duration: 2 },
+      { start: "m2", duration: 2 },
+    ],
+    [
+      { start: "m2", duration: 2 },
+      { start: "m1", duration: 2 },
+    ],
+    [
+      { start: "m1", duration: 2 },
+      { start: "m1", duration: 1 },
+    ],
+  ])("rejects overlapping multimeasure rests", (first, second) => {
+    const errors = errorsFor(scoreWithMultimeasureRests(["m1", "m2", "m3"], [first, second]));
+    expect(errors).toContainEqual({
+      pointer: "/scores/0/multimeasureRests/1",
+      message: "overlaps multimeasure rest at index 0",
+      keyword: "overlap",
+    });
+  });
+
+  it("rejects an invalid multimeasure rest before parsing a score", () => {
+    const document = scoreWithMultimeasureRests(
+      ["m1", "m2"],
+      [
+        { start: "m1", duration: 2 },
+        { start: "m2", duration: 1 },
+      ],
+    );
+    expect(() => parseMnx(document)).toThrow(/overlaps multimeasure rest/);
+  });
+
   it.each([{}, { shape: "default" }])("rejects obsolete or missing notehead shapes", (notehead) => {
     const event = { ...noteEvent(), notes: [{ pitch: { step: "C", octave: 4 }, notehead }] };
     expect(validateRawScore(scoreWith([event])).ok).toBe(false);

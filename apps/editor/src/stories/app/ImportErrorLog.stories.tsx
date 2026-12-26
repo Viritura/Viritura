@@ -46,7 +46,7 @@ const failed = buildImportErrorLog({
   mnxJson: "{}",
   now: new Date("2026-09-23T12:18:50Z"),
   recovered: [],
-  failure: Object.assign(new Error("MNX schema validation failed"), {
+  failure: Object.assign(new Error("MNX validation failed"), {
     errors: [{ pointer: "(root)", keyword: "required", message: "must have required property 'mnx'" }],
   }),
 });
