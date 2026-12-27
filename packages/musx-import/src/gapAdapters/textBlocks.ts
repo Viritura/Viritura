@@ -67,7 +67,8 @@ function framePresentation(
         ? frame["justify"]
         : "left",
     padding: roundLength(inset / evpuPerSpace),
-    border: frame["showBorder"] === false ? "none" : "solid",
+    // Finale draws nothing for a shown border whose thickness is 0.
+    border: frame["showBorder"] === false || frame["borderThickness"] === 0 ? "none" : "solid",
     sourceReference: { unit, referenceStaffSize: REFERENCE_STAFF_SIZE_EVPU },
   };
   if (width > 0) value["width"] = { unit: "staffSpaces", value: roundLength(width / evpuPerSpace) };

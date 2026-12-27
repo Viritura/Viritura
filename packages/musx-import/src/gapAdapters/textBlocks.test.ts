@@ -86,6 +86,32 @@ describe("schema-v3 text-block and page-text gaps", () => {
     expect(result.outcomes[0]?.disposition).toBe("handled");
   });
 
+  it.each([
+    { showBorder: true, borderThickness: 0, border: "none" },
+    { showBorder: true, borderThickness: 1.5, border: "solid" },
+    { showBorder: false, borderThickness: 1.5, border: "none" },
+  ])("maps showBorder $showBorder with thickness $borderThickness to $border", ({ border, ...source }) => {
+    const result = adapt([
+      {
+        type: "text-block",
+        extent: "partial",
+        anchor: "text0",
+        textBlock: {
+          unit: "evpu",
+          horizontalOffset: 0,
+          verticalOffset: 0,
+          verticalOrigin: "staff-top-line",
+          frame: { ...frame, ...source },
+        },
+      },
+    ]);
+
+    const parts = result.document["parts"] as JsonRecord[];
+    const measure = (parts[0]?.["measures"] as JsonRecord[])[0]!;
+    const expression = (measure["text"] as JsonRecord[])[0]!;
+    expect(expression["_x"]).toMatchObject({ viritura: { frame: { border } } });
+  });
+
   it("maps page IDs, right-page alignment, and inverted EVPU vertical offsets", () => {
     const result = adapt(
       [
