@@ -27,11 +27,8 @@ export interface AdaptedDenigmaGap extends DenigmaGap {
 /**
  * A Finale formatted-text payload as Denigma reports it.
  *
- * `font.name`, `font.size`, `font.sizeIsPercent` and `font.absolute` are
- * declared but deliberately not imported: MNX has not settled on a text sizing
- * unit, and MusicXML cannot contribute a comparable one, so importing Finale
- * sizes alone would leave the same visual property with two fidelity levels
- * depending on the source format.
+ * `font.name` is not imported. `font.size` and `font.absolute` are imported for
+ * page text only, where the owning view's staff size is known; see `textRuns.ts`.
  */
 export interface FormattedText {
   plain: string;

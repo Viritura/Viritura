@@ -77,7 +77,10 @@ const CASES: AcceptanceCase[] = [
       { type: "staff-state", disposition: "unhandled" },
     ],
   },
-  { file: "page_text.musx", gaps: [{ type: "page-text", subtype: "page-text" }] },
+  {
+    file: "page_text.musx",
+    gaps: [{ type: "page-text", subtype: "page-text" }, { type: "page-format" }, { type: "system-format" }],
+  },
   { file: "slurs_2staves.musx", gaps: [] },
   {
     file: "techniques.musx",
@@ -187,6 +190,38 @@ function assertCaseSpecificAdaptations(
     ) {
       throw new Error("page_text.musx did not adapt its page-text placements.");
     }
+    assertPageSetups(parsed);
+  }
+}
+
+/** The score view supplies the default profile; the part's view overrides what differs. */
+function assertPageSetups(parsed: unknown): void {
+  const all = records(parsed);
+  const setups = {
+    defaults: all.find((entry) => "pageSetupDefaults" in entry)?.["pageSetupDefaults"],
+    overrides: all.filter((entry) => "pageSetup" in entry).map((entry) => entry["pageSetup"]),
+  };
+  const expected = {
+    defaults: {
+      score: {
+        width: 254,
+        height: 330.2,
+        orientation: "portrait",
+        margins: { top: 25.4, right: 25.4, bottom: 25.4, left: 27.5167 },
+        spatiumMm: 1.4817,
+      },
+    },
+    overrides: [
+      {
+        width: 215.9,
+        height: 279.4,
+        spatiumMm: 1.808,
+        margins: { top: 15.875, right: 12.7, bottom: 15.875, left: 12.7 },
+      },
+    ],
+  };
+  if (JSON.stringify(setups) !== JSON.stringify(expected)) {
+    throw new Error(`page_text.musx imported unexpected page setups: ${JSON.stringify(setups)}.`);
   }
 }
 
@@ -322,7 +357,7 @@ async function convertFixture(testCase: AcceptanceCase): Promise<void> {
       }
       const gapReport = JSON.parse(readUtf8(gapPointer, gapSize)) as DenigmaGapReport;
       if (
-        gapReport.schemaVersion !== 8 ||
+        gapReport.schemaVersion !== 10 ||
         !Array.isArray(gapReport.gaps) ||
         (gapReport.fonts !== undefined &&
           (!gapReport.fonts || typeof gapReport.fonts !== "object" || Array.isArray(gapReport.fonts)))

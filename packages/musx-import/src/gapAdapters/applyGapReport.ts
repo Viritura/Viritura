@@ -13,6 +13,7 @@ import { applyTextFormattingGaps } from "./textFormatting";
 import { applyChordSymbolGaps } from "./chordSymbols";
 import { formattedTextContent, hasUnimportedFormatting } from "./textRuns";
 import { isAdaptedDenigmaGap, isPageTextGap, normalizeGapReport, type NormalizedGap } from "./normalizeReport";
+import { applyPageFormatGaps, isPageFormatGap } from "./pageFormat";
 import { applyPageTextGap, applyTextBlockGap } from "./textBlocks";
 import {
   asDocumentRecord,
@@ -665,12 +666,19 @@ export function applyDenigmaGapReport(
   const gaps = normalizeGapReport(report);
   const formattingApplications = applyTextFormattingGaps(gaps, index);
   const chordApplications = applyChordSymbolGaps(gaps, index, diagnostics, fretboards);
+  // Page text is placed relative to the imported margins and staff size, so formats come first.
+  const pageFormats = applyPageFormatGaps(gaps, document);
+  diagnostics.push(...pageFormats.diagnostics);
   const outcomes = gaps.map((gap, gapIndex) => {
     let application: GapApplication;
     if (isPageTextGap(gap)) {
-      application = applyPageTextGap(gap, gapIndex, index);
+      application = applyPageTextGap(gap, gapIndex, index, pageFormats.geometry);
     } else if (isAdaptedDenigmaGap(gap)) {
-      application = formattingApplications.get(gapIndex) ?? chordApplications.get(gapIndex) ?? applyGap(gap, index);
+      application =
+        formattingApplications.get(gapIndex) ??
+        chordApplications.get(gapIndex) ??
+        pageFormats.applications.get(gapIndex) ??
+        applyGap(gap, index);
     } else {
       application = outcome("unhandled", "Denigma gap is missing its target anchor.");
     }
@@ -681,7 +689,8 @@ export function applyDenigmaGapReport(
       ...(gap.anchor === undefined ? {} : { anchor: gap.anchor }),
       ...application.outcome,
     };
-    if (result.disposition !== "handled") {
+    const isSummarized = isPageFormatGap(gap) && result.disposition === "handled-partially";
+    if (result.disposition !== "handled" && !isSummarized) {
       diagnostics.push({
         severity: "warning",
         message: `Denigma gap ${gapIndex + 1} (${result.subtype ?? result.type}) was ${result.disposition}: ${result.reason ?? "no reason provided"}`,

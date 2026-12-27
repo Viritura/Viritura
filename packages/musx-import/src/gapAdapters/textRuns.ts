@@ -5,23 +5,28 @@
  * font record, and a run may resolve to SMuFL glyphs rather than Unicode text.
  * Both map onto our chunk model directly.
  *
- * Font size and font family are deliberately not imported, matching the
- * MusicXML reader. Finale can express a size relative to the preceding run,
- * but MusicXML states sizes in absolute points with no recoverable
- * denominator, so importing one and not the other would give the same visual
- * property two fidelity levels depending on the source format. Both stay
- * omitted until MNX settles on a text sizing unit.
+ * Font family is not imported. Font size is imported only when the caller can
+ * convert it: a run stores a multiple of its text role's size, which follows
+ * the staff size. Page text belongs to one score view, so its staff size is
+ * known. Staff text is shared by views of different staff sizes, and each role
+ * has its own base size, so its sizes stay omitted, as in the MusicXML reader.
  */
 
 import type { TextContent, TextContentChunk, TextDecoration, TextRunStyle } from "@viritura/core";
 import type { FormattedText } from "./types";
 
 type FormattedRun = NonNullable<FormattedText["runs"]>[number];
+export type FormattedRunFont = NonNullable<FormattedRun["font"]>;
 
-function runStyle(run: FormattedRun): TextRunStyle | undefined {
+/** Converts a source font size to a multiple of the owning text role's size. */
+export type RunSizeConverter = (font: FormattedRunFont) => number | undefined;
+
+function runStyle(run: FormattedRun, runSize?: RunSizeConverter): TextRunStyle | undefined {
   const font = run.font;
   if (!font) return undefined;
   const style: TextRunStyle = {};
+  const size = runSize?.(font);
+  if (size !== undefined) style.size = size;
   if (font.bold) style.weight = "bold";
   if (font.italic) style.fontStyle = "italic";
 
@@ -33,9 +38,9 @@ function runStyle(run: FormattedRun): TextRunStyle | undefined {
   return Object.keys(style).length > 0 ? style : undefined;
 }
 
-function chunkFor(run: FormattedRun): TextContentChunk | undefined {
+function chunkFor(run: FormattedRun, runSize?: RunSizeConverter): TextContentChunk | undefined {
   if (run.font?.hidden) return undefined;
-  const style = runStyle(run);
+  const style = runStyle(run, runSize);
   if (run.glyphs && run.glyphs.length > 0) {
     return style ? { glyphs: run.glyphs, style } : { glyphs: run.glyphs };
   }
@@ -64,10 +69,13 @@ function trimEdges(chunks: TextContentChunk[]): TextContent | undefined {
 export function formattedTextContent(
   text: FormattedText | undefined,
   preserveWhitespace = false,
+  runSize?: RunSizeConverter,
 ): TextContent | undefined {
   if (!text) return undefined;
   if (text.runs && text.runs.length > 0) {
-    const chunks = text.runs.map(chunkFor).filter((chunk): chunk is TextContentChunk => chunk !== undefined);
+    const chunks = text.runs
+      .map((run) => chunkFor(run, runSize))
+      .filter((chunk): chunk is TextContentChunk => chunk !== undefined);
     if (chunks.length > 0) return preserveWhitespace ? chunks : trimEdges(chunks);
     if (text.runs.some((run) => run.font?.hidden)) return undefined;
   }

@@ -40,7 +40,7 @@ export interface DenigmaGapFont {
 }
 
 export interface DenigmaGapReport {
-  schemaVersion: 4 | 5 | 6 | 7 | 8;
+  schemaVersion: 4 | 5 | 6 | 7 | 8 | 9 | 10;
   producer: {
     name: string;
     version: string;
@@ -51,6 +51,8 @@ export interface DenigmaGapReport {
   shapes?: Record<string, DenigmaGapShape>;
   fretboards?: Record<string, DenigmaFretboardPayload>;
   leadingBlankPageSlots?: number;
+  /** Staff space that font sizes and text lengths are stated for, before any reduction (schema 10). */
+  textReference?: { unit: string; staffSpace: number };
   arrowheads?: Record<string, unknown>;
 }
 
@@ -61,7 +63,7 @@ export interface DenigmaGapShape {
 }
 
 export function isDenigmaGapSchemaVersion(value: unknown): value is DenigmaGapReport["schemaVersion"] {
-  return Number.isInteger(value) && typeof value === "number" && value >= 4 && value <= 8;
+  return Number.isInteger(value) && typeof value === "number" && value >= 4 && value <= 10;
 }
 
 function isDenigmaGapShape(value: unknown): value is DenigmaGapShape {
