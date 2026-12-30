@@ -1094,6 +1094,16 @@
   border-top: 1px solid var(--site-keyline);
 }
 
+/* The interactive score spans the page, inset just enough to keep its gradient border visible.
+   Container units measure the page without the scrollbar, unlike vw. */
+.marketing-home {
+  container-type: inline-size;
+}
+
+.marketing-home .score-demo-card {
+  margin-inline: calc(50% - 50cqw + var(--site-space-4));
+}
+
 .marketing-home .score-demo-copy {
   margin-bottom: var(--site-space-5);
 }
