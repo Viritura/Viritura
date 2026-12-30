@@ -15,7 +15,7 @@
     "@viritura/renderer": "workspace:*",
     "@viritura/score-viewer-react": "workspace:*",
     "@viritura/ui": "workspace:*",
-    "immer": "^11.2.16",
+    "immer": "^11.2.26",
     "lucide-react": "^1.95.0"
   },
   "peerDependencies": {
