@@ -440,6 +440,7 @@
 }
 
 .marketing-home .input-section,
+.marketing-home .score-demo,
 .marketing-home .page-turns-explainer,
 .marketing-home .responsive-notation,
 .marketing-home .collaboration,
@@ -1091,14 +1092,6 @@
 .marketing-home .score-demo {
   border-bottom: 1px solid var(--site-keyline);
   border-top: 1px solid var(--site-keyline);
-  padding: var(--site-section-space) 0;
-}
-
-.marketing-home .score-demo-card,
-.marketing-home .score-demo-copy,
-.marketing-home .score-demo-footer {
-  margin-inline: auto;
-  width: min(1240px, calc(100% - 5rem));
 }
 
 .marketing-home .score-demo-copy {
@@ -1533,18 +1526,13 @@
 @media (max-width: 780px) {
   .marketing-home .hero,
   .marketing-home .input-section,
+  .marketing-home .score-demo,
   .marketing-home .page-turns-explainer,
   .marketing-home .responsive-notation,
   .marketing-home .collaboration,
   .marketing-home .feature-highlights,
   .marketing-home .open-approach,
   .marketing-home .final-cta {
-    width: min(100% - 2rem, 640px);
-  }
-
-  .marketing-home .score-demo-card,
-  .marketing-home .score-demo-copy,
-  .marketing-home .score-demo-footer {
     width: min(100% - 2rem, 640px);
   }
 
