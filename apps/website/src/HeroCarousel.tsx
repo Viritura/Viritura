@@ -25,14 +25,14 @@ const slides = [
     title: "Fast note entry",
     image: "fast-workflow-preview",
     alt: "A wheel of dynamic markings, from pianississimo to fortississimo, surrounds the selected note.",
-    caption: "Explore the writing workflow",
+    caption: "See how radial menus work",
     href: "#input",
   },
   {
     title: "Live score room",
     image: "live-share-preview",
     alt: "Two collaborators' colored cursors mark different measures on the flute staves.",
-    caption: "Explore live collaboration",
+    caption: "See how live score rooms work",
     href: "#live-share",
   },
 ] as const;

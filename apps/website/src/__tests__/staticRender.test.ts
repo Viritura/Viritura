@@ -16,7 +16,9 @@ describe("static route rendering", () => {
     const { html } = await renderRoute("/");
     const parts = html.match(/<section[^>]*id="parts"[^>]*>[\s\S]*?<\/section>/)?.[0];
 
-    expect(parts).toMatch(/Edit any view\. Keep one score\.[\s\S]*id="score-demo"[\s\S]*Open the editor/);
+    expect(parts).toMatch(
+      /Edit any view\. Keep one score\.[\s\S]*id="score-demo"[\s\S]*Edit a full score in the editor/,
+    );
   });
 
   it("renders the page-turn explanation as searchable HTML alongside its diagrams", async () => {

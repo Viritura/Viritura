@@ -105,7 +105,7 @@ export function InputSection({ links }: { links: SiteLinks }) {
           shortcut to memorize for every marking.
         </p>
         <a href={links.app} className="btn btn-primary">
-          Try the writing flow
+          Try radial menus in the editor
         </a>
       </div>
     </section>
@@ -362,8 +362,8 @@ export function OpenApproachSection() {
       <div className="open-approach-heading">
         <h2>Your scores should outlive the software that made them.</h2>
         <p>Open format. Git-backed. No dead-end files.</p>
-        <a className="btn btn-primary open-approach-action" href="/mnx/mxl-converter">
-          Convert MusicXML to MNX
+        <a className="btn btn-secondary open-approach-action" href="/mnx/converter">
+          Convert a score to MNX
         </a>
       </div>
       <div className="open-approach-copy">
