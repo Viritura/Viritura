@@ -23,6 +23,9 @@
   --site-error: #c42b2b;
   --site-radius-control: 3px;
   --site-radius-panel: 3px;
+  /* Showcase surfaces on the landing page, and panels nested one level inside them. */
+  --site-radius-card: 0.75rem;
+  --site-radius-card-inner: 0.5rem;
   --site-radius-pill: 999px;
   --site-shadow-control: 0 10px 28px rgba(18, 72, 59, 0.2);
   --site-shadow-surface: 0 18px 46px rgba(20, 20, 28, 0.1);

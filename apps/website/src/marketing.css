@@ -227,12 +227,9 @@
 }
 
 .feature-preview {
-  border-radius: 12px;
-}
-
-.feature-preview {
   background: var(--site-surface);
   border: 1px solid var(--site-keyline);
+  border-radius: var(--site-radius-card);
   box-shadow: var(--site-shadow-surface);
   margin: 0;
   min-width: 0;
@@ -461,7 +458,7 @@
     color-mix(in srgb, var(--site-paper-raised) 72%, var(--brand-keyline))
   );
   border: 1px solid var(--site-keyline);
-  border-radius: 1.125rem;
+  border-radius: var(--site-radius-card);
   box-shadow: var(--site-shadow-surface);
   margin-block: var(--site-section-space);
   padding: clamp(1rem, 5vw, 4.5rem);
@@ -497,7 +494,7 @@
   align-items: center;
   background: var(--site-paper-raised);
   border: 1px solid var(--site-keyline);
-  border-radius: 0.75rem;
+  border-radius: var(--site-radius-card);
   cursor: pointer;
   display: flex;
   flex: 1 1 13rem;
@@ -715,7 +712,7 @@
 
 .responsive-notation-tag {
   background: rgb(255 255 255 / 90%);
-  border-radius: 999px;
+  border-radius: var(--site-radius-pill);
   bottom: var(--site-space-2);
   color: var(--site-ink);
   font-size: var(--site-type-small-size);
@@ -902,7 +899,7 @@
 
 .page-turn-planner {
   background: linear-gradient(135deg, var(--site-green-dark), var(--site-green));
-  border-radius: var(--site-radius-panel);
+  border-radius: var(--site-radius-card-inner);
   color: var(--site-paper-raised);
   padding: clamp(1rem, 4vw, 3rem);
 }
@@ -1020,7 +1017,7 @@
 .page-turn-spreads figure {
   background: var(--site-paper-raised);
   border: 1px solid var(--site-keyline);
-  border-radius: var(--site-radius-panel);
+  border-radius: var(--site-radius-card-inner);
   margin: 0;
   padding: var(--site-space-4);
 }
@@ -1137,7 +1134,7 @@
 .score-demo-tag {
   background: #d3eee2;
   border: 1px solid #9ed5bc;
-  border-radius: 999px;
+  border-radius: var(--site-radius-pill);
   color: #174c3d;
   letter-spacing: 0.02em;
   padding: 0.25em 0.7em;
@@ -1153,6 +1150,7 @@
     100% 100%,
     220% 220%;
   border: 3px solid transparent;
+  border-radius: var(--site-radius-card);
   box-shadow: 0 18px 46px rgba(20, 20, 28, 0.1);
   min-width: 0;
   overflow: hidden;
@@ -1207,7 +1205,7 @@
 .score-demo-actions button {
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 2px;
+  border-radius: var(--site-radius-control);
   color: var(--site-text-muted);
   cursor: pointer;
   font: inherit;
