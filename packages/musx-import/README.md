@@ -42,7 +42,7 @@ for (const outcome of result.gapOutcomes) {
 
 The result includes standard MNX, Denigma diagnostics, and the versioned
 structured conversion-gap report produced by Denigma. Viritura applies its
-gap adapters in the worker for report schema versions 4 through 8 and returns
+gap adapters in the worker for report schema versions 4 through 10 and returns
 one outcome for every source gap. The consuming editor validates the adapted
 document against the MNX and Viritura extension schemas before loading it. Gap
 payloads use stable target MNX IDs as anchors. Unknown fields and gap types
@@ -67,18 +67,20 @@ The current adapters preserve:
 - ordinary straight and standard wavy glissandos with one plain center label;
 - trill symbols and event-anchored trill-extension spans.
 - measure text-block presentation and per-page text frames, including page
-  placement, alignment, and source-unit metadata.
+  placement, alignment, font sizes, and source-unit metadata;
+- page size, page margins, and staff size, with system margins where Viritura
+  has an equivalent (see [Page layout](#page-layout)).
 
 Chord-suffix typography and visibility flags, arbitrary notehead glyphs and
-explicit fills, source font names and sizes, performance-technique playback
+explicit fills, source font names, staff-text font sizes, performance-technique playback
 semantics, multiple rehearsal marks in one measure, separate displayed/playback
 metronome values, note-specific chord endpoints, custom/dashed/invisible lines,
 and tab slides remain explicit partial or unhandled outcomes.
 
-The pinned producer emits MNX document version 67 and gap-report schema 8.
-Viritura accepts gap-report schema versions 4 through 8 and validates the MNX
+The pinned producer emits MNX document version 67 and gap-report schema 10.
+Viritura accepts gap-report schema versions 4 through 10 and validates the MNX
 result against its current schema independently. New articulation, tablature,
-clef, and staff-state gap types remain unhandled unless an adapter is listed
+clef, staff-state, and alternate-notation gap types remain unhandled unless an adapter is listed
 above or explicitly added.
 Native positioned text retains its voice and grace-note position; partial technique
 gaps do not create duplicate expressions. Text-formatting ranges restore
@@ -90,6 +92,32 @@ formatting remain partial losses. Text-insert substitutions retain the
 producer's visible fallback; dynamic insert semantics remain unhandled. Page
 text frames retain converted EVPU geometry and page-specific placements;
 fixed frame heights and future-page assignment repetition remain partial losses.
+
+### Page layout
+
+`page-format` and `system-format` gaps state lengths as drawn, with every Finale
+reduction applied, so they need only a unit conversion: `mm = EVPU × 25.4 / 288`.
+A system's `staffSpace` becomes `spatiumMm` directly; its `scaling` must not be
+applied again.
+
+Viritura keeps one page size, margin set, and staff size per score view, so each
+view takes the values most of its pages and systems share. The first full-score
+view becomes the document's default score profile, the parts' most common format
+becomes the default part profile, and other views override only what differs.
+
+Finale and Viritura both measure to the left staff edge and let brackets hang
+outside it, so system margins can join the page margins:
+
+- a shared right margin is added to the page's right margin;
+- a left margin shared by the systems after the first is added to the page's left
+  margin, but only when no system in the view shows instrument names. Otherwise
+  the engine's name gutter already takes that space; and
+- the first system's own indent is not imported.
+
+Page text is then placed by its physical position on the Finale page, and its
+font sizes are converted for the view's staff size. Viritura cannot mark a size
+as absolute, so an absolute size is right on import but follows later staff-size
+changes. Losses in page and system formats produce one warning per score view.
 
 ### Global harmony and source pitch
 

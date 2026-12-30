@@ -19,6 +19,7 @@ use viritura_engine::render::svg::{
     display_list_to_svg_pages, display_score_as_svg_excerpt, SvgExcerptOptions, SvgExportConfig,
 };
 use viritura_engine::render::DisplayList;
+use viritura_engine::validator::validate_multimeasure_rest_ranges;
 use wasm_bindgen::prelude::*;
 
 #[cfg(any(target_arch = "wasm32", test))]
@@ -1165,12 +1166,19 @@ fn record_page_fit(display_list: &mut DisplayList, config: &LayoutConfig) {
     display_list.page_overflows = viritura_engine::layout::page_overflows(display_list, config);
 }
 
-/// Parse MNX JSON into a reconciled score ready for layout.
+/// Validate multimeasure-rest ranges and parse MNX JSON for layout.
 fn parse_reconciled_score(mnx_json: &str) -> Result<Score, JsValue> {
-    let mut score =
-        parse_mnx(mnx_json).map_err(|e| JsValue::from_str(&format!("MNX parse error: {}", e)))?;
+    let mut score = parse_mnx_with_validated_multimeasure_rests(mnx_json)
+        .map_err(|e| JsValue::from_str(&format!("MNX parse error: {}", e)))?;
     reconcile_score(&mut score);
     Ok(score)
+}
+
+fn parse_mnx_with_validated_multimeasure_rests(mnx_json: &str) -> Result<Score, String> {
+    let value: serde_json::Value =
+        serde_json::from_str(mnx_json).map_err(|error| error.to_string())?;
+    validate_multimeasure_rest_ranges(&value).map_err(|error| error.to_string())?;
+    parse_mnx(mnx_json).map_err(|error| error.to_string())
 }
 
 /// Serialize a display list for the JSON bindings.
@@ -1271,8 +1279,8 @@ pub fn compute_layout_binary(
 /// Parse an MNX JSON string and return score metadata as JSON.
 #[wasm_bindgen]
 pub fn get_score_info(mnx_json: &str) -> Result<String, JsValue> {
-    let score =
-        parse_mnx(mnx_json).map_err(|e| JsValue::from_str(&format!("MNX parse error: {}", e)))?;
+    let score = parse_mnx_with_validated_multimeasure_rests(mnx_json)
+        .map_err(|e| JsValue::from_str(&format!("MNX parse error: {}", e)))?;
 
     let info = serde_json::json!({
         "partCount": score.parts.len(),
@@ -1290,7 +1298,7 @@ pub fn get_score_info(mnx_json: &str) -> Result<String, JsValue> {
 
 #[cfg(test)]
 mod part_identity_tests {
-    use super::get_score_info;
+    use super::{get_score_info, parse_mnx_with_validated_multimeasure_rests};
 
     #[test]
     fn score_info_reports_stable_part_ids() {
@@ -1304,6 +1312,33 @@ mod part_identity_tests {
             serde_json::from_str(&get_score_info(&input).unwrap()).unwrap();
         assert_eq!(first["partIds"], serde_json::json!(["source-melody", "#1"]));
         assert_eq!(first["partIds"], second["partIds"]);
+    }
+
+    #[test]
+    fn layout_parser_checks_multimeasure_ranges_without_rejecting_extra_layout_data() {
+        let mut value = serde_json::json!({
+            "mnx": { "version": 1 },
+            "global": { "measures": [{"id": "m1"}, {"id": "m2"}] },
+            "parts": [],
+            "scores": [{
+                "name": "Full score",
+                "multimeasureRests": [
+                    {"start": "m1", "duration": 2},
+                    {"start": "m2", "duration": 1}
+                ]
+            }],
+            "layouts": []
+        });
+        assert!(
+            parse_mnx_with_validated_multimeasure_rests(&value.to_string())
+                .unwrap_err()
+                .contains("overlaps multimeasure rest")
+        );
+
+        value["scores"][0]["multimeasureRests"] = serde_json::json!([
+            {"start": "m1", "duration": 2}
+        ]);
+        assert!(parse_mnx_with_validated_multimeasure_rests(&value.to_string()).is_ok());
     }
 }
 

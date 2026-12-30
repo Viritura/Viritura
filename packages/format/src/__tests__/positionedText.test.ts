@@ -179,7 +179,7 @@ describe("native part-measure positioned text", () => {
     const input = document({ text: [{ text: [{ text: "dolce", style: { fontStyle: "italic" }, ...existing }] }] });
     const original = structuredClone(input);
     expect(migrateLegacyTextContent(input)).toEqual(original);
-    expect(() => parseMnx(input)).toThrow("MNX schema validation failed");
+    expect(() => parseMnx(input)).toThrow("MNX validation failed");
     expect(input).toEqual(original);
   });
 
