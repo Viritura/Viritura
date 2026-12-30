@@ -32,7 +32,7 @@ export function HomeScoreDemo({ editorUrl }: { readonly editorUrl: string }) {
       </div>
       <div className="score-demo-footer">
         <a href={editorUrl} className="btn btn-primary">
-          Open the editor
+          Edit a full score in the editor
         </a>
       </div>
     </section>
