@@ -1,7 +1,5 @@
 .mnx-hub {
-  background:
-    linear-gradient(90deg, transparent 0 8%, rgba(29, 41, 37, 0.045) 8% calc(8% + 1px), transparent calc(8% + 1px)),
-    #f7f5ee;
+  background: #f7f5ee;
   color: var(--site-ink);
   overflow: hidden;
 }

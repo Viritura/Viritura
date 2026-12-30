@@ -59,6 +59,8 @@
   --site-space-5: 1.5rem;
   --site-space-6: 2rem;
   --site-space-7: 3rem;
+  /* Block padding for each landing-page section; adjacent sections sit twice this apart. */
+  --site-section-space: clamp(3.5rem, 6vw, 6rem);
 
   /* ── Typography ───────────────────────────────────────────
      Mirrors @viritura/ui's 9-tier --type-* scale but with the
@@ -184,9 +186,7 @@ html {
 }
 
 body {
-  background:
-    linear-gradient(90deg, transparent 0 8%, rgba(29, 41, 37, 0.045) 8% calc(8% + 1px), transparent calc(8% + 1px)),
-    var(--site-paper);
+  background: var(--site-paper);
   color: var(--site-text);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -1947,9 +1947,7 @@ main {
  * Markdown is rendered by routes/docs/DocsPage.tsx from docs/*.md.
  * ─────────────────────────────────────────────────────────────── */
 .docs-route {
-  background:
-    linear-gradient(90deg, transparent 0 8%, rgba(29, 41, 37, 0.045) 8% calc(8% + 1px), transparent calc(8% + 1px)),
-    var(--site-paper);
+  background: var(--site-paper);
   color: var(--site-text);
 }
 
