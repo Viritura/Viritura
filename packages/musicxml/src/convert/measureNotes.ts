@@ -16,6 +16,7 @@ import type {
   MnxRhythmicPosition,
   MnxSequenceContent,
   MnxSpace,
+  MnxSystemText,
   MnxTie,
   MnxTuplet,
 } from "../types";
@@ -46,6 +47,7 @@ import {
 import { processBeamMarks, type ActiveBeam, type CompletedBeam } from "./beamImport";
 import { applyLyricExtendMarkers, type OpenLyricExtender } from "./lyricExtenders";
 import { parseHarpPedals, type HarpPedalEvent } from "./harpPedals";
+import { isAboveSystem, type SwingWords } from "./swing";
 
 /** Per-note conversion flags resolved from `ConvertOptions`. Distinct from
  *  `vendorExt` (which gates `_x.viritura` output) — these toggle how authored
@@ -57,6 +59,7 @@ export interface ConvertFlags {
   harmonyTranspositions?: Map<number, Interval>;
   noteTranspositions?: ReadonlyMap<Element, TransposeInterval>;
   noteTabs?: ReadonlyMap<Element, MnxNoteTab>;
+  swingWords?: SwingWords;
   diagnostics?: DiagnosticCollector;
 }
 
@@ -90,7 +93,7 @@ export interface MeasureResult {
   beamGroups: CompletedBeam[];
   rehearsals: { text: TextContent; position: MnxRhythmicPosition; style?: "circled" | "plain" }[];
   expressions: { text: TextContent; position: MnxRhythmicPosition; placement?: "above" | "below"; staff?: number }[];
-  systemTexts: { text: TextContent; position: MnxRhythmicPosition; placement: "above" }[];
+  systemTexts: Omit<MnxSystemText, "id">[];
   hairpinEvents: HairpinEvent[];
   pedalEvents: PedalEvent[];
   harpPedalEvents: HarpPedalEvent[];
@@ -827,7 +830,9 @@ export function processMeasureNotes(
           const content = textContentFromDirectionType(dt);
           const text = content ? plainOf(content) : "";
           const key = content ? JSON.stringify(content) : "";
-          if (content && text && el.getAttribute("directive") !== "yes" && !seenWords.has(key)) {
+          const swingWords = flags.swingWords?.get(dt);
+          const importedAsTempo = el.getAttribute("directive") === "yes" || swingWords?.owner === "tempo";
+          if (content && text && !importedAsTempo && !seenWords.has(key)) {
             seenWords.add(key);
             const placementAttr = el.getAttribute("placement");
             const expr: MeasureResult["expressions"][number] = {
@@ -835,10 +840,9 @@ export function processMeasureNotes(
               position: makePosition(directionPosition),
             };
             if (placementAttr === "above" || placementAttr === "below") expr.placement = placementAttr;
-            const isSupportedTopRelation =
-              systemRelation === "only-top" && (placementAttr === null || placementAttr === "above");
-            if (isSupportedTopRelation) {
-              systemTexts.push({ text: content, position: makePosition(directionPosition), placement: "above" });
+            if (isAboveSystem(el)) {
+              const tempo = swingWords ? { tempo: { swing: swingWords.swing } } : {};
+              systemTexts.push({ text: content, position: expr.position, placement: "above", ...tempo });
             } else {
               if (systemRelation === "only-top") {
                 flags.diagnostics?.warn(

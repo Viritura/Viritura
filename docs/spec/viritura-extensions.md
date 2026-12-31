@@ -615,9 +615,12 @@ take precedence over a duplicate sound tempo in the same direction.
 
 Playback offsets follow MusicXML: a direction offset affects sound only with
 `sound="yes"`; an offset inside sound takes precedence. Backup/forward positions
-and coincident instruction order are retained. Cosmetic words remain editable
-independently. Exact text-only `Swung 16ths` produces a configuration suggestion,
-never a guessed ratio; arbitrary prose does not enable swing.
+and coincident instruction order are retained. A swing direction's words and
+swing become one object: system text with `tempo.swing` when the words map to
+global system text at the position where the swing starts, and otherwise a
+swing-only tempo marking that prints the words. Exact text-only `Swung 16ths`
+produces a configuration suggestion, never a guessed ratio; arbitrary prose does
+not enable swing.
 
 Initial swing ownership is score-wide, following the existing first-part global
 tempo import surface. Explicit staff instructions and secondary-part swing are

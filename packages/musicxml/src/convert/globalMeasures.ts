@@ -7,9 +7,54 @@ import { durationFraction } from "./durationFraction";
 import { IdGenerator } from "./idGenerator";
 import { makePosition } from "./pitchDuration";
 import { plainOf, textContentFromDirectionType } from "./textRuns";
-import type { TextContent } from "@viritura/core";
+import type { Swing, TextContent } from "@viritura/core";
 import { applyNavigationSound, navigationDirectionWords } from "./navigation";
-import { readSoundSwing } from "./swing";
+import { isAboveSystem, readSoundSwing, type SwingWords } from "./swing";
+
+interface PositionedDirection {
+  element: Element;
+  position: Fraction;
+}
+
+const positionKey = (pos: Fraction) => JSON.stringify(makePosition(pos).fraction);
+
+/**
+ * The tempo marking for a swing without a tempo of its own, or `undefined` if
+ * the direction's system text can carry the swing. Records which prints the words.
+ */
+function swingTempo(
+  swing: Swing,
+  pos: Fraction,
+  direction: PositionedDirection | undefined,
+  swingWords: SwingWords,
+): MnxTempoInstruction | undefined {
+  const words = direction && printedWords(direction.element);
+  if (
+    words &&
+    isAboveSystem(direction.element) &&
+    direction.element.getAttribute("directive") !== "yes" &&
+    positionKey(pos) === positionKey(direction.position)
+  ) {
+    swingWords.set(words.directionType, { owner: "system-text", swing });
+    return undefined;
+  }
+  if (words) swingWords.set(words.directionType, { owner: "tempo" });
+  return {
+    swing,
+    location: makePosition(pos),
+    text: words?.text ?? [{ text: swing.mode === "straight" ? "Straight" : "Swing" }],
+  };
+}
+
+/** The first of the direction's words that the note pass would import as text. */
+function printedWords(direction: Element): { directionType: Element; text: TextContent } | undefined {
+  for (const directionType of findChildren(direction, "direction-type")) {
+    if (!findChild(directionType, "words") || findChild(directionType, "dynamics")) continue;
+    const text = textContentFromDirectionType(directionType);
+    if (text && plainOf(text)) return { directionType, text };
+  }
+  return undefined;
+}
 
 // eslint-disable-next-line max-lines-per-function, max-statements, complexity -- branchy traversal of MusicXML measure grammar (time/key/direction/barline/repeat/volta); decomposing further would fragment a single linear pipeline
 export function buildGlobalMeasures(
@@ -17,6 +62,7 @@ export function buildGlobalMeasures(
   ids: IdGenerator,
   vendorExt = false,
   hideMetronomeWhenTempoText = false,
+  swingWords: SwingWords = new Map(),
 ): MnxGlobalMeasure[] {
   const partEls = findChildren(root, "part");
   if (partEls.length === 0) return [];
@@ -92,8 +138,12 @@ export function buildGlobalMeasures(
     // `<measure>` (many exporters emit bare `<sound tempo="…"/>` for tempo
     // changes). Handle both via this closure so neither placement is dropped.
     const navigationWords = new Map<string, string>();
-    const positionKey = (pos: Fraction) => JSON.stringify(makePosition(pos).fraction);
-    const applySound = (sound: Element, pos: Fraction, direction?: Element, metronomeTempo?: MnxTempo): void => {
+    const applySound = (
+      sound: Element,
+      pos: Fraction,
+      direction?: PositionedDirection,
+      metronomeTempo?: MnxTempo,
+    ): void => {
       const tempoAttr = sound.getAttribute("tempo");
       let tempo = metronomeTempo;
       if (tempoAttr && !tempo) {
@@ -107,25 +157,17 @@ export function buildGlobalMeasures(
         orderedTempos.push(tempo);
       }
       const swing = readSoundSwing(sound);
-      if (vendorExt && swing && !findChild(direction ?? sound, "staff")) {
+      if (vendorExt && swing && !findChild(direction?.element ?? sound, "staff")) {
         if (pos.isNegative()) throw new Error("MusicXML swing position must be inside the current measure.");
         if (tempo && positionKey(pos) === JSON.stringify(tempo.location?.fraction ?? [0, 1])) {
           (tempo._x ??= { viritura: {} }).viritura["swing"] = swing;
         } else {
-          const text = direction
-            ? findChildren(direction, "direction-type")
-                .map(textContentFromDirectionType)
-                .find((content) => content?.length)
-            : undefined;
-          orderedTempos.push({
-            swing,
-            location: makePosition(pos),
-            text: text ?? [{ text: swing.mode === "straight" ? "Straight" : "Swing" }],
-          });
+          const marking = swingTempo(swing, pos, direction, swingWords);
+          if (marking) orderedTempos.push(marking);
         }
       }
 
-      applyNavigationSound(gm, sound, makePosition(pos), direction, navigationWords.get(positionKey(pos)));
+      applyNavigationSound(gm, sound, makePosition(pos), direction?.element, navigationWords.get(positionKey(pos)));
     };
 
     let currentPos = Fraction.ZERO;
@@ -210,7 +252,7 @@ export function buildGlobalMeasures(
         // Sound element for tempo / navigation
         const sound = findChild(child, "sound");
         if (sound) {
-          applySound(sound, soundPos, child, metronomeTempo);
+          applySound(sound, soundPos, { element: child, position: directionPos }, metronomeTempo);
         }
 
         // Tempo text directive (e.g. "Molto moderato"). Only directions flagged
@@ -219,7 +261,7 @@ export function buildGlobalMeasures(
         if (vendorExt && tempoText === undefined && child.getAttribute("directive") === "yes") {
           for (const dt of findChildren(child, "direction-type")) {
             const content = textContentFromDirectionType(dt);
-            if (content && plainOf(content).trim()) {
+            if (content && plainOf(content).trim() && !swingWords.has(dt)) {
               tempoText = content;
               break;
             }
