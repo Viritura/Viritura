@@ -274,7 +274,7 @@ fn collect_one_note_accidental_info(
             codepoint,
             enclosure,
         };
-    if note.kit_component.is_some() || note.notehead == Some(NoteheadShape::Slash) {
+    if !note.is_placed_by_pitch() {
         return None;
     }
     let display_pitch = display_pitch_override.unwrap_or(&note.pitch);

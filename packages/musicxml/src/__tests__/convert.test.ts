@@ -3441,6 +3441,22 @@ describe("convertMusicXmlToMnx — percussion", () => {
     expect(note.notehead).toEqual({ shape: mnxShape });
   });
 
+  it("imports MuseScore's slash chords with a slash on every note", () => {
+    const note = (step: string, notehead: string, chord = "") => `
+      <note>${chord}
+        <pitch><step>${step}</step><octave>5</octave></pitch>
+        <duration>4</duration><type>whole</type>
+        <notehead>${notehead}</notehead>
+      </note>`;
+    const score = convertMusicXmlToMnx(
+      wrapScore(note("D", "slash") + note("F", "none", "<chord/>") + note("A", "none", "<chord/>")),
+    );
+
+    expect(score.parts[0]!.measures[0]!.sequences![0]!.content[0]).toMatchObject({
+      notes: ["D", "F", "A"].map((step) => ({ pitch: { step, octave: 5 }, notehead: { shape: "slash" } })),
+    });
+  });
+
   it("separates same-line hits with different noteheads into distinct components", () => {
     const xml = percussionScore(`
       <note><pitch><step>C</step><octave>5</octave></pitch><duration>2</duration><type>half</type></note>

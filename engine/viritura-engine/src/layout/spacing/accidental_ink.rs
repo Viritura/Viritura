@@ -1,6 +1,6 @@
 use super::super::config::LayoutConfig;
 use super::super::measure::{
-    compute_note_staff_positions, compute_seconds_displacement, resolve_stem_up,
+    compute_note_staff_positions, compute_notehead_offsets, resolve_stem_up,
 };
 use super::super::render_events::{extreme_stem_anchor, notehead_for_note};
 use super::super::resolve::active_clef_at_beat;
@@ -176,7 +176,7 @@ fn timed_event<'a>(
         source.sequence_index,
         &positions,
     );
-    let mut offsets = compute_seconds_displacement(&positions, stem_up);
+    let mut offsets = compute_notehead_offsets(event, &positions, stem_up);
     if crate::layout::enclosures::has_enclosed_chord(event) {
         let pitches: Vec<_> = notes
             .iter()
@@ -381,9 +381,7 @@ fn visible_accidentals(
 ) -> Vec<VisibleAccidental> {
     let mut accidentals = Vec::new();
     for (index, note) in event.event.notes().iter().enumerate() {
-        if note.kit_component.is_some()
-            || note.notehead == Some(crate::model::kit::NoteheadShape::Slash)
-        {
+        if !note.is_placed_by_pitch() {
             continue;
         }
         let display_pitch = spacing_display_pitch(note, transposition);

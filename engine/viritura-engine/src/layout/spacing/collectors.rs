@@ -244,7 +244,7 @@ pub(crate) fn event_accidental_extent_sp_transposed(
     // renderer, but reserving the full extension here is a safe, tight floor.
     let mut ledger_extra = 0.0_f64;
     for note in notes {
-        if note.kit_component.is_some() {
+        if !note.is_placed_by_pitch() {
             continue;
         }
         // Mirror the renderer: every note's sounding alteration becomes the
@@ -350,12 +350,13 @@ fn pitch_has_ledger_at_accidental(pitch: &Pitch, alter: i32, clef: &Clef) -> boo
     false
 }
 
-/// Whether any two non-kit notes sharing an onset form a diatonic second — the
-/// condition that triggers a one-notehead-width sideways notehead displacement.
+/// Whether any two notes placed by pitch share an onset and form a diatonic
+/// second — the condition that triggers a one-notehead-width sideways notehead
+/// displacement.
 pub(crate) fn notes_contain_second(notes: &[Note]) -> bool {
     let mut positions: Vec<i32> = notes
         .iter()
-        .filter(|n| n.kit_component.is_none())
+        .filter(|n| n.is_placed_by_pitch())
         .map(|n| n.pitch.diatonic_position())
         .collect();
     positions.sort_unstable();

@@ -31,6 +31,7 @@ import {
   extractLyrics,
   extractMarkings,
   extractSlurs,
+  hiddenSlashNotehead,
   processGlissandoBoundaries,
   resolveSlurStopId,
   type GlissandoState,
@@ -429,6 +430,8 @@ export function processMeasureNotes(
 
         if (lastEvent?.notes) {
           const noteObj = noteFor(el, voiceNum);
+          const slash = hiddenSlashNotehead(el, lastEvent);
+          if (slash) noteObj.notehead = slash;
           lastEvent.notes.push(noteObj);
           const onset = chordOnsets.get(voiceNum);
           if (onset) recordArpeggio(el, lastEvent, onset);

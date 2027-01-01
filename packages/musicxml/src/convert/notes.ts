@@ -3,7 +3,7 @@ import { childElements, childText, findChild, findChildren, notationChild, notat
 import type { MnxEvent, MnxEventMarkings, MnxGlissando, MnxNote, MnxSlur, MnxTie } from "../types";
 import { IdGenerator } from "./idGenerator";
 import { convertPitch, type TransposeInterval } from "./pitchDuration";
-import type { FermataSymbol } from "@viritura/core";
+import type { FermataSymbol, Notehead } from "@viritura/core";
 
 export interface SlurState {
   startEventId: string;
@@ -193,6 +193,16 @@ export function buildNote(
   note.markings = extractNoteMarkings(noteEl);
   if (tab) note.tab = tab;
   return note;
+}
+
+/**
+ * MuseScore writes a slash chord as one slash notehead and hides the others
+ * with `none`, which MNX can't express. Viritura reads a chord of slash
+ * noteheads as a single slash.
+ */
+export function hiddenSlashNotehead(chordNoteEl: Element, event: MnxEvent): Notehead | undefined {
+  const isHidden = childText(chordNoteEl, "notehead")?.trim() === "none";
+  return isHidden && event.notes?.[0]?.notehead?.shape === "slash" ? { shape: "slash" } : undefined;
 }
 
 /** Convert MusicXML note articulations to native note-scoped MNX markings. */

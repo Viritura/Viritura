@@ -2904,6 +2904,7 @@ Array of fingering annotations on a note.
 
 Slash noteheads always sit at the staff center, regardless of stored pitch,
 clef, transposition, or staff line count. They do not show pitch accidentals.
+A chord whose notes are all slashes draws a single slash and keeps its pitches.
 The inspector's **Slash notation** control writes
 `notes[].notehead._x.viritura.slashNotation`:
 

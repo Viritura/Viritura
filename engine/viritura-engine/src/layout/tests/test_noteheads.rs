@@ -371,6 +371,50 @@ fn slash_noteheads_ignore_pitch_and_clef_and_do_not_draw_accidentals() {
 }
 
 #[test]
+fn a_slash_chord_draws_like_a_single_slash() {
+    let noteheads_and_stems = |pitches: &[(&str, i32)]| {
+        let slash = |id: &str, base: &str| {
+            let notes: Vec<_> = pitches
+                .iter()
+                .map(|(step, alter)| {
+                    serde_json::json!({
+                        "pitch": {"step": step, "octave": 5, "alter": alter}, "notehead": {"shape": "slash"}
+                    })
+                })
+                .collect();
+            serde_json::json!({"id": id, "duration": {"base": base}, "notes": notes})
+        };
+        let document = serde_json::json!({
+            "mnx": {"version": 1},
+            "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
+            "parts": [{"measures": [{
+                "beams": [{"events": ["b", "c"]}],
+                "sequences": [{"content": [
+                    slash("a", "quarter"), slash("b", "eighth"), slash("c", "eighth"), slash("d", "half")
+                ]}]
+            }]}]
+        });
+        let score = parse_mnx(&document.to_string()).unwrap();
+        let display = layout_score(&score, 0, &LayoutConfig::default());
+        display
+            .element_shapes
+            .iter()
+            .filter(|shape| {
+                matches!(
+                    shape.kind,
+                    crate::render::ElementKind::Notehead | crate::render::ElementKind::Stem
+                )
+            })
+            .filter_map(|shape| shape.bbox(&display.commands))
+            .map(|bbox| (bbox.x, bbox.y, bbox.width, bbox.height))
+            .collect::<Vec<_>>()
+    };
+    let single = noteheads_and_stems(&[("D", 0)]);
+    assert_eq!(single.len(), 8);
+    assert_eq!(noteheads_and_stems(&[("D", 1), ("E", 0), ("A", 0)]), single);
+}
+
+#[test]
 fn free_comping_slashes_have_no_stems_flags_or_beams() {
     let score = parse_mnx(
         r#"{
