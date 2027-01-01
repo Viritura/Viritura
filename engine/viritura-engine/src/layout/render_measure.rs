@@ -520,7 +520,7 @@ pub(crate) fn render_measure(
         // tempo renderer hops above the big count number to avoid collision —
         // including count numbers in neighbouring multimeasure-rest measures
         // that the tempo text overlaps horizontally.
-        if ml.show_system_objects {
+        if ml.is_first_staff {
             render_tempo_markings(
                 dl,
                 ml,
@@ -977,7 +977,7 @@ pub(crate) fn render_measure(
     let expr_cmd_end = dl.commands.len();
 
     // Render tempo markings above staff (system objects)
-    if ml.show_system_objects {
+    if ml.is_first_staff {
         // Tempo text must clear note-substrate ink (accents/marcato, high
         // accidentals, tremolos, ornaments, flags, …) protruding above the
         // noteheads — it participates in the above-staff skyline alongside
@@ -1008,7 +1008,7 @@ pub(crate) fn render_measure(
     }
 
     // Render jump markers (segno, fine, D.S.) above staff (system objects)
-    if ml.show_system_objects {
+    if ml.is_first_staff {
         let jump_above_boxes = super::render_annotations::collect_above_glyph_boxes(
             &dl.commands[measure_event_cmd_start..],
             dl.element_ids.get(measure_event_cmd_start..).unwrap_or(&[]),
@@ -1018,7 +1018,7 @@ pub(crate) fn render_measure(
     }
 
     // Render rehearsal marks (boxed letters/numbers) above staff (system objects)
-    if ml.show_system_objects {
+    if ml.is_first_staff {
         // The mark must clear articulations (accents/marcato) protruding above
         // the noteheads beneath it AND any performance directions (e.g. "arco")
         // placed at the measure start. Both are supplied as x-localized obstacle

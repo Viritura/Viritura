@@ -126,6 +126,51 @@ fn system_text_renders_once_in_full_part_condensed_and_hidden_staff_views() {
 }
 
 #[test]
+fn system_objects_render_once_above_the_top_staff() {
+    let staff = |part: &str| json!({ "type": "staff", "sources": [{ "part": part }] });
+    let group = |parts: [&str; 2]| json!({ "type": "group", "symbol": "bracket", "content": parts.map(staff) });
+    let mut document = system_text_views_fixture();
+    document["global"]["measures"][0]["tempos"] =
+        json!([{ "bpm": 140, "value": { "base": "quarter" } }]);
+    document["global"]["measures"][0]["_x"]["viritura"]["rehearsalMark"] =
+        json!({ "text": [{ "text": "A" }] });
+    document["layouts"] = json!([
+        { "id": "ungrouped-top", "content": [staff("P1"), group(["P2", "P3"])] },
+        { "id": "two-groups", "content": [group(["P1", "P2"]), group(["P3", "P1"])] }
+    ]);
+    document["scores"] = json!([
+        { "name": "Ungrouped top staff", "layout": "ungrouped-top" },
+        { "name": "Two groups", "layout": "two-groups" }
+    ]);
+    let score = parse_mnx(&document.to_string()).unwrap();
+    let config = LayoutConfig {
+        page_width: Some(1200.0),
+        ..LayoutConfig::default()
+    };
+
+    for score_index in 0..2 {
+        let display = layout_with_mnx_scores(&score, &config, score_index);
+        let top_staff_y = display
+            .measure_bounds
+            .iter()
+            .map(|bounds| bounds.y)
+            .fold(f64::INFINITY, f64::min);
+        for id in ["m0/tempo0", "m0/rehearsal"] {
+            let boxes: Vec<_> = display
+                .element_bboxes
+                .iter()
+                .filter(|element| element.element_id == id)
+                .collect();
+            assert_eq!(boxes.len(), 1, "{id} in score {score_index}");
+            assert!(
+                boxes[0].bbox.y < top_staff_y,
+                "{id} should be above the top staff in score {score_index}"
+            );
+        }
+    }
+}
+
+#[test]
 fn system_text_follows_its_measure_when_system_breaks_reflow() {
     let measures: Vec<Value> = (0..4)
         .map(|index| {

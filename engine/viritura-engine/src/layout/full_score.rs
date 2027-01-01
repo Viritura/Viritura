@@ -24,7 +24,6 @@ use super::types::*;
 use super::volta::*;
 use crate::model::*;
 use crate::render::*;
-use std::collections::HashSet;
 
 mod labels;
 #[path = "full_score/page_geometry.rs"]
@@ -870,25 +869,4 @@ pub(super) struct GroupRange {
     /// Source parts before empty staves are hidden.
     pub(crate) source_parts: Vec<usize>,
     pub(crate) show_group_name: Option<bool>,
-}
-
-/// Compute which staff indices should display system objects (tempo, rehearsal marks).
-/// Returns the first staff index of each top-level (depth 0) group.
-/// If no depth-0 groups exist, returns just index 0 (the very first staff).
-pub(super) fn compute_system_object_staves(
-    group_ranges: &[GroupRange],
-    staff_count: usize,
-) -> HashSet<usize> {
-    let mut result = HashSet::new();
-    let top_groups: Vec<&GroupRange> = group_ranges.iter().filter(|g| g.depth == 0).collect();
-    if top_groups.is_empty() {
-        if staff_count > 0 {
-            result.insert(0);
-        }
-    } else {
-        for g in &top_groups {
-            result.insert(g.first_staff);
-        }
-    }
-    result
 }

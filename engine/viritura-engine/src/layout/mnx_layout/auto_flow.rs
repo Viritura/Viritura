@@ -10,9 +10,7 @@ use super::super::condensing::{
     label_for_mode_styled, LabelStyle, MergeMode,
 };
 use super::super::config::LayoutConfig;
-use super::super::full_score::{
-    compute_system_object_staves, layout_full_score, FlatSource, FlatStaff, GroupRange,
-};
+use super::super::full_score::{layout_full_score, FlatSource, FlatStaff, GroupRange};
 use super::super::measure::*;
 use super::super::page::*;
 use super::super::page_turn;
@@ -320,7 +318,6 @@ pub(super) fn layout_auto_flow_mnx_score(
     } = precompute_system_layouts(
         config,
         flat_staves,
-        group_ranges,
         &all_staff_resolved,
         Some(&all_staff_continuations),
         &all_staff_ottavas,

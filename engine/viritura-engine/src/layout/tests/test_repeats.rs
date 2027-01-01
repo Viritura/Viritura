@@ -215,34 +215,25 @@ fn volta_scope_score(start: usize, duration: usize, marked_measure: usize) -> cr
     score
 }
 
-fn assert_default_volta_placement(
-    display: &DisplayList,
-    measure: usize,
-    staff_indices: &[usize],
-    sp: f64,
-) {
+fn assert_default_volta_placement(display: &DisplayList, measure: usize, sp: f64) {
     let id = crate::layout::element_id::volta(measure);
     let brackets: Vec<_> = display
         .element_bboxes
         .iter()
         .filter(|bbox| bbox.element_id == id)
         .collect();
-    assert_eq!(brackets.len(), staff_indices.len());
-    for &staff_index in staff_indices {
-        let staff = display
-            .measure_bounds
-            .iter()
-            .find(|bound| bound.index == measure && bound.staff_index == staff_index)
-            .unwrap();
-        let expected_y = staff.y - 2.38 * sp;
-        assert!(
-            brackets
-                .iter()
-                .any(|bracket| (bracket.bbox.y - expected_y).abs() < 1e-6),
-            "ending for measure {measure} must remain above staff {staff_index} at {expected_y}; got {:?}",
-            brackets.iter().map(|bracket| bracket.bbox.y).collect::<Vec<_>>()
-        );
-    }
+    assert_eq!(brackets.len(), 1);
+    let top_staff = display
+        .measure_bounds
+        .iter()
+        .find(|bound| bound.index == measure && bound.staff_index == 0)
+        .unwrap();
+    let expected_y = top_staff.y - 2.38 * sp;
+    let actual_y = brackets[0].bbox.y;
+    assert!(
+        (actual_y - expected_y).abs() < 1e-6,
+        "ending for measure {measure} must remain above the top staff at {expected_y}; got {actual_y}"
+    );
 }
 
 #[test]
@@ -256,22 +247,12 @@ fn test_volta_does_not_follow_articulations_from_earlier_systems() {
         page_margin_bottom: 4.0,
         ..LayoutConfig::default()
     };
-    assert_default_volta_placement(&layout_score(&score, 0, &config), 8, &[0], config.sp);
+    assert_default_volta_placement(&layout_score(&score, 0, &config), 8, config.sp);
     let mut grand_staff_score = score.clone();
     grand_staff_score.parts[0].staves = 2;
-    assert_default_volta_placement(
-        &layout_score(&grand_staff_score, 0, &config),
-        8,
-        &[0],
-        config.sp,
-    );
-    assert_default_volta_placement(&layout_full_score(&score, &config), 8, &[0], config.sp);
-    assert_default_volta_placement(
-        &layout_with_mnx_scores(&score, &config, 0),
-        8,
-        &[0, 2],
-        config.sp,
-    );
+    assert_default_volta_placement(&layout_score(&grand_staff_score, 0, &config), 8, config.sp);
+    assert_default_volta_placement(&layout_full_score(&score, &config), 8, config.sp);
+    assert_default_volta_placement(&layout_with_mnx_scores(&score, &config, 0), 8, config.sp);
 
     score.scores[0].pages = vec![crate::model::layout::PageDefinition {
         layout: None,
@@ -284,42 +265,32 @@ fn test_volta_does_not_follow_articulations_from_earlier_systems() {
             })
             .collect(),
     }];
-    assert_default_volta_placement(
-        &layout_with_mnx_scores(&score, &config, 0),
-        8,
-        &[0, 2],
-        config.sp,
-    );
+    assert_default_volta_placement(&layout_with_mnx_scores(&score, &config, 0), 8, config.sp);
 }
 
 #[test]
 fn test_volta_horizon_clearance_is_scoped_to_its_staff() {
-    let score = volta_scope_score(1, 8, 2);
+    let marked_on_top = volta_scope_score(1, 8, 2);
+    let mut marked_below = marked_on_top.clone();
+    marked_below.layouts[0].content.reverse();
     for horizon_chunk_width in [None, Some(200.0)] {
         let config = LayoutConfig {
             sp: 10.0,
             horizon_chunk_width,
             ..LayoutConfig::default()
         };
-        let display = layout_with_mnx_scores(&score, &config, 0);
-        let id = crate::layout::element_id::volta(1);
-        let brackets: Vec<_> = display
+        assert_default_volta_placement(
+            &layout_with_mnx_scores(&marked_below, &config, 0),
+            1,
+            config.sp,
+        );
+
+        let display = layout_with_mnx_scores(&marked_on_top, &config, 0);
+        let bracket = display
             .element_bboxes
             .iter()
-            .filter(|bbox| bbox.element_id == id)
-            .collect();
-        assert_eq!(brackets.len(), 2);
-        let lower_staff = display
-            .measure_bounds
-            .iter()
-            .find(|bound| bound.index == 1 && bound.staff_index == 2)
+            .find(|bbox| bbox.element_id == crate::layout::element_id::volta(1))
             .unwrap();
-        assert!(
-            brackets
-                .iter()
-                .any(|bracket| (bracket.bbox.y - (lower_staff.y - 2.38 * config.sp)).abs() < 1e-6),
-            "the lower staff's ending must not follow the upper staff's articulation"
-        );
         let articulation = display
             .element_shapes
             .iter()
@@ -329,14 +300,9 @@ fn test_volta_horizon_clearance_is_scoped_to_its_staff() {
             .and_then(|shape| shape.bbox(&display.commands))
             .unwrap();
         assert!(
-            brackets
-                .iter()
-                .any(|bracket| bracket.bbox.y + 2.8 * config.sp <= articulation.y + 1e-6),
-            "the upper staff's ending at {:?} must clear its articulation at {}",
-            brackets
-                .iter()
-                .map(|bracket| bracket.bbox.y)
-                .collect::<Vec<_>>(),
+            bracket.bbox.y + 2.8 * config.sp <= articulation.y + 1e-6,
+            "the ending at {} must clear its staff's articulation at {}",
+            bracket.bbox.y,
             articulation.y
         );
     }
@@ -483,7 +449,7 @@ fn test_volta_horizon_patch_keeps_clearance_from_retained_chunks() {
     };
     let expected_y = brackets(&expected);
     let actual_y = brackets(&actual);
-    assert_eq!(expected_y.len(), 2);
+    assert_eq!(expected_y.len(), 1);
     assert_eq!(actual_y.len(), expected_y.len());
     for (actual, expected) in actual_y.iter().zip(&expected_y) {
         assert!(

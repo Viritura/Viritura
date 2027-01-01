@@ -15,7 +15,7 @@
 //! of a candidate system contributes.
 
 use super::super::config::LayoutConfig;
-use super::super::full_score::{compute_system_object_staves, FlatStaff, GroupRange};
+use super::super::full_score::{FlatStaff, GroupRange};
 use super::super::measure::layout_measure;
 use super::super::page_turn::MeasureInk;
 use super::super::types::{MeasureLayout, ResolvedOttavaRange};
@@ -61,7 +61,6 @@ fn calibrate_to_baseline(ink: &mut [MeasureInk], inputs: &InkProfileInputs<'_>) 
     let measured = precompute_system_layouts(
         inputs.config,
         inputs.flat_staves,
-        inputs.group_ranges,
         inputs.resolved,
         Some(inputs.continuations),
         inputs.ottavas,
@@ -123,7 +122,6 @@ fn isolated_measure_ink(inputs: &InkProfileInputs<'_>) -> Vec<MeasureInk> {
     let sp = inputs.config.sp;
     let staff_height = 4.0 * sp;
     let staff_count = inputs.flat_staves.len();
-    let system_object_staves = compute_system_object_staves(inputs.group_ranges, staff_count);
     inputs
         .mmr
         .visible_indices
@@ -161,7 +159,6 @@ fn isolated_measure_ink(inputs: &InkProfileInputs<'_>) -> Vec<MeasureInk> {
                     // Any measure may open a system, so include the clef and
                     // key restatement ink it would carry there.
                     layout.is_first_on_system = true;
-                    layout.show_system_objects = system_object_staves.contains(&staff_index);
                     layout.is_first_staff = staff_index == 0;
                     layout.is_last_staff = staff_index + 1 == staff_count;
                     Some(vec![layout])

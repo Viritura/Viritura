@@ -35,9 +35,8 @@ pub(crate) struct MeasureLayout {
     /// True when this measure is the first on its system (line).
     /// Controls whether the clef is rendered at full size or as a 2/3 change clef.
     pub(crate) is_first_on_system: bool,
-    /// True when system objects (tempo, rehearsal marks, jumps) should render on this staff.
-    pub(crate) show_system_objects: bool,
-    /// True when this is the topmost staff in the score (staff index 0).
+    /// True when this is the topmost staff of the rendered view, which shows
+    /// system objects (tempo, rehearsal marks, jumps, alternate endings).
     pub(crate) is_first_staff: bool,
     /// True when this is the bottommost visible staff in the rendered view.
     pub(crate) is_last_staff: bool,

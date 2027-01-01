@@ -221,7 +221,10 @@ fn default_barline_alignment_follows_shared_mid_system_clef_changes() {
 #[test]
 fn paginated_numbers_clear_the_bottom_instrument() {
     let mut source = bar_number_fixture(4);
-    source["global"]["measures"][0]["tempos"] = json!([{"bpm": 120, "value": {"base": "quarter"}}]);
+    source["parts"][1]["measures"][0]["text"] = json!([{
+        "type": "expression", "text": [{"text": "arco"}],
+        "position": {"fraction": [0, 1]}, "placement": "below"
+    }]);
     for multiple in [false, true] {
         let mut settings = json!({
             "frequency": "everyBar", "showFirst": true, "size": 8, "enclosure": "circle"
@@ -265,29 +268,18 @@ fn paginated_numbers_clear_the_bottom_instrument() {
                 element.element_id.starts_with("m0/") && element.element_id.ends_with("/mnum")
             })
             .unwrap();
-        let upper_bottom = display
-            .measure_bounds
-            .iter()
-            .filter(|measure| measure.part_index == 0 && measure.index == 0)
-            .map(|measure| measure.y + measure.height)
-            .fold(0.0_f64, f64::max);
-        let lower_tempos: Vec<_> = display
+        let expression_bottom = display
             .commands
             .iter()
-            .zip(&display.element_ids)
-            .filter(|(_, id)| id.as_deref().is_some_and(|id| id.contains("/tempo")))
-            .filter_map(|(command, _)| crate::layout::page::vertical_ink_extent(command))
-            .filter(|(top, _)| *top > upper_bottom)
-            .collect();
+            .find(
+                |command| matches!(command, RenderCommand::DrawText { text, .. } if text == "arco"),
+            )
+            .and_then(crate::layout::page::vertical_ink_extent)
+            .map(|(_, bottom)| bottom)
+            .unwrap();
         assert!(
-            !lower_tempos.is_empty(),
-            "missing following instrument tempo"
-        );
-        assert!(
-            lower_tempos
-                .iter()
-                .all(|(_, bottom)| *bottom < number.bbox.y),
-            "bottom instrument markings must clear number {:?}: {lower_tempos:?}",
+            expression_bottom < number.bbox.y,
+            "bottom instrument expression at {expression_bottom} must clear {:?}",
             number.bbox
         );
     }
@@ -836,7 +828,10 @@ fn configured_distance_reserves_space_even_without_the_number_staff() {
 #[test]
 fn number_staff_clears_markings_on_the_bottom_instrument() {
     let mut source = bar_number_fixture(2);
-    source["global"]["measures"][0]["tempos"] = json!([{"bpm": 120, "value": {"base": "quarter"}}]);
+    source["parts"][1]["measures"][0]["text"] = json!([{
+        "type": "expression", "text": [{"text": "arco"}],
+        "position": {"fraction": [0, 1]}, "placement": "below"
+    }]);
     source["_x"] = json!({"viritura": {"barNumbers": {
         "frequency": "everyBar", "showFirst": true, "onStaff": true, "distance": 2,
         "size": 4, "enclosure": "circle"
@@ -853,31 +848,20 @@ fn number_staff_clears_markings_on_the_bottom_instrument() {
             .iter()
             .find(|element| element.element_id.ends_with("/bar-number-staff"))
             .unwrap();
-        let upper_bottom = display
-            .measure_bounds
-            .iter()
-            .filter(|measure| measure.part_index == 0 && measure.index == 0)
-            .map(|measure| measure.y + measure.height)
-            .fold(0.0_f64, f64::max);
-        let lower_tempos: Vec<_> = display
+        let expression_bottom = display
             .commands
             .iter()
-            .zip(&display.element_ids)
-            .filter(|(_, id)| id.as_deref().is_some_and(|id| id.contains("/tempo")))
-            .filter_map(|(command, _)| crate::layout::page::vertical_ink_extent(command))
-            .filter(|(top, _)| *top > upper_bottom)
-            .collect();
+            .find(
+                |command| matches!(command, RenderCommand::DrawText { text, .. } if text == "arco"),
+            )
+            .and_then(crate::layout::page::vertical_ink_extent)
+            .map(|(_, bottom)| bottom)
+            .unwrap();
         assert!(
-            !lower_tempos.is_empty(),
-            "missing lower tempo for {page_width:?}"
+            expression_bottom < row.bbox.y,
+            "bottom instrument expression at {expression_bottom} must clear {:?}",
+            row.bbox
         );
-        for (_, bottom) in lower_tempos {
-            assert!(
-                bottom < row.bbox.y,
-                "bottom instrument marking at {bottom} must clear row {:?} for {page_width:?}",
-                row.bbox
-            );
-        }
     }
 }
 
