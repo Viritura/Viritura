@@ -58,6 +58,17 @@ updates:
       - dependency-name: "num-bigint"
         versions:
           - ">=0.5.0, <0.6.0"
+      # Every typify release so far (through 0.11) requires schemars 0.8, and
+      # viritura-codegen hands typify a schemars 0.8 RootSchema.
+      - dependency-name: "schemars"
+        versions:
+          - ">=1.0.0"
+      # typify 0.7+ renames generated raw.rs types, and 0.11 rejects the MNX
+      # schema (two distinct `GraceType` definitions). Upgrading past 0.6 is a
+      # codegen migration, not a dependency bump.
+      - dependency-name: "typify"
+        versions:
+          - ">=0.7.0"
 
   - package-ecosystem: nuget
     directories:

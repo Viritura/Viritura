@@ -98,11 +98,6 @@ pub struct AutoHideEmptyStaves {
     )]
     pub keep_visible: ::std::vec::Vec<AutoHideKeepVisible>,
 }
-impl ::std::convert::From<&AutoHideEmptyStaves> for AutoHideEmptyStaves {
-    fn from(value: &AutoHideEmptyStaves) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for AutoHideEmptyStaves {
     fn default() -> Self {
         Self {
@@ -143,11 +138,6 @@ pub enum AutoHideEmptyStavesFirstSystem {
     Hide,
     #[serde(rename = "show")]
     Show,
-}
-impl ::std::convert::From<&Self> for AutoHideEmptyStavesFirstSystem {
-    fn from(value: &AutoHideEmptyStavesFirstSystem) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for AutoHideEmptyStavesFirstSystem {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -229,11 +219,6 @@ pub struct AutoHideKeepVisible {
     pub measure: AutoHideKeepVisibleMeasure,
     pub parts: Vec<AutoHideKeepVisiblePartsItem>,
 }
-impl ::std::convert::From<&AutoHideKeepVisible> for AutoHideKeepVisible {
-    fn from(value: &AutoHideKeepVisible) -> Self {
-        value.clone()
-    }
-}
 ///`AutoHideKeepVisibleMeasure`
 ///
 /// <details><summary>JSON schema</summary>
@@ -257,11 +242,6 @@ impl ::std::ops::Deref for AutoHideKeepVisibleMeasure {
 impl ::std::convert::From<AutoHideKeepVisibleMeasure> for ::std::string::String {
     fn from(value: AutoHideKeepVisibleMeasure) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&AutoHideKeepVisibleMeasure> for AutoHideKeepVisibleMeasure {
-    fn from(value: &AutoHideKeepVisibleMeasure) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for AutoHideKeepVisibleMeasure {
@@ -334,12 +314,6 @@ impl ::std::ops::Deref for AutoHideKeepVisiblePartsItem {
 impl ::std::convert::From<AutoHideKeepVisiblePartsItem> for ::std::string::String {
     fn from(value: AutoHideKeepVisiblePartsItem) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&AutoHideKeepVisiblePartsItem>
-for AutoHideKeepVisiblePartsItem {
-    fn from(value: &AutoHideKeepVisiblePartsItem) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for AutoHideKeepVisiblePartsItem {
@@ -549,15 +523,11 @@ pub struct BarNumberSettings {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub show_staff_line: ::std::option::Option<bool>,
+    ///Legacy bar-number size in staff spaces. Use textStyles.barNumber.size or score-view barNumbers.style.size.
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub size: ::std::option::Option<f64>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub style: ::std::option::Option<BarNumberTextStyle>,
-}
-impl ::std::convert::From<&BarNumberSettings> for BarNumberSettings {
-    fn from(value: &BarNumberSettings) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for BarNumberSettings {
     fn default() -> Self {
@@ -604,12 +574,6 @@ impl ::std::convert::From<BarNumberSettingsAboveGroupsItemItem>
 for ::std::string::String {
     fn from(value: BarNumberSettingsAboveGroupsItemItem) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&BarNumberSettingsAboveGroupsItemItem>
-for BarNumberSettingsAboveGroupsItemItem {
-    fn from(value: &BarNumberSettingsAboveGroupsItemItem) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for BarNumberSettingsAboveGroupsItemItem {
@@ -695,11 +659,6 @@ pub enum BarNumberSettingsEnclosure {
     #[serde(rename = "circle")]
     Circle,
 }
-impl ::std::convert::From<&Self> for BarNumberSettingsEnclosure {
-    fn from(value: &BarNumberSettingsEnclosure) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for BarNumberSettingsEnclosure {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -782,11 +741,6 @@ pub enum BarNumberSettingsFamily {
     #[serde(rename = "monospace")]
     Monospace,
 }
-impl ::std::convert::From<&Self> for BarNumberSettingsFamily {
-    fn from(value: &BarNumberSettingsFamily) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for BarNumberSettingsFamily {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -867,11 +821,6 @@ pub enum BarNumberSettingsFrequency {
     #[serde(rename = "hidden")]
     Hidden,
 }
-impl ::std::convert::From<&Self> for BarNumberSettingsFrequency {
-    fn from(value: &BarNumberSettingsFrequency) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for BarNumberSettingsFrequency {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -948,11 +897,6 @@ pub enum BarNumberSettingsHorizontalAlignment {
     Barline,
     #[serde(rename = "center")]
     Center,
-}
-impl ::std::convert::From<&Self> for BarNumberSettingsHorizontalAlignment {
-    fn from(value: &BarNumberSettingsHorizontalAlignment) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for BarNumberSettingsHorizontalAlignment {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -1034,11 +978,6 @@ pub enum BarNumberSettingsPlacement {
     #[serde(rename = "belowTopInstrument")]
     BelowTopInstrument,
 }
-impl ::std::convert::From<&Self> for BarNumberSettingsPlacement {
-    fn from(value: &BarNumberSettingsPlacement) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for BarNumberSettingsPlacement {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -1118,11 +1057,6 @@ pub enum BarNumberSettingsPlacementsItem {
     BelowSystem,
     #[serde(rename = "belowTopInstrument")]
     BelowTopInstrument,
-}
-impl ::std::convert::From<&Self> for BarNumberSettingsPlacementsItem {
-    fn from(value: &BarNumberSettingsPlacementsItem) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for BarNumberSettingsPlacementsItem {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -1209,11 +1143,6 @@ pub struct BarNumberTextStyle {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub size: ::std::option::Option<f64>,
 }
-impl ::std::convert::From<&BarNumberTextStyle> for BarNumberTextStyle {
-    fn from(value: &BarNumberTextStyle) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for BarNumberTextStyle {
     fn default() -> Self {
         Self {
@@ -1283,11 +1212,6 @@ pub enum ChordQuality {
     Suspended4,
     #[serde(rename = "other")]
     Other,
-}
-impl ::std::convert::From<&Self> for ChordQuality {
-    fn from(value: &ChordQuality) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for ChordQuality {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -1394,11 +1318,6 @@ pub struct ChordRoot {
     ///Note letter name.
     pub step: ChordRootStep,
 }
-impl ::std::convert::From<&ChordRoot> for ChordRoot {
-    fn from(value: &ChordRoot) -> Self {
-        value.clone()
-    }
-}
 ///Note letter name.
 ///
 /// <details><summary>JSON schema</summary>
@@ -1439,11 +1358,6 @@ pub enum ChordRootStep {
     E,
     F,
     G,
-}
-impl ::std::convert::From<&Self> for ChordRootStep {
-    fn from(value: &ChordRootStep) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for ChordRootStep {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -1610,11 +1524,6 @@ pub struct ChordSymbol {
     )]
     pub text_override: ::std::option::Option<::std::string::String>,
 }
-impl ::std::convert::From<&ChordSymbol> for ChordSymbol {
-    fn from(value: &ChordSymbol) -> Self {
-        value.clone()
-    }
-}
 ///Chord extension (6th, 7th, 9th, 11th, 13th).
 ///
 /// <details><summary>JSON schema</summary>
@@ -1645,11 +1554,6 @@ impl ::std::ops::Deref for ChordSymbolExtension {
 impl ::std::convert::From<ChordSymbolExtension> for i64 {
     fn from(value: ChordSymbolExtension) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&ChordSymbolExtension> for ChordSymbolExtension {
-    fn from(value: &ChordSymbolExtension) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::TryFrom<i64> for ChordSymbolExtension {
@@ -1769,11 +1673,6 @@ pub struct ChordSymbolStyle {
     )]
     pub root_case: ::std::option::Option<ChordSymbolStyleRootCase>,
 }
-impl ::std::convert::From<&ChordSymbolStyle> for ChordSymbolStyle {
-    fn from(value: &ChordSymbolStyle) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for ChordSymbolStyle {
     fn default() -> Self {
         Self {
@@ -1818,11 +1717,6 @@ pub enum ChordSymbolStyleAugmented {
     Plus,
     #[serde(rename = "aug")]
     Aug,
-}
-impl ::std::convert::From<&Self> for ChordSymbolStyleAugmented {
-    fn from(value: &ChordSymbolStyleAugmented) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for ChordSymbolStyleAugmented {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -1900,11 +1794,6 @@ pub enum ChordSymbolStyleDiminished {
     #[serde(rename = "dim")]
     Dim,
 }
-impl ::std::convert::From<&Self> for ChordSymbolStyleDiminished {
-    fn from(value: &ChordSymbolStyleDiminished) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for ChordSymbolStyleDiminished {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -1981,11 +1870,6 @@ pub enum ChordSymbolStyleExtensions {
     #[serde(rename = "baseline")]
     Baseline,
 }
-impl ::std::convert::From<&Self> for ChordSymbolStyleExtensions {
-    fn from(value: &ChordSymbolStyleExtensions) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for ChordSymbolStyleExtensions {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -2061,11 +1945,6 @@ pub enum ChordSymbolStyleHalfDiminished {
     Symbol,
     #[serde(rename = "minorFlatFive")]
     MinorFlatFive,
-}
-impl ::std::convert::From<&Self> for ChordSymbolStyleHalfDiminished {
-    fn from(value: &ChordSymbolStyleHalfDiminished) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for ChordSymbolStyleHalfDiminished {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -2144,11 +2023,6 @@ pub enum ChordSymbolStyleMajorSeventh {
     #[serde(rename = "maj")]
     Maj,
     M,
-}
-impl ::std::convert::From<&Self> for ChordSymbolStyleMajorSeventh {
-    fn from(value: &ChordSymbolStyleMajorSeventh) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for ChordSymbolStyleMajorSeventh {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -2234,11 +2108,6 @@ pub enum ChordSymbolStyleMinor {
     #[serde(rename = "none")]
     None,
 }
-impl ::std::convert::From<&Self> for ChordSymbolStyleMinor {
-    fn from(value: &ChordSymbolStyleMinor) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for ChordSymbolStyleMinor {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -2319,11 +2188,6 @@ pub enum ChordSymbolStyleRootCase {
     #[serde(rename = "lowercaseMinor")]
     LowercaseMinor,
 }
-impl ::std::convert::From<&Self> for ChordSymbolStyleRootCase {
-    fn from(value: &ChordSymbolStyleRootCase) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for ChordSymbolStyleRootCase {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -2397,11 +2261,6 @@ impl ::std::convert::From<ClickGrouping> for ::std::vec::Vec<i64> {
         value.0
     }
 }
-impl ::std::convert::From<&ClickGrouping> for ClickGrouping {
-    fn from(value: &ClickGrouping) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<::std::vec::Vec<i64>> for ClickGrouping {
     fn from(value: ::std::vec::Vec<i64>) -> Self {
         Self(value)
@@ -2453,11 +2312,6 @@ pub struct CondensingLabelOverride {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub text: ::std::option::Option<::std::string::String>,
 }
-impl ::std::convert::From<&CondensingLabelOverride> for CondensingLabelOverride {
-    fn from(value: &CondensingLabelOverride) -> Self {
-        value.clone()
-    }
-}
 ///entry: the label where the staff's condensing state changes, including the instrument a performer switches to; unison: the mid-measure 'a N' label where players join; reminder: the advance reminder before a performer's instrument change, stored on the incoming part's change measure.
 ///
 /// <details><summary>JSON schema</summary>
@@ -2493,11 +2347,6 @@ pub enum CondensingLabelOverrideSlot {
     Unison,
     #[serde(rename = "reminder")]
     Reminder,
-}
-impl ::std::convert::From<&Self> for CondensingLabelOverrideSlot {
-    fn from(value: &CondensingLabelOverrideSlot) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for CondensingLabelOverrideSlot {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -2585,11 +2434,6 @@ pub struct DynamicGroupExtensions {
     )]
     pub manual_offset: ::std::option::Option<SpDelta>,
 }
-impl ::std::convert::From<&DynamicGroupExtensions> for DynamicGroupExtensions {
-    fn from(value: &DynamicGroupExtensions) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for DynamicGroupExtensions {
     fn default() -> Self {
         Self {
@@ -2625,11 +2469,6 @@ pub struct EventExtensions {
     ///Glissando/portamento lines to target events.
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub glissandos: ::std::vec::Vec<Glissando>,
-}
-impl ::std::convert::From<&EventExtensions> for EventExtensions {
-    fn from(value: &EventExtensions) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for EventExtensions {
     fn default() -> Self {
@@ -2705,11 +2544,6 @@ pub struct EventMarkingsExtensions {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub trill: ::std::option::Option<Trill>,
 }
-impl ::std::convert::From<&EventMarkingsExtensions> for EventMarkingsExtensions {
-    fn from(value: &EventMarkingsExtensions) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for EventMarkingsExtensions {
     fn default() -> Self {
         Self {
@@ -2751,12 +2585,6 @@ pub struct EventMarkingsExtensionsStaccatissimoWedge {
     pub placement: ::std::option::Option<
         EventMarkingsExtensionsStaccatissimoWedgePlacement,
     >,
-}
-impl ::std::convert::From<&EventMarkingsExtensionsStaccatissimoWedge>
-for EventMarkingsExtensionsStaccatissimoWedge {
-    fn from(value: &EventMarkingsExtensionsStaccatissimoWedge) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for EventMarkingsExtensionsStaccatissimoWedge {
     fn default() -> Self {
@@ -2800,11 +2628,6 @@ pub enum EventMarkingsExtensionsStaccatissimoWedgePlacement {
     Below,
     #[serde(rename = "auto")]
     Auto,
-}
-impl ::std::convert::From<&Self> for EventMarkingsExtensionsStaccatissimoWedgePlacement {
-    fn from(value: &EventMarkingsExtensionsStaccatissimoWedgePlacement) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for EventMarkingsExtensionsStaccatissimoWedgePlacement {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -2888,11 +2711,6 @@ pub enum ExpressionPlacement {
     #[serde(rename = "above")]
     Above,
 }
-impl ::std::convert::From<&Self> for ExpressionPlacement {
-    fn from(value: &ExpressionPlacement) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for ExpressionPlacement {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -2975,11 +2793,6 @@ pub struct FermataExtensions {
     )]
     pub local_only: ::std::option::Option<bool>,
 }
-impl ::std::convert::From<&FermataExtensions> for FermataExtensions {
-    fn from(value: &FermataExtensions) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for FermataExtensions {
     fn default() -> Self {
         Self {
@@ -3011,12 +2824,6 @@ impl ::std::ops::Deref for FermataExtensionsGlobalFermataId {
 impl ::std::convert::From<FermataExtensionsGlobalFermataId> for ::std::string::String {
     fn from(value: FermataExtensionsGlobalFermataId) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&FermataExtensionsGlobalFermataId>
-for FermataExtensionsGlobalFermataId {
-    fn from(value: &FermataExtensionsGlobalFermataId) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for FermataExtensionsGlobalFermataId {
@@ -3095,11 +2902,6 @@ pub struct Fingering {
     ///Finger number (0 = thumb/open, 1–5 = index through pinky).
     pub finger: i64,
 }
-impl ::std::convert::From<&Fingering> for Fingering {
-    fn from(value: &Fingering) -> Self {
-        value.clone()
-    }
-}
 ///Generic font family for a text style. Maps to a curated typeface (serif≈Times, sans-serif≈Helvetica, monospace≈Courier).
 ///
 /// <details><summary>JSON schema</summary>
@@ -3135,11 +2937,6 @@ pub enum FontFamily {
     SansSerif,
     #[serde(rename = "monospace")]
     Monospace,
-}
-impl ::std::convert::From<&Self> for FontFamily {
-    fn from(value: &FontFamily) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for FontFamily {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -3251,11 +3048,6 @@ pub struct Fretboard {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub unplayed: ::std::option::Option<FretboardUnplayed>,
 }
-impl ::std::convert::From<&Fretboard> for Fretboard {
-    fn from(value: &Fretboard) -> Self {
-        value.clone()
-    }
-}
 ///`FretboardFirstFret`
 ///
 /// <details><summary>JSON schema</summary>
@@ -3295,11 +3087,6 @@ pub struct FretboardFirstFret {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub text: ::std::option::Option<FretboardFirstFretText>,
 }
-impl ::std::convert::From<&FretboardFirstFret> for FretboardFirstFret {
-    fn from(value: &FretboardFirstFret) -> Self {
-        value.clone()
-    }
-}
 ///`FretboardFirstFretLocation`
 ///
 /// <details><summary>JSON schema</summary>
@@ -3331,11 +3118,6 @@ pub enum FretboardFirstFretLocation {
     Left,
     #[serde(rename = "right")]
     Right,
-}
-impl ::std::convert::From<&Self> for FretboardFirstFretLocation {
-    fn from(value: &FretboardFirstFretLocation) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for FretboardFirstFretLocation {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -3404,11 +3186,6 @@ impl ::std::ops::Deref for FretboardFirstFretText {
 impl ::std::convert::From<FretboardFirstFretText> for ::std::string::String {
     fn from(value: FretboardFirstFretText) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&FretboardFirstFretText> for FretboardFirstFretText {
-    fn from(value: &FretboardFirstFretText) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for FretboardFirstFretText {
@@ -3502,11 +3279,6 @@ pub struct FretboardNote {
     pub fret: i64,
     pub string: i64,
 }
-impl ::std::convert::From<&FretboardNote> for FretboardNote {
-    fn from(value: &FretboardNote) -> Self {
-        value.clone()
-    }
-}
 ///`FretboardNoteBarre`
 ///
 /// <details><summary>JSON schema</summary>
@@ -3538,11 +3310,6 @@ pub enum FretboardNoteBarre {
     Start,
     #[serde(rename = "stop")]
     Stop,
-}
-impl ::std::convert::From<&Self> for FretboardNoteBarre {
-    fn from(value: &FretboardNoteBarre) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for FretboardNoteBarre {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -3611,11 +3378,6 @@ impl ::std::ops::Deref for FretboardNoteFingering {
 impl ::std::convert::From<FretboardNoteFingering> for ::std::string::String {
     fn from(value: FretboardNoteFingering) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&FretboardNoteFingering> for FretboardNoteFingering {
-    fn from(value: &FretboardNoteFingering) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for FretboardNoteFingering {
@@ -3690,11 +3452,6 @@ impl ::std::convert::From<FretboardPartId> for ::std::string::String {
         value.0
     }
 }
-impl ::std::convert::From<&FretboardPartId> for FretboardPartId {
-    fn from(value: &FretboardPartId) -> Self {
-        value.clone()
-    }
-}
 impl ::std::str::FromStr for FretboardPartId {
     type Err = self::error::ConversionError;
     fn from_str(
@@ -3765,11 +3522,6 @@ impl ::std::ops::Deref for FretboardUnplayed {
 impl ::std::convert::From<FretboardUnplayed> for ::std::string::String {
     fn from(value: FretboardUnplayed) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&FretboardUnplayed> for FretboardUnplayed {
-    fn from(value: &FretboardUnplayed) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for FretboardUnplayed {
@@ -3862,11 +3614,6 @@ pub struct FullMeasureRestExtensions {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub caesura: ::std::option::Option<FullMeasureRestExtensionsCaesura>,
 }
-impl ::std::convert::From<&FullMeasureRestExtensions> for FullMeasureRestExtensions {
-    fn from(value: &FullMeasureRestExtensions) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for FullMeasureRestExtensions {
     fn default() -> Self {
         Self {
@@ -3912,12 +3659,6 @@ pub struct FullMeasureRestExtensionsCaesura {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub shape: ::std::option::Option<FullMeasureRestExtensionsCaesuraShape>,
 }
-impl ::std::convert::From<&FullMeasureRestExtensionsCaesura>
-for FullMeasureRestExtensionsCaesura {
-    fn from(value: &FullMeasureRestExtensionsCaesura) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for FullMeasureRestExtensionsCaesura {
     fn default() -> Self {
         Self {
@@ -3952,12 +3693,6 @@ impl ::std::ops::Deref for FullMeasureRestExtensionsCaesuraMarks {
 impl ::std::convert::From<FullMeasureRestExtensionsCaesuraMarks> for i64 {
     fn from(value: FullMeasureRestExtensionsCaesuraMarks) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&FullMeasureRestExtensionsCaesuraMarks>
-for FullMeasureRestExtensionsCaesuraMarks {
-    fn from(value: &FullMeasureRestExtensionsCaesuraMarks) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::TryFrom<i64> for FullMeasureRestExtensionsCaesuraMarks {
@@ -4018,11 +3753,6 @@ pub enum FullMeasureRestExtensionsCaesuraShape {
     Short,
     #[serde(rename = "curved")]
     Curved,
-}
-impl ::std::convert::From<&Self> for FullMeasureRestExtensionsCaesuraShape {
-    fn from(value: &FullMeasureRestExtensionsCaesuraShape) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for FullMeasureRestExtensionsCaesuraShape {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -4150,11 +3880,6 @@ pub struct Glissando {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub text: ::std::option::Option<::std::string::String>,
 }
-impl ::std::convert::From<&Glissando> for Glissando {
-    fn from(value: &Glissando) -> Self {
-        value.clone()
-    }
-}
 ///Semantic kind of a glissando-family line.
 ///
 /// <details><summary>JSON schema</summary>
@@ -4187,11 +3912,6 @@ pub enum GlissandoKind {
     Glissando,
     #[serde(rename = "portamento")]
     Portamento,
-}
-impl ::std::convert::From<&Self> for GlissandoKind {
-    fn from(value: &GlissandoKind) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for GlissandoKind {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -4276,11 +3996,6 @@ pub enum GlissandoPlaybackType {
     #[serde(rename = "harp-pedals")]
     HarpPedals,
 }
-impl ::std::convert::From<&Self> for GlissandoPlaybackType {
-    fn from(value: &GlissandoPlaybackType) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for GlissandoPlaybackType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -4361,11 +4076,6 @@ pub enum GlissandoStyle {
     Straight,
     #[serde(rename = "wavy")]
     Wavy,
-}
-impl ::std::convert::From<&Self> for GlissandoStyle {
-    fn from(value: &GlissandoStyle) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for GlissandoStyle {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -4467,14 +4177,9 @@ pub struct GlobalFermata {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub lead_in_beats: ::std::option::Option<i64>,
-    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-    pub multiplier: ::std::option::Option<f64>,
+    #[serde(default = "defaults::global_fermata_multiplier")]
+    pub multiplier: f64,
     pub position: RhythmicPosition,
-}
-impl ::std::convert::From<&GlobalFermata> for GlobalFermata {
-    fn from(value: &GlobalFermata) -> Self {
-        value.clone()
-    }
 }
 ///`GlobalFermataClickBehavior`
 ///
@@ -4508,11 +4213,6 @@ pub enum GlobalFermataClickBehavior {
     Silent,
     #[serde(rename = "keepClicking")]
     KeepClicking,
-}
-impl ::std::convert::From<&Self> for GlobalFermataClickBehavior {
-    fn from(value: &GlobalFermataClickBehavior) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for GlobalFermataClickBehavior {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -4586,11 +4286,6 @@ impl ::std::ops::Deref for GlobalFermataId {
 impl ::std::convert::From<GlobalFermataId> for ::std::string::String {
     fn from(value: GlobalFermataId) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&GlobalFermataId> for GlobalFermataId {
-    fn from(value: &GlobalFermataId) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for GlobalFermataId {
@@ -4685,11 +4380,6 @@ pub struct GlyphRun {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub style: ::std::option::Option<TextRunStyle>,
 }
-impl ::std::convert::From<&GlyphRun> for GlyphRun {
-    fn from(value: &GlyphRun) -> Self {
-        value.clone()
-    }
-}
 ///`GlyphRunGlyphsItem`
 ///
 /// <details><summary>JSON schema</summary>
@@ -4713,11 +4403,6 @@ impl ::std::ops::Deref for GlyphRunGlyphsItem {
 impl ::std::convert::From<GlyphRunGlyphsItem> for ::std::string::String {
     fn from(value: GlyphRunGlyphsItem) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&GlyphRunGlyphsItem> for GlyphRunGlyphsItem {
-    fn from(value: &GlyphRunGlyphsItem) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for GlyphRunGlyphsItem {
@@ -4857,6 +4542,7 @@ pub enum GradualTempo {
         curve: ::std::option::Option<GradualTempoVariant0Curve>,
         ///End position (may reference a later measure).
         end: MeasureRhythmicPosition,
+        ///Quarter-note BPM reached at the end of the ramp.
         #[serde(rename = "endBpm")]
         end_bpm: f64,
         ///Optional classification. Cosmetic only; the BPM direction determines the audible behavior.
@@ -4864,6 +4550,7 @@ pub enum GradualTempo {
         kind: ::std::option::Option<GradualTempoVariant0Kind>,
         ///Start position within this measure.
         position: RhythmicPosition,
+        ///Optional start BPM (quarter-note). Defaults to the tempo active at `position`.
         #[serde(
             rename = "startBpm",
             default,
@@ -4883,6 +4570,7 @@ pub enum GradualTempo {
         curve: ::std::option::Option<GradualTempoVariant1Curve>,
         ///End position (may reference a later measure).
         end: MeasureRhythmicPosition,
+        ///Target multiplier of the tempo at the ramp start; 0.8 means 80%.
         #[serde(rename = "endRatio")]
         end_ratio: f64,
         ///Optional classification. Cosmetic only; the BPM direction determines the audible behavior.
@@ -4890,6 +4578,7 @@ pub enum GradualTempo {
         kind: ::std::option::Option<GradualTempoVariant1Kind>,
         ///Start position within this measure.
         position: RhythmicPosition,
+        ///Optional start BPM (quarter-note). Defaults to the tempo active at `position`.
         #[serde(
             rename = "startBpm",
             default,
@@ -4904,11 +4593,6 @@ pub enum GradualTempo {
         )]
         system_text_id: ::std::option::Option<GradualTempoVariant1SystemTextId>,
     },
-}
-impl ::std::convert::From<&Self> for GradualTempo {
-    fn from(value: &GradualTempo) -> Self {
-        value.clone()
-    }
 }
 ///`GradualTempoVariant0Curve`
 ///
@@ -4947,11 +4631,6 @@ pub enum GradualTempoVariant0Curve {
     Late,
     #[serde(rename = "smooth")]
     Smooth,
-}
-impl ::std::convert::From<&Self> for GradualTempoVariant0Curve {
-    fn from(value: &GradualTempoVariant0Curve) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for GradualTempoVariant0Curve {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -5034,11 +4713,6 @@ pub enum GradualTempoVariant0Kind {
     #[serde(rename = "accel")]
     Accel,
 }
-impl ::std::convert::From<&Self> for GradualTempoVariant0Kind {
-    fn from(value: &GradualTempoVariant0Kind) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for GradualTempoVariant0Kind {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -5107,12 +4781,6 @@ impl ::std::ops::Deref for GradualTempoVariant0SystemTextId {
 impl ::std::convert::From<GradualTempoVariant0SystemTextId> for ::std::string::String {
     fn from(value: GradualTempoVariant0SystemTextId) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&GradualTempoVariant0SystemTextId>
-for GradualTempoVariant0SystemTextId {
-    fn from(value: &GradualTempoVariant0SystemTextId) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for GradualTempoVariant0SystemTextId {
@@ -5202,11 +4870,6 @@ pub enum GradualTempoVariant1Curve {
     #[serde(rename = "smooth")]
     Smooth,
 }
-impl ::std::convert::From<&Self> for GradualTempoVariant1Curve {
-    fn from(value: &GradualTempoVariant1Curve) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for GradualTempoVariant1Curve {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -5288,11 +4951,6 @@ pub enum GradualTempoVariant1Kind {
     #[serde(rename = "accel")]
     Accel,
 }
-impl ::std::convert::From<&Self> for GradualTempoVariant1Kind {
-    fn from(value: &GradualTempoVariant1Kind) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for GradualTempoVariant1Kind {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -5361,12 +5019,6 @@ impl ::std::ops::Deref for GradualTempoVariant1SystemTextId {
 impl ::std::convert::From<GradualTempoVariant1SystemTextId> for ::std::string::String {
     fn from(value: GradualTempoVariant1SystemTextId) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&GradualTempoVariant1SystemTextId>
-for GradualTempoVariant1SystemTextId {
-    fn from(value: &GradualTempoVariant1SystemTextId) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for GradualTempoVariant1SystemTextId {
@@ -5454,11 +5106,6 @@ pub enum GroupingDisplay {
     #[serde(rename = "annotation")]
     Annotation,
 }
-impl ::std::convert::From<&Self> for GroupingDisplay {
-    fn from(value: &GroupingDisplay) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for GroupingDisplay {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -5533,11 +5180,6 @@ impl ::std::ops::Deref for HarpPedalAlter {
 impl ::std::convert::From<HarpPedalAlter> for i64 {
     fn from(value: HarpPedalAlter) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&HarpPedalAlter> for HarpPedalAlter {
-    fn from(value: &HarpPedalAlter) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::TryFrom<i64> for HarpPedalAlter {
@@ -5669,11 +5311,6 @@ pub struct HarpPedalSetting {
     pub staff: ::std::option::Option<i64>,
     pub tuning: HarpPedalTuning,
 }
-impl ::std::convert::From<&HarpPedalSetting> for HarpPedalSetting {
-    fn from(value: &HarpPedalSetting) -> Self {
-        value.clone()
-    }
-}
 ///How the setting is printed: a pedal diagram (default), all seven pedal names, or only the pedals that differ from the preceding setting in written order. Changes falls back to all names when there is no preceding setting or nothing differs.
 ///
 /// <details><summary>JSON schema</summary>
@@ -5709,11 +5346,6 @@ pub enum HarpPedalSettingDisplay {
     Names,
     #[serde(rename = "changes")]
     Changes,
-}
-impl ::std::convert::From<&Self> for HarpPedalSettingDisplay {
-    fn from(value: &HarpPedalSettingDisplay) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for HarpPedalSettingDisplay {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -5784,11 +5416,6 @@ impl ::std::ops::Deref for HarpPedalSettingId {
 impl ::std::convert::From<HarpPedalSettingId> for ::std::string::String {
     fn from(value: HarpPedalSettingId) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&HarpPedalSettingId> for HarpPedalSettingId {
-    fn from(value: &HarpPedalSettingId) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for HarpPedalSettingId {
@@ -5877,11 +5504,6 @@ pub enum HarpPedalSettingPlacement {
     #[serde(rename = "auto")]
     Auto,
 }
-impl ::std::convert::From<&Self> for HarpPedalSettingPlacement {
-    fn from(value: &HarpPedalSettingPlacement) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for HarpPedalSettingPlacement {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -5960,11 +5582,6 @@ impl ::std::convert::TryFrom<::std::string::String> for HarpPedalSettingPlacemen
 pub struct HarpPedalSettingPosition {
     pub fraction: [i64; 2usize],
 }
-impl ::std::convert::From<&HarpPedalSettingPosition> for HarpPedalSettingPosition {
-    fn from(value: &HarpPedalSettingPosition) -> Self {
-        value.clone()
-    }
-}
 ///`HarpPedalSettingSource`
 ///
 /// <details><summary>JSON schema</summary>
@@ -5996,11 +5613,6 @@ pub enum HarpPedalSettingSource {
     Manual,
     #[serde(rename = "calculated")]
     Calculated,
-}
-impl ::std::convert::From<&Self> for HarpPedalSettingSource {
-    fn from(value: &HarpPedalSettingSource) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for HarpPedalSettingSource {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -6107,11 +5719,6 @@ pub struct HarpPedalTuning {
     #[serde(rename = "G")]
     pub g: HarpPedalAlter,
 }
-impl ::std::convert::From<&HarpPedalTuning> for HarpPedalTuning {
-    fn from(value: &HarpPedalTuning) -> Self {
-        value.clone()
-    }
-}
 ///A moment in the picture that music is written against — a cut, an impact, an emotional pivot. Addressed in picture time rather than musical time because that is what it actually is: a fact about the film, fixed while the score around it changes. Solving a cue means choosing bars, meters and tempi that place a downbeat here.
 ///
 /// <details><summary>JSON schema</summary>
@@ -6158,13 +5765,9 @@ pub struct HitPoint {
     ///Whether the solver must land a downbeat on this hit. A locked hit constrains the spans either side of it; an unlocked one is a note-to-self that the solver may ignore. Defaults to true.
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub locked: ::std::option::Option<bool>,
+    ///Position in the picture's own timeline, in seconds from the first frame. Independent of `pictureOffsetSeconds`, so re-aligning the picture against the score does not move the hits relative to the film.
     #[serde(rename = "pictureSeconds")]
     pub picture_seconds: f64,
-}
-impl ::std::convert::From<&HitPoint> for HitPoint {
-    fn from(value: &HitPoint) -> Self {
-        value.clone()
-    }
 }
 ///Stable identifier, so a hit survives edits and reordering.
 ///
@@ -6190,11 +5793,6 @@ impl ::std::ops::Deref for HitPointId {
 impl ::std::convert::From<HitPointId> for ::std::string::String {
     fn from(value: HitPointId) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&HitPointId> for HitPointId {
-    fn from(value: &HitPointId) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for HitPointId {
@@ -6276,11 +5874,6 @@ pub struct InstrumentNameDisplay {
     #[serde(rename = "subsequentSystems")]
     pub subsequent_systems: InstrumentNameDisplayPolicy,
 }
-impl ::std::convert::From<&InstrumentNameDisplay> for InstrumentNameDisplay {
-    fn from(value: &InstrumentNameDisplay) -> Self {
-        value.clone()
-    }
-}
 ///`InstrumentNameDisplayPolicy`
 ///
 /// <details><summary>JSON schema</summary>
@@ -6315,11 +5908,6 @@ pub enum InstrumentNameDisplayPolicy {
     Short,
     #[serde(rename = "hidden")]
     Hidden,
-}
-impl ::std::convert::From<&Self> for InstrumentNameDisplayPolicy {
-    fn from(value: &InstrumentNameDisplayPolicy) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for InstrumentNameDisplayPolicy {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -6391,11 +5979,6 @@ pub struct KeyExtensions {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub atonal: ::std::option::Option<bool>,
 }
-impl ::std::convert::From<&KeyExtensions> for KeyExtensions {
-    fn from(value: &KeyExtensions) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for KeyExtensions {
     fn default() -> Self {
         Self { atonal: Default::default() }
@@ -6429,11 +6012,6 @@ pub struct KitComponentExtensions {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub drum_kit: ::std::option::Option<i64>,
-}
-impl ::std::convert::From<&KitComponentExtensions> for KitComponentExtensions {
-    fn from(value: &KitComponentExtensions) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for KitComponentExtensions {
     fn default() -> Self {
@@ -6477,11 +6055,6 @@ pub struct LayoutBreak {
     pub kind: LayoutBreakKind,
     pub measure: LayoutBreakMeasure,
 }
-impl ::std::convert::From<&LayoutBreak> for LayoutBreak {
-    fn from(value: &LayoutBreak) -> Self {
-        value.clone()
-    }
-}
 ///`LayoutBreakKind`
 ///
 /// <details><summary>JSON schema</summary>
@@ -6513,11 +6086,6 @@ pub enum LayoutBreakKind {
     System,
     #[serde(rename = "page")]
     Page,
-}
-impl ::std::convert::From<&Self> for LayoutBreakKind {
-    fn from(value: &LayoutBreakKind) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for LayoutBreakKind {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -6586,11 +6154,6 @@ impl ::std::ops::Deref for LayoutBreakMeasure {
 impl ::std::convert::From<LayoutBreakMeasure> for ::std::string::String {
     fn from(value: LayoutBreakMeasure) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&LayoutBreakMeasure> for LayoutBreakMeasure {
-    fn from(value: &LayoutBreakMeasure) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for LayoutBreakMeasure {
@@ -6669,11 +6232,6 @@ pub struct LayoutGroupExtensions {
     )]
     pub show_group_name: ::std::option::Option<bool>,
 }
-impl ::std::convert::From<&LayoutGroupExtensions> for LayoutGroupExtensions {
-    fn from(value: &LayoutGroupExtensions) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for LayoutGroupExtensions {
     fn default() -> Self {
         Self {
@@ -6730,11 +6288,6 @@ pub struct LayoutProfile {
     pub page_setup: ::std::option::Option<PageSetup>,
     pub role: LayoutProfileRole,
 }
-impl ::std::convert::From<&LayoutProfile> for LayoutProfile {
-    fn from(value: &LayoutProfile) -> Self {
-        value.clone()
-    }
-}
 ///`LayoutProfileId`
 ///
 /// <details><summary>JSON schema</summary>
@@ -6758,11 +6311,6 @@ impl ::std::ops::Deref for LayoutProfileId {
 impl ::std::convert::From<LayoutProfileId> for ::std::string::String {
     fn from(value: LayoutProfileId) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&LayoutProfileId> for LayoutProfileId {
-    fn from(value: &LayoutProfileId) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for LayoutProfileId {
@@ -6835,11 +6383,6 @@ impl ::std::ops::Deref for LayoutProfileName {
 impl ::std::convert::From<LayoutProfileName> for ::std::string::String {
     fn from(value: LayoutProfileName) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&LayoutProfileName> for LayoutProfileName {
-    fn from(value: &LayoutProfileName) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for LayoutProfileName {
@@ -6920,11 +6463,6 @@ pub enum LayoutProfileRole {
     #[serde(rename = "part")]
     Part,
 }
-impl ::std::convert::From<&Self> for LayoutProfileRole {
-    fn from(value: &LayoutProfileRole) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for LayoutProfileRole {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -6999,11 +6537,6 @@ pub struct LayoutStaffExtensions {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub tablature: ::std::option::Option<LayoutStaffExtensionsTablature>,
 }
-impl ::std::convert::From<&LayoutStaffExtensions> for LayoutStaffExtensions {
-    fn from(value: &LayoutStaffExtensions) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for LayoutStaffExtensions {
     fn default() -> Self {
         Self {
@@ -7046,11 +6579,6 @@ pub enum LayoutStaffExtensionsTablature {
     Tab,
     #[serde(rename = "both")]
     Both,
-}
-impl ::std::convert::From<&Self> for LayoutStaffExtensionsTablature {
-    fn from(value: &LayoutStaffExtensionsTablature) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for LayoutStaffExtensionsTablature {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -7126,11 +6654,6 @@ impl ::std::convert::TryFrom<::std::string::String> for LayoutStaffExtensionsTab
 pub struct LyricWorkflow {
     pub sources: ::std::collections::HashMap<::std::string::String, LyricWorkflowSource>,
 }
-impl ::std::convert::From<&LyricWorkflow> for LyricWorkflow {
-    fn from(value: &LyricWorkflow) -> Self {
-        value.clone()
-    }
-}
 ///Original source and stable token identities for one atomic lyric distribution.
 ///
 /// <details><summary>JSON schema</summary>
@@ -7187,11 +6710,6 @@ pub struct LyricWorkflowSource {
     pub text: ::std::string::String,
     pub tokens: ::std::vec::Vec<LyricWorkflowToken>,
 }
-impl ::std::convert::From<&LyricWorkflowSource> for LyricWorkflowSource {
-    fn from(value: &LyricWorkflowSource) -> Self {
-        value.clone()
-    }
-}
 ///`LyricWorkflowSourceId`
 ///
 /// <details><summary>JSON schema</summary>
@@ -7215,11 +6733,6 @@ impl ::std::ops::Deref for LyricWorkflowSourceId {
 impl ::std::convert::From<LyricWorkflowSourceId> for ::std::string::String {
     fn from(value: LyricWorkflowSourceId) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&LyricWorkflowSourceId> for LyricWorkflowSourceId {
-    fn from(value: &LyricWorkflowSourceId) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for LyricWorkflowSourceId {
@@ -7295,11 +6808,6 @@ impl ::std::convert::From<LyricWorkflowSourceLanguage> for ::std::string::String
         value.0
     }
 }
-impl ::std::convert::From<&LyricWorkflowSourceLanguage> for LyricWorkflowSourceLanguage {
-    fn from(value: &LyricWorkflowSourceLanguage) -> Self {
-        value.clone()
-    }
-}
 impl ::std::str::FromStr for LyricWorkflowSourceLanguage {
     type Err = self::error::ConversionError;
     fn from_str(
@@ -7370,11 +6878,6 @@ impl ::std::ops::Deref for LyricWorkflowSourceLineId {
 impl ::std::convert::From<LyricWorkflowSourceLineId> for ::std::string::String {
     fn from(value: LyricWorkflowSourceLineId) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&LyricWorkflowSourceLineId> for LyricWorkflowSourceLineId {
-    fn from(value: &LyricWorkflowSourceLineId) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for LyricWorkflowSourceLineId {
@@ -7519,11 +7022,6 @@ pub struct LyricWorkflowToken {
     )]
     pub type_: ::std::option::Option<LyricWorkflowTokenType>,
 }
-impl ::std::convert::From<&LyricWorkflowToken> for LyricWorkflowToken {
-    fn from(value: &LyricWorkflowToken) -> Self {
-        value.clone()
-    }
-}
 ///Stable MNX event ID currently anchoring this token; absent when detached.
 ///
 /// <details><summary>JSON schema</summary>
@@ -7548,11 +7046,6 @@ impl ::std::ops::Deref for LyricWorkflowTokenEventId {
 impl ::std::convert::From<LyricWorkflowTokenEventId> for ::std::string::String {
     fn from(value: LyricWorkflowTokenEventId) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&LyricWorkflowTokenEventId> for LyricWorkflowTokenEventId {
-    fn from(value: &LyricWorkflowTokenEventId) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for LyricWorkflowTokenEventId {
@@ -7628,11 +7121,6 @@ impl ::std::convert::From<LyricWorkflowTokenId> for ::std::string::String {
         value.0
     }
 }
-impl ::std::convert::From<&LyricWorkflowTokenId> for LyricWorkflowTokenId {
-    fn from(value: &LyricWorkflowTokenId) -> Self {
-        value.clone()
-    }
-}
 impl ::std::str::FromStr for LyricWorkflowTokenId {
     type Err = self::error::ConversionError;
     fn from_str(
@@ -7704,11 +7192,6 @@ impl ::std::ops::Deref for LyricWorkflowTokenPartId {
 impl ::std::convert::From<LyricWorkflowTokenPartId> for ::std::string::String {
     fn from(value: LyricWorkflowTokenPartId) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&LyricWorkflowTokenPartId> for LyricWorkflowTokenPartId {
-    fn from(value: &LyricWorkflowTokenPartId) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for LyricWorkflowTokenPartId {
@@ -7797,11 +7280,6 @@ pub enum LyricWorkflowTokenType {
     #[serde(rename = "whole")]
     Whole,
 }
-impl ::std::convert::From<&Self> for LyricWorkflowTokenType {
-    fn from(value: &LyricWorkflowTokenType) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for LyricWorkflowTokenType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -7889,11 +7367,6 @@ pub struct MarkerText {
     ///Whether authored content precedes, follows, or replaces the marker's generated glyph or label.
     pub placement: MarkerTextPlacement,
 }
-impl ::std::convert::From<&MarkerText> for MarkerText {
-    fn from(value: &MarkerText) -> Self {
-        value.clone()
-    }
-}
 ///Whether authored content precedes, follows, or replaces the marker's generated glyph or label.
 ///
 /// <details><summary>JSON schema</summary>
@@ -7929,11 +7402,6 @@ pub enum MarkerTextPlacement {
     After,
     #[serde(rename = "replace")]
     Replace,
-}
-impl ::std::convert::From<&Self> for MarkerTextPlacement {
-    fn from(value: &MarkerTextPlacement) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for MarkerTextPlacement {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -8019,11 +7487,6 @@ pub struct MarkerTexts {
     pub jump: ::std::option::Option<MarkerText>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub segno: ::std::option::Option<MarkerText>,
-}
-impl ::std::convert::From<&MarkerTexts> for MarkerTexts {
-    fn from(value: &MarkerTexts) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for MarkerTexts {
     fn default() -> Self {
@@ -8141,11 +7604,6 @@ pub struct MeasureGlobalExtensions {
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub tempos: ::std::vec::Vec<TempoInstruction>,
 }
-impl ::std::convert::From<&MeasureGlobalExtensions> for MeasureGlobalExtensions {
-    fn from(value: &MeasureGlobalExtensions) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for MeasureGlobalExtensions {
     fn default() -> Self {
         Self {
@@ -8192,11 +7650,6 @@ pub struct MeasureRhythmicPosition {
     pub measure: ::std::string::String,
     pub position: RhythmicPosition,
 }
-impl ::std::convert::From<&MeasureRhythmicPosition> for MeasureRhythmicPosition {
-    fn from(value: &MeasureRhythmicPosition) -> Self {
-        value.clone()
-    }
-}
 ///`MixerBusSettings`
 ///
 /// <details><summary>JSON schema</summary>
@@ -8228,11 +7681,6 @@ pub struct MixerBusSettings {
     pub solo: ::std::option::Option<bool>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub volume: ::std::option::Option<f64>,
-}
-impl ::std::convert::From<&MixerBusSettings> for MixerBusSettings {
-    fn from(value: &MixerBusSettings) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for MixerBusSettings {
     fn default() -> Self {
@@ -8301,11 +7749,6 @@ pub struct MixerChannelSettings {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub volume: ::std::option::Option<f64>,
 }
-impl ::std::convert::From<&MixerChannelSettings> for MixerChannelSettings {
-    fn from(value: &MixerChannelSettings) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for MixerChannelSettings {
     fn default() -> Self {
         Self {
@@ -8348,11 +7791,6 @@ pub enum MixerChannelSettingsSpatialMode {
     Stereo,
     #[serde(rename = "stage")]
     Stage,
-}
-impl ::std::convert::From<&Self> for MixerChannelSettingsSpatialMode {
-    fn from(value: &MixerChannelSettingsSpatialMode) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for MixerChannelSettingsSpatialMode {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -8414,11 +7852,6 @@ impl ::std::convert::TryFrom<::std::string::String> for MixerChannelSettingsSpat
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct NoteExtensions {}
-impl ::std::convert::From<&NoteExtensions> for NoteExtensions {
-    fn from(value: &NoteExtensions) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for NoteExtensions {
     fn default() -> Self {
         Self {}
@@ -8456,11 +7889,6 @@ pub struct NoteheadExtensions {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub slash_notation: ::std::option::Option<NoteheadExtensionsSlashNotation>,
-}
-impl ::std::convert::From<&NoteheadExtensions> for NoteheadExtensions {
-    fn from(value: &NoteheadExtensions) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for NoteheadExtensions {
     fn default() -> Self {
@@ -8501,11 +7929,6 @@ pub enum NoteheadExtensionsSlashNotation {
     Free,
     #[serde(rename = "rhythm")]
     Rhythm,
-}
-impl ::std::convert::From<&Self> for NoteheadExtensionsSlashNotation {
-    fn from(value: &NoteheadExtensionsSlashNotation) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for NoteheadExtensionsSlashNotation {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -8603,11 +8026,6 @@ pub enum OrnamentType {
     #[serde(rename = "schleifer")]
     Schleifer,
 }
-impl ::std::convert::From<&Self> for OrnamentType {
-    fn from(value: &OrnamentType) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for OrnamentType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -8702,11 +8120,6 @@ pub struct PageMargins {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub top: ::std::option::Option<f64>,
 }
-impl ::std::convert::From<&PageMargins> for PageMargins {
-    fn from(value: &PageMargins) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for PageMargins {
     fn default() -> Self {
         Self {
@@ -8776,11 +8189,6 @@ pub struct PageSetup {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub width: ::std::option::Option<f64>,
 }
-impl ::std::convert::From<&PageSetup> for PageSetup {
-    fn from(value: &PageSetup) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for PageSetup {
     fn default() -> Self {
         Self {
@@ -8824,11 +8232,6 @@ pub enum PageSetupOrientation {
     Portrait,
     #[serde(rename = "landscape")]
     Landscape,
-}
-impl ::std::convert::From<&Self> for PageSetupOrientation {
-    fn from(value: &PageSetupOrientation) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for PageSetupOrientation {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -9030,11 +8433,6 @@ pub struct PageTurnSettings {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub weights: ::std::option::Option<PageTurnWeights>,
 }
-impl ::std::convert::From<&PageTurnSettings> for PageTurnSettings {
-    fn from(value: &PageTurnSettings) -> Self {
-        value.clone()
-    }
-}
 ///`PageTurnSettingsPreset`
 ///
 /// <details><summary>JSON schema</summary>
@@ -9066,11 +8464,6 @@ pub enum PageTurnSettingsPreset {
     Relaxed,
     #[serde(rename = "professional")]
     Professional,
-}
-impl ::std::convert::From<&Self> for PageTurnSettingsPreset {
-    fn from(value: &PageTurnSettingsPreset) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for PageTurnSettingsPreset {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -9150,11 +8543,6 @@ pub enum PageTurnSettingsTitlePage {
     Always,
     #[serde(rename = "never")]
     Never,
-}
-impl ::std::convert::From<&Self> for PageTurnSettingsTitlePage {
-    fn from(value: &PageTurnSettingsTitlePage) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for PageTurnSettingsTitlePage {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -9260,11 +8648,6 @@ pub struct PageTurnWeights {
     pub title_page: ::std::option::Option<f64>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub turn: ::std::option::Option<f64>,
-}
-impl ::std::convert::From<&PageTurnWeights> for PageTurnWeights {
-    fn from(value: &PageTurnWeights) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for PageTurnWeights {
     fn default() -> Self {
@@ -9397,11 +8780,6 @@ pub struct PartExtensions {
     )]
     pub transposition_in_name: ::std::option::Option<PartExtensionsTranspositionInName>,
 }
-impl ::std::convert::From<&PartExtensions> for PartExtensions {
-    fn from(value: &PartExtensions) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for PartExtensions {
     fn default() -> Self {
         Self {
@@ -9441,12 +8819,6 @@ impl ::std::ops::Deref for PartExtensionsChangeLabelText {
 impl ::std::convert::From<PartExtensionsChangeLabelText> for ::std::string::String {
     fn from(value: PartExtensionsChangeLabelText) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&PartExtensionsChangeLabelText>
-for PartExtensionsChangeLabelText {
-    fn from(value: &PartExtensionsChangeLabelText) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for PartExtensionsChangeLabelText {
@@ -9520,12 +8892,6 @@ impl ::std::ops::Deref for PartExtensionsChangeReminderText {
 impl ::std::convert::From<PartExtensionsChangeReminderText> for ::std::string::String {
     fn from(value: PartExtensionsChangeReminderText) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&PartExtensionsChangeReminderText>
-for PartExtensionsChangeReminderText {
-    fn from(value: &PartExtensionsChangeReminderText) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for PartExtensionsChangeReminderText {
@@ -9613,11 +8979,6 @@ pub enum PartExtensionsChordSymbolVisibility {
     #[serde(rename = "hide")]
     Hide,
 }
-impl ::std::convert::From<&Self> for PartExtensionsChordSymbolVisibility {
-    fn from(value: &PartExtensionsChordSymbolVisibility) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for PartExtensionsChordSymbolVisibility {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -9701,11 +9062,6 @@ pub enum PartExtensionsTranspositionInName {
     Show,
     #[serde(rename = "hide")]
     Hide,
-}
-impl ::std::convert::From<&Self> for PartExtensionsTranspositionInName {
-    fn from(value: &PartExtensionsTranspositionInName) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for PartExtensionsTranspositionInName {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -9860,11 +9216,6 @@ pub struct PartMeasureExtensions {
     )]
     pub staff_meters: ::std::vec::Vec<StaffMeterChange>,
 }
-impl ::std::convert::From<&PartMeasureExtensions> for PartMeasureExtensions {
-    fn from(value: &PartMeasureExtensions) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for PartMeasureExtensions {
     fn default() -> Self {
         Self {
@@ -9921,11 +9272,6 @@ pub enum PartMeasureExtensionsCondensingOverride {
     Divisi,
     #[serde(rename = "stemmedSolo")]
     StemmedSolo,
-}
-impl ::std::convert::From<&Self> for PartMeasureExtensionsCondensingOverride {
-    fn from(value: &PartMeasureExtensionsCondensingOverride) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for PartMeasureExtensionsCondensingOverride {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -10033,11 +9379,6 @@ pub struct PartSoundOverride {
     #[serde(rename = "sourceId")]
     pub source_id: PartSoundOverrideSourceId,
 }
-impl ::std::convert::From<&PartSoundOverride> for PartSoundOverride {
-    fn from(value: &PartSoundOverride) -> Self {
-        value.clone()
-    }
-}
 ///Profile this source belongs to, when the part targets a different profile than the assignment-level one. Absent means the assignment-level profileId applies.
 ///
 /// <details><summary>JSON schema</summary>
@@ -10062,11 +9403,6 @@ impl ::std::ops::Deref for PartSoundOverrideProfileId {
 impl ::std::convert::From<PartSoundOverrideProfileId> for ::std::string::String {
     fn from(value: PartSoundOverrideProfileId) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&PartSoundOverrideProfileId> for PartSoundOverrideProfileId {
-    fn from(value: &PartSoundOverrideProfileId) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for PartSoundOverrideProfileId {
@@ -10140,11 +9476,6 @@ impl ::std::ops::Deref for PartSoundOverrideSourceId {
 impl ::std::convert::From<PartSoundOverrideSourceId> for ::std::string::String {
     fn from(value: PartSoundOverrideSourceId) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&PartSoundOverrideSourceId> for PartSoundOverrideSourceId {
-    fn from(value: &PartSoundOverrideSourceId) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for PartSoundOverrideSourceId {
@@ -10255,11 +9586,6 @@ pub struct Pedal {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub voice: ::std::option::Option<::std::string::String>,
 }
-impl ::std::convert::From<&Pedal> for Pedal {
-    fn from(value: &Pedal) -> Self {
-        value.clone()
-    }
-}
 ///Pedal marking display style. 'text' shows Ped/*, 'bracket' shows a horizontal line with hooks.
 ///
 /// <details><summary>JSON schema</summary>
@@ -10292,11 +9618,6 @@ pub enum PedalLineStyle {
     Text,
     #[serde(rename = "bracket")]
     Bracket,
-}
-impl ::std::convert::From<&Self> for PedalLineStyle {
-    fn from(value: &PedalLineStyle) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for PedalLineStyle {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -10377,11 +9698,6 @@ pub enum PedalType {
     Sostenuto,
     #[serde(rename = "una-corda")]
     UnaCorda,
-}
-impl ::std::convert::From<&Self> for PedalType {
-    fn from(value: &PedalType) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for PedalType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -10506,11 +9822,6 @@ pub struct PerformerExtensions {
     )]
     pub show_change_label: ::std::option::Option<bool>,
 }
-impl ::std::convert::From<&PerformerExtensions> for PerformerExtensions {
-    fn from(value: &PerformerExtensions) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for PerformerExtensions {
     fn default() -> Self {
         Self {
@@ -10554,11 +9865,6 @@ pub enum PerformerExtensionsChangeLabelName {
     Long,
     #[serde(rename = "short")]
     Short,
-}
-impl ::std::convert::From<&Self> for PerformerExtensionsChangeLabelName {
-    fn from(value: &PerformerExtensionsChangeLabelName) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for PerformerExtensionsChangeLabelName {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -10725,11 +10031,6 @@ pub struct Placement {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub trill: ::std::option::Option<PlacementMetrics>,
 }
-impl ::std::convert::From<&Placement> for Placement {
-    fn from(value: &Placement) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for Placement {
     fn default() -> Self {
         Self {
@@ -10798,6 +10099,7 @@ impl ::std::default::Default for Placement {
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct PlacementMetrics {
+    ///Minimum clearance from the element's own anchor edge (the old `*_min_distance` / `*_above_staff` family).
     #[serde(
         rename = "attachGap",
         default,
@@ -10814,11 +10116,6 @@ pub struct PlacementMetrics {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub stack_rank: ::std::option::Option<i64>,
-}
-impl ::std::convert::From<&PlacementMetrics> for PlacementMetrics {
-    fn from(value: &PlacementMetrics) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for PlacementMetrics {
     fn default() -> Self {
@@ -10859,22 +10156,17 @@ impl ::std::default::Default for PlacementMetrics {
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 #[serde(untagged, deny_unknown_fields)]
 pub enum PlacementMetricsPadding {
-    Variant0(f64),
-    Variant1 {
+    Number(f64),
+    Object {
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         horizontal: ::std::option::Option<f64>,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         vertical: ::std::option::Option<f64>,
     },
 }
-impl ::std::convert::From<&Self> for PlacementMetricsPadding {
-    fn from(value: &PlacementMetricsPadding) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<f64> for PlacementMetricsPadding {
     fn from(value: f64) -> Self {
-        Self::Variant0(value)
+        Self::Number(value)
     }
 }
 ///Viritura editor bookkeeping on an MNX positioned-staff-config object.
@@ -10905,12 +10197,6 @@ pub struct PositionedStaffConfigExtensions {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub staff_line_range_restore: ::std::option::Option<::serde_json::Value>,
-}
-impl ::std::convert::From<&PositionedStaffConfigExtensions>
-for PositionedStaffConfigExtensions {
-    fn from(value: &PositionedStaffConfigExtensions) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for PositionedStaffConfigExtensions {
     fn default() -> Self {
@@ -10968,11 +10254,6 @@ pub struct PositionedTextExtensions {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub page_position: ::std::option::Option<TextFramePagePosition>,
-}
-impl ::std::convert::From<&PositionedTextExtensions> for PositionedTextExtensions {
-    fn from(value: &PositionedTextExtensions) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for PositionedTextExtensions {
     fn default() -> Self {
@@ -11043,11 +10324,6 @@ pub struct RehearsalMark {
     pub style: ::std::option::Option<RehearsalMarkStyle>,
     pub text: TextContent,
 }
-impl ::std::convert::From<&RehearsalMark> for RehearsalMark {
-    fn from(value: &RehearsalMark) -> Self {
-        value.clone()
-    }
-}
 ///Display style. Default: 'boxed'.
 ///
 /// <details><summary>JSON schema</summary>
@@ -11083,11 +10359,6 @@ pub enum RehearsalMarkStyle {
     Circled,
     #[serde(rename = "plain")]
     Plain,
-}
-impl ::std::convert::From<&Self> for RehearsalMarkStyle {
-    fn from(value: &RehearsalMarkStyle) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for RehearsalMarkStyle {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -11166,11 +10437,6 @@ impl ::std::convert::TryFrom<::std::string::String> for RehearsalMarkStyle {
 pub struct RhythmicPosition {
     ///Fraction as [numerator, denominator]. E.g. [1, 4] = beat 2 in 4/4 time.
     pub fraction: [i64; 2usize],
-}
-impl ::std::convert::From<&RhythmicPosition> for RhythmicPosition {
-    fn from(value: &RhythmicPosition) -> Self {
-        value.clone()
-    }
 }
 ///Viritura vendor extensions on the MNX document root (the `_x.viritura` dict on the top-level score object).
 ///
@@ -11363,11 +10629,6 @@ pub struct RootExtensions {
     )]
     pub video_sync: ::std::option::Option<VideoSync>,
 }
-impl ::std::convert::From<&RootExtensions> for RootExtensions {
-    fn from(value: &RootExtensions) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for RootExtensions {
     fn default() -> Self {
         Self {
@@ -11418,12 +10679,6 @@ pub struct RootExtensionsInstrumentChangeStyle {
     #[serde(rename = "showChangeLabel", default = "defaults::default_bool::<true>")]
     pub show_change_label: bool,
 }
-impl ::std::convert::From<&RootExtensionsInstrumentChangeStyle>
-for RootExtensionsInstrumentChangeStyle {
-    fn from(value: &RootExtensionsInstrumentChangeStyle) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for RootExtensionsInstrumentChangeStyle {
     fn default() -> Self {
         Self {
@@ -11460,12 +10715,6 @@ pub struct RootExtensionsInstrumentNameDisplayDefaults {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub score: ::std::option::Option<InstrumentNameDisplay>,
 }
-impl ::std::convert::From<&RootExtensionsInstrumentNameDisplayDefaults>
-for RootExtensionsInstrumentNameDisplayDefaults {
-    fn from(value: &RootExtensionsInstrumentNameDisplayDefaults) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for RootExtensionsInstrumentNameDisplayDefaults {
     fn default() -> Self {
         Self {
@@ -11501,12 +10750,6 @@ pub struct RootExtensionsPageSetupDefaults {
     pub part: ::std::option::Option<PageSetup>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub score: ::std::option::Option<PageSetup>,
-}
-impl ::std::convert::From<&RootExtensionsPageSetupDefaults>
-for RootExtensionsPageSetupDefaults {
-    fn from(value: &RootExtensionsPageSetupDefaults) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for RootExtensionsPageSetupDefaults {
     fn default() -> Self {
@@ -11638,11 +10881,6 @@ pub struct ScoreExtensions {
     )]
     pub text_frames: ::std::vec::Vec<TextFrame>,
 }
-impl ::std::convert::From<&ScoreExtensions> for ScoreExtensions {
-    fn from(value: &ScoreExtensions) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for ScoreExtensions {
     fn default() -> Self {
         Self {
@@ -11682,12 +10920,6 @@ impl ::std::convert::From<ScoreExtensionsAutoHideEmptyPartsItem>
 for ::std::string::String {
     fn from(value: ScoreExtensionsAutoHideEmptyPartsItem) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&ScoreExtensionsAutoHideEmptyPartsItem>
-for ScoreExtensionsAutoHideEmptyPartsItem {
-    fn from(value: &ScoreExtensionsAutoHideEmptyPartsItem) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for ScoreExtensionsAutoHideEmptyPartsItem {
@@ -11763,12 +10995,6 @@ impl ::std::ops::Deref for ScoreExtensionsLayoutProfile {
 impl ::std::convert::From<ScoreExtensionsLayoutProfile> for ::std::string::String {
     fn from(value: ScoreExtensionsLayoutProfile) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&ScoreExtensionsLayoutProfile>
-for ScoreExtensionsLayoutProfile {
-    fn from(value: &ScoreExtensionsLayoutProfile) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for ScoreExtensionsLayoutProfile {
@@ -11848,11 +11074,6 @@ pub enum ScoreExtensionsPageSetupRole {
     Score,
     #[serde(rename = "part")]
     Part,
-}
-impl ::std::convert::From<&Self> for ScoreExtensionsPageSetupRole {
-    fn from(value: &ScoreExtensionsPageSetupRole) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for ScoreExtensionsPageSetupRole {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -12002,11 +11223,6 @@ pub struct ScoreMetadata {
     )]
     pub work_title: ::std::option::Option<::std::string::String>,
 }
-impl ::std::convert::From<&ScoreMetadata> for ScoreMetadata {
-    fn from(value: &ScoreMetadata) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for ScoreMetadata {
     fn default() -> Self {
         Self {
@@ -12078,11 +11294,6 @@ pub struct ScoreMixerSettings {
     )]
     pub master_volume: ::std::option::Option<f64>,
 }
-impl ::std::convert::From<&ScoreMixerSettings> for ScoreMixerSettings {
-    fn from(value: &ScoreMixerSettings) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for ScoreMixerSettings {
     fn default() -> Self {
         Self {
@@ -12125,11 +11336,6 @@ pub enum SenzaMisuraDisplay {
     Open,
     #[serde(rename = "hidden")]
     Hidden,
-}
-impl ::std::convert::From<&Self> for SenzaMisuraDisplay {
-    fn from(value: &SenzaMisuraDisplay) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for SenzaMisuraDisplay {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -12198,11 +11404,6 @@ pub struct SlurExtensions {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub shape: ::std::option::Option<SlurShape>,
 }
-impl ::std::convert::From<&SlurExtensions> for SlurExtensions {
-    fn from(value: &SlurExtensions) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for SlurExtensions {
     fn default() -> Self {
         Self { shape: Default::default() }
@@ -12253,11 +11454,6 @@ pub struct SlurShape {
     ///End endpoint delta.
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub p3: ::std::option::Option<SpDelta>,
-}
-impl ::std::convert::From<&SlurShape> for SlurShape {
-    fn from(value: &SlurShape) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for SlurShape {
     fn default() -> Self {
@@ -12316,11 +11512,6 @@ pub struct SoundProfileAssignment {
     #[serde(rename = "profileVersion")]
     pub profile_version: i64,
 }
-impl ::std::convert::From<&SoundProfileAssignment> for SoundProfileAssignment {
-    fn from(value: &SoundProfileAssignment) -> Self {
-        value.clone()
-    }
-}
 ///Stable sound-profile identifier.
 ///
 /// <details><summary>JSON schema</summary>
@@ -12345,12 +11536,6 @@ impl ::std::ops::Deref for SoundProfileAssignmentProfileId {
 impl ::std::convert::From<SoundProfileAssignmentProfileId> for ::std::string::String {
     fn from(value: SoundProfileAssignmentProfileId) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&SoundProfileAssignmentProfileId>
-for SoundProfileAssignmentProfileId {
-    fn from(value: &SoundProfileAssignmentProfileId) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for SoundProfileAssignmentProfileId {
@@ -12431,11 +11616,6 @@ impl ::std::convert::From<SpDelta> for [f64; 2usize] {
         value.0
     }
 }
-impl ::std::convert::From<&SpDelta> for SpDelta {
-    fn from(value: &SpDelta) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<[f64; 2usize]> for SpDelta {
     fn from(value: [f64; 2usize]) -> Self {
         Self(value)
@@ -12475,12 +11655,6 @@ pub struct StaffGroupingDisplayOverride {
     pub grouping_display: GroupingDisplay,
     ///1-based staff number within this part.
     pub staff: i64,
-}
-impl ::std::convert::From<&StaffGroupingDisplayOverride>
-for StaffGroupingDisplayOverride {
-    fn from(value: &StaffGroupingDisplayOverride) -> Self {
-        value.clone()
-    }
 }
 ///A staff-local meter distinct from the global (`global.measures[].time`) meter. Semantically identical in shape to a time signature, but never engraved on other staves and never establishes the score's barline duration by itself.
 ///
@@ -12541,11 +11715,6 @@ pub struct StaffMeter {
     ///Denominator (beat unit) of the staff-local meter.
     pub unit: StaffMeterUnit,
 }
-impl ::std::convert::From<&StaffMeter> for StaffMeter {
-    fn from(value: &StaffMeter) -> Self {
-        value.clone()
-    }
-}
 ///One per-staff synchronous meter declaration or reset for this part measure, effective from this measure onward until changed or reset again. A union: either sets a staff-local meter and its synchronization mode, or resets the staff back to the global meter.
 ///
 /// <details><summary>JSON schema</summary>
@@ -12569,11 +11738,6 @@ impl ::std::convert::From<&StaffMeter> for StaffMeter {
 pub enum StaffMeterChange {
     Set(StaffMeterSet),
     Reset(StaffMeterReset),
-}
-impl ::std::convert::From<&Self> for StaffMeterChange {
-    fn from(value: &StaffMeterChange) -> Self {
-        value.clone()
-    }
 }
 impl ::std::convert::From<StaffMeterSet> for StaffMeterChange {
     fn from(value: StaffMeterSet) -> Self {
@@ -12621,11 +11785,6 @@ pub struct StaffMeterReset {
     #[serde(rename = "useGlobal")]
     pub use_global: bool,
 }
-impl ::std::convert::From<&StaffMeterReset> for StaffMeterReset {
-    fn from(value: &StaffMeterReset) -> Self {
-        value.clone()
-    }
-}
 ///Establishes (or re-establishes) a staff-local synchronous meter from this part measure onward, until changed or reset. Barlines always remain synchronized with the global measure grid — this never authors an independent, non-aligning polymetric cycle.
 ///
 /// <details><summary>JSON schema</summary>
@@ -12667,11 +11826,6 @@ pub struct StaffMeterSet {
     ///How this staff's measure duration relates to the global measure it shares a barline with.
     pub synchronization: StaffMeterSynchronization,
 }
-impl ::std::convert::From<&StaffMeterSet> for StaffMeterSet {
-    fn from(value: &StaffMeterSet) -> Self {
-        value.clone()
-    }
-}
 ///How a staff-local meter's measure duration relates to the global measure it shares a barline with. `sharedDuration` requires the staff-local meter's measure duration to equal the global measure's duration exactly, so ordinary written note durations already line up — no scaling. `fitMeasure` maps one complete staff-local measure onto one complete global measure by a derived exact ratio (e.g. a local 6/8 measure of two dotted-quarter pulses onto a global 2/4 measure of two quarter-note pulses), so the staff's written durations are proportionally scaled for spacing and playback while the notated meter keeps its own conventional note values.
 ///
 /// <details><summary>JSON schema</summary>
@@ -12704,11 +11858,6 @@ pub enum StaffMeterSynchronization {
     SharedDuration,
     #[serde(rename = "fitMeasure")]
     FitMeasure,
-}
-impl ::std::convert::From<&Self> for StaffMeterSynchronization {
-    fn from(value: &StaffMeterSynchronization) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for StaffMeterSynchronization {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -12787,11 +11936,6 @@ impl ::std::ops::Deref for StaffMeterUnit {
 impl ::std::convert::From<StaffMeterUnit> for i64 {
     fn from(value: StaffMeterUnit) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&StaffMeterUnit> for StaffMeterUnit {
-    fn from(value: &StaffMeterUnit) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::TryFrom<i64> for StaffMeterUnit {
@@ -12920,11 +12064,6 @@ pub struct StaffTextFramePresentation {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub width: ::std::option::Option<StaffTextFramePresentationWidth>,
 }
-impl ::std::convert::From<&StaffTextFramePresentation> for StaffTextFramePresentation {
-    fn from(value: &StaffTextFramePresentation) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for StaffTextFramePresentation {
     fn default() -> Self {
         Self {
@@ -12969,11 +12108,6 @@ pub enum StaffTextFramePresentationBorder {
     None,
     #[serde(rename = "solid")]
     Solid,
-}
-impl ::std::convert::From<&Self> for StaffTextFramePresentationBorder {
-    fn from(value: &StaffTextFramePresentationBorder) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for StaffTextFramePresentationBorder {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -13055,11 +12189,6 @@ pub enum StaffTextFramePresentationHorizontalAlignment {
     Center,
     #[serde(rename = "right")]
     Right,
-}
-impl ::std::convert::From<&Self> for StaffTextFramePresentationHorizontalAlignment {
-    fn from(value: &StaffTextFramePresentationHorizontalAlignment) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for StaffTextFramePresentationHorizontalAlignment {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -13147,11 +12276,6 @@ pub enum StaffTextFramePresentationParagraphJustification {
     #[serde(rename = "justify")]
     Justify,
 }
-impl ::std::convert::From<&Self> for StaffTextFramePresentationParagraphJustification {
-    fn from(value: &StaffTextFramePresentationParagraphJustification) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for StaffTextFramePresentationParagraphJustification {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -13231,12 +12355,6 @@ pub struct StaffTextFramePresentationWidth {
     pub unit: ::serde_json::Value,
     pub value: f64,
 }
-impl ::std::convert::From<&StaffTextFramePresentationWidth>
-for StaffTextFramePresentationWidth {
-    fn from(value: &StaffTextFramePresentationWidth) -> Self {
-        value.clone()
-    }
-}
 ///A 2D position on the concert-hall stage, in meters. X runs left (negative) to right (positive); Y runs from the audience (negative) toward backstage (positive).
 ///
 /// <details><summary>JSON schema</summary>
@@ -13266,13 +12384,10 @@ for StaffTextFramePresentationWidth {
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct StagePosition {
+    ///Horizontal position in meters (left negative, right positive).
     pub x: f64,
+    ///Depth position in meters (audience negative, backstage positive).
     pub y: f64,
-}
-impl ::std::convert::From<&StagePosition> for StagePosition {
-    fn from(value: &StagePosition) -> Self {
-        value.clone()
-    }
 }
 ///Explicit rhythm instruction, independent of the metronome beat unit. Omission means inherit; straight explicitly resets swing.
 ///
@@ -13342,11 +12457,6 @@ pub enum Swing {
         subdivision: SwingSubdivision,
     },
 }
-impl ::std::convert::From<&Self> for Swing {
-    fn from(value: &Swing) -> Self {
-        value.clone()
-    }
-}
 ///`SwingSubdivision`
 ///
 /// <details><summary>JSON schema</summary>
@@ -13378,11 +12488,6 @@ pub enum SwingSubdivision {
     Eighth,
     #[serde(rename = "16th")]
     X16th,
-}
-impl ::std::convert::From<&Self> for SwingSubdivision {
-    fn from(value: &SwingSubdivision) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for SwingSubdivision {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -13451,11 +12556,6 @@ impl ::std::convert::TryFrom<::std::string::String> for SwingSubdivision {
 pub struct SystemLayoutExtensions {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub derived: ::std::option::Option<bool>,
-}
-impl ::std::convert::From<&SystemLayoutExtensions> for SystemLayoutExtensions {
-    fn from(value: &SystemLayoutExtensions) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for SystemLayoutExtensions {
     fn default() -> Self {
@@ -13579,11 +12679,6 @@ pub enum SystemTempo {
         swing: Swing,
     },
     Variant2(SystemTempoVariant2),
-}
-impl ::std::convert::From<&Self> for SystemTempo {
-    fn from(value: &SystemTempo) -> Self {
-        value.clone()
-    }
 }
 impl ::std::convert::From<SystemTempoVariant0> for SystemTempo {
     fn from(value: SystemTempoVariant0) -> Self {
@@ -13715,11 +12810,6 @@ impl ::std::convert::From<SystemTempoVariant2> for SystemTempo {
 )]
 #[serde(deny_unknown_fields)]
 pub enum SystemTempoVariant0 {}
-impl ::std::convert::From<&Self> for SystemTempoVariant0 {
-    fn from(value: &SystemTempoVariant0) -> Self {
-        value.clone()
-    }
-}
 ///`SystemTempoVariant2`
 ///
 /// <details><summary>JSON schema</summary>
@@ -13840,11 +12930,6 @@ impl ::std::convert::From<&Self> for SystemTempoVariant0 {
 )]
 #[serde(deny_unknown_fields)]
 pub enum SystemTempoVariant2 {}
-impl ::std::convert::From<&Self> for SystemTempoVariant2 {
-    fn from(value: &SystemTempoVariant2) -> Self {
-        value.clone()
-    }
-}
 ///One globally owned music-relative instruction displayed once above or below the visible system in every score/part view. No staff/voice or page coordinates.
 ///
 /// <details><summary>JSON schema</summary>
@@ -13941,11 +13026,6 @@ pub struct SystemText {
     pub tempo: ::std::option::Option<SystemTempo>,
     pub text: TextContent,
 }
-impl ::std::convert::From<&SystemText> for SystemText {
-    fn from(value: &SystemText) -> Self {
-        value.clone()
-    }
-}
 ///`SystemTextId`
 ///
 /// <details><summary>JSON schema</summary>
@@ -13969,11 +13049,6 @@ impl ::std::ops::Deref for SystemTextId {
 impl ::std::convert::From<SystemTextId> for ::std::string::String {
     fn from(value: SystemTextId) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&SystemTextId> for SystemTextId {
-    fn from(value: &SystemTextId) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for SystemTextId {
@@ -14113,11 +13188,6 @@ pub struct TempoExtensions {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub text: ::std::option::Option<TextContent>,
 }
-impl ::std::convert::From<&TempoExtensions> for TempoExtensions {
-    fn from(value: &TempoExtensions) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for TempoExtensions {
     fn default() -> Self {
         Self {
@@ -14162,12 +13232,6 @@ impl ::std::ops::Deref for TempoExtensionsClickSubdivision {
 impl ::std::convert::From<TempoExtensionsClickSubdivision> for i64 {
     fn from(value: TempoExtensionsClickSubdivision) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&TempoExtensionsClickSubdivision>
-for TempoExtensionsClickSubdivision {
-    fn from(value: &TempoExtensionsClickSubdivision) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::TryFrom<i64> for TempoExtensionsClickSubdivision {
@@ -14404,11 +13468,6 @@ pub enum TempoInstruction {
     },
     Variant2(TempoInstructionVariant2),
 }
-impl ::std::convert::From<&Self> for TempoInstruction {
-    fn from(value: &TempoInstruction) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<TempoInstructionVariant0> for TempoInstruction {
     fn from(value: TempoInstructionVariant0) -> Self {
         Self::Variant0(value)
@@ -14600,11 +13659,6 @@ impl ::std::convert::From<TempoInstructionVariant2> for TempoInstruction {
 )]
 #[serde(deny_unknown_fields)]
 pub enum TempoInstructionVariant0 {}
-impl ::std::convert::From<&Self> for TempoInstructionVariant0 {
-    fn from(value: &TempoInstructionVariant0) -> Self {
-        value.clone()
-    }
-}
 ///`TempoInstructionVariant1ClickSubdivision`
 ///
 /// <details><summary>JSON schema</summary>
@@ -14635,12 +13689,6 @@ impl ::std::ops::Deref for TempoInstructionVariant1ClickSubdivision {
 impl ::std::convert::From<TempoInstructionVariant1ClickSubdivision> for i64 {
     fn from(value: TempoInstructionVariant1ClickSubdivision) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&TempoInstructionVariant1ClickSubdivision>
-for TempoInstructionVariant1ClickSubdivision {
-    fn from(value: &TempoInstructionVariant1ClickSubdivision) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::TryFrom<i64> for TempoInstructionVariant1ClickSubdivision {
@@ -14699,12 +13747,6 @@ impl<'de> ::serde::Deserialize<'de> for TempoInstructionVariant1ClickSubdivision
 pub struct TempoInstructionVariant1Location {
     pub fraction: [TempoInstructionVariant1LocationFractionItem; 2usize],
 }
-impl ::std::convert::From<&TempoInstructionVariant1Location>
-for TempoInstructionVariant1Location {
-    fn from(value: &TempoInstructionVariant1Location) -> Self {
-        value.clone()
-    }
-}
 ///`TempoInstructionVariant1LocationFractionItem`
 ///
 /// <details><summary>JSON schema</summary>
@@ -14727,11 +13769,6 @@ for TempoInstructionVariant1Location {
 )]
 #[serde(deny_unknown_fields)]
 pub enum TempoInstructionVariant1LocationFractionItem {}
-impl ::std::convert::From<&Self> for TempoInstructionVariant1LocationFractionItem {
-    fn from(value: &TempoInstructionVariant1LocationFractionItem) -> Self {
-        value.clone()
-    }
-}
 ///`TempoInstructionVariant2`
 ///
 /// <details><summary>JSON schema</summary>
@@ -14913,11 +13950,6 @@ impl ::std::convert::From<&Self> for TempoInstructionVariant1LocationFractionIte
 )]
 #[serde(deny_unknown_fields)]
 pub enum TempoInstructionVariant2 {}
-impl ::std::convert::From<&Self> for TempoInstructionVariant2 {
-    fn from(value: &TempoInstructionVariant2) -> Self {
-        value.clone()
-    }
-}
 ///Horizontal alignment of a text style relative to its anchor.
 ///
 /// <details><summary>JSON schema</summary>
@@ -14953,11 +13985,6 @@ pub enum TextAlignment {
     Center,
     #[serde(rename = "right")]
     Right,
-}
-impl ::std::convert::From<&Self> for TextAlignment {
-    fn from(value: &TextAlignment) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for TextAlignment {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -15037,11 +14064,6 @@ pub struct TextChunkExtensions {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub style: ::std::option::Option<TextRunStyle>,
 }
-impl ::std::convert::From<&TextChunkExtensions> for TextChunkExtensions {
-    fn from(value: &TextChunkExtensions) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for TextChunkExtensions {
     fn default() -> Self {
         Self {
@@ -15085,11 +14107,6 @@ impl ::std::convert::From<TextContent> for ::std::vec::Vec<TextContentItem> {
         value.0
     }
 }
-impl ::std::convert::From<&TextContent> for TextContent {
-    fn from(value: &TextContent) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<::std::vec::Vec<TextContentItem>> for TextContent {
     fn from(value: ::std::vec::Vec<TextContentItem>) -> Self {
         Self(value)
@@ -15117,11 +14134,6 @@ impl ::std::convert::From<::std::vec::Vec<TextContentItem>> for TextContent {
 pub enum TextContentItem {
     TextRun(TextRun),
     GlyphRun(GlyphRun),
-}
-impl ::std::convert::From<&Self> for TextContentItem {
-    fn from(value: &TextContentItem) -> Self {
-        value.clone()
-    }
 }
 impl ::std::convert::From<TextRun> for TextContentItem {
     fn from(value: TextRun) -> Self {
@@ -15233,6 +14245,7 @@ pub struct TextFrame {
     pub horizontal_alignment: ::std::option::Option<TextFrameHorizontalAlignment>,
     pub id: TextFrameId,
     pub locator: TextFrameLocator,
+    ///Optional inset on all sides in staff spaces.
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub padding: ::std::option::Option<f64>,
     ///Paragraph line justification within the frame, independent of frame alignment.
@@ -15256,11 +14269,6 @@ pub struct TextFrame {
     )]
     pub staff_attachment: ::std::option::Option<TextFrameStaffAttachment>,
     pub width: TextFrameWidth,
-}
-impl ::std::convert::From<&TextFrame> for TextFrame {
-    fn from(value: &TextFrame) -> Self {
-        value.clone()
-    }
 }
 ///Optional frame border style.
 ///
@@ -15294,11 +14302,6 @@ pub enum TextFrameBorder {
     None,
     #[serde(rename = "solid")]
     Solid,
-}
-impl ::std::convert::From<&Self> for TextFrameBorder {
-    fn from(value: &TextFrameBorder) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for TextFrameBorder {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -15380,11 +14383,6 @@ pub enum TextFrameHorizontalAlignment {
     #[serde(rename = "right")]
     Right,
 }
-impl ::std::convert::From<&Self> for TextFrameHorizontalAlignment {
-    fn from(value: &TextFrameHorizontalAlignment) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for TextFrameHorizontalAlignment {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -15454,11 +14452,6 @@ impl ::std::ops::Deref for TextFrameId {
 impl ::std::convert::From<TextFrameId> for ::std::string::String {
     fn from(value: TextFrameId) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&TextFrameId> for TextFrameId {
-    fn from(value: &TextFrameId) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for TextFrameId {
@@ -15593,11 +14586,6 @@ pub enum TextFrameLocator {
         part_id: TextFrameLocatorPartId,
     },
 }
-impl ::std::convert::From<&Self> for TextFrameLocator {
-    fn from(value: &TextFrameLocator) -> Self {
-        value.clone()
-    }
-}
 ///`TextFrameLocatorEventId`
 ///
 /// <details><summary>JSON schema</summary>
@@ -15621,11 +14609,6 @@ impl ::std::ops::Deref for TextFrameLocatorEventId {
 impl ::std::convert::From<TextFrameLocatorEventId> for ::std::string::String {
     fn from(value: TextFrameLocatorEventId) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&TextFrameLocatorEventId> for TextFrameLocatorEventId {
-    fn from(value: &TextFrameLocatorEventId) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for TextFrameLocatorEventId {
@@ -15700,11 +14683,6 @@ impl ::std::convert::From<TextFrameLocatorMeasureId> for ::std::string::String {
         value.0
     }
 }
-impl ::std::convert::From<&TextFrameLocatorMeasureId> for TextFrameLocatorMeasureId {
-    fn from(value: &TextFrameLocatorMeasureId) -> Self {
-        value.clone()
-    }
-}
 impl ::std::str::FromStr for TextFrameLocatorMeasureId {
     type Err = self::error::ConversionError;
     fn from_str(
@@ -15775,11 +14753,6 @@ impl ::std::ops::Deref for TextFrameLocatorPartId {
 impl ::std::convert::From<TextFrameLocatorPartId> for ::std::string::String {
     fn from(value: TextFrameLocatorPartId) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&TextFrameLocatorPartId> for TextFrameLocatorPartId {
-    fn from(value: &TextFrameLocatorPartId) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for TextFrameLocatorPartId {
@@ -15883,11 +14856,6 @@ pub struct TextFramePagePosition {
     pub source_reference: ::std::option::Option<TextFrameSourceReference>,
     pub width: TextFrameWidth,
 }
-impl ::std::convert::From<&TextFramePagePosition> for TextFramePagePosition {
-    fn from(value: &TextFramePagePosition) -> Self {
-        value.clone()
-    }
-}
 ///`TextFramePagePositionId`
 ///
 /// <details><summary>JSON schema</summary>
@@ -15911,11 +14879,6 @@ impl ::std::ops::Deref for TextFramePagePositionId {
 impl ::std::convert::From<TextFramePagePositionId> for ::std::string::String {
     fn from(value: TextFramePagePositionId) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&TextFramePagePositionId> for TextFramePagePositionId {
-    fn from(value: &TextFramePagePositionId) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for TextFramePagePositionId {
@@ -16003,11 +14966,6 @@ pub enum TextFrameParagraphJustification {
     Right,
     #[serde(rename = "justify")]
     Justify,
-}
-impl ::std::convert::From<&Self> for TextFrameParagraphJustification {
-    fn from(value: &TextFrameParagraphJustification) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for TextFrameParagraphJustification {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -16112,11 +15070,6 @@ pub struct TextFramePlacement {
     pub anchor: TextFramePlacementAnchor,
     pub offset: TextFramePlacementOffset,
 }
-impl ::std::convert::From<&TextFramePlacement> for TextFramePlacement {
-    fn from(value: &TextFramePlacement) -> Self {
-        value.clone()
-    }
-}
 ///`TextFramePlacementAnchor`
 ///
 /// <details><summary>JSON schema</summary>
@@ -16166,11 +15119,6 @@ pub enum TextFramePlacementAnchor {
     BottomRight,
     #[serde(rename = "bottom-left")]
     BottomLeft,
-}
-impl ::std::convert::From<&Self> for TextFramePlacementAnchor {
-    fn from(value: &TextFramePlacementAnchor) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for TextFramePlacementAnchor {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -16256,13 +15204,10 @@ impl ::std::convert::TryFrom<::std::string::String> for TextFramePlacementAnchor
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct TextFramePlacementOffset {
+    ///Horizontal offset in staff spaces; positive moves right.
     pub x: f64,
+    ///Vertical offset in staff spaces; positive moves down.
     pub y: f64,
-}
-impl ::std::convert::From<&TextFramePlacementOffset> for TextFramePlacementOffset {
-    fn from(value: &TextFramePlacementOffset) -> Self {
-        value.clone()
-    }
 }
 ///`TextFrameSourceReference`
 ///
@@ -16292,6 +15237,7 @@ impl ::std::convert::From<&TextFramePlacementOffset> for TextFramePlacementOffse
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct TextFrameSourceReference {
+    ///Source-unit size of the reference staff, when defined by the source.
     #[serde(
         rename = "referenceStaffSize",
         default,
@@ -16300,11 +15246,6 @@ pub struct TextFrameSourceReference {
     pub reference_staff_size: ::std::option::Option<f64>,
     ///Unit name used by the source document.
     pub unit: TextFrameSourceReferenceUnit,
-}
-impl ::std::convert::From<&TextFrameSourceReference> for TextFrameSourceReference {
-    fn from(value: &TextFrameSourceReference) -> Self {
-        value.clone()
-    }
 }
 ///Unit name used by the source document.
 ///
@@ -16330,12 +15271,6 @@ impl ::std::ops::Deref for TextFrameSourceReferenceUnit {
 impl ::std::convert::From<TextFrameSourceReferenceUnit> for ::std::string::String {
     fn from(value: TextFrameSourceReferenceUnit) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&TextFrameSourceReferenceUnit>
-for TextFrameSourceReferenceUnit {
-    fn from(value: &TextFrameSourceReferenceUnit) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for TextFrameSourceReferenceUnit {
@@ -16482,11 +15417,6 @@ pub struct TextFrameStaffAttachment {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub width: ::std::option::Option<TextFrameStaffAttachmentWidth>,
 }
-impl ::std::convert::From<&TextFrameStaffAttachment> for TextFrameStaffAttachment {
-    fn from(value: &TextFrameStaffAttachment) -> Self {
-        value.clone()
-    }
-}
 ///`TextFrameStaffAttachmentExpression`
 ///
 /// <details><summary>JSON schema</summary>
@@ -16569,12 +15499,6 @@ pub struct TextFrameStaffAttachmentExpression {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub voice: ::std::option::Option<::std::string::String>,
 }
-impl ::std::convert::From<&TextFrameStaffAttachmentExpression>
-for TextFrameStaffAttachmentExpression {
-    fn from(value: &TextFrameStaffAttachmentExpression) -> Self {
-        value.clone()
-    }
-}
 ///`TextFrameStaffAttachmentExpressionId`
 ///
 /// <details><summary>JSON schema</summary>
@@ -16599,12 +15523,6 @@ impl ::std::convert::From<TextFrameStaffAttachmentExpressionId>
 for ::std::string::String {
     fn from(value: TextFrameStaffAttachmentExpressionId) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&TextFrameStaffAttachmentExpressionId>
-for TextFrameStaffAttachmentExpressionId {
-    fn from(value: &TextFrameStaffAttachmentExpressionId) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for TextFrameStaffAttachmentExpressionId {
@@ -16694,11 +15612,6 @@ pub enum TextFrameStaffAttachmentExpressionPlacement {
     #[serde(rename = "between")]
     Between,
 }
-impl ::std::convert::From<&Self> for TextFrameStaffAttachmentExpressionPlacement {
-    fn from(value: &TextFrameStaffAttachmentExpressionPlacement) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for TextFrameStaffAttachmentExpressionPlacement {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -16781,11 +15694,6 @@ pub enum TextFrameStaffAttachmentExpressionType {
     #[serde(rename = "expression")]
     Expression,
 }
-impl ::std::convert::From<&Self> for TextFrameStaffAttachmentExpressionType {
-    fn from(value: &TextFrameStaffAttachmentExpressionType) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for TextFrameStaffAttachmentExpressionType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -16855,12 +15763,6 @@ impl ::std::ops::Deref for TextFrameStaffAttachmentMeasureId {
 impl ::std::convert::From<TextFrameStaffAttachmentMeasureId> for ::std::string::String {
     fn from(value: TextFrameStaffAttachmentMeasureId) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&TextFrameStaffAttachmentMeasureId>
-for TextFrameStaffAttachmentMeasureId {
-    fn from(value: &TextFrameStaffAttachmentMeasureId) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for TextFrameStaffAttachmentMeasureId {
@@ -16935,12 +15837,6 @@ impl ::std::ops::Deref for TextFrameStaffAttachmentPartId {
 impl ::std::convert::From<TextFrameStaffAttachmentPartId> for ::std::string::String {
     fn from(value: TextFrameStaffAttachmentPartId) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&TextFrameStaffAttachmentPartId>
-for TextFrameStaffAttachmentPartId {
-    fn from(value: &TextFrameStaffAttachmentPartId) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for TextFrameStaffAttachmentPartId {
@@ -17019,12 +15915,6 @@ pub struct TextFrameStaffAttachmentWidth {
     pub unit: ::serde_json::Value,
     pub value: f64,
 }
-impl ::std::convert::From<&TextFrameStaffAttachmentWidth>
-for TextFrameStaffAttachmentWidth {
-    fn from(value: &TextFrameStaffAttachmentWidth) -> Self {
-        value.clone()
-    }
-}
 ///Exactly one width unit: staff spaces or a fraction of the available text column.
 ///
 /// <details><summary>JSON schema</summary>
@@ -17077,11 +15967,6 @@ pub enum TextFrameWidth {
     #[serde(rename = "textColumnFraction")]
     TextColumnFraction(f64),
 }
-impl ::std::convert::From<&Self> for TextFrameWidth {
-    fn from(value: &TextFrameWidth) -> Self {
-        value.clone()
-    }
-}
 ///`TextRun`
 ///
 /// <details><summary>JSON schema</summary>
@@ -17110,11 +15995,6 @@ pub struct TextRun {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub style: ::std::option::Option<TextRunStyle>,
     pub text: ::std::string::String,
-}
-impl ::std::convert::From<&TextRun> for TextRun {
-    fn from(value: &TextRun) -> Self {
-        value.clone()
-    }
 }
 ///Inline text formatting. Omitted fields inherit the owning text role's style.
 ///
@@ -17207,15 +16087,11 @@ pub struct TextRunStyle {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub font_style: ::std::option::Option<TextRunStyleFontStyle>,
+    ///Relative size as a multiple of the owning text role's resolved size (the CSS 'em' equivalent), not an absolute point size. Distinct from text-style.size, which counts staff spaces for a whole role.
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub size: ::std::option::Option<f64>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub weight: ::std::option::Option<TextRunStyleWeight>,
-}
-impl ::std::convert::From<&TextRunStyle> for TextRunStyle {
-    fn from(value: &TextRunStyle) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for TextRunStyle {
     fn default() -> Self {
@@ -17253,11 +16129,6 @@ impl ::std::ops::Deref for TextRunStyleColor {
 impl ::std::convert::From<TextRunStyleColor> for ::std::string::String {
     fn from(value: TextRunStyleColor) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&TextRunStyleColor> for TextRunStyleColor {
-    fn from(value: &TextRunStyleColor) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for TextRunStyleColor {
@@ -17344,11 +16215,6 @@ pub enum TextRunStyleDecorationsItem {
     #[serde(rename = "strikethrough")]
     Strikethrough,
 }
-impl ::std::convert::From<&Self> for TextRunStyleDecorationsItem {
-    fn from(value: &TextRunStyleDecorationsItem) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for TextRunStyleDecorationsItem {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -17426,11 +16292,6 @@ pub enum TextRunStyleEnclosure {
     Box,
     #[serde(rename = "circle")]
     Circle,
-}
-impl ::std::convert::From<&Self> for TextRunStyleEnclosure {
-    fn from(value: &TextRunStyleEnclosure) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for TextRunStyleEnclosure {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -17510,11 +16371,6 @@ pub enum TextRunStyleFont {
     SansSerif,
     #[serde(rename = "monospace")]
     Monospace,
-}
-impl ::std::convert::From<&Self> for TextRunStyleFont {
-    fn from(value: &TextRunStyleFont) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for TextRunStyleFont {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -17597,11 +16453,6 @@ pub enum TextRunStyleFontStyle {
     #[serde(rename = "oblique")]
     Oblique,
 }
-impl ::std::convert::From<&Self> for TextRunStyleFontStyle {
-    fn from(value: &TextRunStyleFontStyle) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for TextRunStyleFontStyle {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -17672,13 +16523,8 @@ impl ::std::convert::TryFrom<::std::string::String> for TextRunStyleFontStyle {
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 #[serde(untagged)]
 pub enum TextRunStyleWeight {
-    Variant0(TextRunStyleWeightVariant0),
-    Variant1(f64),
-}
-impl ::std::convert::From<&Self> for TextRunStyleWeight {
-    fn from(value: &TextRunStyleWeight) -> Self {
-        value.clone()
-    }
+    String(TextRunStyleWeightString),
+    Number(f64),
 }
 impl ::std::str::FromStr for TextRunStyleWeight {
     type Err = self::error::ConversionError;
@@ -17686,9 +16532,9 @@ impl ::std::str::FromStr for TextRunStyleWeight {
         value: &str,
     ) -> ::std::result::Result<Self, self::error::ConversionError> {
         if let Ok(v) = value.parse() {
-            Ok(Self::Variant0(v))
+            Ok(Self::String(v))
         } else if let Ok(v) = value.parse() {
-            Ok(Self::Variant1(v))
+            Ok(Self::Number(v))
         } else {
             Err("string conversion failed for all variants".into())
         }
@@ -17721,22 +16567,22 @@ impl ::std::convert::TryFrom<::std::string::String> for TextRunStyleWeight {
 impl ::std::fmt::Display for TextRunStyleWeight {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match self {
-            Self::Variant0(x) => x.fmt(f),
-            Self::Variant1(x) => x.fmt(f),
+            Self::String(x) => x.fmt(f),
+            Self::Number(x) => x.fmt(f),
         }
     }
 }
-impl ::std::convert::From<TextRunStyleWeightVariant0> for TextRunStyleWeight {
-    fn from(value: TextRunStyleWeightVariant0) -> Self {
-        Self::Variant0(value)
+impl ::std::convert::From<TextRunStyleWeightString> for TextRunStyleWeight {
+    fn from(value: TextRunStyleWeightString) -> Self {
+        Self::String(value)
     }
 }
 impl ::std::convert::From<f64> for TextRunStyleWeight {
     fn from(value: f64) -> Self {
-        Self::Variant1(value)
+        Self::Number(value)
     }
 }
-///`TextRunStyleWeightVariant0`
+///`TextRunStyleWeightString`
 ///
 /// <details><summary>JSON schema</summary>
 ///
@@ -17762,18 +16608,13 @@ impl ::std::convert::From<f64> for TextRunStyleWeight {
     PartialEq,
     PartialOrd
 )]
-pub enum TextRunStyleWeightVariant0 {
+pub enum TextRunStyleWeightString {
     #[serde(rename = "normal")]
     Normal,
     #[serde(rename = "bold")]
     Bold,
 }
-impl ::std::convert::From<&Self> for TextRunStyleWeightVariant0 {
-    fn from(value: &TextRunStyleWeightVariant0) -> Self {
-        value.clone()
-    }
-}
-impl ::std::fmt::Display for TextRunStyleWeightVariant0 {
+impl ::std::fmt::Display for TextRunStyleWeightString {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
             Self::Normal => f.write_str("normal"),
@@ -17781,7 +16622,7 @@ impl ::std::fmt::Display for TextRunStyleWeightVariant0 {
         }
     }
 }
-impl ::std::str::FromStr for TextRunStyleWeightVariant0 {
+impl ::std::str::FromStr for TextRunStyleWeightString {
     type Err = self::error::ConversionError;
     fn from_str(
         value: &str,
@@ -17793,7 +16634,7 @@ impl ::std::str::FromStr for TextRunStyleWeightVariant0 {
         }
     }
 }
-impl ::std::convert::TryFrom<&str> for TextRunStyleWeightVariant0 {
+impl ::std::convert::TryFrom<&str> for TextRunStyleWeightString {
     type Error = self::error::ConversionError;
     fn try_from(
         value: &str,
@@ -17801,7 +16642,7 @@ impl ::std::convert::TryFrom<&str> for TextRunStyleWeightVariant0 {
         value.parse()
     }
 }
-impl ::std::convert::TryFrom<&::std::string::String> for TextRunStyleWeightVariant0 {
+impl ::std::convert::TryFrom<&::std::string::String> for TextRunStyleWeightString {
     type Error = self::error::ConversionError;
     fn try_from(
         value: &::std::string::String,
@@ -17809,7 +16650,7 @@ impl ::std::convert::TryFrom<&::std::string::String> for TextRunStyleWeightVaria
         value.parse()
     }
 }
-impl ::std::convert::TryFrom<::std::string::String> for TextRunStyleWeightVariant0 {
+impl ::std::convert::TryFrom<::std::string::String> for TextRunStyleWeightString {
     type Error = self::error::ConversionError;
     fn try_from(
         value: ::std::string::String,
@@ -17870,13 +16711,9 @@ pub struct TextStyle {
     ///Render with an italic/oblique slant.
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub italic: ::std::option::Option<bool>,
+    ///Absolute font size in staff spaces (spatium-relative) for this whole role. Distinct from text-run-style.size, which is a relative multiplier over the value resolved here.
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub size: ::std::option::Option<f64>,
-}
-impl ::std::convert::From<&TextStyle> for TextStyle {
-    fn from(value: &TextStyle) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for TextStyle {
     fn default() -> Self {
@@ -17914,11 +16751,6 @@ impl ::std::ops::Deref for TextStyleColor {
 impl ::std::convert::From<TextStyleColor> for ::std::string::String {
     fn from(value: TextStyleColor) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&TextStyleColor> for TextStyleColor {
-    fn from(value: &TextStyleColor) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for TextStyleColor {
@@ -18063,11 +16895,6 @@ pub struct TextStyles {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub title: ::std::option::Option<TextStyle>,
 }
-impl ::std::convert::From<&TextStyles> for TextStyles {
-    fn from(value: &TextStyles) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for TextStyles {
     fn default() -> Self {
         Self {
@@ -18137,11 +16964,6 @@ pub struct TimeExtensions {
     )]
     pub grouping_display: ::std::option::Option<GroupingDisplay>,
 }
-impl ::std::convert::From<&TimeExtensions> for TimeExtensions {
-    fn from(value: &TimeExtensions) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for TimeExtensions {
     fn default() -> Self {
         Self {
@@ -18183,11 +17005,6 @@ pub enum TimeSignatureDistribution {
     PerStaff,
     #[serde(rename = "perGroup")]
     PerGroup,
-}
-impl ::std::convert::From<&Self> for TimeSignatureDistribution {
-    fn from(value: &TimeSignatureDistribution) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for TimeSignatureDistribution {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -18265,11 +17082,6 @@ pub enum TimeSignatureGrandStaff {
     Include,
     #[serde(rename = "exclude")]
     Exclude,
-}
-impl ::std::convert::From<&Self> for TimeSignatureGrandStaff {
-    fn from(value: &TimeSignatureGrandStaff) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for TimeSignatureGrandStaff {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -18362,11 +17174,6 @@ pub enum TimeSignatureLegacyStyle {
     SingleNumber,
     #[serde(rename = "noteValue")]
     NoteValue,
-}
-impl ::std::convert::From<&Self> for TimeSignatureLegacyStyle {
-    fn from(value: &TimeSignatureLegacyStyle) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for TimeSignatureLegacyStyle {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -18461,11 +17268,6 @@ pub enum TimeSignaturePosition {
     #[serde(rename = "above")]
     Above,
 }
-impl ::std::convert::From<&Self> for TimeSignaturePosition {
-    fn from(value: &TimeSignaturePosition) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for TimeSignaturePosition {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -18556,11 +17358,6 @@ pub enum TimeSignatureRenderStyle {
     #[serde(rename = "noteValue")]
     NoteValue,
 }
-impl ::std::convert::From<&Self> for TimeSignatureRenderStyle {
-    fn from(value: &TimeSignatureRenderStyle) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for TimeSignatureRenderStyle {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -18635,11 +17432,6 @@ pub enum TimeSignatureSettings {
     SettingsObject(TimeSignatureSettingsObject),
     LegacyStyle(TimeSignatureLegacyStyle),
 }
-impl ::std::convert::From<&Self> for TimeSignatureSettings {
-    fn from(value: &TimeSignatureSettings) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<TimeSignatureSettingsObject> for TimeSignatureSettings {
     fn from(value: TimeSignatureSettingsObject) -> Self {
         Self::SettingsObject(value)
@@ -18713,6 +17505,7 @@ pub struct TimeSignatureSettingsObject {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub render_style: ::std::option::Option<TimeSignatureRenderStyle>,
+    ///Scale multiplier over the selected render style's normal optical size.
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub scale: ::std::option::Option<f64>,
     #[serde(
@@ -18721,11 +17514,6 @@ pub struct TimeSignatureSettingsObject {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub senza_misura: ::std::option::Option<SenzaMisuraDisplay>,
-}
-impl ::std::convert::From<&TimeSignatureSettingsObject> for TimeSignatureSettingsObject {
-    fn from(value: &TimeSignatureSettingsObject) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for TimeSignatureSettingsObject {
     fn default() -> Self {
@@ -18771,11 +17559,6 @@ pub struct TimeSignatureStyles {
     ///Settings used when engraving a full score.
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub score: ::std::option::Option<TimeSignatureSettings>,
-}
-impl ::std::convert::From<&TimeSignatureStyles> for TimeSignatureStyles {
-    fn from(value: &TimeSignatureStyles) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for TimeSignatureStyles {
     fn default() -> Self {
@@ -18831,11 +17614,6 @@ pub struct Trill {
     )]
     pub show_symbol: ::std::option::Option<bool>,
 }
-impl ::std::convert::From<&Trill> for Trill {
-    fn from(value: &Trill) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for Trill {
     fn default() -> Self {
         Self {
@@ -18873,11 +17651,6 @@ impl ::std::ops::Deref for TrillAccidental {
 impl ::std::convert::From<TrillAccidental> for i64 {
     fn from(value: TrillAccidental) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&TrillAccidental> for TrillAccidental {
-    fn from(value: &TrillAccidental) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::TryFrom<i64> for TrillAccidental {
@@ -18943,11 +17716,6 @@ pub struct TrillExtension {
     )]
     pub target_edge: ::std::option::Option<TrillExtensionTargetEdge>,
 }
-impl ::std::convert::From<&TrillExtension> for TrillExtension {
-    fn from(value: &TrillExtension) -> Self {
-        value.clone()
-    }
-}
 ///Which rhythmic edge of the target event ends the line. Defaults to 'start'.
 ///
 /// <details><summary>JSON schema</summary>
@@ -18980,11 +17748,6 @@ pub enum TrillExtensionTargetEdge {
     Start,
     #[serde(rename = "end")]
     End,
-}
-impl ::std::convert::From<&Self> for TrillExtensionTargetEdge {
-    fn from(value: &TrillExtensionTargetEdge) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for TrillExtensionTargetEdge {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -19053,11 +17816,6 @@ pub struct TupletExtensions {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub span: ::std::option::Option<TupletSpan>,
 }
-impl ::std::convert::From<&TupletExtensions> for TupletExtensions {
-    fn from(value: &TupletExtensions) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for TupletExtensions {
     fn default() -> Self {
         Self { span: Default::default() }
@@ -19104,11 +17862,6 @@ pub struct TupletSpan {
     #[serde(rename = "type")]
     pub type_: TupletSpanType,
 }
-impl ::std::convert::From<&TupletSpan> for TupletSpan {
-    fn from(value: &TupletSpan) -> Self {
-        value.clone()
-    }
-}
 ///Stable identity shared by every fragment of the logical tuplet.
 ///
 /// <details><summary>JSON schema</summary>
@@ -19133,11 +17886,6 @@ impl ::std::ops::Deref for TupletSpanId {
 impl ::std::convert::From<TupletSpanId> for ::std::string::String {
     fn from(value: TupletSpanId) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&TupletSpanId> for TupletSpanId {
-    fn from(value: &TupletSpanId) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for TupletSpanId {
@@ -19222,11 +17970,6 @@ pub enum TupletSpanType {
     Continue,
     #[serde(rename = "stop")]
     Stop,
-}
-impl ::std::convert::From<&Self> for TupletSpanType {
-    fn from(value: &TupletSpanType) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for TupletSpanType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -19330,17 +18073,13 @@ pub struct VideoMediaIdentity {
     ///File or clip name shown in the UI. Never a path.
     #[serde(rename = "displayName")]
     pub display_name: VideoMediaIdentityDisplayName,
+    ///Media duration in seconds, when known at attach time.
     #[serde(
         rename = "durationSeconds",
         default,
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub duration_seconds: ::std::option::Option<f64>,
-}
-impl ::std::convert::From<&VideoMediaIdentity> for VideoMediaIdentity {
-    fn from(value: &VideoMediaIdentity) -> Self {
-        value.clone()
-    }
 }
 ///`sha256:<hex>` over sampled regions of a local file plus its byte length. Lets a relink verify the user picked the same cut rather than a revision that would silently shift every sync point. Absent for demo clips, which are identified by `demoSourceId`.
 ///
@@ -19366,12 +18105,6 @@ impl ::std::ops::Deref for VideoMediaIdentityContentHash {
 impl ::std::convert::From<VideoMediaIdentityContentHash> for ::std::string::String {
     fn from(value: VideoMediaIdentityContentHash) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&VideoMediaIdentityContentHash>
-for VideoMediaIdentityContentHash {
-    fn from(value: &VideoMediaIdentityContentHash) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for VideoMediaIdentityContentHash {
@@ -19449,12 +18182,6 @@ impl ::std::convert::From<VideoMediaIdentityDemoSourceId> for ::std::string::Str
         value.0
     }
 }
-impl ::std::convert::From<&VideoMediaIdentityDemoSourceId>
-for VideoMediaIdentityDemoSourceId {
-    fn from(value: &VideoMediaIdentityDemoSourceId) -> Self {
-        value.clone()
-    }
-}
 impl ::std::str::FromStr for VideoMediaIdentityDemoSourceId {
     type Err = self::error::ConversionError;
     fn from_str(
@@ -19526,12 +18253,6 @@ impl ::std::ops::Deref for VideoMediaIdentityDisplayName {
 impl ::std::convert::From<VideoMediaIdentityDisplayName> for ::std::string::String {
     fn from(value: VideoMediaIdentityDisplayName) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&VideoMediaIdentityDisplayName>
-for VideoMediaIdentityDisplayName {
-    fn from(value: &VideoMediaIdentityDisplayName) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for VideoMediaIdentityDisplayName {
@@ -19669,8 +18390,10 @@ pub struct VideoSync {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub picture_audio_enabled: ::std::option::Option<bool>,
+    ///Media time (seconds) corresponding to score time zero. 120 means the score starts two minutes into the picture. Negative values place the score before the first frame.
     #[serde(rename = "pictureOffsetSeconds")]
     pub picture_offset_seconds: f64,
+    ///Display-only offset applied to the picture timecode readout, for deliveries that start at e.g. 01:00:00:00. Never affects the media time Viritura seeks to.
     #[serde(
         rename = "startTimecodeSeconds",
         default,
@@ -19679,11 +18402,6 @@ pub struct VideoSync {
     pub start_timecode_seconds: ::std::option::Option<f64>,
     ///Schema version of this payload.
     pub version: i64,
-}
-impl ::std::convert::From<&VideoSync> for VideoSync {
-    fn from(value: &VideoSync) -> Self {
-        value.clone()
-    }
 }
 ///Frame rate of the delivery, as an identifier rather than a decimal, because NTSC rates are rational (23.976 is exactly 24000/1001) and because drop-frame is a labelling convention rather than a distinct speed. Browsers expose neither the file's true rate nor its drop-frame flag, so this is declared by the user.
 ///
@@ -19741,11 +18459,6 @@ pub enum VideoSyncFrameRate {
     X5994df,
     #[serde(rename = "60")]
     X60,
-}
-impl ::std::convert::From<&Self> for VideoSyncFrameRate {
-    fn from(value: &VideoSyncFrameRate) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for VideoSyncFrameRate {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -20895,11 +19608,6 @@ pub struct VirituraExtensionsRoot {
     )]
     pub video_sync: ::std::option::Option<VideoSync>,
 }
-impl ::std::convert::From<&VirituraExtensionsRoot> for VirituraExtensionsRoot {
-    fn from(value: &VirituraExtensionsRoot) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for VirituraExtensionsRoot {
     fn default() -> Self {
         Self {
@@ -21032,7 +19740,17 @@ pub mod defaults {
     pub(super) fn default_bool<const V: bool>() -> bool {
         V
     }
+    pub(super) fn default_i64<T, const V: i64>() -> T
+    where
+        T: ::std::convert::TryFrom<i64>,
+        <T as ::std::convert::TryFrom<i64>>::Error: ::std::fmt::Debug,
+    {
+        T::try_from(V).unwrap()
+    }
     pub(super) fn global_fermata_click_behavior() -> super::GlobalFermataClickBehavior {
         super::GlobalFermataClickBehavior::Silent
+    }
+    pub(super) fn global_fermata_multiplier() -> f64 {
+        2_f64
     }
 }

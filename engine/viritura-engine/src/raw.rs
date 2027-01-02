@@ -89,11 +89,6 @@ pub struct Accent {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Accent> for Accent {
-    fn from(value: &Accent) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for Accent {
     fn default() -> Self {
         Self {
@@ -156,11 +151,6 @@ pub struct AccidentalDisplay {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&AccidentalDisplay> for AccidentalDisplay {
-    fn from(value: &AccidentalDisplay) -> Self {
-        value.clone()
-    }
-}
 ///`Alter`
 ///
 /// <details><summary>JSON schema</summary>
@@ -185,11 +175,6 @@ impl ::std::convert::From<Alter> for i64 {
         value.0
     }
 }
-impl ::std::convert::From<&Alter> for Alter {
-    fn from(value: &Alter) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<i64> for Alter {
     fn from(value: i64) -> Self {
         Self(value)
@@ -204,12 +189,6 @@ impl ::std::str::FromStr for Alter {
 impl ::std::convert::TryFrom<&str> for Alter {
     type Error = <i64 as ::std::str::FromStr>::Err;
     fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<&String> for Alter {
-    type Error = <i64 as ::std::str::FromStr>::Err;
-    fn try_from(value: &String) -> ::std::result::Result<Self, Self::Error> {
         value.parse()
     }
 }
@@ -281,11 +260,6 @@ pub struct Arpeggio {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Arpeggio> for Arpeggio {
-    fn from(value: &Arpeggio) -> Self {
-        value.clone()
-    }
-}
 ///`Barline`
 ///
 /// <details><summary>JSON schema</summary>
@@ -328,11 +302,6 @@ pub struct Barline {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub x: ::std::option::Option<VendorExtensions>,
-}
-impl ::std::convert::From<&Barline> for Barline {
-    fn from(value: &Barline) -> Self {
-        value.clone()
-    }
 }
 ///`BarlineType`
 ///
@@ -392,11 +361,6 @@ pub enum BarlineType {
     Short,
     #[serde(rename = "noBarline")]
     NoBarline,
-}
-impl ::std::convert::From<&Self> for BarlineType {
-    fn from(value: &BarlineType) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for BarlineType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -515,11 +479,6 @@ pub struct Beam {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Beam> for Beam {
-    fn from(value: &Beam) -> Self {
-        value.clone()
-    }
-}
 ///`BeamHookDirection`
 ///
 /// <details><summary>JSON schema</summary>
@@ -554,11 +513,6 @@ pub enum BeamHookDirection {
     Right,
     #[serde(rename = "auto")]
     Auto,
-}
-impl ::std::convert::From<&Self> for BeamHookDirection {
-    fn from(value: &BeamHookDirection) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for BeamHookDirection {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -633,11 +587,6 @@ impl ::std::convert::From<BeamList> for ::std::vec::Vec<Beam> {
         value.0
     }
 }
-impl ::std::convert::From<&BeamList> for BeamList {
-    fn from(value: &BeamList) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<::std::vec::Vec<Beam>> for BeamList {
     fn from(value: ::std::vec::Vec<Beam>) -> Self {
         Self(value)
@@ -690,11 +639,6 @@ pub struct BowDirection {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&BowDirection> for BowDirection {
-    fn from(value: &BowDirection) -> Self {
-        value.clone()
-    }
-}
 ///`Bpm`
 ///
 /// <details><summary>JSON schema</summary>
@@ -719,11 +663,6 @@ impl ::std::convert::From<Bpm> for f64 {
         value.0
     }
 }
-impl ::std::convert::From<&Bpm> for Bpm {
-    fn from(value: &Bpm) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<f64> for Bpm {
     fn from(value: f64) -> Self {
         Self(value)
@@ -738,12 +677,6 @@ impl ::std::str::FromStr for Bpm {
 impl ::std::convert::TryFrom<&str> for Bpm {
     type Error = <f64 as ::std::str::FromStr>::Err;
     fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<&String> for Bpm {
-    type Error = <f64 as ::std::str::FromStr>::Err;
-    fn try_from(value: &String) -> ::std::result::Result<Self, Self::Error> {
         value.parse()
     }
 }
@@ -800,11 +733,6 @@ pub struct BracketEnclosure {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&BracketEnclosure> for BracketEnclosure {
-    fn from(value: &BracketEnclosure) -> Self {
-        value.clone()
-    }
-}
 ///`BracketEnclosureSymbol`
 ///
 /// <details><summary>JSON schema</summary>
@@ -836,11 +764,6 @@ pub enum BracketEnclosureSymbol {
     Parentheses,
     #[serde(rename = "brackets")]
     Brackets,
-}
-impl ::std::convert::From<&Self> for BracketEnclosureSymbol {
-    fn from(value: &BracketEnclosureSymbol) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for BracketEnclosureSymbol {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -931,11 +854,6 @@ pub struct BreathMark {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&BreathMark> for BreathMark {
-    fn from(value: &BreathMark) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for BreathMark {
     fn default() -> Self {
         Self {
@@ -987,11 +905,6 @@ pub enum BreathMarkSymbol {
     Salzedo,
     #[serde(rename = "auto")]
     Auto,
-}
-impl ::std::convert::From<&Self> for BreathMarkSymbol {
-    fn from(value: &BreathMarkSymbol) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for BreathMarkSymbol {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -1088,11 +1001,6 @@ pub struct Caesura {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Caesura> for Caesura {
-    fn from(value: &Caesura) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for Caesura {
     fn default() -> Self {
         Self {
@@ -1141,11 +1049,6 @@ pub enum CaesuraShape {
     Short,
     #[serde(rename = "curved")]
     Curved,
-}
-impl ::std::convert::From<&Self> for CaesuraShape {
-    fn from(value: &CaesuraShape) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for CaesuraShape {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -1272,11 +1175,6 @@ pub struct Clef {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Clef> for Clef {
-    fn from(value: &Clef) -> Self {
-        value.clone()
-    }
-}
 ///`ClefSign`
 ///
 /// <details><summary>JSON schema</summary>
@@ -1310,11 +1208,6 @@ pub enum ClefSign {
     F,
     G,
     P,
-}
-impl ::std::convert::From<&Self> for ClefSign {
-    fn from(value: &ClefSign) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for ClefSign {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -1416,11 +1309,6 @@ pub struct Coda {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Coda> for Coda {
-    fn from(value: &Coda) -> Self {
-        value.clone()
-    }
-}
 ///`Color`
 ///
 /// <details><summary>JSON schema</summary>
@@ -1453,11 +1341,6 @@ impl ::std::ops::Deref for Color {
 impl ::std::convert::From<Color> for ::std::string::String {
     fn from(value: Color) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&Color> for Color {
-    fn from(value: &Color) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::From<::std::string::String> for Color {
@@ -1510,11 +1393,6 @@ pub enum DirectionHint {
     Lower,
     #[serde(rename = "auto")]
     Auto,
-}
-impl ::std::convert::From<&Self> for DirectionHint {
-    fn from(value: &DirectionHint) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for DirectionHint {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -1685,11 +1563,6 @@ pub struct DynamicGroupAccent {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&DynamicGroupAccent> for DynamicGroupAccent {
-    fn from(value: &DynamicGroupAccent) -> Self {
-        value.clone()
-    }
-}
 ///`DynamicGroupGradual`
 ///
 /// <details><summary>JSON schema</summary>
@@ -1806,11 +1679,6 @@ pub struct DynamicGroupGradual {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&DynamicGroupGradual> for DynamicGroupGradual {
-    fn from(value: &DynamicGroupGradual) -> Self {
-        value.clone()
-    }
-}
 ///`DynamicGroupImmediate`
 ///
 /// <details><summary>JSON schema</summary>
@@ -1906,11 +1774,6 @@ pub struct DynamicGroupImmediate {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub x: ::std::option::Option<VendorExtensions>,
-}
-impl ::std::convert::From<&DynamicGroupImmediate> for DynamicGroupImmediate {
-    fn from(value: &DynamicGroupImmediate) -> Self {
-        value.clone()
-    }
 }
 ///`DynamicGroupRelative`
 ///
@@ -2014,11 +1877,6 @@ pub struct DynamicGroupRelative {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&DynamicGroupRelative> for DynamicGroupRelative {
-    fn from(value: &DynamicGroupRelative) -> Self {
-        value.clone()
-    }
-}
 ///`DynamicGroups`
 ///
 /// <details><summary>JSON schema</summary>
@@ -2057,11 +1915,6 @@ impl ::std::ops::Deref for DynamicGroups {
 impl ::std::convert::From<DynamicGroups> for ::std::vec::Vec<DynamicGroupsItem> {
     fn from(value: DynamicGroups) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&DynamicGroups> for DynamicGroups {
-    fn from(value: &DynamicGroups) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::From<::std::vec::Vec<DynamicGroupsItem>> for DynamicGroups {
@@ -2176,11 +2029,6 @@ pub enum DynamicPrefix {
     #[serde(rename = "")]
     X,
 }
-impl ::std::convert::From<&Self> for DynamicPrefix {
-    fn from(value: &DynamicPrefix) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for DynamicPrefix {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -2258,11 +2106,6 @@ pub enum DynamicSuffix {
     Z,
     #[serde(rename = "")]
     X,
-}
-impl ::std::convert::From<&Self> for DynamicSuffix {
-    fn from(value: &DynamicSuffix) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for DynamicSuffix {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -2378,11 +2221,6 @@ pub enum DynamicValue {
     Pppppp,
     #[serde(rename = "ffffff")]
     Ffffff,
-}
-impl ::std::convert::From<&Self> for DynamicValue {
-    fn from(value: &DynamicValue) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for DynamicValue {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -2514,11 +2352,6 @@ pub struct Ending {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Ending> for Ending {
-    fn from(value: &Ending) -> Self {
-        value.clone()
-    }
-}
 ///`EndingDuration`
 ///
 /// <details><summary>JSON schema</summary>
@@ -2543,11 +2376,6 @@ impl ::std::convert::From<EndingDuration> for i64 {
         value.0
     }
 }
-impl ::std::convert::From<&EndingDuration> for EndingDuration {
-    fn from(value: &EndingDuration) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<i64> for EndingDuration {
     fn from(value: i64) -> Self {
         Self(value)
@@ -2562,12 +2390,6 @@ impl ::std::str::FromStr for EndingDuration {
 impl ::std::convert::TryFrom<&str> for EndingDuration {
     type Error = <i64 as ::std::str::FromStr>::Err;
     fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<&String> for EndingDuration {
-    type Error = <i64 as ::std::str::FromStr>::Err;
-    fn try_from(value: &String) -> ::std::result::Result<Self, Self::Error> {
         value.parse()
     }
 }
@@ -2606,11 +2428,6 @@ impl ::std::convert::From<EndingNumber> for i64 {
         value.0
     }
 }
-impl ::std::convert::From<&EndingNumber> for EndingNumber {
-    fn from(value: &EndingNumber) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<i64> for EndingNumber {
     fn from(value: i64) -> Self {
         Self(value)
@@ -2625,12 +2442,6 @@ impl ::std::str::FromStr for EndingNumber {
 impl ::std::convert::TryFrom<&str> for EndingNumber {
     type Error = <i64 as ::std::str::FromStr>::Err;
     fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<&String> for EndingNumber {
-    type Error = <i64 as ::std::str::FromStr>::Err;
-    fn try_from(value: &String) -> ::std::result::Result<Self, Self::Error> {
         value.parse()
     }
 }
@@ -2669,11 +2480,6 @@ impl ::std::convert::From<EndingOpen> for bool {
         value.0
     }
 }
-impl ::std::convert::From<&EndingOpen> for EndingOpen {
-    fn from(value: &EndingOpen) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<bool> for EndingOpen {
     fn from(value: bool) -> Self {
         Self(value)
@@ -2688,12 +2494,6 @@ impl ::std::str::FromStr for EndingOpen {
 impl ::std::convert::TryFrom<&str> for EndingOpen {
     type Error = <bool as ::std::str::FromStr>::Err;
     fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<&String> for EndingOpen {
-    type Error = <bool as ::std::str::FromStr>::Err;
-    fn try_from(value: &String) -> ::std::result::Result<Self, Self::Error> {
         value.parse()
     }
 }
@@ -2822,11 +2622,6 @@ pub struct Event {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Event> for Event {
-    fn from(value: &Event) -> Self {
-        value.clone()
-    }
-}
 ///`EventLyricLine`
 ///
 /// <details><summary>JSON schema</summary>
@@ -2883,11 +2678,6 @@ pub struct EventLyricLine {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&EventLyricLine> for EventLyricLine {
-    fn from(value: &EventLyricLine) -> Self {
-        value.clone()
-    }
-}
 ///`EventLyricLineExtender`
 ///
 /// <details><summary>JSON schema</summary>
@@ -2932,11 +2722,6 @@ pub struct EventLyricLineExtender {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub x: ::std::option::Option<VendorExtensions>,
-}
-impl ::std::convert::From<&EventLyricLineExtender> for EventLyricLineExtender {
-    fn from(value: &EventLyricLineExtender) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for EventLyricLineExtender {
     fn default() -> Self {
@@ -2986,11 +2771,6 @@ pub enum EventLyricLineType {
     End,
     #[serde(rename = "whole")]
     Whole,
-}
-impl ::std::convert::From<&Self> for EventLyricLineType {
-    fn from(value: &EventLyricLineType) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for EventLyricLineType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -3073,11 +2853,6 @@ for ::std::collections::HashMap<EventLyricLinesKey, EventLyricLine> {
         value.0
     }
 }
-impl ::std::convert::From<&EventLyricLines> for EventLyricLines {
-    fn from(value: &EventLyricLines) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<
     ::std::collections::HashMap<EventLyricLinesKey, EventLyricLine>,
 > for EventLyricLines {
@@ -3110,11 +2885,6 @@ impl ::std::ops::Deref for EventLyricLinesKey {
 impl ::std::convert::From<EventLyricLinesKey> for ::std::string::String {
     fn from(value: EventLyricLinesKey) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&EventLyricLinesKey> for EventLyricLinesKey {
-    fn from(value: &EventLyricLinesKey) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for EventLyricLinesKey {
@@ -3278,11 +3048,6 @@ pub struct EventMarkings {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&EventMarkings> for EventMarkings {
-    fn from(value: &EventMarkings) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for EventMarkings {
     fn default() -> Self {
         Self {
@@ -3360,11 +3125,6 @@ pub struct Fermata {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Fermata> for Fermata {
-    fn from(value: &Fermata) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for Fermata {
     fn default() -> Self {
         Self {
@@ -3424,11 +3184,6 @@ pub enum FermataDuration {
     Short,
     #[serde(rename = "veryShort")]
     VeryShort,
-}
-impl ::std::convert::From<&Self> for FermataDuration {
-    fn from(value: &FermataDuration) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for FermataDuration {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -3534,11 +3289,6 @@ pub enum FermataSymbol {
     #[serde(rename = "curlew")]
     Curlew,
 }
-impl ::std::convert::From<&Self> for FermataSymbol {
-    fn from(value: &FermataSymbol) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for FermataSymbol {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -3619,11 +3369,6 @@ impl ::std::convert::From<Fifths> for i64 {
         value.0
     }
 }
-impl ::std::convert::From<&Fifths> for Fifths {
-    fn from(value: &Fifths) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<i64> for Fifths {
     fn from(value: i64) -> Self {
         Self(value)
@@ -3638,12 +3383,6 @@ impl ::std::str::FromStr for Fifths {
 impl ::std::convert::TryFrom<&str> for Fifths {
     type Error = <i64 as ::std::str::FromStr>::Err;
     fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<&String> for Fifths {
-    type Error = <i64 as ::std::str::FromStr>::Err;
-    fn try_from(value: &String) -> ::std::result::Result<Self, Self::Error> {
         value.parse()
     }
 }
@@ -3705,11 +3444,6 @@ pub struct Fine {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Fine> for Fine {
-    fn from(value: &Fine) -> Self {
-        value.clone()
-    }
-}
 ///`FormattedText`
 ///
 /// <details><summary>JSON schema</summary>
@@ -3743,11 +3477,6 @@ impl ::std::ops::Deref for FormattedText {
 impl ::std::convert::From<FormattedText> for ::std::vec::Vec<FormattedTextItem> {
     fn from(value: FormattedText) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&FormattedText> for FormattedText {
-    fn from(value: &FormattedText) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::From<::std::vec::Vec<FormattedTextItem>> for FormattedText {
@@ -3828,11 +3557,6 @@ impl ::std::convert::From<Fraction> for [IntegerUnsigned; 2usize] {
         value.0
     }
 }
-impl ::std::convert::From<&Fraction> for Fraction {
-    fn from(value: &Fraction) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<[IntegerUnsigned; 2usize]> for Fraction {
     fn from(value: [IntegerUnsigned; 2usize]) -> Self {
         Self(value)
@@ -3900,11 +3624,6 @@ pub struct FullMeasureRest {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub x: ::std::option::Option<VendorExtensions>,
-}
-impl ::std::convert::From<&FullMeasureRest> for FullMeasureRest {
-    fn from(value: &FullMeasureRest) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for FullMeasureRest {
     fn default() -> Self {
@@ -3974,11 +3693,6 @@ pub struct Global {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Global> for Global {
-    fn from(value: &Global) -> Self {
-        value.clone()
-    }
-}
 ///`GlobalAttrs`
 ///
 /// <details><summary>JSON schema</summary>
@@ -4016,11 +3730,6 @@ pub struct GlobalAttrs {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub x: ::std::option::Option<VendorExtensions>,
-}
-impl ::std::convert::From<&GlobalAttrs> for GlobalAttrs {
-    fn from(value: &GlobalAttrs) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for GlobalAttrs {
     fn default() -> Self {
@@ -4102,11 +3811,6 @@ pub struct Grace {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Grace> for Grace {
-    fn from(value: &Grace) -> Self {
-        value.clone()
-    }
-}
 ///`GraceType`
 ///
 /// <details><summary>JSON schema</summary>
@@ -4141,11 +3845,6 @@ pub enum GraceType {
     StealFollowing,
     #[serde(rename = "stealPrevious")]
     StealPrevious,
-}
-impl ::std::convert::From<&Self> for GraceType {
-    fn from(value: &GraceType) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for GraceType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -4216,11 +3915,6 @@ impl ::std::ops::Deref for Id {
 impl ::std::convert::From<Id> for ::std::string::String {
     fn from(value: Id) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&Id> for Id {
-    fn from(value: &Id) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for Id {
@@ -4301,11 +3995,6 @@ pub struct IdPair {
     pub end: Id,
     pub start: Id,
 }
-impl ::std::convert::From<&IdPair> for IdPair {
-    fn from(value: &IdPair) -> Self {
-        value.clone()
-    }
-}
 ///`InstrumentChange`
 ///
 /// <details><summary>JSON schema</summary>
@@ -4353,11 +4042,6 @@ pub struct InstrumentChange {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&InstrumentChange> for InstrumentChange {
-    fn from(value: &InstrumentChange) -> Self {
-        value.clone()
-    }
-}
 ///`IntegerSigned`
 ///
 /// <details><summary>JSON schema</summary>
@@ -4382,11 +4066,6 @@ impl ::std::convert::From<IntegerSigned> for i64 {
         value.0
     }
 }
-impl ::std::convert::From<&IntegerSigned> for IntegerSigned {
-    fn from(value: &IntegerSigned) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<i64> for IntegerSigned {
     fn from(value: i64) -> Self {
         Self(value)
@@ -4401,12 +4080,6 @@ impl ::std::str::FromStr for IntegerSigned {
 impl ::std::convert::TryFrom<&str> for IntegerSigned {
     type Error = <i64 as ::std::str::FromStr>::Err;
     fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<&String> for IntegerSigned {
-    type Error = <i64 as ::std::str::FromStr>::Err;
-    fn try_from(value: &String) -> ::std::result::Result<Self, Self::Error> {
         value.parse()
     }
 }
@@ -4445,11 +4118,6 @@ impl ::std::convert::From<IntegerUnsigned> for i64 {
         value.0
     }
 }
-impl ::std::convert::From<&IntegerUnsigned> for IntegerUnsigned {
-    fn from(value: &IntegerUnsigned) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<i64> for IntegerUnsigned {
     fn from(value: i64) -> Self {
         Self(value)
@@ -4464,12 +4132,6 @@ impl ::std::str::FromStr for IntegerUnsigned {
 impl ::std::convert::TryFrom<&str> for IntegerUnsigned {
     type Error = <i64 as ::std::str::FromStr>::Err;
     fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<&String> for IntegerUnsigned {
-    type Error = <i64 as ::std::str::FromStr>::Err;
-    fn try_from(value: &String) -> ::std::result::Result<Self, Self::Error> {
         value.parse()
     }
 }
@@ -4533,11 +4195,6 @@ pub struct Interval {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Interval> for Interval {
-    fn from(value: &Interval) -> Self {
-        value.clone()
-    }
-}
 ///`Jump`
 ///
 /// <details><summary>JSON schema</summary>
@@ -4586,11 +4243,6 @@ pub struct Jump {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Jump> for Jump {
-    fn from(value: &Jump) -> Self {
-        value.clone()
-    }
-}
 ///`JumpType`
 ///
 /// <details><summary>JSON schema</summary>
@@ -4637,11 +4289,6 @@ pub enum JumpType {
     Segno,
     #[serde(rename = "toCoda")]
     ToCoda,
-}
-impl ::std::convert::From<&Self> for JumpType {
-    fn from(value: &JumpType) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for JumpType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -4744,11 +4391,6 @@ pub struct Key {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Key> for Key {
-    fn from(value: &Key) -> Self {
-        value.clone()
-    }
-}
 ///`Kit`
 ///
 /// <details><summary>JSON schema</summary>
@@ -4777,11 +4419,6 @@ impl ::std::ops::Deref for Kit {
 impl ::std::convert::From<Kit> for ::std::collections::HashMap<KitKey, KitComponent> {
     fn from(value: Kit) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&Kit> for Kit {
-    fn from(value: &Kit) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::From<::std::collections::HashMap<KitKey, KitComponent>> for Kit {
@@ -4847,11 +4484,6 @@ pub struct KitComponent {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&KitComponent> for KitComponent {
-    fn from(value: &KitComponent) -> Self {
-        value.clone()
-    }
-}
 ///`KitKey`
 ///
 /// <details><summary>JSON schema</summary>
@@ -4875,11 +4507,6 @@ impl ::std::ops::Deref for KitKey {
 impl ::std::convert::From<KitKey> for ::std::string::String {
     fn from(value: KitKey) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&KitKey> for KitKey {
-    fn from(value: &KitKey) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for KitKey {
@@ -4999,11 +4626,6 @@ pub struct KitNote {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&KitNote> for KitNote {
-    fn from(value: &KitNote) -> Self {
-        value.clone()
-    }
-}
 ///`KitNoteMarkings`
 ///
 /// <details><summary>JSON schema</summary>
@@ -5043,11 +4665,6 @@ pub struct KitNoteMarkings {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub x: ::std::option::Option<VendorExtensions>,
-}
-impl ::std::convert::From<&KitNoteMarkings> for KitNoteMarkings {
-    fn from(value: &KitNoteMarkings) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for KitNoteMarkings {
     fn default() -> Self {
@@ -5108,11 +4725,6 @@ pub struct LabelRef {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&LabelRef> for LabelRef {
-    fn from(value: &LabelRef) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for LabelRef {
     fn default() -> Self {
         Self {
@@ -5158,11 +4770,6 @@ pub enum LabelRefType {
     Name,
     #[serde(rename = "shortName")]
     ShortName,
-}
-impl ::std::convert::From<&Self> for LabelRefType {
-    fn from(value: &LabelRefType) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for LabelRefType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -5244,11 +4851,6 @@ impl ::std::convert::From<LanguageCode> for ::std::string::String {
         value.0
     }
 }
-impl ::std::convert::From<&LanguageCode> for LanguageCode {
-    fn from(value: &LanguageCode) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<::std::string::String> for LanguageCode {
     fn from(value: ::std::string::String) -> Self {
         Self(value)
@@ -5302,11 +4904,6 @@ pub enum LineType {
     Solid,
     #[serde(rename = "wavy")]
     Wavy,
-}
-impl ::std::convert::From<&Self> for LineType {
-    fn from(value: &LineType) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for LineType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -5390,11 +4987,6 @@ impl ::std::convert::From<LyricLineId> for ::std::string::String {
         value.0
     }
 }
-impl ::std::convert::From<&LyricLineId> for LyricLineId {
-    fn from(value: &LyricLineId) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<::std::string::String> for LyricLineId {
     fn from(value: ::std::string::String) -> Self {
         Self(value)
@@ -5443,11 +5035,6 @@ impl ::std::ops::Deref for LyricLineLabel {
 impl ::std::convert::From<LyricLineLabel> for ::std::string::String {
     fn from(value: LyricLineLabel) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&LyricLineLabel> for LyricLineLabel {
-    fn from(value: &LyricLineLabel) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::From<::std::string::String> for LyricLineLabel {
@@ -5511,11 +5098,6 @@ pub struct LyricLineMetadata {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&LyricLineMetadata> for LyricLineMetadata {
-    fn from(value: &LyricLineMetadata) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for LyricLineMetadata {
     fn default() -> Self {
         Self {
@@ -5562,11 +5144,6 @@ for ::std::collections::HashMap<LyricLinesMetadataKey, LyricLineMetadata> {
         value.0
     }
 }
-impl ::std::convert::From<&LyricLinesMetadata> for LyricLinesMetadata {
-    fn from(value: &LyricLinesMetadata) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<
     ::std::collections::HashMap<LyricLinesMetadataKey, LyricLineMetadata>,
 > for LyricLinesMetadata {
@@ -5599,11 +5176,6 @@ impl ::std::ops::Deref for LyricLinesMetadataKey {
 impl ::std::convert::From<LyricLinesMetadataKey> for ::std::string::String {
     fn from(value: LyricLinesMetadataKey) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&LyricLinesMetadataKey> for LyricLinesMetadataKey {
-    fn from(value: &LyricLinesMetadataKey) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for LyricLinesMetadataKey {
@@ -5695,11 +5267,6 @@ pub struct Lyrics {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Lyrics> for Lyrics {
-    fn from(value: &Lyrics) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for Lyrics {
     fn default() -> Self {
         Self {
@@ -5767,11 +5334,6 @@ pub struct LyricsGlobal {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&LyricsGlobal> for LyricsGlobal {
-    fn from(value: &LyricsGlobal) -> Self {
-        value.clone()
-    }
-}
 ///`MeasureCount`
 ///
 /// <details><summary>JSON schema</summary>
@@ -5796,11 +5358,6 @@ impl ::std::convert::From<MeasureCount> for i64 {
         value.0
     }
 }
-impl ::std::convert::From<&MeasureCount> for MeasureCount {
-    fn from(value: &MeasureCount) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<i64> for MeasureCount {
     fn from(value: i64) -> Self {
         Self(value)
@@ -5815,12 +5372,6 @@ impl ::std::str::FromStr for MeasureCount {
 impl ::std::convert::TryFrom<&str> for MeasureCount {
     type Error = <i64 as ::std::str::FromStr>::Err;
     fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<&String> for MeasureCount {
-    type Error = <i64 as ::std::str::FromStr>::Err;
-    fn try_from(value: &String) -> ::std::result::Result<Self, Self::Error> {
         value.parse()
     }
 }
@@ -5951,11 +5502,6 @@ pub struct MeasureGlobal {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&MeasureGlobal> for MeasureGlobal {
-    fn from(value: &MeasureGlobal) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for MeasureGlobal {
     fn default() -> Self {
         Self {
@@ -6003,11 +5549,6 @@ impl ::std::convert::From<MeasureNumber> for i64 {
         value.0
     }
 }
-impl ::std::convert::From<&MeasureNumber> for MeasureNumber {
-    fn from(value: &MeasureNumber) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<i64> for MeasureNumber {
     fn from(value: i64) -> Self {
         Self(value)
@@ -6022,12 +5563,6 @@ impl ::std::str::FromStr for MeasureNumber {
 impl ::std::convert::TryFrom<&str> for MeasureNumber {
     type Error = <i64 as ::std::str::FromStr>::Err;
     fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<&String> for MeasureNumber {
-    type Error = <i64 as ::std::str::FromStr>::Err;
-    fn try_from(value: &String) -> ::std::result::Result<Self, Self::Error> {
         value.parse()
     }
 }
@@ -6107,11 +5642,6 @@ pub struct MeasureRepeat {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&MeasureRepeat> for MeasureRepeat {
-    fn from(value: &MeasureRepeat) -> Self {
-        value.clone()
-    }
-}
 ///`MeasureRepeatCount`
 ///
 /// <details><summary>JSON schema</summary>
@@ -6136,11 +5666,6 @@ impl ::std::convert::From<MeasureRepeatCount> for i64 {
         value.0
     }
 }
-impl ::std::convert::From<&MeasureRepeatCount> for MeasureRepeatCount {
-    fn from(value: &MeasureRepeatCount) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<i64> for MeasureRepeatCount {
     fn from(value: i64) -> Self {
         Self(value)
@@ -6155,12 +5680,6 @@ impl ::std::str::FromStr for MeasureRepeatCount {
 impl ::std::convert::TryFrom<&str> for MeasureRepeatCount {
     type Error = <i64 as ::std::str::FromStr>::Err;
     fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<&String> for MeasureRepeatCount {
-    type Error = <i64 as ::std::str::FromStr>::Err;
-    fn try_from(value: &String) -> ::std::result::Result<Self, Self::Error> {
         value.parse()
     }
 }
@@ -6222,11 +5741,6 @@ pub struct MeasureRepeatCounter {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&MeasureRepeatCounter> for MeasureRepeatCounter {
-    fn from(value: &MeasureRepeatCounter) -> Self {
-        value.clone()
-    }
-}
 ///`MeasureRhythmicPosition`
 ///
 /// <details><summary>JSON schema</summary>
@@ -6274,11 +5788,6 @@ pub struct MeasureRhythmicPosition {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&MeasureRhythmicPosition> for MeasureRhythmicPosition {
-    fn from(value: &MeasureRhythmicPosition) -> Self {
-        value.clone()
-    }
-}
 ///`MidiNumber`
 ///
 /// <details><summary>JSON schema</summary>
@@ -6303,11 +5812,6 @@ impl ::std::convert::From<MidiNumber> for i64 {
         value.0
     }
 }
-impl ::std::convert::From<&MidiNumber> for MidiNumber {
-    fn from(value: &MidiNumber) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<i64> for MidiNumber {
     fn from(value: i64) -> Self {
         Self(value)
@@ -6322,12 +5826,6 @@ impl ::std::str::FromStr for MidiNumber {
 impl ::std::convert::TryFrom<&str> for MidiNumber {
     type Error = <i64 as ::std::str::FromStr>::Err;
     fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<&String> for MidiNumber {
-    type Error = <i64 as ::std::str::FromStr>::Err;
-    fn try_from(value: &String) -> ::std::result::Result<Self, Self::Error> {
         value.parse()
     }
 }
@@ -6389,11 +5887,6 @@ pub struct Mnx {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Mnx> for Mnx {
-    fn from(value: &Mnx) -> Self {
-        value.clone()
-    }
-}
 ///An encoding of Common Western Music Notation.
 ///
 /// <details><summary>JSON schema</summary>
@@ -6419,11 +5912,6 @@ impl ::std::ops::Deref for MnxDocument {
 impl ::std::convert::From<MnxDocument> for Root {
     fn from(value: MnxDocument) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&MnxDocument> for MnxDocument {
-    fn from(value: &MnxDocument) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::From<Root> for MnxDocument {
@@ -6502,11 +5990,6 @@ pub struct MultiNoteTremolo {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&MultiNoteTremolo> for MultiNoteTremolo {
-    fn from(value: &MultiNoteTremolo) -> Self {
-        value.clone()
-    }
-}
 ///`MultiStaffPlacement`
 ///
 /// <details><summary>JSON schema</summary>
@@ -6544,11 +6027,6 @@ pub enum MultiStaffPlacement {
     Below,
     #[serde(rename = "between")]
     Between,
-}
-impl ::std::convert::From<&Self> for MultiStaffPlacement {
-    fn from(value: &MultiStaffPlacement) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for MultiStaffPlacement {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -6650,11 +6128,6 @@ pub struct MultimeasureRest {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&MultimeasureRest> for MultimeasureRest {
-    fn from(value: &MultimeasureRest) -> Self {
-        value.clone()
-    }
-}
 ///`NonArpeggio`
 ///
 /// <details><summary>JSON schema</summary>
@@ -6701,11 +6174,6 @@ pub struct NonArpeggio {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub x: ::std::option::Option<VendorExtensions>,
-}
-impl ::std::convert::From<&NonArpeggio> for NonArpeggio {
-    fn from(value: &NonArpeggio) -> Self {
-        value.clone()
-    }
 }
 ///`Note`
 ///
@@ -6793,11 +6261,6 @@ pub struct Note {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Note> for Note {
-    fn from(value: &Note) -> Self {
-        value.clone()
-    }
-}
 ///`NoteMarkings`
 ///
 /// <details><summary>JSON schema</summary>
@@ -6855,11 +6318,6 @@ pub struct NoteMarkings {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub x: ::std::option::Option<VendorExtensions>,
-}
-impl ::std::convert::From<&NoteMarkings> for NoteMarkings {
-    fn from(value: &NoteMarkings) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for NoteMarkings {
     fn default() -> Self {
@@ -6920,11 +6378,6 @@ pub struct NoteTablature {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&NoteTablature> for NoteTablature {
-    fn from(value: &NoteTablature) -> Self {
-        value.clone()
-    }
-}
 ///`NoteValue`
 ///
 /// <details><summary>JSON schema</summary>
@@ -6971,11 +6424,6 @@ pub struct NoteValue {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub x: ::std::option::Option<VendorExtensions>,
-}
-impl ::std::convert::From<&NoteValue> for NoteValue {
-    fn from(value: &NoteValue) -> Self {
-        value.clone()
-    }
 }
 ///`NoteValueBase`
 ///
@@ -7053,11 +6501,6 @@ pub enum NoteValueBase {
     X2048th,
     #[serde(rename = "4096th")]
     X4096th,
-}
-impl ::std::convert::From<&Self> for NoteValueBase {
-    fn from(value: &NoteValueBase) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for NoteValueBase {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -7180,11 +6623,6 @@ pub struct NoteValueQuantity {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&NoteValueQuantity> for NoteValueQuantity {
-    fn from(value: &NoteValueQuantity) -> Self {
-        value.clone()
-    }
-}
 ///`Notehead`
 ///
 /// <details><summary>JSON schema</summary>
@@ -7247,11 +6685,6 @@ pub struct Notehead {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub x: ::std::option::Option<VendorExtensions>,
-}
-impl ::std::convert::From<&Notehead> for Notehead {
-    fn from(value: &Notehead) -> Self {
-        value.clone()
-    }
 }
 ///`NoteheadShape`
 ///
@@ -7317,11 +6750,6 @@ pub enum NoteheadShape {
     Square,
     #[serde(rename = "custom")]
     Custom,
-}
-impl ::std::convert::From<&Self> for NoteheadShape {
-    fn from(value: &NoteheadShape) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for NoteheadShape {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -7413,11 +6841,6 @@ impl ::std::convert::From<Octave> for i64 {
         value.0
     }
 }
-impl ::std::convert::From<&Octave> for Octave {
-    fn from(value: &Octave) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<i64> for Octave {
     fn from(value: i64) -> Self {
         Self(value)
@@ -7432,12 +6855,6 @@ impl ::std::str::FromStr for Octave {
 impl ::std::convert::TryFrom<&str> for Octave {
     type Error = <i64 as ::std::str::FromStr>::Err;
     fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<&String> for Octave {
-    type Error = <i64 as ::std::str::FromStr>::Err;
-    fn try_from(value: &String) -> ::std::result::Result<Self, Self::Error> {
         value.parse()
     }
 }
@@ -7519,11 +6936,6 @@ pub struct Ottava {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Ottava> for Ottava {
-    fn from(value: &Ottava) -> Self {
-        value.clone()
-    }
-}
 ///`OttavaAmount`
 ///
 /// <details><summary>JSON schema</summary>
@@ -7554,11 +6966,6 @@ impl ::std::ops::Deref for OttavaAmount {
 impl ::std::convert::From<OttavaAmount> for i64 {
     fn from(value: OttavaAmount) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&OttavaAmount> for OttavaAmount {
-    fn from(value: &OttavaAmount) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::TryFrom<i64> for OttavaAmount {
@@ -7613,11 +7020,6 @@ impl ::std::ops::Deref for OttavaAmountOrZero {
 impl ::std::convert::From<OttavaAmountOrZero> for i64 {
     fn from(value: OttavaAmountOrZero) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&OttavaAmountOrZero> for OttavaAmountOrZero {
-    fn from(value: &OttavaAmountOrZero) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::TryFrom<i64> for OttavaAmountOrZero {
@@ -7690,11 +7092,6 @@ pub struct Page {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub x: ::std::option::Option<VendorExtensions>,
-}
-impl ::std::convert::From<&Page> for Page {
-    fn from(value: &Page) -> Self {
-        value.clone()
-    }
 }
 ///`Part`
 ///
@@ -7778,11 +7175,6 @@ pub struct Part {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub x: ::std::option::Option<VendorExtensions>,
-}
-impl ::std::convert::From<&Part> for Part {
-    fn from(value: &Part) -> Self {
-        value.clone()
-    }
 }
 ///`PartMeasure`
 ///
@@ -7916,11 +7308,6 @@ pub struct PartMeasure {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&PartMeasure> for PartMeasure {
-    fn from(value: &PartMeasure) -> Self {
-        value.clone()
-    }
-}
 ///`PartName`
 ///
 /// <details><summary>JSON schema</summary>
@@ -7953,11 +7340,6 @@ impl ::std::ops::Deref for PartName {
 impl ::std::convert::From<PartName> for ::std::string::String {
     fn from(value: PartName) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&PartName> for PartName {
-    fn from(value: &PartName) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::From<::std::string::String> for PartName {
@@ -8008,11 +7390,6 @@ impl ::std::ops::Deref for PartShortName {
 impl ::std::convert::From<PartShortName> for ::std::string::String {
     fn from(value: PartShortName) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&PartShortName> for PartShortName {
-    fn from(value: &PartShortName) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::From<::std::string::String> for PartShortName {
@@ -8091,11 +7468,6 @@ pub struct PartTransposition {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&PartTransposition> for PartTransposition {
-    fn from(value: &PartTransposition) -> Self {
-        value.clone()
-    }
-}
 ///`PerformOptions`
 ///
 /// <details><summary>JSON schema</summary>
@@ -8124,11 +7496,6 @@ impl ::std::ops::Deref for PerformOptions {
 impl ::std::convert::From<PerformOptions> for GlobalAttrs {
     fn from(value: PerformOptions) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&PerformOptions> for PerformOptions {
-    fn from(value: &PerformOptions) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::From<GlobalAttrs> for PerformOptions {
@@ -8210,11 +7577,6 @@ pub struct Performer {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Performer> for Performer {
-    fn from(value: &Performer) -> Self {
-        value.clone()
-    }
-}
 ///`Pitch`
 ///
 /// <details><summary>JSON schema</summary>
@@ -8267,11 +7629,6 @@ pub struct Pitch {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Pitch> for Pitch {
-    fn from(value: &Pitch) -> Self {
-        value.clone()
-    }
-}
 ///`Placement`
 ///
 /// <details><summary>JSON schema</summary>
@@ -8306,11 +7663,6 @@ pub enum Placement {
     Below,
     #[serde(rename = "auto")]
     Auto,
-}
-impl ::std::convert::From<&Self> for Placement {
-    fn from(value: &Placement) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for Placement {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -8410,11 +7762,6 @@ pub struct PositionedClef {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&PositionedClef> for PositionedClef {
-    fn from(value: &PositionedClef) -> Self {
-        value.clone()
-    }
-}
 ///`PositionedStaffConfig`
 ///
 /// <details><summary>JSON schema</summary>
@@ -8467,11 +7814,6 @@ pub struct PositionedStaffConfig {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&PositionedStaffConfig> for PositionedStaffConfig {
-    fn from(value: &PositionedStaffConfig) -> Self {
-        value.clone()
-    }
-}
 ///`PositionedStringConfig`
 ///
 /// <details><summary>JSON schema</summary>
@@ -8518,11 +7860,6 @@ pub struct PositionedStringConfig {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub x: ::std::option::Option<VendorExtensions>,
-}
-impl ::std::convert::From<&PositionedStringConfig> for PositionedStringConfig {
-    fn from(value: &PositionedStringConfig) -> Self {
-        value.clone()
-    }
 }
 ///`PositionedText`
 ///
@@ -8595,11 +7932,6 @@ pub struct PositionedText {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&PositionedText> for PositionedText {
-    fn from(value: &PositionedText) -> Self {
-        value.clone()
-    }
-}
 ///`PositiveInteger`
 ///
 /// <details><summary>JSON schema</summary>
@@ -8624,11 +7956,6 @@ impl ::std::convert::From<PositiveInteger> for i64 {
         value.0
     }
 }
-impl ::std::convert::From<&PositiveInteger> for PositiveInteger {
-    fn from(value: &PositiveInteger) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<i64> for PositiveInteger {
     fn from(value: i64) -> Self {
         Self(value)
@@ -8643,12 +7970,6 @@ impl ::std::str::FromStr for PositiveInteger {
 impl ::std::convert::TryFrom<&str> for PositiveInteger {
     type Error = <i64 as ::std::str::FromStr>::Err;
     fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<&String> for PositiveInteger {
-    type Error = <i64 as ::std::str::FromStr>::Err;
-    fn try_from(value: &String) -> ::std::result::Result<Self, Self::Error> {
         value.parse()
     }
 }
@@ -8694,11 +8015,6 @@ pub enum RelativeDynamicValue {
     Louder,
     #[serde(rename = "softer")]
     Softer,
-}
-impl ::std::convert::From<&Self> for RelativeDynamicValue {
-    fn from(value: &RelativeDynamicValue) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for RelativeDynamicValue {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -8784,11 +8100,6 @@ pub struct RepeatEnd {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&RepeatEnd> for RepeatEnd {
-    fn from(value: &RepeatEnd) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for RepeatEnd {
     fn default() -> Self {
         Self {
@@ -8829,11 +8140,6 @@ impl ::std::convert::From<RepeatStart> for GlobalAttrs {
         value.0
     }
 }
-impl ::std::convert::From<&RepeatStart> for RepeatStart {
-    fn from(value: &RepeatStart) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<GlobalAttrs> for RepeatStart {
     fn from(value: GlobalAttrs) -> Self {
         Self(value)
@@ -8863,11 +8169,6 @@ impl ::std::convert::From<RepeatTimes> for i64 {
         value.0
     }
 }
-impl ::std::convert::From<&RepeatTimes> for RepeatTimes {
-    fn from(value: &RepeatTimes) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<i64> for RepeatTimes {
     fn from(value: i64) -> Self {
         Self(value)
@@ -8882,12 +8183,6 @@ impl ::std::str::FromStr for RepeatTimes {
 impl ::std::convert::TryFrom<&str> for RepeatTimes {
     type Error = <i64 as ::std::str::FromStr>::Err;
     fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<&String> for RepeatTimes {
-    type Error = <i64 as ::std::str::FromStr>::Err;
-    fn try_from(value: &String) -> ::std::result::Result<Self, Self::Error> {
         value.parse()
     }
 }
@@ -8951,11 +8246,6 @@ pub struct Rest {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Rest> for Rest {
-    fn from(value: &Rest) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for Rest {
     fn default() -> Self {
         Self {
@@ -9006,11 +8296,6 @@ pub struct RestMarkings {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub x: ::std::option::Option<VendorExtensions>,
-}
-impl ::std::convert::From<&RestMarkings> for RestMarkings {
-    fn from(value: &RestMarkings) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for RestMarkings {
     fn default() -> Self {
@@ -9072,11 +8357,6 @@ pub struct RhythmicPosition {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub x: ::std::option::Option<VendorExtensions>,
-}
-impl ::std::convert::From<&RhythmicPosition> for RhythmicPosition {
-    fn from(value: &RhythmicPosition) -> Self {
-        value.clone()
-    }
 }
 ///`Root`
 ///
@@ -9157,11 +8437,6 @@ pub struct Root {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Root> for Root {
-    fn from(value: &Root) -> Self {
-        value.clone()
-    }
-}
 ///`Score`
 ///
 /// <details><summary>JSON schema</summary>
@@ -9238,11 +8513,6 @@ pub struct Score {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Score> for Score {
-    fn from(value: &Score) -> Self {
-        value.clone()
-    }
-}
 ///`ScoreName`
 ///
 /// <details><summary>JSON schema</summary>
@@ -9275,11 +8545,6 @@ impl ::std::ops::Deref for ScoreName {
 impl ::std::convert::From<ScoreName> for ::std::string::String {
     fn from(value: ScoreName) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&ScoreName> for ScoreName {
-    fn from(value: &ScoreName) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::From<::std::string::String> for ScoreName {
@@ -9349,11 +8614,6 @@ pub struct Segno {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub x: ::std::option::Option<VendorExtensions>,
-}
-impl ::std::convert::From<&Segno> for Segno {
-    fn from(value: &Segno) -> Self {
-        value.clone()
-    }
 }
 ///`Sequence`
 ///
@@ -9425,11 +8685,6 @@ pub struct Sequence {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Sequence> for Sequence {
-    fn from(value: &Sequence) -> Self {
-        value.clone()
-    }
-}
 ///`SequenceContent`
 ///
 /// <details><summary>JSON schema</summary>
@@ -9471,11 +8726,6 @@ impl ::std::ops::Deref for SequenceContent {
 impl ::std::convert::From<SequenceContent> for ::std::vec::Vec<SequenceContentItem> {
     fn from(value: SequenceContent) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&SequenceContent> for SequenceContent {
-    fn from(value: &SequenceContent) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::From<::std::vec::Vec<SequenceContentItem>> for SequenceContent {
@@ -9522,11 +8772,6 @@ pub struct SequenceContentItem {
     #[serde(flatten, default, skip_serializing_if = "::std::option::Option::is_none")]
     pub subtype_4: ::std::option::Option<MultiNoteTremolo>,
 }
-impl ::std::convert::From<&SequenceContentItem> for SequenceContentItem {
-    fn from(value: &SequenceContentItem) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for SequenceContentItem {
     fn default() -> Self {
         Self {
@@ -9561,11 +8806,6 @@ impl ::std::ops::Deref for SimpleColor {
 impl ::std::convert::From<SimpleColor> for ::std::string::String {
     fn from(value: SimpleColor) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&SimpleColor> for SimpleColor {
-    fn from(value: &SimpleColor) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for SimpleColor {
@@ -9660,11 +8900,6 @@ pub struct SlideIntoNote {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&SlideIntoNote> for SlideIntoNote {
-    fn from(value: &SlideIntoNote) -> Self {
-        value.clone()
-    }
-}
 ///`SlideIntoNoteType`
 ///
 /// <details><summary>JSON schema</summary>
@@ -9696,11 +8931,6 @@ pub enum SlideIntoNoteType {
     Scoop,
     #[serde(rename = "plop")]
     Plop,
-}
-impl ::std::convert::From<&Self> for SlideIntoNoteType {
-    fn from(value: &SlideIntoNoteType) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for SlideIntoNoteType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -9789,11 +9019,6 @@ pub struct SlideOutOfNote {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&SlideOutOfNote> for SlideOutOfNote {
-    fn from(value: &SlideOutOfNote) -> Self {
-        value.clone()
-    }
-}
 ///`SlideOutOfNoteType`
 ///
 /// <details><summary>JSON schema</summary>
@@ -9825,11 +9050,6 @@ pub enum SlideOutOfNoteType {
     Falloff,
     #[serde(rename = "doit")]
     Doit,
-}
-impl ::std::convert::From<&Self> for SlideOutOfNoteType {
-    fn from(value: &SlideOutOfNoteType) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for SlideOutOfNoteType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -9958,11 +9178,6 @@ pub struct Slur {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Slur> for Slur {
-    fn from(value: &Slur) -> Self {
-        value.clone()
-    }
-}
 ///`SlurSide`
 ///
 /// <details><summary>JSON schema</summary>
@@ -9997,11 +9212,6 @@ pub enum SlurSide {
     Down,
     #[serde(rename = "auto")]
     Auto,
-}
-impl ::std::convert::From<&Self> for SlurSide {
-    fn from(value: &SlurSide) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for SlurSide {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -10083,11 +9293,6 @@ impl ::std::convert::From<SmuflFont> for ::std::string::String {
         value.0
     }
 }
-impl ::std::convert::From<&SmuflFont> for SmuflFont {
-    fn from(value: &SmuflFont) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<::std::string::String> for SmuflFont {
     fn from(value: ::std::string::String) -> Self {
         Self(value)
@@ -10136,11 +9341,6 @@ impl ::std::ops::Deref for SmuflGlyph {
 impl ::std::convert::From<SmuflGlyph> for ::std::string::String {
     fn from(value: SmuflGlyph) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&SmuflGlyph> for SmuflGlyph {
-    fn from(value: &SmuflGlyph) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::From<::std::string::String> for SmuflGlyph {
@@ -10198,11 +9398,6 @@ pub struct SoftAccent {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub x: ::std::option::Option<VendorExtensions>,
-}
-impl ::std::convert::From<&SoftAccent> for SoftAccent {
-    fn from(value: &SoftAccent) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for SoftAccent {
     fn default() -> Self {
@@ -10263,11 +9458,6 @@ pub struct Sound {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Sound> for Sound {
-    fn from(value: &Sound) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for Sound {
     fn default() -> Self {
         Self {
@@ -10310,11 +9500,6 @@ for ::std::collections::HashMap<SoundsGlobalKey, Sound> {
         value.0
     }
 }
-impl ::std::convert::From<&SoundsGlobal> for SoundsGlobal {
-    fn from(value: &SoundsGlobal) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<::std::collections::HashMap<SoundsGlobalKey, Sound>>
 for SoundsGlobal {
     fn from(value: ::std::collections::HashMap<SoundsGlobalKey, Sound>) -> Self {
@@ -10344,11 +9529,6 @@ impl ::std::ops::Deref for SoundsGlobalKey {
 impl ::std::convert::From<SoundsGlobalKey> for ::std::string::String {
     fn from(value: SoundsGlobalKey) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&SoundsGlobalKey> for SoundsGlobalKey {
-    fn from(value: &SoundsGlobalKey) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for SoundsGlobalKey {
@@ -10449,11 +9629,6 @@ pub struct Space {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Space> for Space {
-    fn from(value: &Space) -> Self {
-        value.clone()
-    }
-}
 ///`Spiccato`
 ///
 /// <details><summary>JSON schema</summary>
@@ -10493,11 +9668,6 @@ pub struct Spiccato {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub x: ::std::option::Option<VendorExtensions>,
-}
-impl ::std::convert::From<&Spiccato> for Spiccato {
-    fn from(value: &Spiccato) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for Spiccato {
     fn default() -> Self {
@@ -10549,11 +9719,6 @@ pub struct Staccatissimo {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Staccatissimo> for Staccatissimo {
-    fn from(value: &Staccatissimo) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for Staccatissimo {
     fn default() -> Self {
         Self {
@@ -10603,11 +9768,6 @@ pub struct Staccato {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub x: ::std::option::Option<VendorExtensions>,
-}
-impl ::std::convert::From<&Staccato> for Staccato {
-    fn from(value: &Staccato) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for Staccato {
     fn default() -> Self {
@@ -10690,11 +9850,6 @@ pub struct Staff {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Staff> for Staff {
-    fn from(value: &Staff) -> Self {
-        value.clone()
-    }
-}
 ///`StaffChange`
 ///
 /// <details><summary>JSON schema</summary>
@@ -10756,11 +9911,6 @@ pub struct StaffChange {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&StaffChange> for StaffChange {
-    fn from(value: &StaffChange) -> Self {
-        value.clone()
-    }
-}
 ///`StaffConfig`
 ///
 /// <details><summary>JSON schema</summary>
@@ -10801,11 +9951,6 @@ pub struct StaffConfig {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&StaffConfig> for StaffConfig {
-    fn from(value: &StaffConfig) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for StaffConfig {
     fn default() -> Self {
         Self {
@@ -10840,11 +9985,6 @@ impl ::std::convert::From<StaffCount> for i64 {
         value.0
     }
 }
-impl ::std::convert::From<&StaffCount> for StaffCount {
-    fn from(value: &StaffCount) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<i64> for StaffCount {
     fn from(value: i64) -> Self {
         Self(value)
@@ -10859,12 +9999,6 @@ impl ::std::str::FromStr for StaffCount {
 impl ::std::convert::TryFrom<&str> for StaffCount {
     type Error = <i64 as ::std::str::FromStr>::Err;
     fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<&String> for StaffCount {
-    type Error = <i64 as ::std::str::FromStr>::Err;
-    fn try_from(value: &String) -> ::std::result::Result<Self, Self::Error> {
         value.parse()
     }
 }
@@ -10956,11 +10090,6 @@ pub struct StaffGroup {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&StaffGroup> for StaffGroup {
-    fn from(value: &StaffGroup) -> Self {
-        value.clone()
-    }
-}
 ///`StaffGroupBarlineStyle`
 ///
 /// <details><summary>JSON schema</summary>
@@ -10998,11 +10127,6 @@ pub enum StaffGroupBarlineStyle {
     Unified,
     #[serde(rename = "mensurstrich")]
     Mensurstrich,
-}
-impl ::std::convert::From<&Self> for StaffGroupBarlineStyle {
-    fn from(value: &StaffGroupBarlineStyle) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for StaffGroupBarlineStyle {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -11086,11 +10210,6 @@ impl ::std::convert::From<StaffLabel> for ::std::string::String {
         value.0
     }
 }
-impl ::std::convert::From<&StaffLabel> for StaffLabel {
-    fn from(value: &StaffLabel) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<::std::string::String> for StaffLabel {
     fn from(value: ::std::string::String) -> Self {
         Self(value)
@@ -11131,11 +10250,6 @@ impl ::std::convert::From<StaffNumber> for i64 {
         value.0
     }
 }
-impl ::std::convert::From<&StaffNumber> for StaffNumber {
-    fn from(value: &StaffNumber) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<i64> for StaffNumber {
     fn from(value: i64) -> Self {
         Self(value)
@@ -11150,12 +10264,6 @@ impl ::std::str::FromStr for StaffNumber {
 impl ::std::convert::TryFrom<&str> for StaffNumber {
     type Error = <i64 as ::std::str::FromStr>::Err;
     fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<&String> for StaffNumber {
-    type Error = <i64 as ::std::str::FromStr>::Err;
-    fn try_from(value: &String) -> ::std::result::Result<Self, Self::Error> {
         value.parse()
     }
 }
@@ -11194,11 +10302,6 @@ impl ::std::convert::From<StaffPosition> for i64 {
         value.0
     }
 }
-impl ::std::convert::From<&StaffPosition> for StaffPosition {
-    fn from(value: &StaffPosition) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<i64> for StaffPosition {
     fn from(value: i64) -> Self {
         Self(value)
@@ -11213,12 +10316,6 @@ impl ::std::str::FromStr for StaffPosition {
 impl ::std::convert::TryFrom<&str> for StaffPosition {
     type Error = <i64 as ::std::str::FromStr>::Err;
     fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<&String> for StaffPosition {
-    type Error = <i64 as ::std::str::FromStr>::Err;
-    fn try_from(value: &String) -> ::std::result::Result<Self, Self::Error> {
         value.parse()
     }
 }
@@ -11304,11 +10401,6 @@ pub struct StaffSource {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&StaffSource> for StaffSource {
-    fn from(value: &StaffSource) -> Self {
-        value.clone()
-    }
-}
 ///`StaffSymbol`
 ///
 /// <details><summary>JSON schema</summary>
@@ -11346,11 +10438,6 @@ pub enum StaffSymbol {
     Brace,
     #[serde(rename = "noSymbol")]
     NoSymbol,
-}
-impl ::std::convert::From<&Self> for StaffSymbol {
-    fn from(value: &StaffSymbol) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for StaffSymbol {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -11431,11 +10518,6 @@ pub enum StemDirection {
     Up,
     #[serde(rename = "down")]
     Down,
-}
-impl ::std::convert::From<&Self> for StemDirection {
-    fn from(value: &StemDirection) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for StemDirection {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -11520,11 +10602,6 @@ pub enum Step {
     E,
     F,
     G,
-}
-impl ::std::convert::From<&Self> for Step {
-    fn from(value: &Step) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for Step {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -11620,11 +10697,6 @@ pub struct StressMarking {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&StressMarking> for StressMarking {
-    fn from(value: &StressMarking) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for StressMarking {
     fn default() -> Self {
         Self {
@@ -11667,11 +10739,6 @@ impl ::std::ops::Deref for String {
 impl ::std::convert::From<String> for ::std::string::String {
     fn from(value: String) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&String> for String {
-    fn from(value: &String) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::From<::std::string::String> for String {
@@ -11732,11 +10799,6 @@ pub struct StringConfig {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&StringConfig> for StringConfig {
-    fn from(value: &StringConfig) -> Self {
-        value.clone()
-    }
-}
 ///`StringInfo`
 ///
 /// <details><summary>JSON schema</summary>
@@ -11779,11 +10841,6 @@ pub struct StringInfo {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&StringInfo> for StringInfo {
-    fn from(value: &StringInfo) -> Self {
-        value.clone()
-    }
-}
 ///`StringInfoList`
 ///
 /// <details><summary>JSON schema</summary>
@@ -11810,11 +10867,6 @@ impl ::std::ops::Deref for StringInfoList {
 impl ::std::convert::From<StringInfoList> for ::std::vec::Vec<StringInfo> {
     fn from(value: StringInfoList) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&StringInfoList> for StringInfoList {
-    fn from(value: &StringInfoList) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::From<::std::vec::Vec<StringInfo>> for StringInfoList {
@@ -11866,11 +10918,6 @@ pub struct StrongAccent {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub x: ::std::option::Option<VendorExtensions>,
-}
-impl ::std::convert::From<&StrongAccent> for StrongAccent {
-    fn from(value: &StrongAccent) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for StrongAccent {
     fn default() -> Self {
@@ -11945,11 +10992,6 @@ pub struct Support {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Support> for Support {
-    fn from(value: &Support) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for Support {
     fn default() -> Self {
         Self {
@@ -12021,11 +11063,6 @@ pub struct System {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&System> for System {
-    fn from(value: &System) -> Self {
-        value.clone()
-    }
-}
 ///`SystemLayout`
 ///
 /// <details><summary>JSON schema</summary>
@@ -12068,11 +11105,6 @@ pub struct SystemLayout {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&SystemLayout> for SystemLayout {
-    fn from(value: &SystemLayout) -> Self {
-        value.clone()
-    }
-}
 ///`SystemLayoutContent`
 ///
 /// <details><summary>JSON schema</summary>
@@ -12108,11 +11140,6 @@ for ::std::vec::Vec<SystemLayoutContentItem> {
         value.0
     }
 }
-impl ::std::convert::From<&SystemLayoutContent> for SystemLayoutContent {
-    fn from(value: &SystemLayoutContent) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<::std::vec::Vec<SystemLayoutContentItem>>
 for SystemLayoutContent {
     fn from(value: ::std::vec::Vec<SystemLayoutContentItem>) -> Self {
@@ -12142,11 +11169,6 @@ pub struct SystemLayoutContentItem {
     pub subtype_0: ::std::option::Option<StaffGroup>,
     #[serde(flatten, default, skip_serializing_if = "::std::option::Option::is_none")]
     pub subtype_1: ::std::option::Option<Staff>,
-}
-impl ::std::convert::From<&SystemLayoutContentItem> for SystemLayoutContentItem {
-    fn from(value: &SystemLayoutContentItem) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for SystemLayoutContentItem {
     fn default() -> Self {
@@ -12208,11 +11230,6 @@ pub struct Tempo {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Tempo> for Tempo {
-    fn from(value: &Tempo) -> Self {
-        value.clone()
-    }
-}
 ///`Tenuto`
 ///
 /// <details><summary>JSON schema</summary>
@@ -12252,11 +11269,6 @@ pub struct Tenuto {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub x: ::std::option::Option<VendorExtensions>,
-}
-impl ::std::convert::From<&Tenuto> for Tenuto {
-    fn from(value: &Tenuto) -> Self {
-        value.clone()
-    }
 }
 impl ::std::default::Default for Tenuto {
     fn default() -> Self {
@@ -12321,11 +11333,6 @@ pub struct TextChunkSmufl {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&TextChunkSmufl> for TextChunkSmufl {
-    fn from(value: &TextChunkSmufl) -> Self {
-        value.clone()
-    }
-}
 ///`TextChunkText`
 ///
 /// <details><summary>JSON schema</summary>
@@ -12378,11 +11385,6 @@ pub struct TextChunkText {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&TextChunkText> for TextChunkText {
-    fn from(value: &TextChunkText) -> Self {
-        value.clone()
-    }
-}
 ///`TextType`
 ///
 /// <details><summary>JSON schema</summary>
@@ -12414,11 +11416,6 @@ pub enum TextType {
     General,
     #[serde(rename = "expression")]
     Expression,
-}
-impl ::std::convert::From<&Self> for TextType {
-    fn from(value: &TextType) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for TextType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -12523,11 +11520,6 @@ pub struct Tie {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Tie> for Tie {
-    fn from(value: &Tie) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for Tie {
     fn default() -> Self {
         Self {
@@ -12566,11 +11558,6 @@ impl ::std::ops::Deref for TieList {
 impl ::std::convert::From<TieList> for ::std::vec::Vec<Tie> {
     fn from(value: TieList) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&TieList> for TieList {
-    fn from(value: &TieList) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::From<::std::vec::Vec<Tie>> for TieList {
@@ -12615,11 +11602,6 @@ pub enum TieTargetType {
     Arpeggio,
     #[serde(rename = "crossJump")]
     CrossJump,
-}
-impl ::std::convert::From<&Self> for TieTargetType {
-    fn from(value: &TieTargetType) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for TieTargetType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -12721,11 +11703,6 @@ pub struct Time {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Time> for Time {
-    fn from(value: &Time) -> Self {
-        value.clone()
-    }
-}
 ///`TimeSignatureDisplay`
 ///
 /// <details><summary>JSON schema</summary>
@@ -12757,11 +11734,6 @@ pub enum TimeSignatureDisplay {
     Common,
     #[serde(rename = "cut")]
     Cut,
-}
-impl ::std::convert::From<&Self> for TimeSignatureDisplay {
-    fn from(value: &TimeSignatureDisplay) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for TimeSignatureDisplay {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -12841,11 +11813,6 @@ impl ::std::convert::From<TimeSignatureUnit> for i64 {
         value.0
     }
 }
-impl ::std::convert::From<&TimeSignatureUnit> for TimeSignatureUnit {
-    fn from(value: &TimeSignatureUnit) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::TryFrom<i64> for TimeSignatureUnit {
     type Error = self::error::ConversionError;
     fn try_from(
@@ -12915,11 +11882,6 @@ pub struct TremoloSingle {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub x: ::std::option::Option<VendorExtensions>,
-}
-impl ::std::convert::From<&TremoloSingle> for TremoloSingle {
-    fn from(value: &TremoloSingle) -> Self {
-        value.clone()
-    }
 }
 ///`Tuplet`
 ///
@@ -13013,11 +11975,6 @@ pub struct Tuplet {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Tuplet> for Tuplet {
-    fn from(value: &Tuplet) -> Self {
-        value.clone()
-    }
-}
 ///`TupletDisplaySetting`
 ///
 /// <details><summary>JSON schema</summary>
@@ -13052,11 +12009,6 @@ pub enum TupletDisplaySetting {
     Inner,
     #[serde(rename = "both")]
     Both,
-}
-impl ::std::convert::From<&Self> for TupletDisplaySetting {
-    fn from(value: &TupletDisplaySetting) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for TupletDisplaySetting {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -13144,11 +12096,6 @@ pub struct UnstressMarking {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&UnstressMarking> for UnstressMarking {
-    fn from(value: &UnstressMarking) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for UnstressMarking {
     fn default() -> Self {
         Self {
@@ -13190,11 +12137,6 @@ pub enum UpDown {
     Up,
     #[serde(rename = "down")]
     Down,
-}
-impl ::std::convert::From<&Self> for UpDown {
-    fn from(value: &UpDown) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for UpDown {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -13275,11 +12217,6 @@ pub enum UpDownAuto {
     #[serde(rename = "auto")]
     Auto,
 }
-impl ::std::convert::From<&Self> for UpDownAuto {
-    fn from(value: &UpDownAuto) -> Self {
-        value.clone()
-    }
-}
 impl ::std::fmt::Display for UpDownAuto {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
@@ -13351,11 +12288,6 @@ for ::serde_json::Map<::std::string::String, ::serde_json::Value> {
         value.0
     }
 }
-impl ::std::convert::From<&VendorDict> for VendorDict {
-    fn from(value: &VendorDict) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<::serde_json::Map<::std::string::String, ::serde_json::Value>>
 for VendorDict {
     fn from(
@@ -13397,11 +12329,6 @@ for ::std::collections::HashMap<VendorExtensionsKey, VendorDict> {
         value.0
     }
 }
-impl ::std::convert::From<&VendorExtensions> for VendorExtensions {
-    fn from(value: &VendorExtensions) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<::std::collections::HashMap<VendorExtensionsKey, VendorDict>>
 for VendorExtensions {
     fn from(
@@ -13433,11 +12360,6 @@ impl ::std::ops::Deref for VendorExtensionsKey {
 impl ::std::convert::From<VendorExtensionsKey> for ::std::string::String {
     fn from(value: VendorExtensionsKey) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&VendorExtensionsKey> for VendorExtensionsKey {
-    fn from(value: &VendorExtensionsKey) -> Self {
-        value.clone()
     }
 }
 impl ::std::str::FromStr for VendorExtensionsKey {
@@ -13513,11 +12435,6 @@ impl ::std::convert::From<VersionNumber> for i64 {
         value.0
     }
 }
-impl ::std::convert::From<&VersionNumber> for VersionNumber {
-    fn from(value: &VersionNumber) -> Self {
-        value.clone()
-    }
-}
 impl ::std::convert::From<i64> for VersionNumber {
     fn from(value: i64) -> Self {
         Self(value)
@@ -13532,12 +12449,6 @@ impl ::std::str::FromStr for VersionNumber {
 impl ::std::convert::TryFrom<&str> for VersionNumber {
     type Error = <i64 as ::std::str::FromStr>::Err;
     fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<&String> for VersionNumber {
-    type Error = <i64 as ::std::str::FromStr>::Err;
-    fn try_from(value: &String) -> ::std::result::Result<Self, Self::Error> {
         value.parse()
     }
 }
@@ -13584,11 +12495,6 @@ impl ::std::ops::Deref for VoiceName {
 impl ::std::convert::From<VoiceName> for ::std::string::String {
     fn from(value: VoiceName) -> Self {
         value.0
-    }
-}
-impl ::std::convert::From<&VoiceName> for VoiceName {
-    fn from(value: &VoiceName) -> Self {
-        value.clone()
     }
 }
 impl ::std::convert::From<::std::string::String> for VoiceName {
@@ -13638,11 +12544,6 @@ pub enum WedgeType {
     Increasing,
     #[serde(rename = "decreasing")]
     Decreasing,
-}
-impl ::std::convert::From<&Self> for WedgeType {
-    fn from(value: &WedgeType) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for WedgeType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -13732,11 +12633,6 @@ pub struct Written {
     )]
     pub x: ::std::option::Option<VendorExtensions>,
 }
-impl ::std::convert::From<&Written> for Written {
-    fn from(value: &Written) -> Self {
-        value.clone()
-    }
-}
 impl ::std::default::Default for Written {
     fn default() -> Self {
         Self {
@@ -13781,11 +12677,6 @@ pub enum YesNoAuto {
     No,
     #[serde(rename = "auto")]
     Auto,
-}
-impl ::std::convert::From<&Self> for YesNoAuto {
-    fn from(value: &YesNoAuto) -> Self {
-        value.clone()
-    }
 }
 impl ::std::fmt::Display for YesNoAuto {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
