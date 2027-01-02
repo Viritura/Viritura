@@ -268,10 +268,11 @@ measured by rendering through Kontakt, and several differ from the manual:
   long note rings until 40 ms before the next beat, overlapping the next attack.
   Simultaneous notes turn legato off.
 
-The first note of a slur attacks as quickly as a detached note, but CSS plays
-legato mode about 6 dB louder than polyphonic mode, and the note keeps swelling
-for about 250 ms. Detached long notes and slurred phrases therefore differ in
-level.
+CSS plays legato mode about 6 dB louder than polyphonic mode, and a note that
+starts a phrase keeps swelling for about 250 ms. So the map plays every
+single-line sustain and marcato in legato mode, even when detached, keeping
+detached notes level with slurred phrases. The cost is a short clearance before
+each new bow, where the previous note stops before the next attack begins.
 
 Sustain and marcato are separate recordings, not one sustain with a different
 attack. The library ships `Vibsus` and `Nonvib` sustains alongside `Marcato`

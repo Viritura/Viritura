@@ -122,10 +122,28 @@ fn slurred_notes_trigger_a_compensated_legato_transition() {
 }
 
 #[test]
-fn detached_long_notes_hold_into_a_polyphonic_attack() {
+fn detached_sustains_attack_in_legato_mode_after_the_previous_note_stops() {
     let actions = compile(&[note("a", 1.0, 1.0, 60), note("b", 2.0, 1.0, 62)]);
 
-    // Legato is off for b, so a can ring until just before b's beat instead of leaving a hole.
+    // Legato mode keeps detached sustains level with slurred ones, so a must stop before b's
+    // keyswitches, and b keeps its full attack lead.
+    let a_off = note_off(&actions, "a");
+    let (b_on, _, velocity) = note_on(&actions, "b");
+    assert!((b_on - 1.8625).abs() < 1e-9, "b on time: {b_on}");
+    assert!(a_off < b_on - 0.02, "a clears b's keyswitches: {a_off}");
+    assert_eq!(velocity, 80, "an attack, not a transition");
+    let before_b = controller_values_before(&actions, KEYSWITCH_CC, b_on);
+    assert_eq!(before_b.iter().rev().nth(1), Some(&LEGATO_ON));
+}
+
+#[test]
+fn long_notes_hold_into_a_polyphonic_attack() {
+    let a = note("a", 1.0, 1.0, 60);
+    let mut b = note("b", 2.0, 1.0, 62);
+    b.technique = Some(Technique::Tremolo);
+    let actions = compile(&[a, b]);
+
+    // Tremolo plays with legato off, so a can ring until just before b's beat.
     let a_off = note_off(&actions, "a");
     let b_on = note_on(&actions, "b").0;
     assert!((a_off - 1.96).abs() < 1e-9, "release {a_off}");
@@ -282,21 +300,20 @@ fn rebowing_a_repeated_pitch_holds_cc64_without_resending_state() {
 }
 
 #[test]
-fn rebowing_onto_a_new_pitch_is_a_fresh_attack_without_a_gap() {
+fn rebowing_onto_a_new_pitch_is_a_fresh_legato_mode_attack() {
     let actions = compile(&joined(Connection::Rebow, 60, 64));
 
-    let a_on = note_on(&actions, "a").0;
     let a_off = note_off(&actions, "a");
     let (b_on, _, velocity) = note_on(&actions, "b");
-    // The new bow starts early by its attack lead and legato is off, so the
-    // previous note sounds until just before the new one is heard.
+    // A note-on over the held note would slur, so the old bow stops before the new one's
+    // keyswitches; the new bow still lands on the beat.
     assert!(
-        b_on < a_off && a_off < 2.0,
-        "no audible gap: {a_off} {b_on}"
+        a_off < b_on - 0.02,
+        "no accidental transition: {a_off} {b_on}"
     );
     assert_eq!(velocity, 80, "long attack, not a transition");
-    let switches = controller_between(&actions, KEYSWITCH_CC, a_on, b_on);
-    assert!(switches.contains(&LEGATO_OFF));
+    let switches = controller_between(&actions, KEYSWITCH_CC, a_off, b_on);
+    assert!(switches.contains(&LEGATO_ON));
     assert_eq!(switches.last(), Some(&SUSTAIN));
 }
 
@@ -320,8 +337,10 @@ fn an_attack_that_opens_a_slur_cuts_the_held_note_instead_of_waiting() {
     assert!((b_on - (2.0 - 0.1755)).abs() < 1e-9, "b on time: {b_on}");
     let legato_on = actions
         .iter()
+        .rev()
         .find(|action| {
-            matches!(action.message, MidiMessage::ControlChange { controller, value, .. }
+            action.at_seconds < b_on
+                && matches!(action.message, MidiMessage::ControlChange { controller, value, .. }
                 if controller == KEYSWITCH_CC && value == LEGATO_ON)
         })
         .expect("legato on")

@@ -45,8 +45,9 @@
 -- legato source. So every note is held back until the next onset shows what follows it. A note
 -- followed by a legato or portamento transition overlaps it; one followed by a re-bow releases
 -- just before the re-bowed note-on; one followed by a legato-mode attack or by its own pitch
--- stops just before that note's Keyswitch CC. Any other long note rings until just before the
--- next beat, overlapping the next attack in polyphonic mode. Simultaneous notes switch legato
+-- stops just before that note's Keyswitch CC. Single-line sustains and marcatos always attack in
+-- legato mode so they match slurred phrases in level. Any other long note rings until just before
+-- the next beat, overlapping the next attack in polyphonic mode. Simultaneous notes switch legato
 -- off for the chord.
 
 local CHANNEL = 0
@@ -100,6 +101,14 @@ local SHORT = {
     [PIZZICATO] = true,
     [BARTOK] = true,
     [COL_LEGNO] = true,
+}
+
+-- Single-line sustains and marcatos always play in legato mode, which CSS plays ~6 dB louder than
+-- polyphonic mode. Keeping detached notes in the same mode keeps them level with slurred phrases,
+-- at the cost of stopping the previous note before each new attack.
+local ALWAYS_LEGATO = {
+    [SUSTAIN] = true,
+    [MARCATO] = true,
 }
 
 -- The CC1 position that selects each short or pizzicato type (measured boundaries: spiccato
@@ -395,7 +404,9 @@ end
 local function begin_onset(time, note, articulation)
     local join = join_kind(time, note, articulation)
     local start = time - start_delay(note, articulation, join)
-    local legato = join ~= "attack" or keeps_legato(next_connection(note))
+    local legato = join ~= "attack"
+        or keeps_legato(next_connection(note))
+        or ALWAYS_LEGATO[articulation] == true
     start = settle_pending({
         start = start,
         join = join,
