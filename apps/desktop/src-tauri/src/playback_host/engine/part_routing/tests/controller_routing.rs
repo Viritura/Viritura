@@ -30,6 +30,36 @@ fn assert_no_channel_mode(messages: &[(MidiEvent, i32)]) {
 }
 
 #[test]
+fn seek_replays_every_state_multiplexed_on_one_controller() {
+    // A library that selects legato, mute and articulation through one CC needs
+    // each state's latest value restored, not only the controller's last write.
+    let keyswitch = |at, value| event(0, at, control(0, 58, value));
+    let mut seq = sequence();
+    seq.schedule = vec![
+        keyswitch(0.0, 83),
+        keyswitch(0.1, 78),
+        keyswitch(0.2, 0),
+        keyswitch(1.0, 78),
+        keyswitch(1.1, 2),
+    ];
+    let mut strip = routing_strip();
+    seek_slot(&mut seq, &mut strip, 1.5, &HashSet::new());
+
+    let values: Vec<u8> = take(&mut strip)
+        .into_iter()
+        .filter_map(|(midi, _)| match midi {
+            MidiEvent::ControlChange {
+                controller: 58,
+                value,
+                ..
+            } => Some(value),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(values, vec![83, 0, 78, 2]);
+}
+
+#[test]
 fn excluded_zero_controls_never_reach_or_silence_the_shared_channel() {
     let clear = HashSet::new();
     let excluded = HashSet::from([1]);

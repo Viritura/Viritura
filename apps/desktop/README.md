@@ -230,9 +230,10 @@ automatically. `cinematic_studio_strings.lua` drives Cinematic Studio Strings
 3. Use one slot per section patch.
 
 The map selects everything through the documented Keyswitch CC values rather
-than keyswitch notes, so transposition and seek chase do not disturb it. Seek
-chase keeps only the last value of each controller. Articulation, legato, and
-con sordino all share CC 58, so the map re-sends all three before each new
+than keyswitch notes, so transposition and seek chase do not disturb it.
+Articulation, legato, and con sordino all share CC 58. Seek chase replays each
+distinct value a controller has held, in the order each was last sent, so all
+three states are restored. The map also re-sends all three before each new
 phrase, always ending with the articulation. CSS also picks the short-note and
 pizzicato type from CC 1 when CC 1 arrives after CC 58, so every short note
 moves CC 1 to the matching selector position as well. The map holds CC 2

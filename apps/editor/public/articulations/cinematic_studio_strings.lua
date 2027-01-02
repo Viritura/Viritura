@@ -15,8 +15,9 @@
 --
 -- Everything is selected through the Keyswitch CC rather than keyswitch notes: the CC values are
 -- fixed by the CSS manual, survive transposition, and are restored by seek chase. All three
--- Keyswitch-CC functions share one controller, and chase replays only its last value, so every
--- phrase-starting note re-sends the complete state with the articulation last.
+-- Keyswitch-CC functions share one controller; chase replays each distinct value in the order it
+-- was last sent, and every phrase-starting note re-sends the complete state with the articulation
+-- last, so the restored articulation always follows the legato and con sordino states.
 --
 -- Each note arrives with a resolved `technique` and with how it joins its neighbours
 -- (`connection` from the previous note, `nextConnection` into the next). Viritura derives these
