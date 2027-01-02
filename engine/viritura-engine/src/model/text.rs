@@ -148,13 +148,13 @@ impl From<crate::raw_viritura::TextRunStyle> for TextRunStyle {
 impl From<crate::raw_viritura::TextRunStyleWeight> for TextWeight {
     fn from(raw: crate::raw_viritura::TextRunStyleWeight) -> Self {
         match raw {
-            crate::raw_viritura::TextRunStyleWeight::Variant0(
-                crate::raw_viritura::TextRunStyleWeightVariant0::Normal,
+            crate::raw_viritura::TextRunStyleWeight::String(
+                crate::raw_viritura::TextRunStyleWeightString::Normal,
             ) => Self::Named(TextWeightName::Normal),
-            crate::raw_viritura::TextRunStyleWeight::Variant0(
-                crate::raw_viritura::TextRunStyleWeightVariant0::Bold,
+            crate::raw_viritura::TextRunStyleWeight::String(
+                crate::raw_viritura::TextRunStyleWeightString::Bold,
             ) => Self::Named(TextWeightName::Bold),
-            crate::raw_viritura::TextRunStyleWeight::Variant1(value) => Self::Numeric(value),
+            crate::raw_viritura::TextRunStyleWeight::Number(value) => Self::Numeric(value),
         }
     }
 }

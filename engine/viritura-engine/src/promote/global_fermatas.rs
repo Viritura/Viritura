@@ -17,7 +17,7 @@ pub(super) fn extract_fermatas(
         .into_iter()
         .map(|fermata| {
             let id = String::from(fermata.id);
-            let multiplier = fermata.multiplier.unwrap_or(2.0);
+            let multiplier = fermata.multiplier;
             let lead_in_beats = fermata
                 .lead_in_beats
                 .map(u32::try_from)
