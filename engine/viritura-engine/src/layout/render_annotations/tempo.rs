@@ -296,6 +296,33 @@ fn tempo_x_envelope(ml: &MeasureLayout, anchor: f64) -> (f64, f64) {
     )
 }
 
+/// The bar and beat a tempo marking or system instruction is attached to.
+pub(super) fn tempo_marking_position(
+    measures: &[MeasureLayout],
+    eid: &str,
+) -> Option<(usize, f64)> {
+    if let Some(text) = super::system_instruction::source_text(measures, eid) {
+        let (measure, _) = eid.split_once("/systemText/")?;
+        return Some((
+            measure.strip_prefix('m')?.parse().ok()?,
+            text.position.beats(),
+        ));
+    }
+    let (measure, index) = eid.rsplit_once("/tempo")?;
+    let measure: usize = measure.strip_prefix('m')?.parse().ok()?;
+    let ml = measures.iter().find(|ml| ml.resolved.index == measure)?;
+    let tempo = ml
+        .resolved
+        .global
+        .tempos
+        .as_ref()?
+        .get(index.parse::<usize>().ok()?)?;
+    Some((
+        measure,
+        tempo.location.as_ref().map_or(0.0, |loc| loc.beats()),
+    ))
+}
+
 pub(super) fn tempo_marking_envelope(
     measures: &[MeasureLayout],
     eid: &str,

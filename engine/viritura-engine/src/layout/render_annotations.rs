@@ -953,8 +953,9 @@ pub(crate) fn flow_above_staff_dependents_with_obstacles(
             if ft.right < left || ft.left > right {
                 continue;
             }
-            // Tempo marks share a single reserved line above the staff and are
-            // never floated one above another. When an earlier, long tempo's
+            // Tempo marks at different beats share a single reserved line above
+            // the staff and are never floated one above another; those attached
+            // to the same beat stack. When an earlier, long tempo's
             // text overhangs into a later tempo's column (e.g. a verbose
             // "Grandioso ma non troppo" overrunning the narrow bars before a
             // following "Poco rubato"), the overhang is tolerated — exactly as
@@ -964,7 +965,11 @@ pub(crate) fn flow_above_staff_dependents_with_obstacles(
             // tempo does not stack over another tempo's flat top. It still
             // clears slurs, ties, high notes, rehearsal frames and tuplets
             // (the other stages) and still rises over lower-ranked expressions.
-            if m.kind == ElementKind::Tempo && ft.kind == ElementKind::Tempo {
+            if m.kind == ElementKind::Tempo
+                && ft.kind == ElementKind::Tempo
+                && tempo::tempo_marking_position(measure_layouts, &m.eid)
+                    != tempo::tempo_marking_position(measure_layouts, &ft.eid)
+            {
                 continue;
             }
             ceiling = Some(ceiling.map_or(ft.top, |cur| cur.min(ft.top)));

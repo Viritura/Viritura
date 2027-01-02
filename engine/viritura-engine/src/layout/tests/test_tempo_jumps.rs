@@ -1869,3 +1869,54 @@ fn test_tempo_lifts_over_above_direction() {
         "tempo bottom {tempo_bottom:.2} should clear arco top {arco_top:.2}"
     );
 }
+
+#[test]
+fn tempo_layer_markings_on_the_same_beat_stack() {
+    let layout = |measure: serde_json::Value| {
+        let score = crate::parse::parse_mnx(
+            &serde_json::json!({
+                "mnx": {"version": 1},
+                "global": {"measures": [measure]},
+                "parts": [{"measures": [{"sequences": [{"content": [
+                    {"duration": {"base": "whole"}, "rest": {}}
+                ]}]}]}]
+            })
+            .to_string(),
+        )
+        .unwrap();
+        layout_score(&score, 0, &LayoutConfig::default())
+    };
+    let assert_stacked = |dl: &DisplayList, inner: &str, outer: &str| {
+        let bbox = |id: &str| {
+            dl.element_bboxes
+                .iter()
+                .find(|bbox| bbox.element_id == id)
+                .map(|element| &element.bbox)
+                .unwrap_or_else(|| panic!("missing {id}"))
+        };
+        assert!(
+            bbox(outer).y + bbox(outer).height <= bbox(inner).y + 0.01,
+            "{outer} should sit above {inner}"
+        );
+    };
+    let time = serde_json::json!({"count": 4, "unit": 4});
+    let quarter_140 = serde_json::json!({"bpm": 140, "value": {"base": "quarter"}});
+
+    let with_system_text = layout(serde_json::json!({
+        "time": time,
+        "tempos": [quarter_140],
+        "_x": {"viritura": {"systemText": [{
+            "id": "swing",
+            "text": [{"text": "Swing"}],
+            "position": {"fraction": [0, 1]},
+            "placement": "above"
+        }]}}
+    }));
+    assert_stacked(&with_system_text, "m0/systemText/swing", "m0/tempo0");
+
+    let with_swing_tempo = layout(serde_json::json!({
+        "time": time,
+        "_x": {"viritura": {"tempos": [quarter_140, {"swing": {"mode": "straight"}}]}}
+    }));
+    assert_stacked(&with_swing_tempo, "m0/tempo0", "m0/tempo1");
+}
