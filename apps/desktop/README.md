@@ -233,31 +233,53 @@ The map selects everything through the documented Keyswitch CC values rather
 than keyswitch notes, so transposition and seek chase do not disturb it. Seek
 chase keeps only the last value of each controller. Articulation, legato, and
 con sordino all share CC 58, so the map re-sends all three before each new
-phrase, always ending with the articulation. Each note's articulation and its
-connection to the neighbouring notes come from the editor. Those values follow
-the notation unless overridden in the inspector's Playback section, which offers
-all 13 CSS articulations, including Bartók snap, col legno, and measured tremolo.
+phrase, always ending with the articulation. CSS also picks the short-note and
+pizzicato type from CC 1 when CC 1 arrives after CC 58, so every short note
+moves CC 1 to the matching selector position as well. The map holds CC 2
+(vibrato) at full vibrato. Each note's articulation and its connection to the
+neighbouring notes come from the editor. Those values follow the notation unless
+overridden in the inspector's Playback section, which offers all 13 CSS
+articulations, including Bartók snap, col legno, and measured tremolo.
 
-- Legato and portamento connections use Low Latency legato. A transition starts
-  300 ms early at the medium speed and 250 ms early at the fast speed (velocity
-  120). Portamento uses velocity 10 and starts 300 ms early. These delays were
-  measured by rendering through Kontakt; the manual's figure of about 150 ms
-  lands transitions late.
+Every start is moved earlier so the note is heard on the beat. These delays were
+measured by rendering through Kontakt, and several differ from the manual:
+
+- Legato and portamento connections use Low Latency legato. It has the same
+  three velocity zones as Expressive mode (slow at 64 and below, medium up to
+  100, fast from 101), not the two the manual lists. Transitions start 330, 290,
+  and 240 ms early at slow, medium, and fast speed. Portamento uses velocity 10
+  and starts 390 ms early. The manual's figure of about 150 ms is when a fast
+  glide begins, not when the new note is heard. Leaps land about 50 ms later
+  than steps, and individual transitions vary by about 100 ms.
+- Marcato legato ignores the speed zones and starts 180 ms early. Velocity above
+  75 accents a note within a run.
+- Sustain attacks start 185 ms early at the softest dynamic, shrinking to 90 ms at
+  the loudest. Marcato and tremolo start 100 ms early, trills 130 ms, harmonics
+  250 ms, and measured tremolo 65 ms.
+- Short notes and the pizzicato family start 60 ms early, matching the manual.
 - A re-bow on a repeated pitch holds CC 64 so CSS re-bows the note in legato
-  mode. A re-bow onto a new pitch releases just before the next note, which then
-  starts with a fresh attack and no audible gap.
-- Short notes start 60 ms early. Other long notes release slightly early so the
-  next note gets a fresh attack. Simultaneous notes turn legato off.
+  mode; it starts 60 ms early, the middle of its three round robins. A re-bow
+  onto a new pitch is a fresh attack with no audible gap.
+- Detached long notes release early by their own attack lead, so a following
+  legato phrase never starts over a held note. Simultaneous notes turn legato
+  off.
+
+Sustain and marcato are separate recordings, not one sustain with a different
+attack. The library ships `Vibsus` and `Nonvib` sustains alongside `Marcato`
+samples with their own releases, and the held portion differs in level and
+timbre even after a legato arrival. Legato transitions are one sampled set per
+dynamic, interval, and direction; the speed zones play different portions of
+the same recordings.
 
 Notation does not yet supply a trill interval, so trills use a whole tone. The
-CSS manual does not document the default keyswitch notes or the first-note attack
-delay of long articulations. The map's tuning constants are at the top of the
-script.
+map's tuning constants are at the top of the script.
 
 To re-measure them against your own install, the ignored tests in
 `src-tauri/src/playback_host/plugin_render_qa.rs` capture a Kontakt patch, render
-a short mapped phrase, and sweep legato velocities to a WAV file. The module
+a short mapped phrase, or render a raw MIDI event file to a WAV file. The module
 documentation lists the environment variables they read.
+`mnx/fixtures/integration/string-articulations-demo.mnx` plays each string
+technique in turn for listening checks.
 
 ### Transport tempo
 

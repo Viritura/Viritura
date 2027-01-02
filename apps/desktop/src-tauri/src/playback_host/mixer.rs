@@ -28,7 +28,9 @@ use super::fx_chain::{ensure_frames, FxChain, FxChannel};
 use super::sf2::Sf2Voice;
 use super::{BLOCK_SIZE, OUTPUT_CHANNELS, SAMPLE_RATE};
 
+mod device_format;
 mod midi_queue;
+use device_format::{DeviceAdapter, DeviceFormat};
 use midi_queue::MidiQueue;
 
 #[cfg(test)]
@@ -571,17 +573,24 @@ impl Mixer {
             .backend
             .default_output_device()
             .ok_or_else(|| "no default output device available".to_string())?;
+        let format = DeviceFormat::of(&device);
         let config = AudioConfig {
-            sample_rate: SAMPLE_RATE,
+            sample_rate: format.sample_rate,
             block_size: BLOCK_SIZE,
             input_channels: 0,
-            output_channels: OUTPUT_CHANNELS,
+            output_channels: format.channels,
             ..AudioConfig::default()
         };
         let core = Arc::clone(&self.core);
+        let mut adapter = (format != DeviceFormat::INTERNAL).then(|| DeviceAdapter::new(format));
         let data_cb = Box::new(move |data: &mut [f32]| {
             let mut core = core.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-            core.render(data, OUTPUT_CHANNELS);
+            match adapter.as_mut() {
+                Some(adapter) => {
+                    adapter.fill(data, |internal| core.render(internal, OUTPUT_CHANNELS))
+                }
+                None => core.render(data, OUTPUT_CHANNELS),
+            }
         });
         let err_cb = Box::new(|error: <CpalBackend as AudioBackend>::Error| {
             eprintln!("mixer stream error: {error}");

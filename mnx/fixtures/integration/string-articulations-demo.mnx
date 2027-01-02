@@ -1,0 +1,3219 @@
+{
+  "mnx": {
+    "version": 7
+  },
+  "global": {
+    "measures": [
+      {
+        "id": "m1",
+        "number": 1,
+        "_x": {
+          "viritura": {
+            "systemText": [
+              {
+                "id": "t1",
+                "text": [
+                  {
+                    "text": "Sustain"
+                  }
+                ],
+                "position": {
+                  "fraction": [
+                    0,
+                    1
+                  ]
+                },
+                "placement": "above"
+              }
+            ]
+          }
+        },
+        "time": {
+          "count": 4,
+          "unit": 4
+        },
+        "key": {
+          "fifths": 3
+        },
+        "tempos": [
+          {
+            "bpm": 84,
+            "value": {
+              "base": "quarter"
+            },
+            "location": {
+              "fraction": [
+                0,
+                1
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "m2",
+        "number": 2,
+        "_x": {
+          "viritura": {
+            "systemText": [
+              {
+                "id": "t2",
+                "text": [
+                  {
+                    "text": "Legato, slow"
+                  }
+                ],
+                "position": {
+                  "fraction": [
+                    0,
+                    1
+                  ]
+                },
+                "placement": "above"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "m3",
+        "number": 3,
+        "_x": {
+          "viritura": {
+            "systemText": [
+              {
+                "id": "t3",
+                "text": [
+                  {
+                    "text": "Legato, medium"
+                  }
+                ],
+                "position": {
+                  "fraction": [
+                    0,
+                    1
+                  ]
+                },
+                "placement": "above"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "m4",
+        "number": 4,
+        "_x": {
+          "viritura": {
+            "systemText": [
+              {
+                "id": "t4",
+                "text": [
+                  {
+                    "text": "Legato, fast"
+                  }
+                ],
+                "position": {
+                  "fraction": [
+                    0,
+                    1
+                  ]
+                },
+                "placement": "above"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "m5",
+        "number": 5,
+        "_x": {
+          "viritura": {
+            "systemText": [
+              {
+                "id": "t5",
+                "text": [
+                  {
+                    "text": "Legato leaps"
+                  }
+                ],
+                "position": {
+                  "fraction": [
+                    0,
+                    1
+                  ]
+                },
+                "placement": "above"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "m6",
+        "number": 6,
+        "_x": {
+          "viritura": {
+            "systemText": [
+              {
+                "id": "t6",
+                "text": [
+                  {
+                    "text": "Portamento"
+                  }
+                ],
+                "position": {
+                  "fraction": [
+                    0,
+                    1
+                  ]
+                },
+                "placement": "above"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "m7",
+        "number": 7,
+        "_x": {
+          "viritura": {
+            "systemText": [
+              {
+                "id": "t7",
+                "text": [
+                  {
+                    "text": "Re-bow"
+                  }
+                ],
+                "position": {
+                  "fraction": [
+                    0,
+                    1
+                  ]
+                },
+                "placement": "above"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "m8",
+        "number": 8,
+        "_x": {
+          "viritura": {
+            "systemText": [
+              {
+                "id": "t8",
+                "text": [
+                  {
+                    "text": "Marcato"
+                  }
+                ],
+                "position": {
+                  "fraction": [
+                    0,
+                    1
+                  ]
+                },
+                "placement": "above"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "m9",
+        "number": 9,
+        "_x": {
+          "viritura": {
+            "systemText": [
+              {
+                "id": "t9",
+                "text": [
+                  {
+                    "text": "Marcato run"
+                  }
+                ],
+                "position": {
+                  "fraction": [
+                    0,
+                    1
+                  ]
+                },
+                "placement": "above"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "m10",
+        "number": 10,
+        "_x": {
+          "viritura": {
+            "systemText": [
+              {
+                "id": "t10",
+                "text": [
+                  {
+                    "text": "Sus. (compare)"
+                  }
+                ],
+                "position": {
+                  "fraction": [
+                    0,
+                    1
+                  ]
+                },
+                "placement": "above"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "m11",
+        "number": 11,
+        "_x": {
+          "viritura": {
+            "systemText": [
+              {
+                "id": "t11",
+                "text": [
+                  {
+                    "text": "Marc. (compare)"
+                  }
+                ],
+                "position": {
+                  "fraction": [
+                    0,
+                    1
+                  ]
+                },
+                "placement": "above"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "m12",
+        "number": 12,
+        "_x": {
+          "viritura": {
+            "systemText": [
+              {
+                "id": "t12",
+                "text": [
+                  {
+                    "text": "Spiccato"
+                  }
+                ],
+                "position": {
+                  "fraction": [
+                    0,
+                    1
+                  ]
+                },
+                "placement": "above"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "m13",
+        "number": 13,
+        "_x": {
+          "viritura": {
+            "systemText": [
+              {
+                "id": "t13",
+                "text": [
+                  {
+                    "text": "Staccatiss."
+                  }
+                ],
+                "position": {
+                  "fraction": [
+                    0,
+                    1
+                  ]
+                },
+                "placement": "above"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "m14",
+        "number": 14,
+        "_x": {
+          "viritura": {
+            "systemText": [
+              {
+                "id": "t14",
+                "text": [
+                  {
+                    "text": "Staccato"
+                  }
+                ],
+                "position": {
+                  "fraction": [
+                    0,
+                    1
+                  ]
+                },
+                "placement": "above"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "m15",
+        "number": 15,
+        "_x": {
+          "viritura": {
+            "systemText": [
+              {
+                "id": "t15",
+                "text": [
+                  {
+                    "text": "Sforzando"
+                  }
+                ],
+                "position": {
+                  "fraction": [
+                    0,
+                    1
+                  ]
+                },
+                "placement": "above"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "m16",
+        "number": 16,
+        "_x": {
+          "viritura": {
+            "systemText": [
+              {
+                "id": "t16",
+                "text": [
+                  {
+                    "text": "Pizzicato"
+                  }
+                ],
+                "position": {
+                  "fraction": [
+                    0,
+                    1
+                  ]
+                },
+                "placement": "above"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "m17",
+        "number": 17,
+        "_x": {
+          "viritura": {
+            "systemText": [
+              {
+                "id": "t17",
+                "text": [
+                  {
+                    "text": "Bartok"
+                  }
+                ],
+                "position": {
+                  "fraction": [
+                    0,
+                    1
+                  ]
+                },
+                "placement": "above"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "m18",
+        "number": 18,
+        "_x": {
+          "viritura": {
+            "systemText": [
+              {
+                "id": "t18",
+                "text": [
+                  {
+                    "text": "Col legno"
+                  }
+                ],
+                "position": {
+                  "fraction": [
+                    0,
+                    1
+                  ]
+                },
+                "placement": "above"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "m19",
+        "number": 19,
+        "_x": {
+          "viritura": {
+            "systemText": [
+              {
+                "id": "t19",
+                "text": [
+                  {
+                    "text": "Tremolo"
+                  }
+                ],
+                "position": {
+                  "fraction": [
+                    0,
+                    1
+                  ]
+                },
+                "placement": "above"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "m20",
+        "number": 20,
+        "_x": {
+          "viritura": {
+            "systemText": [
+              {
+                "id": "t20",
+                "text": [
+                  {
+                    "text": "Measured trem."
+                  }
+                ],
+                "position": {
+                  "fraction": [
+                    0,
+                    1
+                  ]
+                },
+                "placement": "above"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "m21",
+        "number": 21,
+        "_x": {
+          "viritura": {
+            "systemText": [
+              {
+                "id": "t21",
+                "text": [
+                  {
+                    "text": "Trill"
+                  }
+                ],
+                "position": {
+                  "fraction": [
+                    0,
+                    1
+                  ]
+                },
+                "placement": "above"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "m22",
+        "number": 22,
+        "_x": {
+          "viritura": {
+            "systemText": [
+              {
+                "id": "t22",
+                "text": [
+                  {
+                    "text": "Harmonics"
+                  }
+                ],
+                "position": {
+                  "fraction": [
+                    0,
+                    1
+                  ]
+                },
+                "placement": "above"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "parts": [
+    {
+      "id": "P1",
+      "name": "Violin I",
+      "shortName": "Vln. I",
+      "_x": {
+        "viritura": {
+          "instrumentId": "strings.violin"
+        }
+      },
+      "measures": [
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "id": "e1",
+                  "duration": {
+                    "base": "half"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "attack"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e2",
+                  "duration": {
+                    "base": "half"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "detached"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "clefs": [
+            {
+              "clef": {
+                "sign": "G",
+                "staffPosition": -2
+              }
+            }
+          ],
+          "dynamics": [
+            {
+              "id": "d1",
+              "position": {
+                "fraction": [
+                  0,
+                  1
+                ]
+              },
+              "type": "immediate",
+              "value": "mf"
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "id": "e3",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "attack"
+                      }
+                    }
+                  },
+                  "slurs": [
+                    {
+                      "target": "e6"
+                    }
+                  ]
+                },
+                {
+                  "id": "e4",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "B",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "legato",
+                        "legatoSpeed": "slow"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e5",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "legato",
+                        "legatoSpeed": "slow"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e6",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "D",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "legato",
+                        "legatoSpeed": "slow"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "id": "e7",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "attack"
+                      }
+                    }
+                  },
+                  "slurs": [
+                    {
+                      "target": "e10"
+                    }
+                  ]
+                },
+                {
+                  "id": "e8",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "D",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "legato",
+                        "legatoSpeed": "medium"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e9",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "legato",
+                        "legatoSpeed": "medium"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e10",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "B",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "legato",
+                        "legatoSpeed": "medium"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "id": "e11",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "attack"
+                      }
+                    }
+                  },
+                  "slurs": [
+                    {
+                      "target": "e18"
+                    }
+                  ]
+                },
+                {
+                  "id": "e12",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "B",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "legato",
+                        "legatoSpeed": "fast"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e13",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "legato",
+                        "legatoSpeed": "fast"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e14",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "D",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "legato",
+                        "legatoSpeed": "fast"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e15",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "legato",
+                        "legatoSpeed": "fast"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e16",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "F",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "legato",
+                        "legatoSpeed": "fast"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e17",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "G",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "legato",
+                        "legatoSpeed": "fast"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e18",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "legato",
+                        "legatoSpeed": "fast"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "id": "e19",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "attack"
+                      }
+                    }
+                  },
+                  "slurs": [
+                    {
+                      "target": "e22"
+                    }
+                  ]
+                },
+                {
+                  "id": "e20",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "legato",
+                        "legatoSpeed": "medium"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e21",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "D",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "legato",
+                        "legatoSpeed": "medium"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e22",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "legato",
+                        "legatoSpeed": "medium"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "id": "e23",
+                  "duration": {
+                    "base": "half"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "attack"
+                      }
+                    }
+                  },
+                  "slurs": [
+                    {
+                      "target": "e24"
+                    }
+                  ]
+                },
+                {
+                  "id": "e24",
+                  "duration": {
+                    "base": "half"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "portamento"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "id": "e25",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "attack"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e26",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "rebow"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e27",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "rebow"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e28",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "rebow"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "id": "e29",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "marcato",
+                        "connection": "attack"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "accent": {}
+                  }
+                },
+                {
+                  "id": "e30",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "marcato",
+                        "connection": "attack"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "accent": {}
+                  }
+                },
+                {
+                  "id": "e31",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "marcato",
+                        "connection": "attack"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "accent": {}
+                  }
+                },
+                {
+                  "id": "e32",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "marcato",
+                        "connection": "attack"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "accent": {}
+                  }
+                }
+              ]
+            }
+          ],
+          "dynamics": [
+            {
+              "id": "d8",
+              "position": {
+                "fraction": [
+                  0,
+                  1
+                ]
+              },
+              "type": "immediate",
+              "value": "f"
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "id": "e33",
+                  "duration": {
+                    "base": "16th"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "marcato",
+                        "connection": "attack"
+                      }
+                    }
+                  },
+                  "slurs": [
+                    {
+                      "target": "e48"
+                    }
+                  ]
+                },
+                {
+                  "id": "e34",
+                  "duration": {
+                    "base": "16th"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "B",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "marcato",
+                        "connection": "legato"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e35",
+                  "duration": {
+                    "base": "16th"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "marcato",
+                        "connection": "legato"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e36",
+                  "duration": {
+                    "base": "16th"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "D",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "marcato",
+                        "connection": "legato"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e37",
+                  "duration": {
+                    "base": "16th"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "marcato",
+                        "connection": "legato"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e38",
+                  "duration": {
+                    "base": "16th"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "F",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "marcato",
+                        "connection": "legato"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e39",
+                  "duration": {
+                    "base": "16th"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "G",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "marcato",
+                        "connection": "legato"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e40",
+                  "duration": {
+                    "base": "16th"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "marcato",
+                        "connection": "legato"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e41",
+                  "duration": {
+                    "base": "16th"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "B",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "marcato",
+                        "connection": "legato"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e42",
+                  "duration": {
+                    "base": "16th"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "marcato",
+                        "connection": "legato"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e43",
+                  "duration": {
+                    "base": "16th"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "G",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "marcato",
+                        "connection": "legato"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e44",
+                  "duration": {
+                    "base": "16th"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "F",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "marcato",
+                        "connection": "legato"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e45",
+                  "duration": {
+                    "base": "16th"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "marcato",
+                        "connection": "legato"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e46",
+                  "duration": {
+                    "base": "16th"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "D",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "marcato",
+                        "connection": "legato"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e47",
+                  "duration": {
+                    "base": "16th"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "marcato",
+                        "connection": "legato"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e48",
+                  "duration": {
+                    "base": "16th"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "B",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "marcato",
+                        "connection": "legato"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "id": "e49",
+                  "duration": {
+                    "base": "whole"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sustain",
+                        "connection": "attack"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "dynamics": [
+            {
+              "id": "d10",
+              "position": {
+                "fraction": [
+                  0,
+                  1
+                ]
+              },
+              "type": "immediate",
+              "value": "mf"
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "id": "e50",
+                  "duration": {
+                    "base": "whole"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "marcato",
+                        "connection": "attack"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "id": "e51",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "spiccato",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "staccato": {}
+                  }
+                },
+                {
+                  "id": "e52",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "spiccato",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "staccato": {}
+                  }
+                },
+                {
+                  "id": "e53",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "spiccato",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "staccato": {}
+                  }
+                },
+                {
+                  "id": "e54",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "spiccato",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "staccato": {}
+                  }
+                },
+                {
+                  "id": "e55",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "spiccato",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "staccato": {}
+                  }
+                },
+                {
+                  "id": "e56",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "spiccato",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "staccato": {}
+                  }
+                },
+                {
+                  "id": "e57",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "spiccato",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "staccato": {}
+                  }
+                },
+                {
+                  "id": "e58",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "spiccato",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "staccato": {}
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "id": "e59",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "staccatissimo",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "staccatissimo": {}
+                  }
+                },
+                {
+                  "id": "e60",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "staccatissimo",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "staccatissimo": {}
+                  }
+                },
+                {
+                  "id": "e61",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "staccatissimo",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "staccatissimo": {}
+                  }
+                },
+                {
+                  "id": "e62",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "staccatissimo",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "staccatissimo": {}
+                  }
+                },
+                {
+                  "id": "e63",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "staccatissimo",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "staccatissimo": {}
+                  }
+                },
+                {
+                  "id": "e64",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "staccatissimo",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "staccatissimo": {}
+                  }
+                },
+                {
+                  "id": "e65",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "staccatissimo",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "staccatissimo": {}
+                  }
+                },
+                {
+                  "id": "e66",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "staccatissimo",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "staccatissimo": {}
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "id": "e67",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "staccato",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "staccato": {}
+                  }
+                },
+                {
+                  "id": "e68",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "staccato",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "staccato": {}
+                  }
+                },
+                {
+                  "id": "e69",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "staccato",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "staccato": {}
+                  }
+                },
+                {
+                  "id": "e70",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "staccato",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "staccato": {}
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "id": "e71",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sfz",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "staccato": {},
+                    "accent": {}
+                  }
+                },
+                {
+                  "id": "e72",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sfz",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "staccato": {},
+                    "accent": {}
+                  }
+                },
+                {
+                  "id": "e73",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sfz",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "staccato": {},
+                    "accent": {}
+                  }
+                },
+                {
+                  "id": "e74",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "sfz",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "staccato": {},
+                    "accent": {}
+                  }
+                }
+              ]
+            }
+          ],
+          "dynamics": [
+            {
+              "id": "d15",
+              "position": {
+                "fraction": [
+                  0,
+                  1
+                ]
+              },
+              "type": "immediate",
+              "value": "f"
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "id": "e75",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "pizzicato",
+                        "connection": "detached"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e76",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "pizzicato",
+                        "connection": "detached"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e77",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "pizzicato",
+                        "connection": "detached"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e78",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "pizzicato",
+                        "connection": "detached"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "dynamics": [
+            {
+              "id": "d16",
+              "position": {
+                "fraction": [
+                  0,
+                  1
+                ]
+              },
+              "type": "immediate",
+              "value": "mf"
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "id": "e79",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "bartok",
+                        "connection": "detached"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e80",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "bartok",
+                        "connection": "detached"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e81",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "bartok",
+                        "connection": "detached"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e82",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "bartok",
+                        "connection": "detached"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "id": "e83",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "colLegno",
+                        "connection": "detached"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e84",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "colLegno",
+                        "connection": "detached"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e85",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "colLegno",
+                        "connection": "detached"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e86",
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "colLegno",
+                        "connection": "detached"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "id": "e87",
+                  "duration": {
+                    "base": "whole"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "tremolo",
+                        "connection": "attack"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "tremolo": {
+                      "marks": 3
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "id": "e88",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "measuredTremolo",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "tremolo": {
+                      "marks": 1
+                    }
+                  }
+                },
+                {
+                  "id": "e89",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "measuredTremolo",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "tremolo": {
+                      "marks": 1
+                    }
+                  }
+                },
+                {
+                  "id": "e90",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "measuredTremolo",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "tremolo": {
+                      "marks": 1
+                    }
+                  }
+                },
+                {
+                  "id": "e91",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "measuredTremolo",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "tremolo": {
+                      "marks": 1
+                    }
+                  }
+                },
+                {
+                  "id": "e92",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "measuredTremolo",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "tremolo": {
+                      "marks": 1
+                    }
+                  }
+                },
+                {
+                  "id": "e93",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "measuredTremolo",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "tremolo": {
+                      "marks": 1
+                    }
+                  }
+                },
+                {
+                  "id": "e94",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "measuredTremolo",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "tremolo": {
+                      "marks": 1
+                    }
+                  }
+                },
+                {
+                  "id": "e95",
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "C",
+                        "octave": 5,
+                        "alter": 1
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "measuredTremolo",
+                        "connection": "detached"
+                      }
+                    }
+                  },
+                  "markings": {
+                    "tremolo": {
+                      "marks": 1
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "id": "e96",
+                  "duration": {
+                    "base": "whole"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "trill",
+                        "connection": "attack"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "id": "e97",
+                  "duration": {
+                    "base": "half"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "harmonic",
+                        "connection": "attack"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "e98",
+                  "duration": {
+                    "base": "half"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "A",
+                        "octave": 5
+                      }
+                    }
+                  ],
+                  "_x": {
+                    "viritura": {
+                      "playback": {
+                        "technique": "harmonic",
+                        "connection": "detached"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "dynamics": [
+            {
+              "id": "d22",
+              "position": {
+                "fraction": [
+                  0,
+                  1
+                ]
+              },
+              "type": "immediate",
+              "value": "p"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

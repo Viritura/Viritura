@@ -4,9 +4,14 @@
 -- channel 1 (Omni also works) with the library's default Config settings:
 --
 --   CC58  Keyswitch CC  -- articulation, legato, and con sordino, by value range
---   CC1   Dynamics      -- long articulations; also the short-note type selector
+--   CC1   Dynamics      -- long articulations; also the short and pizzicato type selectors
+--   CC2   Vibrato       -- crossfades to the non-vibrato sustains; held at full vibrato
 --   CC59  Round-robin reset
 --   CC64  Re-bow        -- repeated notes in legato mode re-bow while it is held
+--
+-- Shorts and the pizzicato family follow whichever of CC58 and CC1 arrived last, so each short
+-- selection also moves CC1 to the same type. Otherwise a later dynamics value, or a seek chase
+-- that replays CC1 after CC58, would silently swap spiccato for staccato.
 --
 -- Everything is selected through the Keyswitch CC rather than keyswitch notes: the CC values are
 -- fixed by the CSS manual, survive transposition, and are restored by seek chase. All three
@@ -18,9 +23,19 @@
 -- from the notation and lets the score override them per note. Streams without them fall back to
 -- the written marks.
 --
--- Timing compensation (CSS manual v1.7, checked by rendering through Kontakt):
---   short notes   60 ms from note-on to their rhythmic peak (manual; measured on the beat)
---   legato        Low Latency mode: ~300 ms medium, ~250 ms fast (measured; the manual says ~150)
+-- Timing compensation, measured by rendering CSS 1.7.1 through Kontakt 8 (1st Violins and Cellos).
+-- Onsets are where a note reaches 10 dB below its peak, the point that reproduces the manual's
+-- 60 ms for shorts:
+--   shorts, pizzicato family, measured tremolo   55-85 ms (manual: 60 ms)
+--   sustain attacks     ~160 ms at p, ~130 ms at mf, ~95 ms at ff
+--   marcato / tremolo / trill / harmonics attacks   ~100 / ~100 / ~130 / ~250 ms
+--   legato arrivals     Low Latency uses three velocity zones like Expressive (the manual lists
+--                       two). New pitch: midpoint ~316 / 271 / 181 ms and settled ~360 / 300 ms
+--                       for slow / medium / fast; leaps run ~50 ms later than steps, and single
+--                       transitions vary by +-100 ms. The manual's "150 ms" matches when the glide
+--                       starts at fast speed, not when the new note is heard.
+--   marcato legato      velocity and mode do not matter: midpoint ~146 ms
+--   re-bow              the bow change dips at +20, +60, or +190 ms (three round robins)
 --
 -- The library sees a monophonic line in legato mode. A note followed by a legato or portamento
 -- connection overlaps the next note; a note followed by a re-bow releases just before it; every
@@ -31,6 +46,7 @@ local CHANNEL = 0
 
 local KEYSWITCH_CC = 58
 local DYNAMICS_CC = 1
+local VIBRATO_CC = 2
 local ROUND_ROBIN_CC = 59
 local REBOW_CC = 64
 
@@ -79,19 +95,43 @@ local SHORT = {
     [COL_LEGNO] = true,
 }
 
-local SHORT_DELAY = 0.060 -- documented short-note delay
-local LONG_ATTACK_DELAY = 0.0 -- undocumented; raise if first notes of phrases sound late
-
--- Low Latency legato speed follows velocity: a medium speed (velocity <= 64) and a fast one.
--- Velocities at or below 20 play portamento. The delays are measured from note-on to where the
--- new pitch crosses the interval midpoint (CSS 1.7.1 1st Violins, Kontakt 8, 48 kHz); the
--- manual's "approximately 150ms" is well short of what the library actually does.
-local TRANSITIONS = {
-    slow = { delay = 0.300, velocity = 60 }, -- Low Latency has no slow speed; uses medium
-    medium = { delay = 0.300, velocity = 60 },
-    fast = { delay = 0.250, velocity = 120 },
-    portamento = { delay = 0.300, velocity = 10 },
+-- The CC1 position that selects each short or pizzicato type (measured boundaries: spiccato
+-- 0-6, staccatissimo 8-64, staccato 68-120, sfz 124-127; pizzicato 0-8, Bartok 16-112,
+-- col legno 120-127).
+local SHORT_SELECTOR = {
+    [SPICCATO] = 0,
+    [STACCATISSIMO] = 36,
+    [STACCATO] = 94,
+    [SFZ] = 127,
+    [PIZZICATO] = 0,
+    [BARTOK] = 64,
+    [COL_LEGNO] = 127,
 }
+
+local SHORT_DELAY = 0.060 -- documented short-note delay; measured 55-85 ms
+-- Sustain attacks speed up with dynamics: delay = SLOW - RANGE * dynamics.
+local SUSTAIN_ATTACK_SLOW = 0.185
+local SUSTAIN_ATTACK_RANGE = 0.095
+local ATTACK_DELAYS = {
+    [MARCATO] = 0.100,
+    [TREMOLO] = 0.100,
+    [MEASURED_TREMOLO] = 0.065,
+    [TRILL] = 0.130,
+    [HARMONICS] = 0.250,
+}
+local REBOW_DELAY = 0.060 -- median of the three re-bow round robins
+
+-- Legato speed follows velocity in both legato modes: slow (<= 64), medium (65-100), and fast
+-- (>= 101). Velocities below 20 play portamento, which lands ~60 ms after a slow transition.
+-- Delays sit between where the new pitch crosses the interval midpoint and where it settles.
+local TRANSITIONS = {
+    slow = { delay = 0.330, velocity = 40 },
+    medium = { delay = 0.290, velocity = 80 },
+    fast = { delay = 0.240, velocity = 120 },
+    portamento = { delay = 0.390, velocity = 10 },
+}
+-- Marcato legato ignores the speed zones; velocity above 75 only accents the note.
+local MARCATO_TRANSITION_DELAY = 0.180
 
 local LONG_VELOCITY = 80
 local MARCATO_ACCENT_VELOCITY = 100 -- marcato accents notes above 75
@@ -186,6 +226,7 @@ function reset(time)
     state.long_active = false
     midi.cc(time, ROUND_ROBIN_CC, ROUND_ROBIN_SEED, CHANNEL)
     midi.cc(time + STEP, REBOW_CC, 0, CHANNEL)
+    midi.cc(time + 2 * STEP, VIBRATO_CC, 127, CHANNEL)
 end
 
 function dynamics(time, value)
@@ -226,27 +267,39 @@ local function transition_for(note)
     return TRANSITIONS[note.legatoSpeed or "medium"] or TRANSITIONS.medium
 end
 
+local function marcato_velocity(note)
+    if note.articulations.accent or note.articulations.marcato then
+        return MARCATO_ACCENT_VELOCITY
+    end
+    return MARCATO_VELOCITY
+end
+
 local function velocity_for(note, articulation, join)
-    if join == "transition" then
+    if join == "transition" and articulation ~= MARCATO then
         return transition_for(note).velocity
     elseif SHORT[articulation] then
         return to_velocity(note.dynamics)
     elseif articulation == MARCATO then
-        if note.articulations.accent or note.articulations.marcato then
-            return MARCATO_ACCENT_VELOCITY
-        end
-        return MARCATO_VELOCITY
+        return marcato_velocity(note)
     end
     return LONG_VELOCITY
 end
 
 local function start_delay(note, articulation, join)
     if join == "transition" then
+        if articulation == MARCATO then
+            return MARCATO_TRANSITION_DELAY
+        end
         return transition_for(note).delay
+    elseif join == "rebow" then
+        return REBOW_DELAY
     elseif SHORT[articulation] then
         return SHORT_DELAY
+    elseif articulation == SUSTAIN then
+        local dynamics = math.max(0, math.min(1, note.dynamics))
+        return SUSTAIN_ATTACK_SLOW - SUSTAIN_ATTACK_RANGE * dynamics
     end
-    return LONG_ATTACK_DELAY
+    return ATTACK_DELAYS[articulation] or 0
 end
 
 -- Re-send the complete Keyswitch-CC state, articulation last so a seek chase restores it.
@@ -256,9 +309,8 @@ local function send_state(time, note, articulation, legato)
         keyswitch(time + STEP, legato and LEGATO_ON or LEGATO_OFF)
     end
     keyswitch(time + 2 * STEP, articulation)
-    if not SHORT[articulation] then
-        midi.cc(time + 3 * STEP, DYNAMICS_CC, to_data(note.dynamics), CHANNEL)
-    end
+    local dynamics = SHORT_SELECTOR[articulation] or to_data(note.dynamics)
+    midi.cc(time + 3 * STEP, DYNAMICS_CC, dynamics, CHANNEL)
 end
 
 -- A second note at the same onset turns the line into a chord: legato must be off.
@@ -277,8 +329,12 @@ local function begin_onset(time, note, articulation)
     local join = join_kind(time, note, articulation)
     local start = time - start_delay(note, articulation, join)
     local previous = state.previous
-    -- The same key cannot sound twice: start after the previous release of this pitch.
-    if previous and previous.pitch == note.pitch and start <= previous.released then
+    local legato = join ~= "attack" or keeps_legato(next_connection(note))
+    -- The same key cannot sound twice, and an attack in legato mode over a still-sounding long
+    -- note would become a transition: start after the previous release instead.
+    local blocked = previous
+        and (previous.pitch == note.pitch or (join == "attack" and legato and previous.long))
+    if blocked and start <= previous.released then
         start = previous.released + STEP
     end
     local switch_time = start - SWITCH_LEAD
@@ -288,7 +344,6 @@ local function begin_onset(time, note, articulation)
         start = math.max(start, switch_time + 4 * STEP)
     end
 
-    local legato = join ~= "attack" or keeps_legato(next_connection(note))
     if join == "rebow" then
         midi.cc(switch_time, REBOW_CC, 127, CHANNEL)
         midi.cc(start + REBOW_HOLD, REBOW_CC, 0, CHANNEL)
@@ -312,9 +367,10 @@ local function release_time(note, articulation, start)
     elseif (following == "legato" or following == "portamento") and state.group.legato then
         return natural_end
     elseif following == "rebow" then
-        return natural_end - REBOW_GAP
+        return natural_end - REBOW_DELAY - REBOW_GAP
     end
-    return natural_end - RELEASE_GAP
+    -- The next attack starts early by its own lead; assume it matches this note's.
+    return natural_end - RELEASE_GAP - start_delay(note, articulation, "attack")
 end
 
 function note_on(time, note)

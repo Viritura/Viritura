@@ -24,6 +24,9 @@
 //! $env:VIRITURA_QA_PITCH_OFFSET = '-12'                        # optional, per-section range
 //! cargo test --lib plugin_render_qa::render -- --ignored --nocapture
 //! ```
+//!
+//! `render_midi` plays a raw MIDI event file (`VIRITURA_QA_MIDI`, format in
+//! [`parse_midi_script`]) without the mapper, for measuring the library itself.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -393,76 +396,94 @@ fn write_wav(path: &Path, audio: &[[f32; 2]]) {
     std::fs::write(path, bytes).expect("write wav");
 }
 
-#[test]
-#[ignore = "renders through a locally installed VST3 and its sample library"]
-fn calibrate_legato() {
-    let plugin_path = env_path("VIRITURA_QA_PLUGIN");
-    let state = std::fs::read(env_path("VIRITURA_QA_STATE")).expect("read state");
-    let wav = env_path("VIRITURA_QA_WAV_OUT");
-    let velocities: Vec<u8> = std::env::var("VIRITURA_QA_VELOCITIES")
-        .unwrap_or_else(|_| "10,30,50,64,80,100,127".to_owned())
-        .split(',')
-        .map(|v| v.trim().parse().expect("velocity"))
-        .collect();
-    let (low, high) = (69, 71);
-    let spacing = 3.0;
-
-    // Keyswitch CC58: sustain, legato on. Each pair: a fresh first note, then
-    // the legato target at `t + 1` with the swept velocity.
+/// Parse a raw MIDI event file for [`render_midi`]. One event per line, times in
+/// seconds; `#` starts a comment:
+///
+/// ```text
+/// 0.0  cc   58 3        # controller value
+/// 1.0  note 69 80 2.0   # pitch velocity duration
+/// ```
+fn parse_midi_script(text: &str) -> (Vec<PartScheduledMidi>, f64) {
+    use crate::mapper::MidiMessage::{ControlChange, NoteOff, NoteOn};
     let mut midi = Vec::new();
-    let mut push = |at: f64, message: crate::mapper::MidiMessage| {
+    let mut end: f64 = 0.0;
+    let mut push = |at_seconds: f64, message| {
         midi.push(PartScheduledMidi {
             part: 0,
             midi: crate::mapper::ScheduledMidi {
-                at_seconds: at,
+                at_seconds,
                 message,
             },
         });
     };
-    use crate::mapper::MidiMessage::{ControlChange, NoteOff, NoteOn};
-    let cc = |controller, value| ControlChange {
-        channel: 0,
-        controller,
-        value,
-    };
-    push(0.0, cc(58, 3));
-    push(0.0, cc(58, 78));
-    push(0.0, cc(1, 76));
-    for (index, velocity) in velocities.iter().enumerate() {
-        let t = index as f64 * spacing;
-        let (first, second) = (format!("a{index}"), format!("b{index}"));
-        push(
-            t,
-            NoteOn {
-                note_id: first.clone(),
-                channel: 0,
-                note: low,
-                velocity: 80,
-            },
-        );
-        push(
-            t + 1.0,
-            NoteOn {
-                note_id: second.clone(),
-                channel: 0,
-                note: high,
-                velocity: *velocity,
-            },
-        );
-        push(t + 1.1, NoteOff { note_id: first });
-        push(t + 2.0, NoteOff { note_id: second });
-        println!(
-            "QA pair {index}: first {t:.2}s, target note-on {:.2}s velocity {velocity}",
-            t + 1.0
-        );
+    for (index, line) in text.lines().enumerate() {
+        let fields: Vec<&str> = line
+            .split('#')
+            .next()
+            .unwrap_or("")
+            .split_whitespace()
+            .collect();
+        if fields.is_empty() {
+            continue;
+        }
+        let number = |i: usize| -> f64 {
+            fields
+                .get(i)
+                .and_then(|field| field.parse().ok())
+                .unwrap_or_else(|| panic!("line {}: bad field {i}: {line}", index + 1))
+        };
+        let at = number(0);
+        match fields[1] {
+            "cc" => push(
+                at,
+                ControlChange {
+                    channel: 0,
+                    controller: number(2) as u8,
+                    value: number(3) as u8,
+                },
+            ),
+            "note" => {
+                let id = format!("n{index}");
+                let off = at + number(4);
+                push(
+                    at,
+                    NoteOn {
+                        note_id: id.clone(),
+                        channel: 0,
+                        note: number(2) as u8,
+                        velocity: number(3) as u8,
+                    },
+                );
+                push(off, NoteOff { note_id: id });
+                end = end.max(off);
+            }
+            other => panic!("line {}: unknown event {other}", index + 1),
+        }
+        end = end.max(at);
     }
+    (midi, end)
+}
+
+/// Render a raw MIDI event file (see [`parse_midi_script`]) for experiments
+/// that bypass the mapper, such as measuring a library's legato speeds.
+#[test]
+#[ignore = "renders through a locally installed VST3 and its sample library"]
+fn render_midi() {
+    let plugin_path = env_path("VIRITURA_QA_PLUGIN");
+    let state = std::fs::read(env_path("VIRITURA_QA_STATE")).expect("read state");
+    let wav = env_path("VIRITURA_QA_WAV_OUT");
+    let text = std::fs::read_to_string(env_path("VIRITURA_QA_MIDI")).expect("read MIDI script");
+    let (midi, end) = parse_midi_script(&text);
+    let probe = std::env::var("VIRITURA_QA_PROBE_PITCH")
+        .ok()
+        .map_or(69, |pitch| pitch.parse().expect("probe pitch"));
 
     let mut renderer = open_renderer(&plugin_path, &state);
-    wait_until_loaded(&mut renderer, low);
+    wait_until_loaded(&mut renderer, probe);
     renderer.silence(3.0);
-    let audio = render_schedule(&mut renderer, &midi, velocities.len() as f64 * spacing);
+    let audio = render_schedule(&mut renderer, &midi, end);
     write_wav(&wav, &audio);
-    println!("QA wrote {}", wav.display());
+    println!("QA wrote {} ({end:.1}s)", wav.display());
 }
 
 fn open_renderer(plugin_path: &Path, state: &[u8]) -> Renderer {

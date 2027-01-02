@@ -111,10 +111,10 @@ fn slurred_notes_trigger_a_compensated_legato_transition() {
     assert!(before_a.contains(&LEGATO_ON));
     assert_eq!(before_a.last(), Some(&SUSTAIN));
     assert!(
-        (b_on - 1.7).abs() < 1e-9,
+        (b_on - 1.71).abs() < 1e-9,
         "legato delay compensated: {b_on}"
     );
-    assert_eq!(b_velocity, 60, "medium legato speed");
+    assert_eq!(b_velocity, 80, "medium legato speed zone (65-100)");
     assert!(
         note_off(&actions, "a") > b_on,
         "transition overlaps the next note"
@@ -131,7 +131,7 @@ fn detached_long_notes_release_before_the_next_attack() {
 }
 
 #[test]
-fn short_notes_are_early_and_leave_the_dynamics_selector_alone() {
+fn short_notes_are_early_and_pin_their_type_on_the_dynamics_selector() {
     let mut short = note("s", 1.0, 0.1, 67);
     short.articulations.staccato = true;
     let actions = compile(&[short]);
@@ -146,7 +146,8 @@ fn short_notes_are_early_and_leave_the_dynamics_selector_alone() {
         controller_values_before(&actions, KEYSWITCH_CC, on).last(),
         Some(&SPICCATO)
     );
-    assert!(controller_values_before(&actions, 1, 10.0).is_empty());
+    // CSS takes the short type from whichever of CC58 and CC1 arrived last.
+    assert_eq!(controller_values_before(&actions, 1, on), vec![0]);
 }
 
 #[test]
@@ -181,9 +182,9 @@ fn trills_press_both_keys_together() {
             _ => None,
         })
         .collect();
-    assert_eq!(starts, vec![(1.0, 70), (1.0, 72)]);
+    assert_eq!(starts, vec![(0.87, 70), (0.87, 72)]);
     assert_eq!(
-        controller_values_before(&actions, KEYSWITCH_CC, 1.0).last(),
+        controller_values_before(&actions, KEYSWITCH_CC, 0.87).last(),
         Some(&TRILL)
     );
 }
@@ -251,7 +252,7 @@ fn legato_speed_and_portamento_choose_transition_velocity_and_delay() {
     fast[1].legato_speed = Some(LegatoSpeed::Fast);
     let (on, _, velocity) = note_on(&compile(&fast), "b");
     assert_eq!(velocity, 120);
-    assert!((on - 1.75).abs() < 1e-9, "fast transition delay: {on}");
+    assert!((on - 1.76).abs() < 1e-9, "fast transition delay: {on}");
 
     let actions = compile(&joined(Connection::Portamento, 60, 64));
     let (on, _, velocity) = note_on(&actions, "b");
@@ -283,13 +284,56 @@ fn rebowing_onto_a_new_pitch_is_a_fresh_attack_without_a_gap() {
     let a_on = note_on(&actions, "a").0;
     let a_off = note_off(&actions, "a");
     let (b_on, _, velocity) = note_on(&actions, "b");
+    // The new bow starts early by its attack lead and legato is off, so the
+    // previous note sounds until just before the new one is heard.
     assert!(
-        a_off < b_on && b_on - a_off < 0.01,
+        b_on < a_off && a_off < 2.0,
         "no audible gap: {a_off} {b_on}"
     );
     assert_eq!(velocity, 80, "long attack, not a transition");
-    assert_eq!(
-        controller_between(&actions, KEYSWITCH_CC, a_on, b_on).last(),
-        Some(&SUSTAIN)
-    );
+    let switches = controller_between(&actions, KEYSWITCH_CC, a_on, b_on);
+    assert!(switches.contains(&LEGATO_OFF));
+    assert_eq!(switches.last(), Some(&SUSTAIN));
+}
+
+#[test]
+fn an_attack_that_opens_a_slur_waits_for_a_held_note_to_release() {
+    let mut a = note("a", 1.0, 1.0, 60);
+    a.technique = Some(Technique::Marcato);
+    a.connection = Some(Connection::Attack);
+    a.next_connection = Some(Connection::Detached);
+    let mut b = note("b", 2.0, 1.0, 64);
+    b.technique = Some(Technique::Sustain);
+    b.dynamics = 0.1;
+    b.connection = Some(Connection::Detached);
+    b.next_connection = Some(Connection::Legato);
+    let c = note("c", 3.0, 1.0, 65);
+    let actions = compile(&[a, b, c]);
+
+    // Sustain leads by more than the marcato estimate, so the slur's first note
+    // would otherwise turn legato on while the marcato is still held.
+    assert!(note_off(&actions, "a") < note_on(&actions, "b").0);
+}
+
+#[test]
+fn marcato_legato_ignores_the_speed_zones() {
+    let mut pair = joined(Connection::Legato, 60, 64);
+    for n in &mut pair {
+        n.technique = Some(Technique::Marcato);
+    }
+    pair[1].legato_speed = Some(LegatoSpeed::Slow);
+    let (on, _, velocity) = note_on(&compile(&pair), "b");
+    assert!((on - 1.82).abs() < 1e-9, "marcato transition delay: {on}");
+    assert_eq!(velocity, 70, "unaccented marcato stays below 76");
+}
+
+#[test]
+fn sustain_attacks_lead_more_at_soft_dynamics() {
+    let mut soft = note("s", 1.0, 1.0, 60);
+    soft.dynamics = 0.2;
+    let mut loud = note("l", 1.0, 1.0, 60);
+    loud.dynamics = 0.9;
+    let soft_on = note_on(&compile(&[soft]), "s").0;
+    let loud_on = note_on(&compile(&[loud]), "l").0;
+    assert!(soft_on < loud_on && loud_on < 1.0, "{soft_on} {loud_on}");
 }
