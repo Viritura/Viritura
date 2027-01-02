@@ -36,6 +36,21 @@ test("rejects security overrides that pin, use an open range, or apply to every 
   );
 });
 
+test("rejects security selectors that also match the fixed release", () => {
+  const selectors = ["ws@*", "ws@>=8.0.0", "ws@>=8.0.0 <9.0.0", "ws@<=8.23.4", "ws@8.x || >=9.0.0"];
+  const overrides = Object.fromEntries(selectors.map((selector) => [selector, "^8.23.4"]));
+  const records = Object.fromEntries(selectors.map((selector) => [selector, record]));
+  const problems = findOverrideProblems(overrides, records);
+  assert.equal(problems.length, selectors.length);
+  for (const problem of problems) assert.match(problem, /also matches the fixed version 8\.23\.4/);
+});
+
+test("accepts bounded selectors below the fixed release, including prereleases", () => {
+  const overrides = { "dompurify@<3.5.0": "^3.5.0", "@azure/msal-node@>=5.0.0-beta.0 <7.1.0": "^7.1.0" };
+  const records = { "dompurify@<3.5.0": record, "@azure/msal-node@>=5.0.0-beta.0 <7.1.0": record };
+  assert.deepEqual(findOverrideProblems(overrides, records), []);
+});
+
 test("requires a reason, a date, and advisory IDs", () => {
   const problems = findOverrideProblems(
     { "ws@<8.23.4": "^8.23.4" },

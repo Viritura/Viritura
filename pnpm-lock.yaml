@@ -38,6 +38,9 @@ importers:
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
+      '@types/semver':
+        specifier: ^7.8.0
+        version: 7.8.0
       ajv:
         specifier: ^8.21.0
         version: 8.21.0
@@ -86,6 +89,9 @@ importers:
       prettier:
         specifier: ^3.10.3
         version: 3.10.3
+      semver:
+        specifier: ^7.8.6
+        version: 7.8.6
       stylelint:
         specifier: ^18.3.0
         version: 18.3.0
@@ -4798,6 +4804,9 @@ packages:
 
   '@types/sax@1.2.7':
     resolution: {integrity: sha512-rO73L89PJxeYM3s3pPPjiPgVVcymqU490g0YO5n5By0k2Erzj6tay/4lr1CHAAU4JyOWd1rpQ8bCf6cZfHU96A==}
+
+  '@types/semver@7.8.0':
+    resolution: {integrity: sha512-1mAINjtQCXXeLkJ9ehXkwOcBpqtLxiVtKhpUf83DdRNdQKV0iXZpaHYqRr7nj+wvxuJzoAmAwXI+sCNMv1CzLQ==}
 
   '@types/trusted-types@2.0.7':
     resolution: {integrity: sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==}
@@ -12075,6 +12084,8 @@ snapshots:
   '@types/sax@1.2.7':
     dependencies:
       '@types/node': 26.6.12
+
+  '@types/semver@7.8.0': {}
 
   '@types/trusted-types@2.0.7': {}
 

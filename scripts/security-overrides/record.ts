@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import semver from "semver";
 
 export const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
 export const recordPath = resolve(repoRoot, "security-overrides.json");
@@ -70,12 +71,26 @@ export function findOverrideProblems(
     for (const id of record.advisories) {
       if (!ADVISORY_ID.test(id)) problems.push(`${selector}: ${id} is not a GitHub advisory ID`);
     }
-    if (!overridePackage(selector)) {
-      problems.push(`${selector}: a security override must select the vulnerable versions, as name@range`);
-    }
-    if (!target.startsWith("^")) {
-      problems.push(`${selector}: a security override must target ^<fixed version>, not ${target}`);
-    }
+    problems.push(...securityRangeProblems(selector, target));
   }
   return problems;
+}
+
+/**
+ * The selector range must exclude the fixed release and everything above it.
+ * Otherwise (`ws@*`, `ws@>=8.0.0`) the override keeps rewriting dependents
+ * that already ask for a fixed version, and never becomes removable.
+ */
+function securityRangeProblems(selector: string, target: string): string[] {
+  const range = SCOPED_SELECTOR.exec(selector)?.[2];
+  if (!range) return [`${selector}: a security override must select the vulnerable versions, as name@range`];
+  if (!target.startsWith("^") || !semver.validRange(target)) {
+    return [`${selector}: a security override must target ^<fixed version>, not ${target}`];
+  }
+  if (!semver.validRange(range)) return [`${selector}: ${range} is not a valid version range`];
+  const fixed = semver.minVersion(target)?.version;
+  if (fixed && semver.intersects(range, `>=${fixed}`, { includePrerelease: true })) {
+    return [`${selector}: the range also matches the fixed version ${fixed} or later; limit it to vulnerable versions`];
+  }
+  return [];
 }

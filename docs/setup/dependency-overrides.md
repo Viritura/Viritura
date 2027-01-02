@@ -44,7 +44,9 @@ go. These rules keep overrides from outliving their purpose.
    dependents.
 
 `pnpm lint` runs `scripts/check-security-overrides.ts`, which fails when the
-two files disagree or a security override is not scoped and caret-targeted.
+two files disagree, or when a security override doesn't target `^<fixed>` or
+its selector range also matches the fixed release (for example `ws@*` or
+`ws@>=8.0.0`).
 
 ## Removing overrides
 
