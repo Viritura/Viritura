@@ -178,6 +178,83 @@ fn explicit_terminal_bar_preserves_merged_staff_clearance() {
 }
 
 #[test]
+fn single_staff_system_openings_clear_repeated_clef_and_key() {
+    use crate::layout::element_id;
+
+    let score = parse_mnx(
+        &serde_json::json!({
+            "mnx": {"version": 1},
+            "global": {"measures": [
+                {"time": {"count": 4, "unit": 4}, "key": {"fifths": 3}},
+                {}, {}, {}, {}, {}
+            ]},
+            "parts": [{"measures": (0..6).map(|mi| {
+                let mut measure = serde_json::json!({"sequences": [{"content":
+                    (0..4).map(|beat| serde_json::json!({
+                        "id": format!("m{mi}-beat{beat}"),
+                        "duration": {"base": "quarter"},
+                        "notes": [{"pitch": {"step": "A", "octave": 4}}]
+                    })).collect::<Vec<_>>()
+                }]});
+                if mi == 0 {
+                    measure["clefs"] = serde_json::json!([{"clef": {"sign": "G", "staffPosition": -2}}]);
+                }
+                measure
+            }).collect::<Vec<_>>()}]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let config = LayoutConfig {
+        sp: 10.0,
+        page_width: Some(240.0),
+        page_margin_left: 0.0,
+        page_margin_right: 0.0,
+        ..Default::default()
+    };
+    let display = layout_score(&score, 0, &config);
+    let mut continuation_starts = 0;
+    for mi in 0..6 {
+        let glyph_bounds = |id: String| {
+            display
+                .commands
+                .iter()
+                .zip(&display.element_ids)
+                .filter(move |(cmd, tag)| {
+                    tag.as_deref() == Some(id.as_str())
+                        && matches!(cmd, RenderCommand::DrawGlyph { .. })
+                })
+                .filter_map(|(cmd, _)| cmd.bbox())
+        };
+        let Some(clef) = glyph_bounds(element_id::clef(0, mi)).next() else {
+            continue;
+        };
+        let key = glyph_bounds(element_id::key_sig(0, mi)).collect::<Vec<_>>();
+        assert_eq!(key.len(), 3);
+        let mut prefix_right = key
+            .iter()
+            .fold(clef.x + clef.width, |right, g| right.max(g.x + g.width));
+        if mi == 0 {
+            prefix_right = glyph_bounds(element_id::time_sig(mi))
+                .fold(prefix_right, |right, g| right.max(g.x + g.width));
+        } else {
+            continuation_starts += 1;
+            assert!(glyph_bounds(element_id::time_sig(mi)).next().is_none());
+        }
+        let event = element_id::event(0, mi, 0, &format!("m{mi}-beat0"));
+        let head = glyph_bounds(element_id::notehead(&event, 0))
+            .next()
+            .unwrap();
+        let gap = (head.x - prefix_right) / config.sp;
+        assert!(gap >= 1.0, "bar {}: only {gap:.2}sp after prefix", mi + 1);
+    }
+    assert!(
+        continuation_starts > 0,
+        "score must wrap onto another system"
+    );
+}
+
+#[test]
 fn explicit_system_start_furniture_preserves_rhythmic_spacing() {
     let parts: Vec<_> = ["flute-1", "flute-2", "bass", "silent"]
         .iter()
