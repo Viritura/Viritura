@@ -54,10 +54,12 @@ async fn vst_capture_state(
 fn vst_compile_mapper(
     script_path: String,
     events: Vec<PlaybackEvent>,
+    instrument: Option<String>,
 ) -> Result<Vec<ScheduledMidi>, String> {
     let source = std::fs::read_to_string(&script_path)
         .map_err(|error| format!("failed to read mapper script {script_path}: {error}"))?;
-    mapper::compile_and_dispatch(&source, &events).map_err(|error| error.to_string())
+    mapper::compile_and_dispatch_for(&source, &events, instrument.as_deref())
+        .map_err(|error| error.to_string())
 }
 
 /// Cheap revision of a mapper script (size and modification time), so the editor

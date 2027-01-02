@@ -30,6 +30,9 @@ pub struct LuaMapperConfig {
     pub default_channel: u8,
     /// How long a `midi.keyswitch` note is held before its note-off, in seconds.
     pub keyswitch_hold_seconds: f64,
+    /// Catalog instrument of the slot being mapped (for example `strings.cello`), exposed to the
+    /// script as `slot.instrument` so one library map can tune timing per section.
+    pub instrument: Option<String>,
 }
 
 impl Default for LuaMapperConfig {
@@ -41,6 +44,7 @@ impl Default for LuaMapperConfig {
             instruction_quantum: 100,
             default_channel: 0,
             keyswitch_hold_seconds: 0.01,
+            instrument: None,
         }
     }
 }
@@ -117,7 +121,8 @@ struct MapperCallbacks {
 /// Scripts implement any of the callbacks `note_on`, `note_off`, `dynamics`, `technique_change`,
 /// `reset`, and `finish`, and emit MIDI through `midi.keyswitch`, `midi.note`, and `midi.cc`.
 /// Every callback receives the timeline second at which its event occurs as its first argument,
-/// and keeps per-timeline data in the global `state` table. Every callback runs ahead of playback,
+/// and keeps per-timeline data in the global `state` table. The read-only global `slot` describes
+/// the slot being mapped (`slot.instrument` is its catalog instrument, or nil). Every callback runs ahead of playback,
 /// so a script may schedule MIDI earlier than its event, even before the timeline origin, to
 /// compensate for plugin latency; events more than
 /// [`MAX_LEAD_SECONDS`](super::MAX_LEAD_SECONDS) before the origin are
@@ -170,6 +175,9 @@ impl LuaMapper {
             },
         )?;
         lua.globals().set("state", lua.create_table()?)?;
+        let slot = lua.create_table()?;
+        slot.set("instrument", config.instrument.as_deref())?;
+        lua.globals().set("slot", slot)?;
 
         instruction_count.set(0);
         lua.load(source).set_name("callback_mapper").exec()?;

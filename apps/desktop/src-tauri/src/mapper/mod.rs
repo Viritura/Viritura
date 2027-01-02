@@ -30,7 +30,21 @@ pub fn compile_and_dispatch(
     source: &str,
     events: &[PlaybackEvent],
 ) -> Result<Vec<ScheduledMidi>, LuaMapperError> {
-    let mut mapper = LuaMapper::new(source, LuaMapperConfig::default())?;
+    compile_and_dispatch_for(source, events, None)
+}
+
+/// [`compile_and_dispatch`] for a slot whose catalog instrument the script reads as
+/// `slot.instrument`.
+pub fn compile_and_dispatch_for(
+    source: &str,
+    events: &[PlaybackEvent],
+    instrument: Option<&str>,
+) -> Result<Vec<ScheduledMidi>, LuaMapperError> {
+    let config = LuaMapperConfig {
+        instrument: instrument.map(str::to_owned),
+        ..LuaMapperConfig::default()
+    };
+    let mut mapper = LuaMapper::new(source, config)?;
     mapper.dispatch_all(events)
 }
 

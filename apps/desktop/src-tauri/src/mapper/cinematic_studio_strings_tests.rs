@@ -1,8 +1,8 @@
 //! Golden tests for the bundled Cinematic Studio Strings mapper.
 
 use super::{
-    compile_and_dispatch, probe, Articulations, Connection, LegatoSpeed, MidiMessage, NotationNote,
-    PlaybackEvent, PlayingState, ScheduledMidi, Technique,
+    compile_and_dispatch_for, probe, Articulations, Connection, LegatoSpeed, MidiMessage,
+    NotationNote, PlaybackEvent, PlayingState, ScheduledMidi, Technique,
 };
 
 const CSS: &str =
@@ -39,6 +39,10 @@ fn slurred(mut note: NotationNote) -> NotationNote {
 }
 
 fn compile(notes: &[NotationNote]) -> Vec<ScheduledMidi> {
+    compile_for(notes, None)
+}
+
+fn compile_for(notes: &[NotationNote], instrument: Option<&str>) -> Vec<ScheduledMidi> {
     let mut events = vec![PlaybackEvent::Reset { time: 0.0 }];
     for note in notes {
         events.push(PlaybackEvent::NoteOn {
@@ -53,7 +57,7 @@ fn compile(notes: &[NotationNote]) -> Vec<ScheduledMidi> {
         });
     }
     events.sort_by(|a, b| a.time().total_cmp(&b.time()));
-    compile_and_dispatch(CSS, &events).expect("CSS mapper compiles and dispatches")
+    compile_and_dispatch_for(CSS, &events, instrument).expect("CSS mapper compiles and dispatches")
 }
 
 fn note_on(actions: &[ScheduledMidi], id: &str) -> (f64, u8, u8) {
@@ -119,6 +123,27 @@ fn slurred_notes_trigger_a_compensated_legato_transition() {
         note_off(&actions, "a") > b_on,
         "transition overlaps the next note"
     );
+}
+
+#[test]
+fn lower_sections_lead_legato_transitions_longer() {
+    let phrase = [slurred(note("a", 1.0, 1.0, 48)), note("b", 2.0, 1.0, 50)];
+    let lead = |instrument| {
+        let actions = compile_for(&phrase, instrument);
+        2.0 - note_on(&actions, "b").0
+    };
+
+    let violin = lead(Some("strings.violin"));
+    assert!((violin - 0.29).abs() < 1e-9, "violin lead: {violin}");
+    assert!(
+        (lead(None) - violin).abs() < 1e-9,
+        "no instrument plays as violins"
+    );
+    assert!((lead(Some("strings.cello")) - violin - 0.09).abs() < 1e-9);
+    assert!((lead(Some("strings.contrabass")) - violin - 0.17).abs() < 1e-9);
+    // Attacks match across sections.
+    let first = |instrument| note_on(&compile_for(&phrase, instrument), "a").0;
+    assert!((first(Some("strings.contrabass")) - first(None)).abs() < 1e-9);
 }
 
 #[test]

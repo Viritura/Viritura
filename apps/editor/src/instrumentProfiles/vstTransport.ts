@@ -147,6 +147,8 @@ interface PartCompile {
   readonly scriptPath: string;
   /** Size and modification time of the script, so an edited map recompiles. */
   readonly scriptRevision: string;
+  /** Catalog instrument the script sees as `slot.instrument`. */
+  readonly instrument: string | undefined;
   readonly eventsSig: string;
   readonly tagged: readonly PartScheduledMidiWire[];
 }
@@ -247,13 +249,15 @@ function transposeEvents(events: PerformanceEvents, semitones: number | undefine
 
 /**
  * Compile one part's performance events into part-tagged MIDI, reusing the cached
- * result when neither the mapper script (path or on-disk revision) nor the
- * generated events changed (the common case on a replay). Returns `undefined` if
- * the mapper fails, so the caller leaves the part on the SF2 fallback (§3.8).
+ * result when neither the mapper script (path or on-disk revision), the slot's
+ * catalog instrument, nor the generated events changed (the common case on a
+ * replay). Returns `undefined` if the mapper fails, so the caller leaves the part
+ * on the SF2 fallback (§3.8).
  */
 async function compilePart(
   partIndex: number,
   scriptPath: string,
+  instrument: string | undefined,
   events: PerformanceEvents,
 ): Promise<{ tagged: readonly PartScheduledMidiWire[]; eventsSig: string } | undefined> {
   const eventsSig = signature(JSON.stringify(events));
@@ -266,17 +270,22 @@ async function compilePart(
       cached &&
       cached.scriptPath === scriptPath &&
       cached.scriptRevision === scriptRevision &&
+      cached.instrument === instrument &&
       cached.eventsSig === eventsSig
     ) {
       return { tagged: cached.tagged, eventsSig };
     }
-    scheduled = await tauriInvoke<ScheduledMidiWire[]>("vst_compile_mapper", { scriptPath, events });
+    scheduled = await tauriInvoke<ScheduledMidiWire[]>("vst_compile_mapper", {
+      scriptPath,
+      events,
+      instrument: instrument ?? null,
+    });
   } catch (error) {
     console.warn(`VST mapper for part ${partIndex} failed to compile; falling back to SF2:`, error);
     return undefined;
   }
   const tagged = scheduled.map((event) => ({ ...event, part: partIndex }));
-  partCompileCache.set(partIndex, { scriptPath, scriptRevision, eventsSig, tagged });
+  partCompileCache.set(partIndex, { scriptPath, scriptRevision, instrument, eventsSig, tagged });
   return { tagged, eventsSig };
 }
 
@@ -542,7 +551,7 @@ async function buildVstSlots(
     if (!binding?.luaScriptPath || !binding.pluginPath) continue;
 
     const events = transposeEvents(generatePerformanceEvents(score, partIndex, options), binding.transposeSemitones);
-    const compiled = await compilePart(partIndex, binding.luaScriptPath, events);
+    const compiled = await compilePart(partIndex, binding.luaScriptPath, slot?.catalogInstrumentId, events);
     if (!compiled) continue;
 
     const slotKey = `${vst.hostProfileId}:${vst.instrumentSlot}`;

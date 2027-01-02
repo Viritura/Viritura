@@ -34,7 +34,8 @@
 --                       two). New pitch: midpoint ~316 / 271 / 181 ms and settled ~360 / 300 ms
 --                       for slow / medium / fast; leaps run ~50 ms later than steps, and single
 --                       transitions vary by +-100 ms. The manual's "150 ms" matches when the glide
---                       starts at fast speed, not when the new note is heard.
+--                       starts at fast speed, not when the new note is heard. Cellos settle
+--                       ~90 ms and basses ~170 ms later than violins and violas.
 --   marcato legato      velocity and mode do not matter: midpoint ~146 ms
 --   re-bow              the bow change dips at +20, +60, or +190 ms (three round robins)
 --   legato mode         a note that starts a slur has the same attack timing as a detached note,
@@ -149,6 +150,14 @@ local TRANSITIONS = {
 }
 -- Marcato legato ignores the speed zones; velocity above 75 only accents the note.
 local MARCATO_TRANSITION_DELAY = 0.180
+-- Lower sections glide longer before the new pitch settles (measured over slow / medium / fast:
+-- violas level with violins, cellos +60-120 ms, basses +130-200 ms). Attacks and shorts match
+-- across sections. `slot.instrument` is the catalog instrument of the slot being mapped.
+local SECTION_TRANSITION_OFFSETS = {
+    ["strings.cello"] = 0.090,
+    ["strings.contrabass"] = 0.170,
+}
+local SECTION_TRANSITION_OFFSET = SECTION_TRANSITION_OFFSETS[slot and slot.instrument or ""] or 0
 
 local LONG_VELOCITY = 80
 local MARCATO_ACCENT_VELOCITY = 100 -- marcato accents notes above 75
@@ -319,7 +328,7 @@ local function start_delay(note, articulation, join)
         if articulation == MARCATO then
             return MARCATO_TRANSITION_DELAY
         end
-        return transition_for(note).delay
+        return transition_for(note).delay + SECTION_TRANSITION_OFFSET
     elseif join == "rebow" then
         return REBOW_DELAY
     elseif SHORT[articulation] then

@@ -30,6 +30,7 @@ vi.mock("./instrumentProfileStore", () => ({
             {
               slotId: "basses",
               label: "basses",
+              catalogInstrumentId: "strings.contrabass",
               binding: {
                 pluginPath: "F:\\plugins\\basses.vst3",
                 luaScriptPath: "F:\\mappers\\piano.lua",
@@ -531,7 +532,7 @@ describe("native mixer reconciliation", () => {
     expect(mocks.invoke).toHaveBeenCalledWith("vst_playback_preview", expect.objectContaining({ note: 60 }), undefined);
   });
 
-  it("shifts notes by the slot's transposition before the mapper sees them", async () => {
+  it("shifts notes by the slot's transposition and names its instrument to the mapper", async () => {
     const preparation = plan("vst");
     const basses: VstPreparePlan = {
       ...preparation,
@@ -543,6 +544,11 @@ describe("native mixer reconciliation", () => {
       event.kind === "noteOn" || event.kind === "noteOff" ? [event.note.pitch] : [],
     );
     expect(pitches).toEqual([72, 72]);
+    expect(mocks.invoke).toHaveBeenCalledWith(
+      "vst_compile_mapper",
+      expect.objectContaining({ instrument: "strings.contrabass" }),
+      undefined,
+    );
   });
 
   it("recompiles a part only when its mapper script changes on disk", async () => {

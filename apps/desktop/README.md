@@ -227,7 +227,11 @@ automatically. `cinematic_studio_strings.lua` drives Cinematic Studio Strings
 2. Open the editor and load one section patch (for example `CSS 1st Violins.nki`)
    on MIDI channel 1 or Omni. Leave CSS Config at its defaults: Keyswitch CC 58,
    dynamics CC 1, and Portamento Velocity 20. Save the slot state.
-3. Use one slot per section patch.
+3. Use one slot per section patch, keeping each slot's catalog instrument set to
+   its section so the map can apply section timing. The CSS basses patch sounds
+   an octave below the MIDI note it receives, so set the basses slot's
+   `transposeSemitones` to `12` in the profile registry. Any slot can carry this
+   offset; it shifts notated pitches before the map sees them.
 
 The map selects everything through the documented Keyswitch CC values rather
 than keyswitch notes, so transposition and seek chase do not disturb it.
@@ -251,7 +255,11 @@ measured by rendering through Kontakt, and several differ from the manual:
   and 240 ms early at slow, medium, and fast speed. Portamento uses velocity 10
   and starts 390 ms early. The manual's figure of about 150 ms is when a fast
   glide begins, not when the new note is heard. Leaps land about 50 ms later
-  than steps, and individual transitions vary by about 100 ms.
+  than steps, and individual transitions vary by about 100 ms. These leads are
+  for violins and violas. Lower sections glide longer before the new pitch
+  settles, so the map adds 90 ms for cellos and 170 ms for basses. It reads the
+  section from the slot's catalog instrument, which scripts see as
+  `slot.instrument`. Attacks and shorts match across sections.
 - Marcato legato ignores the speed zones and starts 180 ms early. Velocity above
   75 accents a note within a run.
 - Sustain attacks start 185 ms early at the softest dynamic, shrinking to 90 ms at
@@ -275,6 +283,11 @@ already under way instead of arriving late by its whole lead.
   transition (switching legato on after a note starts does not help). Any other
   long note rings until 40 ms before the next beat, overlapping the next attack.
   Simultaneous notes turn legato off.
+- CSS has no automatic divisi. When a part's voices overlap, as with a divisi
+  staff or a second voice, the entering note attacks with legato off and the
+  held note sounds to its own end. If the held note began with its own attack,
+  its group is switched out of legato as well, so both voices play at the same
+  level. A note that sounded without legato never starts a transition.
 
 CSS plays legato mode about 6 dB louder than polyphonic mode, and a note that
 starts a phrase keeps swelling for about 250 ms. So the map plays every
