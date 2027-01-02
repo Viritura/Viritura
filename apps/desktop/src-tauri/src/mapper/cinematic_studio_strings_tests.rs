@@ -173,6 +173,42 @@ fn short_notes_are_early_and_pin_their_type_on_the_dynamics_selector() {
 }
 
 #[test]
+fn staggered_divisi_keeps_the_held_note_and_plays_both_voices_without_legato() {
+    let actions = compile(&[note("held", 0.5, 1.5, 60), note("entry", 1.0, 1.0, 64)]);
+
+    let (held_on, _, _) = note_on(&actions, "held");
+    let (entry_on, _, _) = note_on(&actions, "entry");
+    assert!(
+        (note_off(&actions, "held") - 1.96).abs() < 1e-9,
+        "the held note is not cut for the entry"
+    );
+    for at in [held_on, entry_on] {
+        let before = controller_values_before(&actions, KEYSWITCH_CC, at);
+        let last_toggle = before
+            .iter()
+            .rev()
+            .find(|value| **value == LEGATO_ON || **value == LEGATO_OFF);
+        assert_eq!(last_toggle, Some(&LEGATO_OFF), "legato off by {at}");
+        assert_eq!(before.last(), Some(&SUSTAIN));
+    }
+}
+
+#[test]
+fn a_slur_out_of_a_divisi_note_re_attacks() {
+    let actions = compile(&[
+        note("held", 0.5, 1.5, 60),
+        slurred(note("entry", 1.0, 1.0, 64)),
+        note("next", 2.0, 1.0, 65),
+    ]);
+
+    let (next_on, _, _) = note_on(&actions, "next");
+    assert!(
+        (next_on - 1.8625).abs() < 1e-9,
+        "an attack lead, not a transition: {next_on}"
+    );
+}
+
+#[test]
 fn chords_switch_legato_off_and_keep_the_articulation_last() {
     let actions = compile(&[
         slurred(note("low", 1.0, 1.0, 60)),

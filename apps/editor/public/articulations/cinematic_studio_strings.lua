@@ -261,11 +261,15 @@ function dynamics(time, value)
 end
 
 -- Classify the join into this note as "transition", "rebow", or "attack". Only a long note that
--- directly continues the previous long note of the same articulation can join it in legato mode.
+-- directly continues the previous long note of the same articulation can join it in legato mode,
+-- and only when that note itself sounded in legato mode: a late Legato On cannot make a sounding
+-- note a transition source.
 local function join_kind(time, note, articulation)
     local previous = state.previous
     local joinable = previous ~= nil
         and previous.long
+        and state.group ~= nil
+        and state.group.legato
         and keeps_legato(previous.next)
         and not SHORT[articulation]
         and articulation ~= TRILL
@@ -350,6 +354,29 @@ local function join_chord(articulation)
     return group.start
 end
 
+-- Whether a pending long note is still notated past `time` (another voice, or a divisi staff). A
+-- note of the same pitch cannot keep sounding, because one key cannot sound twice.
+local function still_held(pending, time, pitch)
+    return not pending.short and pending.pitch ~= pitch and pending.natural_end > time + CONTIGUOUS
+end
+
+-- CSS has no automatic divisi: in legato mode a second note over a held one becomes a transition.
+-- When voices overlap, the held notes' groups leave legato mode. A group that began with its own
+-- attack switches off retroactively, so both voices play at the same level; a group reached by a
+-- transition must stay in legato mode until the new onset's own Legato Off.
+local function leave_legato_for(held)
+    for _, pending in ipairs(held) do
+        local group = pending.group
+        if group.legato then
+            if group.join == "attack" then
+                keyswitch(group.switch_time + 4 * STEP, LEGATO_OFF)
+                keyswitch(group.switch_time + 5 * STEP, group.articulation)
+            end
+            group.legato = false
+        end
+    end
+end
+
 -- Whether the previous onset's note must stop before the next note-on: one key cannot sound twice,
 -- and in legato mode an attack over a still-held long note would become a transition.
 local function must_clear(pending, successor)
@@ -384,7 +411,9 @@ function settle_pending(successor, only_id)
     local earliest = successor and successor.start
     local kept = {}
     for _, pending in ipairs(state.pending or {}) do
-        if only_id and pending.id ~= only_id then
+        if (only_id and pending.id ~= only_id)
+            or (successor and still_held(pending, successor.time, successor.pitch))
+        then
             table.insert(kept, pending)
         else
             local release = math.max(release_time(pending, successor), pending.start + MIN_LENGTH)
@@ -408,12 +437,22 @@ function settle_pending(successor, only_id)
 end
 
 local function begin_onset(time, note, articulation)
-    local join = join_kind(time, note, articulation)
+    local held = {}
+    for _, pending in ipairs(state.pending or {}) do
+        if still_held(pending, time, note.pitch) then
+            table.insert(held, pending)
+        end
+    end
+    local overlapping = #held > 0
+    local join = overlapping and "attack" or join_kind(time, note, articulation)
     local start = time - start_delay(note, articulation, join)
-    local legato = join ~= "attack"
-        or keeps_legato(next_connection(note))
-        or ALWAYS_LEGATO[articulation] == true
+    local legato = not overlapping
+        and (join ~= "attack"
+            or keeps_legato(next_connection(note))
+            or ALWAYS_LEGATO[articulation] == true)
+    leave_legato_for(held)
     start = settle_pending({
+        time = time,
         start = start,
         join = join,
         legato = legato and not SHORT[articulation],
@@ -437,6 +476,8 @@ local function begin_onset(time, note, articulation)
         start = start,
         switch_time = switch_time,
         legato = legato and not SHORT[articulation],
+        join = join,
+        articulation = articulation,
     }
     return start, join
 end
