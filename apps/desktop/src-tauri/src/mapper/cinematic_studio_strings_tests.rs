@@ -385,6 +385,28 @@ fn marcato_legato_ignores_the_speed_zones() {
 }
 
 #[test]
+fn the_first_note_of_a_score_leads_before_zero_after_the_reset_state() {
+    let actions = compile(&[note("a", 0.0, 1.0, 60)]);
+
+    let (a_on, _, _) = note_on(&actions, "a");
+    assert!(a_on < 0.0, "sent early even at the score start: {a_on}");
+    let vibrato_at = actions
+        .iter()
+        .find(|action| {
+            matches!(
+                action.message,
+                MidiMessage::ControlChange { controller: 2, .. }
+            )
+        })
+        .expect("vibrato reset")
+        .at_seconds;
+    assert!(
+        vibrato_at < a_on,
+        "reset state precedes the note: {vibrato_at}"
+    );
+}
+
+#[test]
 fn sustain_attacks_lead_more_at_soft_dynamics() {
     let mut soft = note("s", 1.0, 1.0, 60);
     soft.dynamics = 0.2;

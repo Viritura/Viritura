@@ -15,8 +15,8 @@ use serde::{Deserialize, Serialize};
 /// Every timestamp is in **timeline seconds** and may be negative: a mapper is
 /// invoked ahead of playback so scripts can shift emitted MIDI earlier to
 /// compensate for a plugin's attack latency. Any MIDI a script then schedules
-/// for a negative time is clamped to `0` when it is emitted (see
-/// [`ScheduledMidi`]).
+/// earlier than [`MAX_LEAD_SECONDS`] before the origin is clamped to that point
+/// when it is emitted (see [`ScheduledMidi`]).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum PlaybackEvent {
@@ -252,10 +252,16 @@ impl MidiMessage {
     }
 }
 
+/// How far before the timeline origin a mapper may schedule MIDI. The host
+/// pre-rolls this much before every start or seek, so a note led by up to this
+/// long is heard on time even at the very start of a score.
+pub const MAX_LEAD_SECONDS: f64 = 0.5;
+
 /// A MIDI message a mapper scheduled at an absolute timeline second.
 ///
-/// `at_seconds` is always non-negative: a script may pass a negative time to nudge an event before
-/// the timeline origin, and the mapper clamps it to `0.0` here so nothing is scheduled in the past.
+/// `at_seconds` is never earlier than `-MAX_LEAD_SECONDS`: a script may pass an earlier time to
+/// lead an event before the timeline origin, and the mapper clamps it here so the host's pre-roll
+/// always covers it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScheduledMidi {
@@ -265,13 +271,13 @@ pub struct ScheduledMidi {
 }
 
 impl ScheduledMidi {
-    /// Build a scheduled message, clamping any negative or non-finite request to the origin.
+    /// Build a scheduled message, clamping a too-early or non-finite request to the earliest lead.
     pub fn clamped(time: f64, message: MidiMessage) -> Self {
         Self {
-            at_seconds: if time.is_finite() && time > 0.0 {
-                time
+            at_seconds: if time.is_finite() {
+                time.max(-MAX_LEAD_SECONDS)
             } else {
-                0.0
+                -MAX_LEAD_SECONDS
             },
             message,
         }
@@ -366,6 +372,7 @@ fn validate_unit(field: &'static str, value: f64) -> Result<(), PlaybackEventVal
 mod tests {
     use super::{
         Articulations, MidiMessage, NotationNote, PlaybackEvent, PlayingState, ScheduledMidi,
+        MAX_LEAD_SECONDS,
     };
 
     fn sample_note(id: &str) -> NotationNote {
@@ -391,18 +398,23 @@ mod tests {
     }
 
     #[test]
-    fn clamps_negative_scheduled_time_to_origin() {
-        let scheduled = ScheduledMidi::clamped(
-            -0.25,
-            MidiMessage::ControlChange {
-                channel: 0,
-                controller: 1,
-                value: 64,
-            },
+    fn keeps_leads_before_the_origin_and_clamps_earlier_ones() {
+        let cc = MidiMessage::ControlChange {
+            channel: 0,
+            controller: 1,
+            value: 64,
+        };
+        let led = ScheduledMidi::clamped(-0.25, cc.clone());
+        assert_eq!(led.at_seconds, -0.25);
+        assert!(led.validate().is_ok());
+        assert_eq!(
+            ScheduledMidi::clamped(-3.0, cc.clone()).at_seconds,
+            -MAX_LEAD_SECONDS
         );
-
-        assert_eq!(scheduled.at_seconds, 0.0);
-        assert!(scheduled.validate().is_ok());
+        assert_eq!(
+            ScheduledMidi::clamped(f64::NAN, cc).at_seconds,
+            -MAX_LEAD_SECONDS
+        );
     }
 
     #[test]

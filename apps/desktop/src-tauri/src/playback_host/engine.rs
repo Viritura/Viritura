@@ -34,8 +34,9 @@ use super::SlotSpec;
 use super::{SlotKind, BLOCK_SIZE, OUTPUT_CHANNELS, SAMPLE_RATE};
 
 mod part_routing;
-use part_routing::{dispatch_event, seek_slot, SlotSeq};
+use part_routing::{dispatch_event, SlotSeq};
 mod audition;
+mod preroll;
 pub(super) use audition::validate_preview;
 use audition::{PreviewNotes, PreviewRequest};
 
@@ -726,34 +727,32 @@ impl Engine {
     }
 
     /// Begin a transport epoch at `origin_seconds`: reconstruct each slot's state
-    /// at that point (§3.5 seek fast-forward) and start the clock.
+    /// just before that point, pre-roll it to the origin (§3.5 seek fast-forward),
+    /// and start the clock from when the request arrived so the host stays aligned
+    /// with the editor, which starts its own clock at the same time.
     fn start(&mut self, origin_seconds: f64) -> u64 {
+        let requested = Instant::now();
         self.cancel_previews();
         self.generation += 1;
-        self.seek_all_slots(origin_seconds, true);
-        self.tempo
-            .follow(&mut self.mixer.lock(), origin_seconds, true);
+        self.relocate(origin_seconds, true);
         self.origin_seconds = origin_seconds;
-        self.start_instant = Some(Instant::now());
+        self.start_instant = Some(requested);
         self.playing = true;
         self.generation
     }
 
-    /// Reconstruct every loaded slot's state at `seconds` under one mixer lock.
-    /// `mark_playing` also flags each strip as playing, since some plugins gate
-    /// rendering on transport-playing state.
-    fn seek_all_slots(&mut self, seconds: f64, mark_playing: bool) {
-        let muted = &self.muted_parts;
-        let mut core = self.mixer.lock();
-        for (key, seq) in self.slots.iter_mut() {
-            let Some(strip) = core.strip_mut(key) else {
-                continue;
-            };
-            seek_slot(seq, strip, seconds, muted);
-            if mark_playing {
-                strip.set_playing(true);
-            }
-        }
+    /// Reconstruct every loaded slot's state at `seconds` under one mixer lock,
+    /// including the offline pre-roll. `mark_playing` also flags each strip as
+    /// playing, since some plugins gate rendering on transport-playing state.
+    fn relocate(&mut self, seconds: f64, mark_playing: bool) {
+        preroll::relocate(
+            &mut self.slots,
+            &mut self.mixer.lock(),
+            &mut self.tempo,
+            &self.muted_parts,
+            seconds,
+            mark_playing,
+        );
     }
 
     /// Dispatch every event now within the look-ahead horizon onto its plugin.
@@ -813,9 +812,9 @@ impl Engine {
         }
         self.generation += 1;
         if self.playing {
-            self.seek_all_slots(seconds, false);
-            self.tempo.follow(&mut self.mixer.lock(), seconds, true);
-            self.start_instant = Some(Instant::now());
+            let requested = Instant::now();
+            self.relocate(seconds, false);
+            self.start_instant = Some(requested);
         }
         self.origin_seconds = seconds;
         self.generation

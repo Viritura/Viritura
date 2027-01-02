@@ -115,11 +115,13 @@ struct MapperCallbacks {
 /// mapper scripts must remain untrusted only within those documented limits.
 ///
 /// Scripts implement any of the callbacks `note_on`, `note_off`, `dynamics`, `technique_change`,
-/// `reset`, and `finish`, and emit MIDI through `midi.keyswitch`, `midi.note`, and `midi.cc`. Every callback
-/// receives the timeline second at which its event occurs as its first argument, and keeps
-/// per-timeline data in the global `state` table. Every callback runs ahead of playback, so a
-/// script may schedule MIDI at a negative time to compensate for plugin latency; such events are
-/// clamped to the timeline origin.
+/// `reset`, and `finish`, and emit MIDI through `midi.keyswitch`, `midi.note`, and `midi.cc`.
+/// Every callback receives the timeline second at which its event occurs as its first argument,
+/// and keeps per-timeline data in the global `state` table. Every callback runs ahead of playback,
+/// so a script may schedule MIDI earlier than its event, even before the timeline origin, to
+/// compensate for plugin latency; events more than
+/// [`MAX_LEAD_SECONDS`](super::MAX_LEAD_SECONDS) before the origin are
+/// clamped to that point.
 ///
 /// Notation `note.id` stays unchanged in callbacks. Each emitted MIDI voice gets a unique paired
 /// output ID before sorting: a requested ID is preserved only if unused, otherwise generated.

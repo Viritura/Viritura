@@ -260,6 +260,13 @@ measured by rendering through Kontakt, and several differ from the manual:
 - A re-bow on a repeated pitch holds CC 64 so CSS re-bows the note in legato
   mode; it starts 60 ms early, the middle of its three round robins. A re-bow
   onto a new pitch is a fresh attack with no audible gap.
+
+Mapper output may start up to 0.5 s before the score begins. To honour these
+leads from bar 1 and from any seek point, the host pre-rolls: on start and seek
+it rebuilds plugin state 0.5 s before the playhead and renders up to it faster
+than real time, discarding that audio. A note exactly at the playhead is then
+already under way instead of arriving late by its whole lead.
+
 - Each note is held back until the next note arrives, so its release fits what
   follows. A note ending in a legato transition overlaps it. A note before a
   legato-mode attack, or before its own pitch, stops just before that note's

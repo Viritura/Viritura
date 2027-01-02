@@ -160,6 +160,9 @@ local REBOW_HOLD = 0.05 -- CC64 stays down this long after a re-bowed note-on
 local MIN_LENGTH = 0.02
 local SWITCH_LEAD = 0.02 -- Keyswitch CC lead before the note-on
 local STEP = 0.001 -- separation that keeps same-burst messages strictly ordered
+-- Reset state goes out before the longest lead (portamento plus its switch). The host accepts
+-- MIDI up to 0.5 s before the score starts and pre-rolls that much on every start and seek.
+local RESET_LEAD = 0.45
 local CONTIGUOUS = 0.01 -- a note within this gap of the previous note's end connects to it
 local TRILL_INTERVAL = 2 -- notation does not yet carry the trill interval; whole tone
 local ROUND_ROBIN_SEED = 1
@@ -243,9 +246,11 @@ function reset(time)
     state.last_note_on = nil
     state.articulation = nil
     state.long_active = false
-    midi.cc(time, ROUND_ROBIN_CC, ROUND_ROBIN_SEED, CHANNEL)
-    midi.cc(time + STEP, REBOW_CC, 0, CHANNEL)
-    midi.cc(time + 2 * STEP, VIBRATO_CC, 127, CHANNEL)
+    -- Ahead of every note lead, so the first note (sent early) already has this state.
+    local at = time - RESET_LEAD
+    midi.cc(at, ROUND_ROBIN_CC, ROUND_ROBIN_SEED, CHANNEL)
+    midi.cc(at + STEP, REBOW_CC, 0, CHANNEL)
+    midi.cc(at + 2 * STEP, VIBRATO_CC, 127, CHANNEL)
 end
 
 function dynamics(time, value)

@@ -14,6 +14,7 @@ mod cinematic_studio_strings_tests;
 
 pub use protocol::{
     Articulations, MidiMessage, NotationNote, PlaybackEvent, PlayingState, ScheduledMidi,
+    MAX_LEAD_SECONDS,
 };
 #[cfg(test)]
 pub(crate) use protocol::{Connection, LegatoSpeed, Technique};

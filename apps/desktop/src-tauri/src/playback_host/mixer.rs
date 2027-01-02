@@ -303,8 +303,9 @@ impl MixerCore {
     }
 
     /// Render one interleaved block into `data` (frames × channels). Called from
-    /// the real-time audio callback; must not allocate in steady state.
-    fn render(&mut self, data: &mut [f32], channels: usize) {
+    /// the real-time audio callback, and by the host thread for the discarded
+    /// pre-roll; must not allocate in steady state.
+    pub(super) fn render(&mut self, data: &mut [f32], channels: usize) {
         data.fill(0.0);
         if channels == 0 {
             return;
