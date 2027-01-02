@@ -22,6 +22,12 @@ updates:
         update-types:
           - minor
           - patch
+      # Security updates still open as soon as an alert fires; grouping only
+      # bundles the fixes that are pending at the same time into one PR.
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
     ignore:
       # Vite's React plugin currently accepts only the Babel plugin 0.1/0.2 lines.
       - dependency-name: "@rolldown/plugin-babel"
@@ -52,6 +58,10 @@ updates:
         update-types:
           - minor
           - patch
+      cargo-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
     ignore:
       # num-rational 0.4 uses num-bigint 0.4 types; 0.5 cannot interoperate.
       # Revisit when num-rational supports num-bigint 0.5.
@@ -92,6 +102,10 @@ updates:
         update-types:
           - minor
           - patch
+      nuget-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
     ignore:
       # ASP.NET Core OpenAPI 10 requires Microsoft.OpenApi < 3.0.0.
       # Revisit this constraint when upgrading the framework integration.
@@ -112,3 +126,7 @@ updates:
         update-types:
           - minor
           - patch
+      actions-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
