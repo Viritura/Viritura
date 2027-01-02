@@ -239,8 +239,10 @@ the notation unless overridden in the inspector's Playback section, which offers
 all 13 CSS articulations, including Bartók snap, col legno, and measured tremolo.
 
 - Legato and portamento connections use Low Latency legato. A transition starts
-  150 ms early at the medium speed. Fast transitions use velocity 120, and
-  portamento uses velocity 10.
+  300 ms early at the medium speed and 250 ms early at the fast speed (velocity
+  120). Portamento uses velocity 10 and starts 300 ms early. These delays were
+  measured by rendering through Kontakt; the manual's figure of about 150 ms
+  lands transitions late.
 - A re-bow on a repeated pitch holds CC 64 so CSS re-bows the note in legato
   mode. A re-bow onto a new pitch releases just before the next note, which then
   starts with a fresh attack and no audible gap.
@@ -248,9 +250,14 @@ all 13 CSS articulations, including Bartók snap, col legno, and measured tremol
   next note gets a fresh attack. Simultaneous notes turn legato off.
 
 Notation does not yet supply a trill interval, so trills use a whole tone. The
-CSS manual does not document the default keyswitch notes, the first-note attack
-delay of long articulations, or the fast-legato and portamento delays. The map's
-tuning constants are at the top of the script.
+CSS manual does not document the default keyswitch notes or the first-note attack
+delay of long articulations. The map's tuning constants are at the top of the
+script.
+
+To re-measure them against your own install, the ignored tests in
+`src-tauri/src/playback_host/plugin_render_qa.rs` capture a Kontakt patch, render
+a short mapped phrase, and sweep legato velocities to a WAV file. The module
+documentation lists the environment variables they read.
 
 ### Transport tempo
 

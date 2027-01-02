@@ -18,9 +18,9 @@
 -- from the notation and lets the score override them per note. Streams without them fall back to
 -- the written marks.
 --
--- Timing compensation (CSS manual, v1.7):
---   short notes   60 ms from note-on to their rhythmic peak
---   legato        Low Latency mode, ~150 ms transition at the medium speed
+-- Timing compensation (CSS manual v1.7, checked by rendering through Kontakt):
+--   short notes   60 ms from note-on to their rhythmic peak (manual; measured on the beat)
+--   legato        Low Latency mode: ~300 ms medium, ~250 ms fast (measured; the manual says ~150)
 --
 -- The library sees a monophonic line in legato mode. A note followed by a legato or portamento
 -- connection overlaps the next note; a note followed by a re-bow releases just before it; every
@@ -82,14 +82,15 @@ local SHORT = {
 local SHORT_DELAY = 0.060 -- documented short-note delay
 local LONG_ATTACK_DELAY = 0.0 -- undocumented; raise if first notes of phrases sound late
 
--- Low Latency legato speed follows velocity: a medium (~150 ms) and a fast speed. Velocities at
--- or below 20 play portamento. 60 stays in the medium zone under either plausible split
--- (<= 64 or <= 100); 120 is fast under both.
+-- Low Latency legato speed follows velocity: a medium speed (velocity <= 64) and a fast one.
+-- Velocities at or below 20 play portamento. The delays are measured from note-on to where the
+-- new pitch crosses the interval midpoint (CSS 1.7.1 1st Violins, Kontakt 8, 48 kHz); the
+-- manual's "approximately 150ms" is well short of what the library actually does.
 local TRANSITIONS = {
-    slow = { delay = 0.150, velocity = 60 }, -- Low Latency has no slow speed; uses medium
-    medium = { delay = 0.150, velocity = 60 },
-    fast = { delay = 0.100, velocity = 120 }, -- delay undocumented; measure and adjust
-    portamento = { delay = 0.150, velocity = 10 }, -- delay undocumented; measure and adjust
+    slow = { delay = 0.300, velocity = 60 }, -- Low Latency has no slow speed; uses medium
+    medium = { delay = 0.300, velocity = 60 },
+    fast = { delay = 0.250, velocity = 120 },
+    portamento = { delay = 0.300, velocity = 10 },
 }
 
 local LONG_VELOCITY = 80

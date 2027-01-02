@@ -17,6 +17,8 @@ mod capture;
 mod engine;
 mod fx_chain;
 mod mixer;
+#[cfg(test)]
+mod plugin_render_qa;
 mod reverb_editor;
 mod reverb_warmup;
 mod schedule;

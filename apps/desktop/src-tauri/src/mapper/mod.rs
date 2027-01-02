@@ -16,7 +16,7 @@ pub use protocol::{
     Articulations, MidiMessage, NotationNote, PlaybackEvent, PlayingState, ScheduledMidi,
 };
 #[cfg(test)]
-use protocol::{Connection, LegatoSpeed, Technique};
+pub(crate) use protocol::{Connection, LegatoSpeed, Technique};
 pub use runtime::{LuaMapper, LuaMapperConfig, LuaMapperError};
 
 /// Compile a mapper script and run a whole part's event stream through it.

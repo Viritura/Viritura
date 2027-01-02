@@ -111,7 +111,7 @@ fn slurred_notes_trigger_a_compensated_legato_transition() {
     assert!(before_a.contains(&LEGATO_ON));
     assert_eq!(before_a.last(), Some(&SUSTAIN));
     assert!(
-        (b_on - 1.85).abs() < 1e-9,
+        (b_on - 1.7).abs() < 1e-9,
         "legato delay compensated: {b_on}"
     );
     assert_eq!(b_velocity, 60, "medium legato speed");
@@ -251,7 +251,7 @@ fn legato_speed_and_portamento_choose_transition_velocity_and_delay() {
     fast[1].legato_speed = Some(LegatoSpeed::Fast);
     let (on, _, velocity) = note_on(&compile(&fast), "b");
     assert_eq!(velocity, 120);
-    assert!((on - 1.9).abs() < 1e-9, "fast transition delay: {on}");
+    assert!((on - 1.75).abs() < 1e-9, "fast transition delay: {on}");
 
     let actions = compile(&joined(Connection::Portamento, 60, 64));
     let (on, _, velocity) = note_on(&actions, "b");

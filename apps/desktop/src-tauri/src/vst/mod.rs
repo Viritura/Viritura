@@ -60,7 +60,7 @@ impl HostError {
     }
 }
 
-fn build_host() -> Result<Vst3Host, HostError> {
+pub(crate) fn build_host() -> Result<Vst3Host, HostError> {
     Vst3Host::builder()
         .sample_rate(SAMPLE_RATE)
         .block_size(BLOCK_SIZE)
