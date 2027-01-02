@@ -43,7 +43,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
-    "astro": "7.5.4",
+    "astro": "7.5.5",
     "babel-plugin-react-compiler": "^1.0.0",
     "happy-dom": "^21.0.4",
     "svgo": "4.1.0",
