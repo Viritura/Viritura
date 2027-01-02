@@ -1,0 +1,141 @@
+name: Dependabot
+
+# Regenerates checked-in codegen output that dependency bumps can change, then
+# queues non-major updates for auto-merge behind the required PR checks.
+#
+# Pushes and merges use a GitHub App token: commits pushed with GITHUB_TOKEN do
+# not start the PR workflow, and merges it performs do not start the push
+# workflows on main. Store DEPENDABOT_APP_CLIENT_ID and
+# DEPENDABOT_APP_PRIVATE_KEY as Dependabot secrets; runs triggered by
+# Dependabot cannot read Actions secrets.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  # Keyed by actor so the run started by the codegen push cannot cancel this one.
+  group: dependabot-${{ github.event.pull_request.number }}-${{ github.actor }}
+  cancel-in-progress: true
+
+jobs:
+  metadata:
+    name: Read update metadata
+    if: github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    outputs:
+      ecosystem: ${{ steps.meta.outputs.package-ecosystem }}
+      update-type: ${{ steps.meta.outputs.update-type }}
+    steps:
+      - id: meta
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: ${{ github.token }}
+
+  # Runs dependency install scripts, so it gets no write credentials and only
+  # hands a patch to the push job.
+  regenerate:
+    name: Regenerate codegen output
+    needs: metadata
+    if: needs.metadata.outputs.ecosystem == 'npm_and_yarn'
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci-pnpm
+
+      # Mirrors the generated-file checks at the end of `pnpm lint`.
+      - name: Run generators
+        run: |
+          pnpm --filter @viritura/format gen:raw
+          pnpm --filter @viritura/format gen:raw-viritura
+          pnpm --filter @viritura/format gen:validators
+          pnpm --filter @viritura/editor gen:score-patches
+
+      - id: diff
+        name: Capture changes
+        shell: bash
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff --cached --binary > "$RUNNER_TEMP/codegen.patch"
+            git diff --cached --stat
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.diff.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: codegen-patch
+          path: ${{ runner.temp }}/codegen.patch
+          retention-days: 1
+
+  push-codegen:
+    name: Push regenerated output
+    needs: regenerate
+    if: needs.regenerate.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.DEPENDABOT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DEPENDABOT_APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          token: ${{ steps.app-token.outputs.token }}
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: codegen-patch
+          path: ${{ runner.temp }}
+
+      - name: Commit and push
+        env:
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          # A newer Dependabot push supersedes this patch; its own run regenerates.
+          if [[ "$(git rev-parse HEAD)" != "$HEAD_SHA" ]]; then
+            echo "Branch moved past $HEAD_SHA; skipping."
+            exit 0
+          fi
+          git apply --index "$RUNNER_TEMP/codegen.patch"
+          git config user.name "$APP_SLUG[bot]"
+          git config user.email "$APP_SLUG[bot]@users.noreply.github.com"
+          git commit -m "Regenerate code for dependency updates"
+          git push
+
+  auto-merge:
+    name: Enable auto-merge
+    needs: metadata
+    if: needs.metadata.outputs.update-type != 'version-update:semver-major'
+    runs-on: ubuntu-latest
+    steps:
+      - id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.DEPENDABOT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DEPENDABOT_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Queue squash merge
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto --squash "$PR_URL"
