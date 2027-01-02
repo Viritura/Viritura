@@ -188,14 +188,11 @@ pub(in crate::layout) fn precompute_system_layouts(
         let first_mi = sys_measures[0];
         let continuation_padding =
             system_start_continuation_padding(visible_resolved, first_mi, sp, config);
-        let continuation_prefix = (continuation_padding > 0.0).then(|| {
-            let mut prefix =
-                compute_max_prefix_width([visible_resolved[first_mi]], sp, true, config);
-            prefix.reserve_first_onset_padding(continuation_padding);
-            natural_sys_widths[0] +=
-                compute_system_start_prefix_extra([visible_resolved[first_mi]], prefix, sp, config);
-            prefix
-        });
+        let opening_measure = [visible_resolved[first_mi]];
+        let mut opening_prefix = compute_max_prefix_width(opening_measure, sp, true, config);
+        opening_prefix.reserve_first_onset_padding(continuation_padding);
+        natural_sys_widths[0] +=
+            compute_system_start_prefix_extra(opening_measure, opening_prefix, sp, config);
         let natural_total: f64 = natural_sys_widths.iter().sum();
         let avail_w = content_width.unwrap_or(natural_total);
         let demand_sys: Vec<f64> = sys_measures
@@ -237,7 +234,7 @@ pub(in crate::layout) fn precompute_system_layouts(
                 } else {
                     rm
                 };
-                let prefix = (local_idx == 0).then_some(continuation_prefix).flatten();
+                let prefix = (local_idx == 0).then_some(opening_prefix);
                 crate::layout::measure::justified_width_floor(rm, sp, config, prefix, true)
             })
             .collect();
@@ -246,7 +243,7 @@ pub(in crate::layout) fn precompute_system_layouts(
         let mut sys_x = margin_left;
         let mut sys_measure_layouts: Vec<MeasureLayout> = Vec::new();
         for (local_idx, &mi) in sys_measures.iter().enumerate() {
-            let forced_prefix = (local_idx == 0).then_some(continuation_prefix).flatten();
+            let forced_prefix = (local_idx == 0).then_some(opening_prefix);
             let rm = if local_idx + 1 == sys_measures.len() {
                 &last_resolved
             } else {
