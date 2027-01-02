@@ -1,6 +1,18 @@
 import type { DiagnosticCollector, Swing } from "@viritura/core";
 import { childElements, childText, findChild, findChildren } from "../xmlHelpers";
 
+/**
+ * The words of swing directions, by `<direction-type>`, and what prints them:
+ * system text that also carries the swing, or the swing's own tempo marking.
+ */
+export type SwingWords = Map<Element, { owner: "system-text"; swing: Swing } | { owner: "tempo" }>;
+
+/** Whether MusicXML places the direction above the top staff of the system. */
+export function isAboveSystem(direction: Element): boolean {
+  const placement = direction.getAttribute("placement");
+  return direction.getAttribute("system") === "only-top" && (placement === null || placement === "above");
+}
+
 export function readSoundSwing(sound: Element): Swing | undefined {
   const elements = findChildren(sound, "swing");
   if (elements.length === 0) return undefined;

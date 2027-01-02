@@ -11,7 +11,7 @@ import { extractMetadata } from "./metadata";
 import { buildParts } from "./parts";
 import { getPartsInfo } from "./partsInfo";
 import { applyPercussionKits } from "./percussion";
-import { diagnoseUnsupportedSwingScope } from "./swing";
+import { diagnoseUnsupportedSwingScope, type SwingWords } from "./swing";
 
 /** Options for MusicXML → MNX conversion */
 export interface ConvertOptions {
@@ -96,7 +96,8 @@ export function convertMusicXmlToMnx(xmlString: string, options?: ConvertOptions
   const { parts: partsInfo, groups } = getPartsInfo(root);
   const metadata = extractMetadata(root);
   diagnoseUnsupportedSwingScope(root, opts.diagnostics);
-  const globalMeasures = buildGlobalMeasures(root, ids, vendorExt, hideMetronomeWhenTempoText);
+  const swingWords: SwingWords = new Map();
+  const globalMeasures = buildGlobalMeasures(root, ids, vendorExt, hideMetronomeWhenTempoText, swingWords);
   const { mnxParts, lyricLineIds, lyricLineMetadata, harmonySources } = buildParts(
     root,
     partsInfo,
@@ -106,6 +107,7 @@ export function convertMusicXmlToMnx(xmlString: string, options?: ConvertOptions
     {
       discardStemDirections,
       diagnostics: opts.diagnostics,
+      swingWords,
     },
   );
   const layoutContent = buildLayout(partsInfo, groups);

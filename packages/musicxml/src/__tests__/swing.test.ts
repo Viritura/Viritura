@@ -78,6 +78,53 @@ describe("explicit MusicXML swing", () => {
     expect(result.global.measures[0]._x?.viritura.tempos?.[0].location?.fraction).toEqual([1, 2]);
   });
 
+  describe("imports the words and swing of a direction as one object", () => {
+    const swing = { mode: "swing", subdivision: "eighth", ratio: [3, 2] };
+    const importDirection = (attributes: string, offset = "") => {
+      const result = convertMusicXmlToMnx(
+        score(
+          `<sound tempo="140"/><direction ${attributes}><direction-type><words>Swing</words></direction-type>${offset}${sound(ratio)}</direction>`,
+        ),
+        { includeVendorExtensions: true },
+      );
+      const global = result.global.measures[0];
+      return {
+        tempos: global._x?.viritura.tempos ?? global.tempos,
+        systemText: global._x?.viritura.systemText,
+        staffText: result.parts[0].measures[0].text,
+      };
+    };
+
+    it("puts the swing on system text", () => {
+      const { tempos, systemText, staffText } = importDirection('placement="above" system="only-top"');
+      expect(systemText).toEqual([
+        {
+          id: expect.any(String),
+          text: [{ text: "Swing" }],
+          position: { fraction: [0, 1] },
+          placement: "above",
+          tempo: { swing },
+        },
+      ]);
+      expect(tempos).toEqual([{ bpm: 140, value: { base: "quarter" } }]);
+      expect(staffText).toBeUndefined();
+    });
+
+    it.each([
+      ["staff text", 'placement="above"', ""],
+      ["a tempo directive", 'placement="above" directive="yes"', ""],
+      ["system text written away from where the swing starts", 'system="only-top"', "<offset>4</offset>"],
+    ])("lets the swing's tempo marking print %s", (_, attributes, offset) => {
+      const { tempos, systemText, staffText } = importDirection(attributes, offset);
+      expect(tempos).toEqual([
+        { bpm: 140, value: { base: "quarter" } },
+        { swing, location: { fraction: [0, 1] }, text: [{ text: "Swing" }] },
+      ]);
+      expect(systemText).toBeUndefined();
+      expect(staffText).toBeUndefined();
+    });
+  });
+
   it("preserves distinct same-position instructions in source order", () => {
     const result = convertMusicXmlToMnx(score(`${sound("<straight/>")}${sound(ratio, "90")}`), {
       includeVendorExtensions: true,

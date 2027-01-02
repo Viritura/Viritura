@@ -69,6 +69,7 @@ export interface MnxSystemText {
   text: TextContent;
   position: MnxRhythmicPosition;
   placement: "above";
+  tempo?: { swing: Swing };
 }
 
 export interface MnxEnding {

@@ -522,13 +522,13 @@ export function buildParts(
             const systemTexts = (gx.viritura["systemText"] as MnxSystemText[] | undefined) ?? [];
             const signatures = systemTextOrigins.get(mi) ?? new Map<string, Set<number>>();
             systemTextOrigins.set(mi, signatures);
-            for (const { text, position, placement } of result.systemTexts) {
+            for (const { text, position, placement, tempo } of result.systemTexts) {
               const signature = JSON.stringify({ text, position, placement });
               const origins = signatures.get(signature) ?? new Set<number>();
               if (origins.size > 0 && !origins.has(partIdx)) continue;
               origins.add(partIdx);
               signatures.set(signature, origins);
-              systemTexts.push({ id: ids.next("system-text"), text, position, placement });
+              systemTexts.push({ id: ids.next("system-text"), text, position, placement, ...(tempo ? { tempo } : {}) });
             }
             gx.viritura["systemText"] = systemTexts;
           }
