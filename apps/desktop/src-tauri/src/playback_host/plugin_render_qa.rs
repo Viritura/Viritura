@@ -27,6 +27,8 @@
 //!
 //! `render_midi` plays a raw MIDI event file (`VIRITURA_QA_MIDI`, format in
 //! [`parse_midi_script`]) without the mapper, for measuring the library itself.
+//! `render_events` maps a captured part event stream (`VIRITURA_QA_EVENTS`)
+//! through `VIRITURA_QA_SCRIPT` and renders it.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -480,6 +482,43 @@ fn render_midi() {
 
     let mut renderer = open_renderer(&plugin_path, &state);
     wait_until_loaded(&mut renderer, probe);
+    renderer.silence(3.0);
+    let audio = render_schedule(&mut renderer, &midi, end);
+    write_wav(&wav, &audio);
+    println!("QA wrote {} ({end:.1}s)", wav.display());
+}
+
+/// Render a part's captured playback events (`VIRITURA_QA_EVENTS`, the JSON
+/// array the app sends to `vst_compile_mapper`) through a mapper script, so a
+/// mapper change can be heard on a real score without the app. The mapped MIDI
+/// is also written to `VIRITURA_QA_MIDI_OUT` as JSON when set.
+#[test]
+#[ignore = "renders through a locally installed VST3 and its sample library"]
+fn render_events() {
+    let plugin_path = env_path("VIRITURA_QA_PLUGIN");
+    let state = std::fs::read(env_path("VIRITURA_QA_STATE")).expect("read state");
+    let wav = env_path("VIRITURA_QA_WAV_OUT");
+    let script = std::fs::read_to_string(env_path("VIRITURA_QA_SCRIPT")).expect("read script");
+    let events: Vec<PlaybackEvent> = serde_json::from_str(
+        &std::fs::read_to_string(env_path("VIRITURA_QA_EVENTS")).expect("read events"),
+    )
+    .expect("parse playback events");
+    let scheduled = compile_and_dispatch(&script, &events).expect("mapper");
+    if let Ok(path) = std::env::var("VIRITURA_QA_MIDI_OUT") {
+        std::fs::write(
+            &path,
+            serde_json::to_string(&scheduled).expect("serialize MIDI"),
+        )
+        .expect("write MIDI");
+    }
+    let end = scheduled.iter().map(|m| m.at_seconds).fold(0.0, f64::max);
+    let midi: Vec<PartScheduledMidi> = scheduled
+        .into_iter()
+        .map(|midi| PartScheduledMidi { part: 0, midi })
+        .collect();
+
+    let mut renderer = open_renderer(&plugin_path, &state);
+    wait_until_loaded(&mut renderer, 69);
     renderer.silence(3.0);
     let audio = render_schedule(&mut renderer, &midi, end);
     write_wav(&wav, &audio);

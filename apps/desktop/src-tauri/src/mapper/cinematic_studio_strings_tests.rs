@@ -122,11 +122,15 @@ fn slurred_notes_trigger_a_compensated_legato_transition() {
 }
 
 #[test]
-fn detached_long_notes_release_before_the_next_attack() {
+fn detached_long_notes_hold_into_a_polyphonic_attack() {
     let actions = compile(&[note("a", 1.0, 1.0, 60), note("b", 2.0, 1.0, 62)]);
 
-    assert!(note_off(&actions, "a") < note_on(&actions, "b").0);
-    let before_b = controller_values_before(&actions, KEYSWITCH_CC, note_on(&actions, "b").0);
+    // Legato is off for b, so a can ring until just before b's beat instead of leaving a hole.
+    let a_off = note_off(&actions, "a");
+    let b_on = note_on(&actions, "b").0;
+    assert!((a_off - 1.96).abs() < 1e-9, "release {a_off}");
+    assert!(b_on < a_off, "b attacks early while a still sounds: {b_on}");
+    let before_b = controller_values_before(&actions, KEYSWITCH_CC, b_on);
     assert!(before_b.contains(&LEGATO_OFF));
 }
 
@@ -297,7 +301,7 @@ fn rebowing_onto_a_new_pitch_is_a_fresh_attack_without_a_gap() {
 }
 
 #[test]
-fn an_attack_that_opens_a_slur_waits_for_a_held_note_to_release() {
+fn an_attack_that_opens_a_slur_cuts_the_held_note_instead_of_waiting() {
     let mut a = note("a", 1.0, 1.0, 60);
     a.technique = Some(Technique::Marcato);
     a.connection = Some(Connection::Attack);
@@ -310,9 +314,43 @@ fn an_attack_that_opens_a_slur_waits_for_a_held_note_to_release() {
     let c = note("c", 3.0, 1.0, 65);
     let actions = compile(&[a, b, c]);
 
-    // Sustain leads by more than the marcato estimate, so the slur's first note
-    // would otherwise turn legato on while the marcato is still held.
-    assert!(note_off(&actions, "a") < note_on(&actions, "b").0);
+    // In legato mode an attack over a held note would become a transition, so the marcato stops
+    // before b's Legato On switch, and b keeps its full sustain lead.
+    let b_on = note_on(&actions, "b").0;
+    assert!((b_on - (2.0 - 0.1755)).abs() < 1e-9, "b on time: {b_on}");
+    let legato_on = actions
+        .iter()
+        .find(|action| {
+            matches!(action.message, MidiMessage::ControlChange { controller, value, .. }
+                if controller == KEYSWITCH_CC && value == LEGATO_ON)
+        })
+        .expect("legato on")
+        .at_seconds;
+    assert!(note_off(&actions, "a") < legato_on && legato_on < b_on);
+}
+
+#[test]
+fn a_repeated_pitch_cuts_the_previous_note_at_the_next_note_on() {
+    let mut a = note("a", 1.0, 1.0, 60);
+    a.technique = Some(Technique::Trill);
+    let mut b = note("b", 2.0, 1.0, 60);
+    b.technique = Some(Technique::Harmonic);
+    let actions = compile(&[a, b]);
+
+    let b_on = note_on(&actions, "b").0;
+    assert!(
+        (b_on - 1.75).abs() < 1e-9,
+        "harmonic keeps its lead: {b_on}"
+    );
+    assert!(note_off(&actions, "a") < b_on);
+}
+
+#[test]
+fn a_held_note_is_emitted_when_no_successor_arrives() {
+    let mut a = note("a", 1.0, 1.0, 60);
+    a.next_connection = Some(Connection::Attack);
+    let actions = compile(&[a]);
+    assert!((note_off(&actions, "a") - 1.96).abs() < 1e-9);
 }
 
 #[test]

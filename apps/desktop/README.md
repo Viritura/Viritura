@@ -260,9 +260,18 @@ measured by rendering through Kontakt, and several differ from the manual:
 - A re-bow on a repeated pitch holds CC 64 so CSS re-bows the note in legato
   mode; it starts 60 ms early, the middle of its three round robins. A re-bow
   onto a new pitch is a fresh attack with no audible gap.
-- Detached long notes release early by their own attack lead, so a following
-  legato phrase never starts over a held note. Simultaneous notes turn legato
-  off.
+- Each note is held back until the next note arrives, so its release fits what
+  follows. A note ending in a legato transition overlaps it. A note before a
+  legato-mode attack, or before its own pitch, stops just before that note's
+  keyswitch, because CSS turns any legato-mode note-on over a held note into a
+  transition (switching legato on after a note starts does not help). Any other
+  long note rings until 40 ms before the next beat, overlapping the next attack.
+  Simultaneous notes turn legato off.
+
+The first note of a slur attacks as quickly as a detached note, but CSS plays
+legato mode about 6 dB louder than polyphonic mode, and the note keeps swelling
+for about 250 ms. Detached long notes and slurred phrases therefore differ in
+level.
 
 Sustain and marcato are separate recordings, not one sustain with a different
 attack. The library ships `Vibsus` and `Nonvib` sustains alongside `Marcato`
@@ -276,8 +285,9 @@ map's tuning constants are at the top of the script.
 
 To re-measure them against your own install, the ignored tests in
 `src-tauri/src/playback_host/plugin_render_qa.rs` capture a Kontakt patch, render
-a short mapped phrase, or render a raw MIDI event file to a WAV file. The module
-documentation lists the environment variables they read.
+a short mapped phrase, render a raw MIDI event file, or map and render a part's
+captured playback events to a WAV file. The module documentation lists the
+environment variables they read.
 `mnx/fixtures/integration/string-articulations-demo.mnx` plays each string
 technique in turn for listening checks.
 

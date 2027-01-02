@@ -104,6 +104,7 @@ struct MapperCallbacks {
     dynamics: Option<Function>,
     technique_change: Option<Function>,
     reset: Option<Function>,
+    finish: Option<Function>,
 }
 
 /// A reusable Lua 5.4 mapper turning notation callbacks into scheduled MIDI.
@@ -114,7 +115,7 @@ struct MapperCallbacks {
 /// mapper scripts must remain untrusted only within those documented limits.
 ///
 /// Scripts implement any of the callbacks `note_on`, `note_off`, `dynamics`, `technique_change`,
-/// and `reset`, and emit MIDI through `midi.keyswitch`, `midi.note`, and `midi.cc`. Every callback
+/// `reset`, and `finish`, and emit MIDI through `midi.keyswitch`, `midi.note`, and `midi.cc`. Every callback
 /// receives the timeline second at which its event occurs as its first argument, and keeps
 /// per-timeline data in the global `state` table. Every callback runs ahead of playback, so a
 /// script may schedule MIDI at a negative time to compensate for plugin latency; such events are
@@ -176,6 +177,7 @@ impl LuaMapper {
             dynamics: optional_callback(&lua, "dynamics")?,
             technique_change: optional_callback(&lua, "technique_change")?,
             reset: optional_callback(&lua, "reset")?,
+            finish: optional_callback(&lua, "finish")?,
         };
 
         Ok(Self {
@@ -205,9 +207,11 @@ impl LuaMapper {
     ///
     /// This is the headless-compile entry point (§3.3 step 2): the frontend hands the runtime a
     /// part's full `PlaybackEvent[]`, and the runtime replays it in order — preserving the mapper's
-    /// per-timeline `state` across callbacks — into one deterministic MIDI list. The merge is a
-    /// **stable** sort by time, so same-instant messages keep their per-event emission order; the
-    /// host applies the §2.6 same-instant priority when it schedules them.
+    /// per-timeline `state` across callbacks — into one deterministic MIDI list. After the last
+    /// event it calls the optional `finish(time)` callback, so a script that holds a note until it
+    /// knows what follows can emit it. The merge is a **stable** sort by time, so same-instant
+    /// messages keep their per-event emission order; the host applies the §2.6 same-instant
+    /// priority when it schedules them.
     pub fn dispatch_all(
         &mut self,
         events: &[PlaybackEvent],
@@ -216,6 +220,10 @@ impl LuaMapper {
         for event in events {
             self.dispatch_into(event, &mut output)?;
         }
+        let end = events.iter().map(PlaybackEvent::time).fold(0.0, f64::max);
+        self.collect_into(&mut output, |mapper| {
+            mapper.call_time(mapper.callbacks.finish.as_ref(), end)
+        })?;
         output.sort_by(|a, b| a.at_seconds.total_cmp(&b.at_seconds));
         Ok(output)
     }
@@ -230,11 +238,19 @@ impl LuaMapper {
         output: &mut Vec<ScheduledMidi>,
     ) -> Result<(), LuaMapperError> {
         event.validate()?;
+        self.collect_into(output, |mapper| mapper.invoke(event))
+    }
 
+    /// Run one callback under a fresh instruction budget and append its sorted MIDI to `output`.
+    fn collect_into(
+        &mut self,
+        output: &mut Vec<ScheduledMidi>,
+        callback: impl FnOnce(&Self) -> Result<(), mlua::Error>,
+    ) -> Result<(), LuaMapperError> {
         self.actions.borrow_mut().clear();
         self.instruction_count.set(0);
 
-        let result = self.invoke(event);
+        let result = callback(self);
         match result {
             Ok(()) => {
                 let mut actions = std::mem::take(&mut *self.actions.borrow_mut());

@@ -36,11 +36,18 @@
 --                       starts at fast speed, not when the new note is heard.
 --   marcato legato      velocity and mode do not matter: midpoint ~146 ms
 --   re-bow              the bow change dips at +20, +60, or +190 ms (three round robins)
+--   legato mode         a note that starts a slur has the same attack timing as a detached note,
+--                       but plays ~6 dB louder (polyphonic mode is attenuated, presumably so
+--                       chords balance) and keeps swelling for ~250 ms
 --
--- The library sees a monophonic line in legato mode. A note followed by a legato or portamento
--- connection overlaps the next note; a note followed by a re-bow releases just before it; every
--- other long note releases slightly early so the next note starts with a fresh attack.
--- Simultaneous notes switch legato off for the chord.
+-- The library sees a monophonic line in legato mode, where a note-on over a still-held note is
+-- always a transition: switching Legato On after a note has started does not make that note a
+-- legato source. So every note is held back until the next onset shows what follows it. A note
+-- followed by a legato or portamento transition overlaps it; one followed by a re-bow releases
+-- just before the re-bowed note-on; one followed by a legato-mode attack or by its own pitch
+-- stops just before that note's Keyswitch CC. Any other long note rings until just before the
+-- next beat, overlapping the next attack in polyphonic mode. Simultaneous notes switch legato
+-- off for the chord.
 
 local CHANNEL = 0
 
@@ -138,7 +145,7 @@ local MARCATO_ACCENT_VELOCITY = 100 -- marcato accents notes above 75
 local MARCATO_VELOCITY = 70
 
 local SPICCATO_MAX_SECONDS = 0.2 -- fallback only: staccato notes this short use spiccato
-local RELEASE_GAP = 0.04 -- detached long notes end early so they never overlap the next attack
+local RELEASE_GAP = 0.04 -- long notes without a transition end this long before the next beat
 local REBOW_GAP = 0.005 -- re-bowed notes end just before the next note-on
 local REBOW_HOLD = 0.05 -- CC64 stays down this long after a re-bowed note-on
 local MIN_LENGTH = 0.02
@@ -218,8 +225,11 @@ local function keyswitch(time, value)
     midi.cc(time, KEYSWITCH_CC, value, CHANNEL)
 end
 
+local settle_pending -- defined with the release logic below
+
 function reset(time)
-    state.previous = nil -- last single-note line position: { long, next, end_time, pitch, released }
+    settle_pending(nil)
+    state.previous = nil -- last single-note line position: { long, next, end_time, pitch }
     state.group = nil -- notes sharing the current onset: { time, start, switch_time, legato }
     state.last_note_on = nil
     state.articulation = nil
@@ -325,18 +335,73 @@ local function join_chord(articulation)
     return group.start
 end
 
+-- Whether the previous onset's note must stop before the next note-on: one key cannot sound twice,
+-- and in legato mode an attack over a still-held long note would become a transition.
+local function must_clear(pending, successor)
+    return successor.join == "attack"
+        and (pending.pitch == successor.pitch or (successor.legato and not pending.short))
+end
+
+-- The release of a note once the next onset is known (or nil when nothing follows).
+local function release_time(pending, successor)
+    if pending.short then
+        return pending.start + pending.duration
+    end
+    local following = successor and successor.join or pending.following
+    if (following == "transition" or following == "legato" or following == "portamento")
+        and pending.group.legato
+    then
+        return pending.natural_end
+    elseif following == "rebow" then
+        return (successor and successor.start or pending.natural_end - REBOW_DELAY) - REBOW_GAP
+    end
+    local release = pending.natural_end - RELEASE_GAP
+    if successor and must_clear(pending, successor) then
+        release = math.min(release, successor.start - SWITCH_LEAD - STEP)
+    end
+    return release
+end
+
+-- Emit the previous onset's notes now that the next onset is known. Returns the earliest start the
+-- successor can take, later than requested only when a note could not be cut short enough. Without
+-- a successor, `only_id` limits the flush to one note.
+function settle_pending(successor, only_id)
+    local earliest = successor and successor.start
+    local kept = {}
+    for _, pending in ipairs(state.pending or {}) do
+        if only_id and pending.id ~= only_id then
+            table.insert(kept, pending)
+        else
+            local release = math.max(release_time(pending, successor), pending.start + MIN_LENGTH)
+            for _, pitch in ipairs(pending.pitches) do
+                midi.note({
+                    startTime = pending.start,
+                    endTime = release,
+                    pitch = pitch,
+                    velocity = pending.velocity,
+                    channel = CHANNEL,
+                    id = pitch == pending.pitch and pending.id or nil,
+                })
+            end
+            if successor and must_clear(pending, successor) then
+                earliest = math.max(earliest, release + SWITCH_LEAD + STEP)
+            end
+        end
+    end
+    state.pending = kept
+    return earliest
+end
+
 local function begin_onset(time, note, articulation)
     local join = join_kind(time, note, articulation)
     local start = time - start_delay(note, articulation, join)
-    local previous = state.previous
     local legato = join ~= "attack" or keeps_legato(next_connection(note))
-    -- The same key cannot sound twice, and an attack in legato mode over a still-sounding long
-    -- note would become a transition: start after the previous release instead.
-    local blocked = previous
-        and (previous.pitch == note.pitch or (join == "attack" and legato and previous.long))
-    if blocked and start <= previous.released then
-        start = previous.released + STEP
-    end
+    start = settle_pending({
+        start = start,
+        join = join,
+        legato = legato and not SHORT[articulation],
+        pitch = note.pitch,
+    })
     local switch_time = start - SWITCH_LEAD
     -- Never switch before the previous attack, or that note would take this articulation.
     if state.last_note_on and switch_time <= state.last_note_on then
@@ -359,20 +424,6 @@ local function begin_onset(time, note, articulation)
     return start, join
 end
 
-local function release_time(note, articulation, start)
-    local natural_end = note.startTime + note.duration
-    local following = next_connection(note)
-    if SHORT[articulation] then
-        return start + note.duration
-    elseif (following == "legato" or following == "portamento") and state.group.legato then
-        return natural_end
-    elseif following == "rebow" then
-        return natural_end - REBOW_DELAY - REBOW_GAP
-    end
-    -- The next attack starts early by its own lead; assume it matches this note's.
-    return natural_end - RELEASE_GAP - start_delay(note, articulation, "attack")
-end
-
 function note_on(time, note)
     local articulation = articulation_for(note)
     local start, join
@@ -385,25 +436,23 @@ function note_on(time, note)
         start, join = begin_onset(time, note, articulation)
     end
 
-    local end_time = math.max(release_time(note, articulation, start), start + MIN_LENGTH)
-    local velocity = velocity_for(note, articulation, join)
-    midi.note({
-        startTime = start,
-        endTime = end_time,
-        pitch = note.pitch,
-        velocity = velocity,
-        channel = CHANNEL,
-        id = note.id,
-    })
+    local pitches = { note.pitch }
     if articulation == TRILL and note.pitch + TRILL_INTERVAL <= 127 then
-        midi.note({
-            startTime = start,
-            endTime = end_time,
-            pitch = note.pitch + TRILL_INTERVAL,
-            velocity = velocity,
-            channel = CHANNEL,
-        })
+        pitches[2] = note.pitch + TRILL_INTERVAL
     end
+    state.pending = state.pending or {}
+    table.insert(state.pending, {
+        id = note.id,
+        pitch = note.pitch,
+        pitches = pitches,
+        velocity = velocity_for(note, articulation, join),
+        start = start,
+        duration = note.duration,
+        natural_end = note.startTime + note.duration,
+        short = SHORT[articulation] == true,
+        following = next_connection(note),
+        group = state.group,
+    })
 
     state.articulation = articulation
     state.long_active = not SHORT[articulation]
@@ -414,7 +463,17 @@ function note_on(time, note)
             next = next_connection(note),
             end_time = time + note.duration,
             pitch = note.pitch,
-            released = end_time,
         }
     end
+end
+
+-- The last onset of a line has no `nextConnection`, so no later onset will settle it.
+function note_off(time, note)
+    if note.nextConnection == nil then
+        settle_pending(nil, note.id)
+    end
+end
+
+function finish(time)
+    settle_pending(nil)
 end
