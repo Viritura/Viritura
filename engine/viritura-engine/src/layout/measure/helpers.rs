@@ -108,6 +108,25 @@ pub(crate) fn compute_seconds_displacement(note_positions: &[f64], stem_up: bool
     offsets
 }
 
+/// Horizontal offsets of an event's noteheads, in notehead widths.
+pub(crate) fn compute_notehead_offsets(
+    event: &Event,
+    note_positions: &[f64],
+    stem_up: bool,
+) -> Vec<f64> {
+    if event.is_slash() {
+        vec![0.0; note_positions.len()]
+    } else {
+        compute_seconds_displacement(note_positions, stem_up)
+    }
+}
+
+/// A slash chord draws one notehead for all its notes.
+fn initial_shared_noteheads(event: &Event, note_count: usize) -> Vec<bool> {
+    let is_slash = event.is_slash();
+    (0..note_count).map(|index| is_slash && index > 0).collect()
+}
+
 /// Compute the staff position (in half-spaces from top line) for each note
 /// in an event using the active clef + ottava transposition. Kit components
 /// use their declared staff position instead of pitch-derived placement.
@@ -216,8 +235,8 @@ pub(crate) fn layout_sequence_content(
                 // simply attach them here without flipping.
                 let grace_notes = std::mem::take(pending_grace);
 
-                let note_x_offsets = compute_seconds_displacement(&note_positions, stem_up);
-                let shared_noteheads = vec![false; note_positions.len()];
+                let note_x_offsets = compute_notehead_offsets(event, &note_positions, stem_up);
+                let shared_noteheads = initial_shared_noteheads(event, note_positions.len());
                 events.push(EventLayout {
                     x: ev_x,
                     event: event.clone(),
@@ -332,8 +351,8 @@ pub(crate) fn layout_sequence_content(
 
                     let grace_notes = std::mem::take(pending_grace);
                     let note_x_offsets =
-                        compute_seconds_displacement(&note_positions, pair.stem_up);
-                    let shared_noteheads = vec![false; note_positions.len()];
+                        compute_notehead_offsets(event, &note_positions, pair.stem_up);
+                    let shared_noteheads = initial_shared_noteheads(event, note_positions.len());
                     events.push(EventLayout {
                         x: ev_x,
                         event: event.clone(),

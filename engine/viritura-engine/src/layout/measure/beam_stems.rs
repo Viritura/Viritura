@@ -3,7 +3,7 @@
 //! Each event's stem is first resolved on its own; a beam then imposes one
 //! direction on every member of its group.
 
-use super::helpers::compute_seconds_displacement;
+use super::helpers::compute_notehead_offsets;
 use super::stem_direction::{
     beam_group_stem_up_from_pitch, contesting_voice_count, sequence_stem_intent, StemContext,
 };
@@ -127,7 +127,8 @@ fn apply_group_stem_up(voice_layouts: &mut [VoiceLayout], events: &[String], ste
                     if vl.events.stem_up(i) != stem_up {
                         vl.events.set_stem_up(i, stem_up);
                         let positions = vl.events.note_positions(i).to_vec();
-                        let new_offsets = compute_seconds_displacement(&positions, stem_up);
+                        let new_offsets =
+                            compute_notehead_offsets(vl.events.event(i), &positions, stem_up);
                         vl.events
                             .note_x_offsets_mut(i)
                             .copy_from_slice(&new_offsets);
