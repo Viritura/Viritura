@@ -233,6 +233,19 @@ function sameKeys(a: ReadonlyMap<string, unknown>, b: ReadonlyMap<string, unknow
 }
 
 /**
+ * Shift every note by a slot's transposition, for libraries that expect a
+ * section played in another octave. Pitches clamp to the MIDI range.
+ */
+function transposeEvents(events: PerformanceEvents, semitones: number | undefined): PerformanceEvents {
+  if (!semitones) return events;
+  return events.map((event) =>
+    event.kind === "noteOn" || event.kind === "noteOff"
+      ? { ...event, note: { ...event.note, pitch: Math.min(127, Math.max(0, event.note.pitch + semitones)) } }
+      : event,
+  );
+}
+
+/**
  * Compile one part's performance events into part-tagged MIDI, reusing the cached
  * result when neither the mapper script (path or on-disk revision) nor the
  * generated events changed (the common case on a replay). Returns `undefined` if
@@ -528,7 +541,7 @@ async function buildVstSlots(
     // A partially-configured slot can't be hosted: leave the part on SF2 (§3.8).
     if (!binding?.luaScriptPath || !binding.pluginPath) continue;
 
-    const events = generatePerformanceEvents(score, partIndex, options);
+    const events = transposeEvents(generatePerformanceEvents(score, partIndex, options), binding.transposeSemitones);
     const compiled = await compilePart(partIndex, binding.luaScriptPath, events);
     if (!compiled) continue;
 

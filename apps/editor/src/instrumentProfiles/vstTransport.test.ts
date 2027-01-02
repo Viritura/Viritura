@@ -21,11 +21,22 @@ vi.mock("./instrumentProfileStore", () => ({
       profiles: [
         {
           id: "profile",
-          slots: ["piano", "strings", "winds"].map((slotId) => ({
-            slotId,
-            label: slotId,
-            binding: { pluginPath: `F:\\plugins\\${slotId}.vst3`, luaScriptPath: "F:\\mappers\\piano.lua" },
-          })),
+          slots: [
+            ...["piano", "strings", "winds"].map((slotId) => ({
+              slotId,
+              label: slotId,
+              binding: { pluginPath: `F:\\plugins\\${slotId}.vst3`, luaScriptPath: "F:\\mappers\\piano.lua" },
+            })),
+            {
+              slotId: "basses",
+              label: "basses",
+              binding: {
+                pluginPath: "F:\\plugins\\basses.vst3",
+                luaScriptPath: "F:\\mappers\\piano.lua",
+                transposeSemitones: 12,
+              },
+            },
+          ],
         },
       ],
     }),
@@ -518,6 +529,20 @@ describe("native mixer reconciliation", () => {
     await transport.setMutedParts(new Set());
     expect(await transport.previewNote(0, 60, 100, 200)).toBe(true);
     expect(mocks.invoke).toHaveBeenCalledWith("vst_playback_preview", expect.objectContaining({ note: 60 }), undefined);
+  });
+
+  it("shifts notes by the slot's transposition before the mapper sees them", async () => {
+    const preparation = plan("vst");
+    const basses: VstPreparePlan = {
+      ...preparation,
+      vstParts: [{ ...preparation.vstParts[0]!, vst: { ...preparation.vstParts[0]!.vst, instrumentSlot: "basses" } }],
+    };
+    const { createVstTransport } = await import("./vstTransport");
+    await createVstTransport()!.prepare(score(), basses);
+    const pitches = mocks.compileMapper.mock.calls[0]![0].flatMap((event) =>
+      event.kind === "noteOn" || event.kind === "noteOff" ? [event.note.pitch] : [],
+    );
+    expect(pitches).toEqual([72, 72]);
   });
 
   it("recompiles a part only when its mapper script changes on disk", async () => {

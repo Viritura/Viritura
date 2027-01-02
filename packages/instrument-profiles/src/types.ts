@@ -39,6 +39,12 @@ export interface SlotBinding {
   readonly stateRef?: string;
   /** 0–15 MIDI channel the slot's Lua uses within its own instance. Default 0. */
   readonly baseChannel: number;
+  /**
+   * Semitones added to every notated pitch before the mapper sees it, for
+   * libraries that expect a section played in another octave (for example
+   * double basses patched an octave above sounding pitch). Default 0.
+   */
+  readonly transposeSemitones?: number;
 }
 
 /**

@@ -48,14 +48,21 @@ function coerceBaseChannel(value: unknown): number {
   return value;
 }
 
+function coerceTranspose(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isInteger(value) || value === 0 || Math.abs(value) > 48) return undefined;
+  return value;
+}
+
 function coerceBinding(value: unknown): SlotBinding {
   const raw = isObject(value) ? value : {};
+  const transposeSemitones = coerceTranspose(raw.transposeSemitones);
   const binding: SlotBinding = {
     baseChannel: coerceBaseChannel(raw.baseChannel),
     ...(typeof raw.luaScriptPath === "string" ? { luaScriptPath: raw.luaScriptPath } : {}),
     ...(typeof raw.pluginPath === "string" ? { pluginPath: raw.pluginPath } : {}),
     ...(typeof raw.stateRef === "string" ? { stateRef: raw.stateRef } : {}),
     ...(coercePluginIdentity(raw.pluginIdentity) ? { pluginIdentity: coercePluginIdentity(raw.pluginIdentity) } : {}),
+    ...(transposeSemitones !== undefined ? { transposeSemitones } : {}),
   };
   return binding;
 }

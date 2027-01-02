@@ -58,7 +58,13 @@ const sampleProfile: VstInstrumentProfile = {
       catalogInstrumentId: "strings.violin",
       section: "strings",
       label: "Violin 1",
-      binding: { baseChannel: 0, luaScriptPath: "/v.lua", pluginPath: "/v.vst3", stateRef: "abc" },
+      binding: {
+        baseChannel: 0,
+        luaScriptPath: "/v.lua",
+        pluginPath: "/v.vst3",
+        stateRef: "abc",
+        transposeSemitones: 12,
+      },
     },
   ],
 };
