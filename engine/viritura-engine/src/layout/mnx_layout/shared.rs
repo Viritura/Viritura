@@ -12,9 +12,7 @@ use super::super::condensing::{
 };
 use super::super::config::LayoutConfig;
 use super::super::element_id;
-use super::super::full_score::{
-    compute_system_object_staves, layout_full_score, FlatSource, FlatStaff, GroupRange,
-};
+use super::super::full_score::{layout_full_score, FlatSource, FlatStaff, GroupRange};
 use super::super::measure::*;
 use super::super::page::*;
 use super::super::render_barlines::{render_tagged_barline_connector, BarlineGap, BarlineKind};

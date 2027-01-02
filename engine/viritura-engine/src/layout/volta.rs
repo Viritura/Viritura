@@ -263,10 +263,10 @@ fn render_volta_brackets_filtered<M: Borrow<MeasureLayout>>(
     skyline: &VoltaSkyline,
 ) {
     // Alternate-ending brackets are system furniture: draw once on the same
-    // top-level staff that owns tempo and rehearsal marks.
+    // top staff that owns tempo and rehearsal marks.
     if !measure_layouts
         .first()
-        .is_some_and(|ml| ml.borrow().show_system_objects)
+        .is_some_and(|ml| ml.borrow().is_first_staff)
     {
         return;
     }

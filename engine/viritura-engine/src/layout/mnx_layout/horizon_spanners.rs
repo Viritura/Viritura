@@ -115,10 +115,7 @@ pub(super) fn capture_volta_skylines(
     dy: f64,
 ) {
     for (index, layouts) in staff_layouts.iter().enumerate() {
-        if layouts
-            .first()
-            .is_some_and(|layout| layout.show_system_objects)
-        {
+        if layouts.first().is_some_and(|layout| layout.is_first_staff) {
             // Lower layers can place cross-staff markings above this staff.
             for layer in &staff_layers[index..] {
                 skylines[index].capture(
@@ -264,7 +261,7 @@ fn render_staff(
     // Alternate endings draw only on the staff that owns system objects.
     let has_voltas = staff_measures()
         .next()
-        .is_some_and(|measure| measure.show_system_objects);
+        .is_some_and(|measure| measure.is_first_staff);
     if !has_ottavas && !has_voltas {
         return scoped.map(|(identities, scope)| CachedStaffSpanners {
             key: 0,

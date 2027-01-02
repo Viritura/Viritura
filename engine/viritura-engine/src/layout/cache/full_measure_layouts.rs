@@ -75,7 +75,6 @@ impl CachedMeasureLayout {
             multimeasure_rest_trailing_barline: None,
             part_index: 0,
             is_first_on_system: false,
-            show_system_objects: true,
             is_first_staff: true,
             is_last_staff: true,
         }

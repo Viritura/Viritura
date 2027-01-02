@@ -92,7 +92,6 @@ fn collect_clef_columns(
 pub(super) fn precompute_system_layouts(
     config: &LayoutConfig,
     flat_staves: &[FlatStaff],
-    group_ranges: &[GroupRange],
     all_staff_resolved: &[ResolvedStaffSnapshot],
     all_staff_continuations: Option<&[Arc<IncomingContinuations>]>,
     all_staff_ottavas: &[Arc<[ResolvedOttavaRange]>],
@@ -309,8 +308,6 @@ pub(super) fn precompute_system_layouts(
             plan.content_width_subseq
         };
         let avail_w = content_width.unwrap_or(natural_total);
-
-        let system_object_staves = compute_system_object_staves(group_ranges, flat_staves.len());
 
         // Phase G/H: cache the per-system output of `compute_system_spacing`
         // (the per-measure log-spacing solver, dominant cost in the precompute
@@ -781,7 +778,6 @@ pub(super) fn precompute_system_layouts(
                         multimeasure_rest_trailing_barline: None,
                         part_index: 0,
                         is_first_on_system: false,
-                        show_system_objects: true,
                         is_first_staff: false,
                         is_last_staff: false,
                     };
@@ -835,7 +831,6 @@ pub(super) fn precompute_system_layouts(
                 // is first-on-system. This suppresses the render-side clef/key
                 // restatement and system-start measure number.
                 ml.is_first_on_system = si == 0 && !seam_continuation;
-                ml.show_system_objects = system_object_staves.contains(&staff_idx);
                 ml.is_first_staff = staff_idx == 0;
                 ml.is_last_staff = staff_idx + 1 == flat_staves.len();
                 ml.is_last_staff = staff_idx + 1 == flat_staves.len();

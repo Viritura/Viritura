@@ -52,7 +52,7 @@ fn stamp(measures: &[MeasureLayout], identity: u64, y: f64) -> ChunkStamp {
             measure.resolved.index,
             measure.multimeasure_rest_count,
             measure.resolved.global.id.as_deref(),
-            measure.show_system_objects,
+            measure.is_first_staff,
         )
             .hash(&mut hasher);
         has_ottavas |= measure

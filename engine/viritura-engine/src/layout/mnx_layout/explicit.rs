@@ -10,9 +10,7 @@ use super::super::condensing::{
     label_for_mode_styled, LabelStyle, MergeMode,
 };
 use super::super::config::LayoutConfig;
-use super::super::full_score::{
-    compute_system_object_staves, layout_full_score, FlatSource, FlatStaff, GroupRange,
-};
+use super::super::full_score::{layout_full_score, FlatSource, FlatStaff, GroupRange};
 use super::super::measure::*;
 use super::super::page::*;
 use super::super::render_barlines::render_barline_connector;
@@ -729,7 +727,6 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
             &sys_ctx,
             index,
             staves,
-            groups,
             start,
             end,
             &system_layout_changes[index],

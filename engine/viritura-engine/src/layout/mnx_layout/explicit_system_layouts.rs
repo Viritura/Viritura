@@ -5,7 +5,7 @@ pub(super) mod repeat_signatures;
 use super::super::cache::LayoutCache;
 use super::super::condensing::{first_sounding_position, LabelStyle, MergeMode};
 use super::super::config::LayoutConfig;
-use super::super::full_score::{compute_system_object_staves, FlatStaff, GroupRange};
+use super::super::full_score::{FlatStaff, GroupRange};
 use super::super::measure::{
     compute_system_spacing, compute_system_start_prefix_extra, fix_cross_staff_note_positions,
     layout_measure_with_shared_spacing,
@@ -93,7 +93,6 @@ pub(super) fn prepare_explicit_system<'a>(
     ctx: &ExplicitSystemCtx<'_>,
     system_index: usize,
     staves: &'a [FlatStaff],
-    groups: &[GroupRange],
     start: usize,
     end: usize,
     changes: &'a HashMap<usize, (Vec<FlatStaff>, Vec<GroupRange>)>,
@@ -110,7 +109,6 @@ pub(super) fn prepare_explicit_system<'a>(
         ctx.config,
         ctx.sp,
         staves,
-        groups,
         &measures,
         start,
         changes,
@@ -176,7 +174,6 @@ pub(super) fn build_explicit_system_layouts<'a>(
     config: &LayoutConfig,
     sp: f64,
     flat_staves: &'a [FlatStaff],
-    group_ranges: &[GroupRange],
     sys_measure_indices: &[usize],
     m_start: usize,
     lc_map: &'a HashMap<usize, (Vec<FlatStaff>, Vec<GroupRange>)>,
@@ -193,7 +190,6 @@ pub(super) fn build_explicit_system_layouts<'a>(
 ) -> ExplicitSystemLayouts<'a> {
     let mut all_staff_layouts = Vec::new();
     let mut all_measure_staves = Vec::new();
-    let system_object_staves = compute_system_object_staves(group_ranges, flat_staves.len());
     let shown_parts: HashSet<usize> = flat_staves
         .iter()
         .chain(lc_map.values().flat_map(|(staves, _)| staves.iter()))
@@ -787,7 +783,6 @@ pub(super) fn build_explicit_system_layouts<'a>(
                 .map_or(0, |source| source.part_index);
             layout.cutaway = cutaways[local_index];
             layout.is_first_on_system = local_index == 0;
-            layout.show_system_objects = system_object_staves.contains(&staff_index);
             layout.is_first_staff = staff_index == 0;
             layout.is_last_staff = staff_index + 1 == flat_staves.len();
             if let Some(&count) = mmr_start_map.get(&measure_index) {
