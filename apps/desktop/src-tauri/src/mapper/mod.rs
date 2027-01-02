@@ -20,12 +20,8 @@ pub use protocol::{
 pub(crate) use protocol::{Connection, LegatoSpeed, Technique};
 pub use runtime::{LuaMapper, LuaMapperConfig, LuaMapperError};
 
-/// Compile a mapper script and run a whole part's event stream through it.
-///
-/// This is the headless-compile entry point behind the `vst_compile_mapper` Tauri
-/// command: a fresh sandboxed VM per call (so no stale `state` leaks across
-/// compilations, §2.2), replaying `events` in order into one deterministic,
-/// time-sorted MIDI list.
+/// [`compile_and_dispatch_for`] without a slot instrument.
+#[cfg(test)]
 pub fn compile_and_dispatch(
     source: &str,
     events: &[PlaybackEvent],
@@ -33,8 +29,13 @@ pub fn compile_and_dispatch(
     compile_and_dispatch_for(source, events, None)
 }
 
-/// [`compile_and_dispatch`] for a slot whose catalog instrument the script reads as
-/// `slot.instrument`.
+/// Compile a mapper script and run a whole part's event stream through it.
+///
+/// This is the headless-compile entry point behind the `vst_compile_mapper` Tauri
+/// command: a fresh sandboxed VM per call (so no stale `state` leaks across
+/// compilations, §2.2), replaying `events` in order into one deterministic,
+/// time-sorted MIDI list. `instrument` is the slot's catalog instrument, which
+/// the script reads as `slot.instrument`.
 pub fn compile_and_dispatch_for(
     source: &str,
     events: &[PlaybackEvent],
