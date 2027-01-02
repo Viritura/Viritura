@@ -35,12 +35,12 @@ jobs:
         with:
           github-token: ${{ github.token }}
 
-  # Runs dependency install scripts, so it gets no write credentials and only
-  # hands a patch to the push job.
+  # Runs dependency install scripts and Cargo build scripts, so it gets no
+  # write credentials and only hands a patch to the push job.
   regenerate:
     name: Regenerate codegen output
     needs: metadata
-    if: needs.metadata.outputs.ecosystem == 'npm_and_yarn'
+    if: needs.metadata.outputs.ecosystem == 'npm_and_yarn' || needs.metadata.outputs.ecosystem == 'cargo'
     runs-on: ubuntu-latest
     outputs:
       changed: ${{ steps.diff.outputs.changed }}
@@ -50,15 +50,27 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
 
-      - uses: ./.github/actions/setup-ci-pnpm
+      - if: needs.metadata.outputs.ecosystem == 'npm_and_yarn'
+        uses: ./.github/actions/setup-ci-pnpm
 
       # Mirrors the generated-file checks at the end of `pnpm lint`.
-      - name: Run generators
+      - if: needs.metadata.outputs.ecosystem == 'npm_and_yarn'
+        name: Run npm generators
         run: |
           pnpm --filter @viritura/format gen:raw
           pnpm --filter @viritura/format gen:raw-viritura
           pnpm --filter @viritura/format gen:validators
           pnpm --filter @viritura/editor gen:score-patches
+
+      # typify, schemars, prettyplease and syn shape raw.rs, so a Cargo bump
+      # can change it. Same command as `pnpm gen:raw:rust`, which
+      # `pnpm lint:rust` checks; other Cargo workspaces have no generated code.
+      - if: needs.metadata.outputs.ecosystem == 'cargo'
+        name: Run Rust generator
+        working-directory: engine
+        run: |
+          rustup toolchain install
+          cargo run --locked -p viritura-codegen
 
       - id: diff
         name: Capture changes
