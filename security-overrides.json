@@ -1,0 +1,71 @@
+{
+  "$comment": "Why each pnpm override in package.json exists. See docs/setup/dependency-overrides.md. pnpm lint fails if the two lists differ.",
+  "overrides": {
+    "@azure/msal-node@>=5.0.0-beta.0 <7.1.0": {
+      "advisories": ["GHSA-xcx6-jx8p-x3h5"],
+      "added": "2027-01-02",
+      "reason": "@azure/identity 4.13 requires msal-node ^6.0.0, and no 6.x release is patched."
+    },
+    "css-what@>=2.0.0 <8.1.0": {
+      "advisories": ["GHSA-2xp8-p559-r942", "GHSA-4x64-245j-54h4", "GHSA-9j36-46c5-8qff"],
+      "added": "2027-01-02",
+      "reason": "svgo 4.1 and its css-select 6 require css-what 7, and no 7.x release is patched."
+    },
+    "dompurify@<3.5.0": {
+      "advisories": ["GHSA-hrxw-jjj6-2g2j", "GHSA-qm7q-q8h9-jg8q"],
+      "added": "2027-01-02",
+      "reason": "monaco-editor 0.58 pins dompurify 3.4.17."
+    },
+    "domutils@>=1.0.0 <4.1.0": {
+      "advisories": [
+        "GHSA-42h4-gpjh-8xhf",
+        "GHSA-5pwf-qwq7-cwxj",
+        "GHSA-67qx-9g9r-35qr",
+        "GHSA-f3vc-4w2g-4762",
+        "GHSA-pvqx-4ghw-x6gp",
+        "GHSA-qx47-vpjg-465w"
+      ],
+      "added": "2027-01-02",
+      "reason": "css-select 6 (via svgo 4.1) requires domutils ^3.2.2, and no 3.x release is patched. svgo passes its own DOM adapter to css-select, so the domutils 4 API changes do not reach it."
+    },
+    "glob@>=9.0.0 <15.0.14": {
+      "advisories": ["GHSA-3g3m-2fjr-6pw4", "GHSA-ph72-6qx5-m2gq", "GHSA-qxr8-q827-836c", "GHSA-w4g8-mp59-hhc3"],
+      "added": "2027-01-02",
+      "reason": "workbox-build 7.4 (glob ^11), typescript-json-schema 0.68 and @joshwooding/vite-plugin-react-docgen-typescript 0.7 (glob ^13) have no patched glob in those majors. All three only call sync or globSync, which glob 15 keeps."
+    },
+    "js-yaml@>=4.0.0 <4.3.3": {
+      "advisories": [
+        "GHSA-2883-xcg3-v3hh",
+        "GHSA-2xrw-5p2q-h55j",
+        "GHSA-52cp-r559-cp3m",
+        "GHSA-5p4m-2wfm-xmqj",
+        "GHSA-h67p-54hq-rp68"
+      ],
+      "added": "2027-01-02",
+      "reason": "@redocly/openapi-core 1.34 pins js-yaml 4.1.1."
+    },
+    "minimatch@>=7.0.0 <11.0.25": {
+      "advisories": [
+        "GHSA-2mvf-44v5-7m6v",
+        "GHSA-49wm-jrhm-7jr8",
+        "GHSA-69rp-mmxg-f33g",
+        "GHSA-c859-jr93-m5j4",
+        "GHSA-g3hv-75wg-m249",
+        "GHSA-p9q2-3w37-w9wr",
+        "GHSA-x3pc-7mcg-p4r2"
+      ],
+      "added": "2027-01-02",
+      "reason": "@vscode/vsce 4.1 requires minimatch ^10.2.6, and no 10.x release is patched."
+    },
+    "stb-vorbis": {
+      "advisories": [],
+      "added": "2027-01-02",
+      "reason": "Not a security fix. spessasynth_core depends on stb-vorbis; link it to the SF2-only shim in packages/stb-vorbis-shim."
+    },
+    "ws@>=8.0.0 <8.23.4": {
+      "advisories": ["GHSA-25qv-j4h4-x525", "GHSA-8862-65x6-997w", "GHSA-rx28-c24h-x234", "GHSA-w7p6-25gg-jppr"],
+      "added": "2027-01-02",
+      "reason": "miniflare pins ws 8.23.1."
+    }
+  }
+}
