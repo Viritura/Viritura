@@ -8,6 +8,7 @@ import chordMidiFixture from "../../../desktop/src-tauri/tests/fixtures/derived-
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
   compileMapper: vi.fn<(events: PerformanceEvent[]) => ScheduledEvent[]>(),
+  scriptRevision: vi.fn<() => string>(),
   fx: vi.fn<() => FxChainsConfig>(),
 }));
 
@@ -175,6 +176,7 @@ describe("native mixer reconciliation", () => {
     vi.resetModules();
     mocks.invoke.mockReset();
     mocks.compileMapper.mockReset().mockReturnValue([]);
+    mocks.scriptRevision.mockReset().mockReturnValue("1:1");
     vi.stubGlobal("__TAURI_INTERNALS__", { invoke: mocks.invoke });
     vi.stubGlobal("__VIRITURA_DESKTOP__", true);
     strips = new Map();
@@ -198,6 +200,8 @@ describe("native mixer reconciliation", () => {
           return "F:\\fonts\\piano.sf2";
         case "vst_compile_mapper":
           return mocks.compileMapper(args.events as PerformanceEvent[]);
+        case "vst_mapper_revision":
+          return mocks.scriptRevision();
         case "vst_playback_load":
           await duringLoad?.();
           for (const slot of args.slots as LoadSlot[]) {
@@ -514,6 +518,19 @@ describe("native mixer reconciliation", () => {
     await transport.setMutedParts(new Set());
     expect(await transport.previewNote(0, 60, 100, 200)).toBe(true);
     expect(mocks.invoke).toHaveBeenCalledWith("vst_playback_preview", expect.objectContaining({ note: 60 }), undefined);
+  });
+
+  it("recompiles a part only when its mapper script changes on disk", async () => {
+    const document = score();
+    const { createVstTransport } = await import("./vstTransport");
+    const transport = createVstTransport()!;
+    await transport.prepare(document, plan("vst"));
+    await transport.prepare(document, plan("vst"));
+    expect(mocks.compileMapper).toHaveBeenCalledTimes(1);
+
+    mocks.scriptRevision.mockReturnValue("2:2");
+    await transport.prepare(document, plan("vst"));
+    expect(mocks.compileMapper).toHaveBeenCalledTimes(2);
   });
 
   it("carries live controls across SF2/VST replacement and permits explicit defaults", async () => {

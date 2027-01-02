@@ -145,6 +145,8 @@ interface HostPluginSpec {
  */
 interface PartCompile {
   readonly scriptPath: string;
+  /** Size and modification time of the script, so an edited map recompiles. */
+  readonly scriptRevision: string;
   readonly eventsSig: string;
   readonly tagged: readonly PartScheduledMidiWire[];
 }
@@ -232,9 +234,9 @@ function sameKeys(a: ReadonlyMap<string, unknown>, b: ReadonlyMap<string, unknow
 
 /**
  * Compile one part's performance events into part-tagged MIDI, reusing the cached
- * result when neither the mapper script nor the generated events changed (the
- * common case on a replay). Returns `undefined` if the mapper fails, so the
- * caller leaves the part on the SF2 fallback (§3.8).
+ * result when neither the mapper script (path or on-disk revision) nor the
+ * generated events changed (the common case on a replay). Returns `undefined` if
+ * the mapper fails, so the caller leaves the part on the SF2 fallback (§3.8).
  */
 async function compilePart(
   partIndex: number,
@@ -242,19 +244,26 @@ async function compilePart(
   events: PerformanceEvents,
 ): Promise<{ tagged: readonly PartScheduledMidiWire[]; eventsSig: string } | undefined> {
   const eventsSig = signature(JSON.stringify(events));
-  const cached = partCompileCache.get(partIndex);
-  if (cached && cached.scriptPath === scriptPath && cached.eventsSig === eventsSig) {
-    return { tagged: cached.tagged, eventsSig };
-  }
+  let scriptRevision: string;
   let scheduled: ScheduledMidiWire[];
   try {
+    scriptRevision = await tauriInvoke<string>("vst_mapper_revision", { scriptPath });
+    const cached = partCompileCache.get(partIndex);
+    if (
+      cached &&
+      cached.scriptPath === scriptPath &&
+      cached.scriptRevision === scriptRevision &&
+      cached.eventsSig === eventsSig
+    ) {
+      return { tagged: cached.tagged, eventsSig };
+    }
     scheduled = await tauriInvoke<ScheduledMidiWire[]>("vst_compile_mapper", { scriptPath, events });
   } catch (error) {
     console.warn(`VST mapper for part ${partIndex} failed to compile; falling back to SF2:`, error);
     return undefined;
   }
   const tagged = scheduled.map((event) => ({ ...event, part: partIndex }));
-  partCompileCache.set(partIndex, { scriptPath, eventsSig, tagged });
+  partCompileCache.set(partIndex, { scriptPath, scriptRevision, eventsSig, tagged });
   return { tagged, eventsSig };
 }
 

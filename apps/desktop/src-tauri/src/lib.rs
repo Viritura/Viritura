@@ -60,6 +60,20 @@ fn vst_compile_mapper(
     mapper::compile_and_dispatch(&source, &events).map_err(|error| error.to_string())
 }
 
+/// Cheap revision of a mapper script (size and modification time), so the editor
+/// recompiles cached MIDI after the script is edited on disk.
+#[tauri::command]
+fn vst_mapper_revision(script_path: String) -> Result<String, String> {
+    let metadata = std::fs::metadata(&script_path)
+        .map_err(|error| format!("failed to stat mapper script {script_path}: {error}"))?;
+    let modified = metadata
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |since| since.as_nanos());
+    Ok(format!("{}:{modified}", metadata.len()))
+}
+
 /// Dry-run a mapper script against a synthetic event sequence to gate the
 /// "Lua script" ready indicator in the Configure panel (§2.7). Returns `Ok(())`
 /// when the script compiles and emits well-formed MIDI within the sandbox limits.
@@ -283,6 +297,7 @@ pub fn run() {
             vst_load_identity,
             vst_capture_state,
             vst_compile_mapper,
+            vst_mapper_revision,
             vst_probe_mapper,
             vst_playback_load,
             vst_playback_retain,
